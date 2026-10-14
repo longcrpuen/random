@@ -419,11 +419,12 @@ export class TsunamiWaveActor extends Container {
     // TẦNG 6: BỌT BAY VÀ GIỌT NƯỚC VĂNG (Spray & Mist Particles)
     // Các giọt nước bắn tung tóe theo quán tính về phía trước sóng
     // =========================================================================
-    const activeParticles = this.reducedEffects
-      ? this.sprayParticles.slice(0, 12)
-      : this.sprayParticles;
+    const maxParticles = this.reducedEffects
+      ? Math.min(12, this.sprayParticles.length)
+      : this.sprayParticles.length;
 
-    for (const p of activeParticles) {
+    for (let i = 0; i < maxParticles; i++) {
+      const p = this.sprayParticles[i]!;
       // Vị trí giọt nước dao động theo tiến trình
       const driftX = p.vx * (progress * 18) + Math.sin(progress * 12 + p.phase) * 8;
       const driftY = p.vy * (progress * 15) + Math.cos(progress * 10 + p.phase) * 6;

@@ -96,6 +96,13 @@ export class CrowdManager {
   // Quản lý token "đang nói" của các mode đang hoạt động
   public activeSpeakingTokens = new Map<string, string>();
 
+  // Caching tối ưu hiệu năng (tránh cấp phát bộ nhớ mảng/Map mỗi frame)
+  private cachedObstacles: Array<{ x: number; footY: number; radius: number }> = [];
+  private obstacleCacheValid = false;
+  private frameCounter: number = 0;
+  private bubbleSpritesList: PersonSprite[] = [];
+  private staggerOffsetsMap: Map<PersonSprite, number> = new Map();
+
   constructor() {
     this.root = new Container();
     this.charactersContainer = new Container();
@@ -265,18 +272,22 @@ export class CrowdManager {
    */
   public update(delta: number, screenWidth: number): void {
     this.screenWidth = Number.isFinite(screenWidth) && screenWidth > 0 ? screenWidth : this.screenWidth;
+    this.frameCounter++;
 
-    // Thu thập các vật cản tĩnh trên đường để người đi bộ tự né
-    const obstacles: Array<{ x: number; footY: number; radius: number }> = [];
-    for (const child of this.charactersContainer.children) {
-      const ent = child as unknown as GroundEntityContainer;
-      if (ent.entityType === 'prop' && ent.getFootY) {
-        obstacles.push({
-          x: child.x,
-          footY: ent.getFootY(),
-          radius: 28,
-        });
+    // Thu thập các vật cản tĩnh trên đường để người đi bộ tự né (cached, làm mới mỗi 30 frame)
+    if (!this.obstacleCacheValid || this.frameCounter % 30 === 0) {
+      this.cachedObstacles.length = 0;
+      for (const child of this.charactersContainer.children) {
+        const ent = child as unknown as GroundEntityContainer;
+        if (ent.entityType === 'prop' && ent.getFootY) {
+          this.cachedObstacles.push({
+            x: child.x,
+            footY: ent.getFootY(),
+            radius: 28,
+          });
+        }
       }
+      this.obstacleCacheValid = true;
     }
 
     for (const sprite of this.sprites) {
@@ -303,7 +314,7 @@ export class CrowdManager {
         sprite.bubble.root.visible = !isOffscreen && sprite.alive;
       }
 
-      sprite.update(delta, this.screenWidth, -80, this.screenWidth + 80, obstacles);
+      sprite.update(delta, this.screenWidth, -80, this.screenWidth + 80, this.cachedObstacles);
 
       // Cập nhật scale chiều sâu theo làn đi hiện tại
       this.updateSpriteDepth(sprite);
@@ -345,30 +356,37 @@ export class CrowdManager {
    * - Sắp xếp z-index của bong bóng theo trục Y
    */
   private updateBubbles(): void {
-    const withBubbles = this.sprites.filter((s) => s.bubble && s.alive && s.root.visible);
+    this.bubbleSpritesList.length = 0;
+    for (let i = 0; i < this.sprites.length; i++) {
+      const s = this.sprites[i]!;
+      if (s.bubble && s.alive && s.root.visible) {
+        this.bubbleSpritesList.push(s);
+      }
+    }
 
     // Sắp xếp theo chiều sâu Y giảm dần: người gần camera nhất được ưu tiên giữ vị trí chuẩn
-    withBubbles.sort((a, b) => b.y - a.y);
+    this.bubbleSpritesList.sort((a, b) => b.y - a.y);
 
-    const staggerOffsets = new Map<PersonSprite, number>();
+    this.staggerOffsetsMap.clear();
 
-    for (let i = 0; i < withBubbles.length; i++) {
-      const current = withBubbles[i]!;
+    const count = this.bubbleSpritesList.length;
+    for (let i = 0; i < count; i++) {
+      const current = this.bubbleSpritesList[i]!;
       let offset = 0;
 
       for (let j = 0; j < i; j++) {
-        const prior = withBubbles[j]!;
+        const prior = this.bubbleSpritesList[j]!;
         const dx = Math.abs(current.x - prior.x);
         const dy = Math.abs(current.y - prior.y);
 
         if (dx < 74 && dy < 48) {
-          const priorOffset = staggerOffsets.get(prior) || 0;
+          const priorOffset = this.staggerOffsetsMap.get(prior) || 0;
           offset = priorOffset === -20 ? -38 : -20;
           break;
         }
       }
 
-      staggerOffsets.set(current, offset);
+      this.staggerOffsetsMap.set(current, offset);
       current.bubble!.updatePosition(
         current.x,
         current.y,
@@ -652,6 +670,10 @@ export class CrowdManager {
     this.sprites = [];
     this.bubblesContainer.removeChildren();
     this.clearAllSpeakingTokens();
+    this.obstacleCacheValid = false;
+    this.cachedObstacles.length = 0;
+    this.bubbleSpritesList.length = 0;
+    this.staggerOffsetsMap.clear();
   }
 
   public resize(groundY: number, screenWidth: number, screenHeight?: number): void {

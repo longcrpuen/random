@@ -10,6 +10,7 @@ import { auraDogMode } from './modes/aura-dog';
 import { UIOverlay } from './ui/overlay';
 import { store } from './core/store';
 import { globalEventBus } from './core/event-bus';
+import { adaptiveQuality } from './core/adaptive-quality';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -87,6 +88,11 @@ async function bootstrap(): Promise<void> {
         if (now - lastTime >= 500) {
           const fps = (frames * 1000) / (now - lastTime);
           overlay?.updateFPS(fps);
+          const isVisible = typeof document !== 'undefined' ? !document.hidden : true;
+          const adaptRes = adaptiveQuality.reportFPS(fps, isVisible);
+          if (adaptRes.triggered && adaptRes.message && overlay) {
+            overlay.showToast(adaptRes.message);
+          }
           frames = 0;
           lastTime = now;
         }

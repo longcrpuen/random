@@ -6,3 +6,4 @@ export * from './store';
 export * from './choreo';
 export * from './quips';
 export * from './engine';
+export * from './adaptive-quality';

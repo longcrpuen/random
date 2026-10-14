@@ -224,7 +224,7 @@ export class UIOverlay {
   /**
    * Hiển thị thông báo toast dễ thương
    */
-  private showToast(msg: string): void {
+  public showToast(msg: string): void {
     const existing = document.getElementById('ui-cute-toast');
     if (existing) existing.remove();
 

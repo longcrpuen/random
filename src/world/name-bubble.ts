@@ -41,9 +41,12 @@ export class NameBubble {
   private currentOffsetY: number = -52;
   private originalName: string;
   private originalFontSize: number = 13;
+  private cachedTextWidth: number = 0;
+  private lastDrawnState: { text: string; isHighlighted: boolean } | null = null;
 
   constructor(fullName: string) {
     this.root = new Container();
+    this.root.cullable = true;
     this.originalName = fullName;
 
     const { displayName, fontSize } = getBubbleNameConfig(fullName);
@@ -68,6 +71,7 @@ export class NameBubble {
     this.root.addChild(this.bgGraphics);
     this.root.addChild(this.textNode);
 
+    this.recomputeTextWidth();
     this.drawBubble(false);
   }
 
@@ -75,20 +79,31 @@ export class NameBubble {
     return this.textNode ? this.textNode.text : '';
   }
 
-  private drawBubble(isHighlighted: boolean = false): void {
+  private recomputeTextWidth(): void {
     const currentText = this.textNode ? this.textNode.text : '';
-    let measuredWidth = 40;
     if (typeof document !== 'undefined' && this.textNode) {
       try {
-        measuredWidth = this.textNode.width;
+        this.cachedTextWidth = this.textNode.width;
       } catch {
-        measuredWidth = currentText.length * 8;
+        this.cachedTextWidth = currentText.length * 8;
       }
     } else {
-      measuredWidth = currentText.length * 8;
+      this.cachedTextWidth = currentText.length * 8;
     }
+  }
 
-    const textW = Math.max(38, measuredWidth + 16);
+  private drawBubble(isHighlighted: boolean = false): void {
+    const currentText = this.textNode ? this.textNode.text : '';
+    if (
+      this.lastDrawnState &&
+      this.lastDrawnState.text === currentText &&
+      this.lastDrawnState.isHighlighted === isHighlighted
+    ) {
+      return;
+    }
+    this.lastDrawnState = { text: currentText, isHighlighted };
+
+    const textW = Math.max(38, this.cachedTextWidth + 16);
     const textH = 22;
     const r = 10;
     const halfW = textW / 2;
@@ -132,6 +147,7 @@ export class NameBubble {
     }
     this.textNode.text = text;
     this.textNode.style.fontSize = isPanic ? 13.5 : this.originalFontSize;
+    this.recomputeTextWidth();
     this.drawBubble(isPanic);
     this.setVisible(true);
   }
@@ -140,6 +156,7 @@ export class NameBubble {
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.textNode.text = displayName;
     this.textNode.style.fontSize = fontSize;
+    this.recomputeTextWidth();
     this.drawBubble(false);
   }
 

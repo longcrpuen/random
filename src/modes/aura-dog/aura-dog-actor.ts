@@ -664,6 +664,36 @@ export class AuraDogActor extends Container {
     this.renderHookArm();
   }
 
+  private sunburstInitialized = false;
+
+  private initSunburstGraphics(): void {
+    if (this.sunburstInitialized) return;
+    this.sunburstG.clear();
+    this.sunburstG.position.set(0, -15);
+    const rayCount = 16;
+    const innerR = 48;
+    const outerR = 155;
+    const halfAngle = (Math.PI * 2) / rayCount / 2.7;
+
+    for (let i = 0; i < rayCount; i++) {
+      const angle = (i * Math.PI * 2) / rayCount;
+      const x1 = Math.cos(angle - halfAngle) * innerR;
+      const y1 = Math.sin(angle - halfAngle) * innerR;
+      const x2 = Math.cos(angle) * outerR;
+      const y2 = Math.sin(angle) * outerR;
+      const x3 = Math.cos(angle + halfAngle) * innerR;
+      const y3 = Math.sin(angle + halfAngle) * innerR;
+
+      this.sunburstG
+        .moveTo(x1, y1)
+        .lineTo(x2, y2)
+        .lineTo(x3, y3)
+        .closePath()
+        .fill({ color: WORLD_COLORS.butter, alpha: 0.24 });
+    }
+    this.sunburstInitialized = true;
+  }
+
   /**
    * Cập nhật chuyển động hào quang (Aura animation) mở rộng phủ quanh Cụ Chó
    */
@@ -673,29 +703,12 @@ export class AuraDogActor extends Container {
     // Hệ số mở rộng hào quang theo kích thước Cụ Chó
     const auraScale = Math.max(1.1, this.getDogHeight() / 120);
 
-    // 1. Tia sáng Sunburst xoay tròn (16 tia)
-    this.sunburstG.clear();
-    const rayCount = 16;
-    const innerR = 48 * auraScale;
-    const outerR = 155 * auraScale;
-    const halfAngle = (Math.PI * 2) / rayCount / 2.7;
-
-    for (let i = 0; i < rayCount; i++) {
-      const angle = this.auraRotation + (i * Math.PI * 2) / rayCount;
-      const x1 = Math.cos(angle - halfAngle) * innerR;
-      const y1 = Math.sin(angle - halfAngle) * innerR - 15;
-      const x2 = Math.cos(angle) * outerR;
-      const y2 = Math.sin(angle) * outerR - 15;
-      const x3 = Math.cos(angle + halfAngle) * innerR;
-      const y3 = Math.sin(angle + halfAngle) * innerR - 15;
-
-      this.sunburstG
-        .moveTo(x1, y1)
-        .lineTo(x2, y2)
-        .lineTo(x3, y3)
-        .closePath()
-        .fill({ color: WORLD_COLORS.butter, alpha: 0.24 });
+    // 1. Tia sáng Sunburst xoay tròn (16 tia) - Tối ưu transform thay vì dựng lại geometry mỗi frame
+    if (!this.sunburstInitialized) {
+      this.initSunburstGraphics();
     }
+    this.sunburstG.rotation = this.auraRotation;
+    this.sunburstG.scale.set(auraScale, auraScale);
 
     // 2. Các vòng Halo đồng tâm nhấp nhô
     this.haloRingsG.clear();

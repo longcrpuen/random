@@ -69,17 +69,24 @@ export class WorldScene {
   private lastViolationLogTime: number = 0;
   private roundEndListener: (() => void) | null = null;
   private pickCompletedListener: (() => void) | null = null;
+  private invariantFrameCounter: number = 0;
+  private isDebugLayerClean: boolean = false;
+  private configUnsub: (() => void) | null = null;
   private anomalyOverlayElement: HTMLElement | null = null;
 
   public async init(container: HTMLElement): Promise<Application> {
     this.container = container;
 
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const isReduced = Boolean(store.getState()?.config?.reducedEffects);
+    const effectiveResolution = isReduced ? 1.0 : Math.min(dpr, 1.5);
+
     const app = new Application();
     await app.init({
       resizeTo: container,
       backgroundColor: WORLD_COLORS.bgCream, // Tone kem nắng sớm ấm áp theo DESIGN.md
-      antialias: true,
-      resolution: window.devicePixelRatio || 1,
+      antialias: !isReduced,
+      resolution: effectiveResolution,
       autoDensity: true,
       clearBeforeRender: true,
     });
@@ -150,6 +157,18 @@ export class WorldScene {
     };
     globalEventBus.on('round:end', this.roundEndListener);
     globalEventBus.on('pick:completed', this.pickCompletedListener);
+
+    // Tự động điều chỉnh độ phân giải khi chế độ Giảm hiệu ứng thay đổi
+    this.configUnsub = globalEventBus.on('config:updated', (payload) => {
+      if (this.app?.renderer) {
+        const nextMaxDpr = payload.config.reducedEffects ? 1.0 : 1.5;
+        const nextRes = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, nextMaxDpr);
+        if (this.app.renderer.resolution !== nextRes) {
+          this.app.renderer.resolution = nextRes;
+          this.app.renderer.resize(this.app.screen.width, this.app.screen.height);
+        }
+      }
+    });
 
     return app;
   }
@@ -474,13 +493,17 @@ export class WorldScene {
     // 4. Cập nhật đám đông (bước đi, bobbing, Y-sorting đường chân)
     this.crowdManager.update(delta, width);
 
-    // 5. Kiểm tra bất biến cảnh mỗi frame (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
-    const violations = this.crowdManager.checkSceneInvariants();
-    this.currentViolations = violations;
-    if (violations.length > 0) {
-      this.handleSceneViolations(violations);
-    } else {
-      this.clearSceneViolations();
+    // 5. Kiểm tra bất biến cảnh (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
+    // Tối ưu hóa: kiểm tra định kỳ mỗi 15 frame hoặc khi có vi phạm để tiết kiệm CPU ở 60fps
+    this.invariantFrameCounter++;
+    if (this.invariantFrameCounter % 15 === 0 || this.currentViolations.length > 0) {
+      const violations = this.crowdManager.checkSceneInvariants();
+      this.currentViolations = violations;
+      if (violations.length > 0) {
+        this.handleSceneViolations(violations);
+      } else {
+        this.clearSceneViolations();
+      }
     }
 
     // 6. Cập nhật debug overlay hiển thị đường chân & Z-order & Bất thường
@@ -569,7 +592,16 @@ export class WorldScene {
    * Vẽ lớp debug hiển thị đường chân, thứ tự Z (F2) và viền cảnh báo Bất thường
    */
   private updateDebugOverlay(): void {
+    if (!this.showDebugZOrder && this.currentViolations.length === 0) {
+      if (!this.isDebugLayerClean) {
+        this.debugLayer.clear();
+        this.isDebugLayerClean = true;
+      }
+      return;
+    }
+
     this.debugLayer.clear();
+    this.isDebugLayerClean = false;
 
     // 1. Vẽ cảnh báo vi phạm bất thường (luôn hiện khi có vi phạm)
     if (this.currentViolations.length > 0) {
@@ -698,6 +730,10 @@ export class WorldScene {
     if (this.pickCompletedListener) {
       globalEventBus.off('pick:completed', this.pickCompletedListener);
       this.pickCompletedListener = null;
+    }
+    if (this.configUnsub) {
+      this.configUnsub();
+      this.configUnsub = null;
     }
     this.clearSceneViolations();
     if (this.anomalyOverlayElement && this.anomalyOverlayElement.parentNode) {

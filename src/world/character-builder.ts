@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { WORLD_COLORS, type CharacterVisualConfig, type HairStyle, type BottomType } from './types';
 import { saveAvatar, deleteAvatar } from '../core/db';
 import { store } from '../core/store';
+import type { Person } from '../core/types';
 
 export interface BuiltCharacter {
   root: Container;
@@ -259,12 +260,20 @@ export function generateRandomVisualConfig(
   const shoeColor = shoeColors[(seedIndex * 4) % shoeColors.length]!;
 
   let bottomType: BottomType = 'pants';
+  let accessory: 'glasses' | 'headphone' | 'cap' | 'none' = 'none';
+
   if (gender === 'nu') {
-    bottomType = seedIndex % 3 === 0 ? 'pants' : 'skirt';
+    // QUY TẮC CỨNG: NỮ 100% MẶC VÁY (luôn có quần bí bloomers bên trong)
+    bottomType = 'skirt';
+    accessory = seedIndex % 4 === 0 ? 'glasses' : seedIndex % 6 === 0 ? 'headphone' : 'none';
   } else if (gender === 'nam') {
-    bottomType = seedIndex % 4 === 0 ? 'shorts' : 'pants';
+    // NAM: Chỉ nam mới có quần dài hoặc short tách rời, bên trong quần đùi chấm bi
+    bottomType = seedIndex % 3 === 0 ? 'shorts' : 'pants';
+    accessory = seedIndex % 4 === 0 ? 'glasses' : seedIndex % 6 === 0 ? 'headphone' : 'none';
   } else {
+    // KHÁC: Quần yếm hoặc quần dài, luôn dùng mũ / khăn / hoodie
     bottomType = seedIndex % 2 === 0 ? 'overall' : 'pants';
+    accessory = 'cap'; // Kích hoạt vẽ mũ / khăn / hoodie
   }
 
   return {
@@ -276,7 +285,7 @@ export function generateRandomVisualConfig(
     bottomColor,
     bottomType,
     shoeColor,
-    accessory: seedIndex % 5 === 0 ? 'glasses' : seedIndex % 7 === 0 ? 'headphone' : 'none',
+    accessory,
     scale: 1,
   };
 }
@@ -370,34 +379,34 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   bodyContainer.addChild(backHairContainer);
 
   if (config.hairStyle === 'long_straight') {
-    // Mảng tóc suôn dài sau lưng, rủ xuống sau vai và lưng áo
+    // Mảng tóc suôn dài sau lưng, rủ xuống sau vai và lưng áo (gọn gàng 24px, không lòi như bờm)
     const backHair = new Graphics();
-    backHair.roundRect(-15, -26, 30, 48, 10).fill(config.hairColor).stroke(strokeThick);
+    backHair.roundRect(-12, -26, 24, 42, 8).fill(config.hairColor).stroke(strokeThick);
     backHairContainer.addChild(backHair);
   } else if (config.hairStyle === 'pigtails') {
-    // Hai bím tóc hai bên rủ sau vai
+    // Hai bím tóc hai bên rủ sau vai ôm gọn
     const leftPigtail = new Graphics();
-    leftPigtail.roundRect(-24, -16, 10, 26, 5).fill(config.hairColor).stroke(strokeThick);
-    leftPigtail.circle(-19, -14, 3.5).fill(WORLD_COLORS.accentPink).stroke(strokeThin);
+    leftPigtail.roundRect(-21, -16, 9, 24, 4.5).fill(config.hairColor).stroke(strokeThick);
+    leftPigtail.circle(-17, -14, 3.2).fill(WORLD_COLORS.accentPink).stroke(strokeThin);
 
     const rightPigtail = new Graphics();
-    rightPigtail.roundRect(14, -16, 10, 26, 5).fill(config.hairColor).stroke(strokeThick);
-    rightPigtail.circle(19, -14, 3.5).fill(WORLD_COLORS.accentPink).stroke(strokeThin);
+    rightPigtail.roundRect(12, -16, 9, 24, 4.5).fill(config.hairColor).stroke(strokeThick);
+    rightPigtail.circle(17, -14, 3.2).fill(WORLD_COLORS.accentPink).stroke(strokeThin);
 
     backHairContainer.addChild(leftPigtail, rightPigtail);
   } else if (config.hairStyle === 'curly_soft') {
     // Các lọn tóc xoăn bồng bềnh phía sau gáy
     const curlyBack = new Graphics();
-    curlyBack.circle(-14, -12, 9).fill(config.hairColor).stroke(strokeThick);
-    curlyBack.circle(14, -12, 9).fill(config.hairColor).stroke(strokeThick);
-    curlyBack.circle(-12, -2, 8).fill(config.hairColor).stroke(strokeThick);
-    curlyBack.circle(12, -2, 8).fill(config.hairColor).stroke(strokeThick);
-    curlyBack.roundRect(-14, -24, 28, 28, 8).fill(config.hairColor);
+    curlyBack.circle(-13, -12, 8).fill(config.hairColor).stroke(strokeThick);
+    curlyBack.circle(13, -12, 8).fill(config.hairColor).stroke(strokeThick);
+    curlyBack.circle(-11, -2, 7.5).fill(config.hairColor).stroke(strokeThick);
+    curlyBack.circle(11, -2, 7.5).fill(config.hairColor).stroke(strokeThick);
+    curlyBack.roundRect(-13, -24, 26, 26, 7).fill(config.hairColor);
     backHairContainer.addChild(curlyBack);
   } else if (config.hairStyle === 'bob_bangs') {
-    // Độ dày tóc bob sau gáy
+    // Độ dày tóc bob sau gáy ôm gọn khuôn mặt
     const backBob = new Graphics();
-    backBob.roundRect(-15, -26, 30, 24, 8).fill(config.hairColor).stroke(strokeThick);
+    backBob.roundRect(-13, -26, 26, 22, 8).fill(config.hairColor).stroke(strokeThick);
     backHairContainer.addChild(backBob);
   }
 
@@ -427,7 +436,7 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   const underwearGraphics = new Graphics();
 
   if (config.gender === 'nu' || config.bottomType === 'skirt') {
-    // Quần bí bo chun (bloomers) phồng tròn viền bèo cute cho nữ
+    // Quần bí bo chun (bloomers) phồng tròn viền bèo cute cho nữ (luôn ở trong váy)
     underwearGraphics
       .roundRect(-12, 0, 24, 15, 7)
       .fill(WORLD_COLORS.bgCream)
@@ -437,17 +446,38 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     underwearGraphics.circle(0, 3, 2).fill(WORLD_COLORS.accentPink);
     underwearGraphics.circle(-5, 7, 1.5).fill(WORLD_COLORS.accentPink);
     underwearGraphics.circle(5, 7, 1.5).fill(WORLD_COLORS.accentPink);
-  } else {
-    // Quần đùi boxer chấm bi hoạt hình cho nam / trung tính
+  } else if (config.gender === 'nam') {
+    // Quần đùi boxer chấm bi hoạt hình cho nam - MỖI NGƯỜI MỘT MÀU KHÁC NHAU
+    const boxerColors = [
+      WORLD_COLORS.accentPink,
+      WORLD_COLORS.mint,
+      WORLD_COLORS.butter,
+      WORLD_COLORS.lavender,
+      WORLD_COLORS.coralHover,
+      WORLD_COLORS.accentLotus,
+      0x64b5f6,
+      0xffa726,
+    ];
+    const dotColor1 = boxerColors[Math.abs(config.bottomColor + config.shirtColor) % boxerColors.length]!;
+    const dotColor2 = boxerColors[Math.abs(config.bottomColor * 3 + 1) % boxerColors.length]!;
+
     underwearGraphics
       .roundRect(-11, 0, 22, 14, 5)
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
-    underwearGraphics.circle(-5, 4, 1.5).fill(WORLD_COLORS.accentPink);
-    underwearGraphics.circle(5, 4, 1.5).fill(WORLD_COLORS.accentPink);
-    underwearGraphics.circle(0, 9, 1.5).fill(WORLD_COLORS.accentPink);
-    underwearGraphics.circle(-6, 10, 1.5).fill(WORLD_COLORS.mint);
-    underwearGraphics.circle(6, 10, 1.5).fill(WORLD_COLORS.mint);
+    underwearGraphics.circle(-5, 4, 1.6).fill(dotColor1);
+    underwearGraphics.circle(5, 4, 1.6).fill(dotColor1);
+    underwearGraphics.circle(0, 9, 1.6).fill(dotColor1);
+    underwearGraphics.circle(-6, 10, 1.6).fill(dotColor2);
+    underwearGraphics.circle(6, 10, 1.6).fill(dotColor2);
+  } else {
+    // Quần bảo hộ trung tính cho giới tính khác
+    underwearGraphics
+      .roundRect(-11, 0, 22, 14, 5)
+      .fill(WORLD_COLORS.bgCream)
+      .stroke(strokeThick);
+    underwearGraphics.circle(-4, 6, 1.5).fill(WORLD_COLORS.lavender);
+    underwearGraphics.circle(4, 6, 1.5).fill(WORLD_COLORS.lavender);
   }
   underwearContainer.addChild(underwearGraphics);
   bodyContainer.addChild(underwearContainer);
@@ -542,9 +572,9 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   headContainer.position.set(0, -6);
   bodyContainer.addChild(headContainer);
 
-  // Cổ ngắn bảo hiểm (chống tách rời khi xoay ngẩng đầu)
+  // Cổ ngắn bảo hiểm (chống tách rời khi xoay ngẩng đầu - ăn sâu 5px vào thân)
   const neckGraphics = new Graphics();
-  neckGraphics.roundRect(-5, -2, 10, 7, 3).fill(config.skinColor).stroke(strokeThick);
+  neckGraphics.roundRect(-5, -3, 10, 10, 3).fill(config.skinColor).stroke(strokeThick);
   headContainer.addChild(neckGraphics);
 
   // Khuôn mặt chibi bo tròn xinh xắn (cao 26px, rộng 28px)
@@ -621,7 +651,7 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   }
   headContainer.addChild(frontHair);
 
-  // --- PHỤ KIỆN (KÍNH MẮT / TAI NGHE / NÓN) ---
+  // --- PHỤ KIỆN (KÍNH MẮT / TAI NGHE / NÓN / KHĂN / HOODIE) ---
   if (config.accessory === 'glasses') {
     const glasses = new Graphics();
     glasses.roundRect(-10, -13, 8, 6, 2).stroke(strokeThin);
@@ -634,6 +664,32 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     hp.roundRect(-17, -16, 4, 8, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
     hp.roundRect(13, -16, 4, 8, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
     headContainer.addChild(hp);
+  }
+
+  // QUY TẮC CỨNG: KHÁC DÙNG MŨ / KHĂN / HOODIE
+  if (config.gender === 'khac' || config.accessory === 'cap') {
+    const accessoryVariant = Math.abs(config.hairColor + config.shirtColor) % 3;
+    const itemColor = config.shirtColor === WORLD_COLORS.lavender ? WORLD_COLORS.butter : WORLD_COLORS.lavender;
+    if (accessoryVariant === 0) {
+      // Mũ len (Beanie) ấm áp xinh xắn
+      const beanie = new Graphics();
+      beanie.roundRect(-14, -31, 28, 12, 6).fill(itemColor).stroke(strokeThick);
+      beanie.roundRect(-15, -23, 30, 5, 2.5).fill(WORLD_COLORS.butter).stroke(strokeThin);
+      beanie.circle(0, -32, 3.2).fill(WORLD_COLORS.accentPink).stroke(strokeThin);
+      headContainer.addChild(beanie);
+    } else if (accessoryVariant === 1) {
+      // Mũ lưỡi trai (Cap) cá tính
+      const cap = new Graphics();
+      cap.roundRect(-14, -29, 28, 10, 5).fill(itemColor).stroke(strokeThick);
+      cap.poly([10, -22, 21, -20, 18, -25, 10, -25]).fill(itemColor).stroke(strokeThin);
+      headContainer.addChild(cap);
+    } else {
+      // Khăn quàng cổ (Scarf) hoạt hình mềm mại
+      const scarf = new Graphics();
+      scarf.roundRect(-11, -3, 22, 7, 3.5).fill(itemColor).stroke(strokeThick);
+      scarf.roundRect(4, 2, 6, 11, 2.5).fill(itemColor).stroke(strokeThin);
+      headContainer.addChild(scarf);
+    }
   }
 
   return {
@@ -650,4 +706,129 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     isCustomAvatar: false,
     config,
   };
+}
+
+/**
+ * Băm chuỗi person.id hoặc person.name để tạo seed số nguyên ổn định
+ */
+export function getPersonSeed(person: Person | Partial<Person> | string): number {
+  const str = typeof person === 'string' ? person : (person.id || person.name || 'seed-default');
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+/**
+ * Xuất hình ảnh chân dung chất lượng cao phục vụ thẻ kết quả hoặc matrix modal
+ * Vẽ bán thân/đầu của ĐÚNG nhân vật đó (tóc, mặt, áo; hoặc ảnh sticker nếu custom) ra Container
+ */
+export function renderPortrait(person: Person, size: number = 96): Container {
+  const container = new Container();
+  const radius = size * 0.46;
+  const centerX = size / 2;
+  const centerY = size / 2;
+
+  // 1. Khung huy hiệu tròn nền kem hoạt hình với viền mận đậm
+  const bg = new Graphics();
+  const bgColor = person.gender === 'nu' ? 0xfff0ea : person.gender === 'nam' ? 0xf0f7ff : 0xf7f0ff;
+  bg.circle(centerX, centerY, radius)
+    .fill(bgColor)
+    .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+  container.addChild(bg);
+
+  // 2. Nội dung: Sticker nếu là custom avatar / preset
+  if (person.avatar && person.avatar.trim().length > 0) {
+    const avatarTexture = Texture.from(person.avatar);
+    const sprite = new Sprite(avatarTexture);
+    sprite.anchor.set(0.5, 0.5);
+    sprite.position.set(centerX, centerY);
+    const maxDim = size * 0.72;
+    sprite.width = maxDim;
+    sprite.height = maxDim;
+    container.addChild(sprite);
+    return container;
+  }
+
+  // 3. Nhân vật thường: Vẽ đúng bán thân (bust) với tóc, mặt, áo chuẩn token
+  const seed = getPersonSeed(person);
+  const cfg = generateRandomVisualConfig(person.gender, seed);
+  const built = buildCharacter(cfg);
+
+  // Ẩn chân và phần thân dưới để lấy bán thân từ ngực trở lên
+  built.leftLeg.visible = false;
+  built.rightLeg.visible = false;
+  built.bottomsContainer.visible = false;
+  built.underwearContainer.visible = false;
+  if (built.root.children[0] instanceof Graphics && built.root.children[0] !== built.bodyContainer) {
+    built.root.children[0].visible = false; // Ẩn bóng đổ chân
+  }
+
+  const bustContainer = new Container();
+  bustContainer.addChild(built.bodyContainer);
+
+  // Tỉ lệ thu phóng vừa vặn khung tròn (mặt và ngực nằm gọn trong hình tròn)
+  const scale = size / 54;
+  bustContainer.scale.set(scale, scale);
+  bustContainer.position.set(centerX, centerY + 18 * (size / 96));
+
+  // Mặt nạ tròn bảo đảm không bị tràn ra ngoài khung
+  const mask = new Graphics();
+  mask.circle(centerX, centerY, radius - 1).fill(0xffffff);
+  container.addChild(mask);
+  bustContainer.mask = mask;
+
+  container.addChild(bustContainer);
+  return container;
+}
+
+/**
+ * Xuất ảnh chân dung dạng data URL (SVG vector) dùng cho thẻ HTML <img> hoặc popup kết quả
+ */
+export function renderPortraitDataUrl(person: Person, size: number = 96): string {
+  if (person.avatar && person.avatar.trim().length > 0) {
+    return person.avatar;
+  }
+
+  const seed = getPersonSeed(person);
+  const cfg = generateRandomVisualConfig(person.gender, seed);
+  const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
+
+  const bgColor = person.gender === 'nu' ? '#FFF0EA' : person.gender === 'nam' ? '#F0F7FF' : '#F7F0FF';
+  const strokeColor = hex(WORLD_COLORS.strokePlum);
+  const skinColor = hex(cfg.skinColor);
+  const hairColor = hex(cfg.hairColor);
+  const shirtColor = hex(cfg.shirtColor);
+
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}">
+      <circle cx="50" cy="50" r="46" fill="${bgColor}" stroke="${strokeColor}" stroke-width="3"/>
+      <clipPath id="circleClip">
+        <circle cx="50" cy="50" r="45"/>
+      </clipPath>
+      <g clip-path="url(#circleClip)">
+        <!-- Áo -->
+        <rect x="34" y="66" width="32" height="30" rx="8" fill="${shirtColor}" stroke="${strokeColor}" stroke-width="2.5"/>
+        <!-- Cổ -->
+        <rect x="44" y="58" width="12" height="12" rx="3" fill="${skinColor}" stroke="${strokeColor}" stroke-width="2"/>
+        <!-- Mặt -->
+        <rect x="32" y="32" width="36" height="34" rx="16" fill="${skinColor}" stroke="${strokeColor}" stroke-width="2.5"/>
+        <!-- Má hồng -->
+        <circle cx="40" cy="54" r="4" fill="#FF8FAB" opacity="0.6"/>
+        <circle cx="60" cy="54" r="4" fill="#FF8FAB" opacity="0.6"/>
+        <!-- Mắt -->
+        <circle cx="42" cy="48" r="3.2" fill="${strokeColor}"/>
+        <circle cx="41" cy="46.8" r="1.1" fill="#FFFFFF"/>
+        <circle cx="58" cy="48" r="3.2" fill="${strokeColor}"/>
+        <circle cx="57" cy="46.8" r="1.1" fill="#FFFFFF"/>
+        <!-- Miệng -->
+        <path d="M 46 54 Q 50 58 54 54" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round"/>
+        <!-- Tóc -->
+        <path d="M 30 40 Q 32 24 50 24 Q 68 24 70 40 Q 64 30 50 31 Q 36 30 30 40 Z" fill="${hairColor}" stroke="${strokeColor}" stroke-width="2.5" stroke-linejoin="round"/>
+      </g>
+    </svg>
+  `;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
 }

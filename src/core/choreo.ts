@@ -364,6 +364,13 @@ export class ChoreoTimeline {
   }
 
   /**
+   * Hủy bỏ timeline (alias của stop)
+   */
+  public cancel(): void {
+    this.stop();
+  }
+
+  /**
    * Khôi phục trạng thái ban đầu của timeline
    */
   public reset(): void {

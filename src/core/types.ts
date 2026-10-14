@@ -68,4 +68,5 @@ export type CoreEventMap = {
   'config:updated': { config: Config };
   'pool:reset': void;
   'avatar:changed': { personId: string; avatarUrl?: string };
+  'ufo:beam-pulse': { intensity: number };
 };

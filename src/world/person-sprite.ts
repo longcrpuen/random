@@ -41,6 +41,7 @@ export class PersonSprite {
   private isPaused: boolean = false;
   private isPhoneCalling: boolean = false;
   public alive: boolean = true;
+  public seed: number = 0;
 
   constructor(
     personData: Partial<Person> | null,
@@ -49,6 +50,7 @@ export class PersonSprite {
     containerWidth: number = 1200
   ) {
     this.root = new Container();
+    this.seed = seed;
     this.isFiller = isFiller;
     this.id = personData?.id || `filler-${seed}-${Date.now()}`;
     this.name = personData?.name || '';

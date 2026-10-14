@@ -285,7 +285,7 @@ class SoundEffectsManager {
         { base: 750, target: 1120, drop: 840 },
         { base: 580, target: 890, drop: 640 },
       ];
-      const v = variants[Math.abs(pitchStep) % variants.length] || variants[0];
+      const v = variants[Math.abs(pitchStep) % variants.length] ?? { base: 680, target: 980, drop: 720 };
       const pitchFactor = Math.pow(1.05, pitchStep % 5);
 
       const osc = ctx.createOscillator();

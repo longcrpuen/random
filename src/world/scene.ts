@@ -464,6 +464,7 @@ export class WorldScene {
   public populateCrowd(persons: readonly Person[], fillerCount: number = 15): void {
     if (!this.app) return;
     const width = this.app.screen.width;
+    const height = this.app.screen.height;
     const plazaTopY = Math.max(180, Math.round(height * 0.40));
     const groundY = plazaTopY + 80;
     this.crowdManager.setupCrowd(persons, fillerCount, width, groundY, height);

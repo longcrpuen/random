@@ -50,6 +50,7 @@ export class UnderwaterEnvironment extends Container {
   private fishes: SmallFish[] = [];
   private floatingProps: FloatingProp[] = [];
   private causticsTime: number = 0;
+  public reducedEffects: boolean = false;
 
   constructor() {
     super();
@@ -120,7 +121,7 @@ export class UnderwaterEnvironment extends Container {
 
     // 1. ÁNH SÁNG KHÚC XẠ CAUSTICS VÀNG BƠ LUNG LINH
     this.causticsG.clear();
-    const numBands = 8;
+    const numBands = this.reducedEffects ? 4 : 8;
     const bandSpacing = screenWidth / (numBands + 1);
 
     for (let i = 1; i <= numBands; i++) {
@@ -155,8 +156,9 @@ export class UnderwaterEnvironment extends Container {
     // 2. BỌT KHÍ SỦI TĂM LI TI
     const strokePlumThin = { width: 1.3, color: WORLD_COLORS.strokePlum };
     this.bubblesG.clear();
+    const activeBubbles = this.reducedEffects ? this.bubbles.slice(0, 16) : this.bubbles;
 
-    for (const b of this.bubbles) {
+    for (const b of activeBubbles) {
       b.y -= b.speedY * dt;
       b.wobblePhase += dt * 0.07;
       const wobbleX = Math.sin(b.wobblePhase) * 2.2;

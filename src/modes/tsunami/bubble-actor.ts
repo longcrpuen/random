@@ -1,24 +1,34 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import type { Person } from '../../core/types';
+import { assertTargetIsChosen } from '../../core/engine';
 import { TSUNAMI_COLORS } from './wave-actor';
 
 /**
  * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor)
  * - Bao bọc nhân vật an toàn khô ráo giữa dòng nước sóng thần
- * - Nhân vật là CON TRỰC TIẾP của Container bóng, thu nhỏ vừa vặn chính giữa
- * - Highlight bóng bẩy và viền mận đậm vẽ ĐÈ lên người (người thực sự nằm bên trong)
- * - Thẻ tên xinh xắn đính trên đỉnh bóng
- * - Hỗ trợ cả nhân vật người và avatar custom (bò / sticker)
- * - Bung vỡ "POP!" tức thì kèm giọt nước và chùm sao lấp lánh
+ * - BONG BÓNG ÔM ĐÚNG NGƯỜI (liên tục, không dịch chuyển):
+ *   + Khi sóng chạm tới, bong bóng phình ra từ chính người đó (scale từ 0 quanh nhân vật, đàn hồi)
+ *   + Nhân vật là CON TRỰC TIẾP của Container bóng, thu nhỏ vừa vặn chính giữa
+ *   + Kích hoạt Pose API 'flail' đạp chân quẫy tay vùng vẫy trong nước
+ *   + Highlight bóng bẩy và viền mận đậm vẽ ĐÈ lên người (người thực sự nằm bên trong)
+ *   + Thẻ tên xinh xắn đính trên đỉnh bóng
+ *   + Hỗ trợ cả nhân vật người và avatar custom (bò / sticker)
+ *   + Nổi dần từ vị trí ban đầu và tản ra vị trí đẹp (không đè nhau)
+ *   + Bung vỡ "POP!" tức thì kèm giọt nước và chùm sao lấp lánh, nhân vật ăn mừng 'armsUp'
+ *   + Dev assertion: assertTargetIsChosen xác nhận nhân vật chính là chosen
  */
 export class AirBubbleActor extends Container {
   public bubbleRadius: number = 66;
   public attachedSprite: PersonSprite | null = null;
+  public startX: number = 0;
+  public startY: number = 0;
   public targetX: number = 0;
   public targetY: number = 0;
+  public reducedEffects: boolean = false;
 
-  // Cấu trúc phân lớp:
+  // Cấu trúc phân lớp nghiêm ngặt:
   // 1. backG: Nền nước trong suốt phía sau nhân vật
   private backG = new Graphics();
   // 2. personHolder: Container chứa trực tiếp sprite.root của người trúng
@@ -51,7 +61,7 @@ export class AirBubbleActor extends Container {
     super();
     this.bubbleRadius = radius;
 
-    // Thứ tự hiển thị phân lớp nghiêm ngặt:
+    // Thứ tự hiển thị phân lớp nghiêm ngặt theo hợp đồng:
     // Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ
     this.addChild(this.backG);
     this.addChild(this.personHolder);
@@ -198,8 +208,17 @@ export class AirBubbleActor extends Container {
   /**
    * Đặt nhân vật vào BÊN TRONG quả bóng khí
    * Nhân vật trở thành con trực tiếp của personHolder (nằm giữa backG và frontG)
+   * Kèm Dev Assertion kiểm tra người được bọc phải là chosen
    */
-  public attachPerson(sprite: PersonSprite): void {
+  public attachPerson(
+    sprite: PersonSprite,
+    chosenList?: readonly Person[] | readonly string[]
+  ): void {
+    // Dev assertion: Người trong bong bóng chính là chosen
+    if (chosenList) {
+      assertTargetIsChosen(sprite.id, chosenList);
+    }
+
     this.attachedSprite = sprite;
 
     // Ẩn bóng tên thông thường trên đầu phố
@@ -207,9 +226,9 @@ export class AirBubbleActor extends Container {
       sprite.bubble.setVisible(false);
     }
 
-    // Đưa vào trạng thái lơ lửng / vẫy tay đạp chân vui vẻ
+    // Đưa vào trạng thái vùng vẫy qua Pose API chuẩn hóa
     sprite.isControlled = true;
-    sprite.isStrugglingFloating = true;
+    sprite.setPose('flail');
 
     // Gắn sprite.root làm con trực tiếp của personHolder
     this.personHolder.addChild(sprite.root);
@@ -217,6 +236,31 @@ export class AirBubbleActor extends Container {
 
     sprite.root.visible = true;
     sprite.root.alpha = 1;
+  }
+
+  /**
+   * Phình to bong bóng từ quy mô 0 đến 1 quanh nhân vật với độ đàn hồi (Elastic Overshoot)
+   */
+  public setInflateProgress(t: number): void {
+    const clampedT = Math.max(0, Math.min(1, t));
+    // Easing đàn hồi tự nhiên
+    const scale = clampedT < 1
+      ? Math.sin(clampedT * Math.PI * 0.5) * (1 + 0.18 * (1 - clampedT))
+      : 1.0;
+
+    this.scale.set(scale, scale);
+  }
+
+  /**
+   * Di chuyển bồng bềnh từ tọa độ ban đầu (startX, startY) lên vị trí chỉ định (targetX, targetY)
+   */
+  public setFlightProgress(t: number): void {
+    const clampedT = Math.max(0, Math.min(1, t));
+    // Ease out cubic mượt mà
+    const eased = 1 - Math.pow(1 - clampedT, 3);
+
+    this.x = this.startX + (this.targetX - this.startX) * eased;
+    this.y = this.startY + (this.targetY - this.startY) * eased;
   }
 
   /**
@@ -271,11 +315,10 @@ export class AirBubbleActor extends Container {
     this.highlightG.visible = false;
     this.namePlateContainer.visible = false;
 
-    // Khi bóng vỡ, nhân vật ăn mừng phấn khích (Victory Jump)
+    // Khi bóng vỡ, nhân vật ăn mừng phấn khích (Victory Pose) qua Pose API
     if (this.attachedSprite) {
-      this.attachedSprite.isStrugglingFloating = false;
-      if (!this.attachedSprite.built?.isCustomAvatar) {
-        // Giơ hai tay chữ V ăn mừng
+      this.attachedSprite.setPose('armsUp');
+      if (!this.attachedSprite.built?.isCustomAvatar && this.attachedSprite.built) {
         this.attachedSprite.built.leftArm.rotation = -2.2;
         this.attachedSprite.built.rightArm.rotation = 2.2;
         this.attachedSprite.built.leftLeg.rotation = 0.2;
@@ -302,7 +345,7 @@ export class AirBubbleActor extends Container {
       0xffffff,
     ];
 
-    const numParticles = 24;
+    const numParticles = this.reducedEffects ? 8 : 24;
     for (let i = 0; i < numParticles; i++) {
       const angle = (i / numParticles) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
       const speed = 3.0 + Math.random() * 3.5;
@@ -317,7 +360,7 @@ export class AirBubbleActor extends Container {
       });
     }
 
-    const duration = 400;
+    const duration = 380;
     const startTime = performance.now();
 
     const animatePop = (now: number) => {

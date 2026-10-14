@@ -12,7 +12,27 @@ import {
 import { PersonSprite, setPose } from '../src/world/person-sprite';
 import { NameBubble, formatPersonName, getBubbleNameConfig } from '../src/world/name-bubble';
 import { setCaptionsProvider } from '../src/core/quips';
-import type { Person } from '../core/types';
+import type { Person, Config, PickModeContext } from '../src/core/types';
+import { CrowdManager } from '../src/world/crowd';
+import { worldScene } from '../src/world/scene';
+import { store } from '../src/core/store';
+import { DEFAULT_CONFIG } from '../src/core/config';
+import { ufoMode } from '../src/modes/ufo';
+import { clawMode } from '../src/modes/claw';
+import { tsunamiMode } from '../src/modes/tsunami';
+import { pelicanMode } from '../src/modes/pelican';
+import { auraDogMode } from '../src/modes/aura-dog';
+
+if (typeof globalThis.requestAnimationFrame === 'undefined') {
+  globalThis.requestAnimationFrame = (callback: FrameRequestCallback): number => {
+    return setTimeout(() => callback(performance.now()), 16) as unknown as number;
+  };
+}
+if (typeof globalThis.cancelAnimationFrame === 'undefined') {
+  globalThis.cancelAnimationFrame = (id: number): void => {
+    clearTimeout(id);
+  };
+}
 
 describe('CharacterBuilder VisualConfig & Strict Gender Rules', () => {
   it('tạo cấu hình trang phục đa dạng không trùng lặp cho 30 người', () => {
@@ -274,3 +294,271 @@ describe('Phase 3c Presets & Layout Compatibility', () => {
     expect(formatted.endsWith('…')).toBe(true);
   });
 });
+
+describe('Phase 3d CrowdManager & scenePresence Integration', () => {
+  const samplePersons: Person[] = [
+    { id: 'p-active-1', name: 'Nguyễn Văn Nam', gender: 'nam', weight: 1, alive: true },
+    { id: 'p-active-2', name: 'Trần Thị Nữ', gender: 'nu', weight: 2.5, alive: true },
+    { id: 'p-zero-weight', name: 'Lê Hệ Số Không', gender: 'khac', weight: 0, alive: true },
+    { id: 'p-dead', name: 'Hoàng Đã Chết', gender: 'nam', weight: 1.5, alive: false },
+  ];
+
+  it('người có weight === 0 và showZeroWeightInScene === false bị ẩn hoàn toàn khỏi cảnh (hidden)', () => {
+    const crowd = new CrowdManager();
+    const config = { ...DEFAULT_CONFIG, showZeroWeightInScene: false } as unknown as Config;
+
+    crowd.setupCrowd(samplePersons, 0, 1200, 460, 800, config);
+
+    // Chỉ có 2 người active (p-active-1, p-active-2) được sinh ra
+    expect(crowd.sprites).toHaveLength(2);
+    expect(crowd.sprites.map((s) => s.id)).toEqual(['p-active-1', 'p-active-2']);
+    // Cả 2 đều là người chơi thật có NameBubble
+    expect(crowd.sprites.every((s) => !s.isFiller && s.bubble !== null)).toBe(true);
+    // Người hệ số 0 và người chết hoàn toàn không tồn tại trong crowd
+    expect(crowd.sprites.some((s) => s.id === 'p-zero-weight')).toBe(false);
+    expect(crowd.sprites.some((s) => s.id === 'p-dead')).toBe(false);
+  });
+
+  it('người có weight === 0 và showZeroWeightInScene === true hiện làm người qua đường KHÔNG TÊN (passerby)', () => {
+    const crowd = new CrowdManager();
+    const config = { ...DEFAULT_CONFIG, showZeroWeightInScene: true } as unknown as Config;
+
+    crowd.setupCrowd(samplePersons, 0, 1200, 460, 800, config);
+
+    // Có 3 người được sinh ra: 2 active + 1 passerby
+    expect(crowd.sprites).toHaveLength(3);
+
+    const zeroWeightSprite = crowd.sprites.find((s) => s.id === 'p-zero-weight');
+    expect(zeroWeightSprite).toBeDefined();
+    // BẮT BUỘC: Người hệ số 0 phải là passerby KHÔNG CÓ BONG BÓNG TÊN
+    expect(zeroWeightSprite?.isFiller).toBe(true);
+    expect(zeroWeightSprite?.bubble).toBeNull();
+    expect(zeroWeightSprite?.root.visible).toBe(true);
+
+    // Người chết vẫn bị ẩn hoàn toàn
+    expect(crowd.sprites.some((s) => s.id === 'p-dead')).toBe(false);
+  });
+});
+
+describe('Phase 3d Loại trừ triệt để Nhân vật ma & Kẹt góc (0,0)', () => {
+  it('người bị loại trong lượt chơi (syncEliminatedStatus) TUYỆT ĐỐI không bao giờ được render lại qua các frame', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'p1', name: 'Minh Tuấn', gender: 'nam', weight: 1, alive: true },
+      { id: 'p2', name: 'Hải Yến', gender: 'nu', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 2, 1200, 460, 800);
+
+    const targetSprite = crowd.sprites.find((s) => s.id === 'p1')!;
+    expect(targetSprite.alive).toBe(true);
+    expect(targetSprite.root.visible).toBe(true);
+
+    // Loại bỏ p1
+    crowd.syncEliminatedStatus(new Set(['p1']));
+    expect(targetSprite.alive).toBe(false);
+    expect(targetSprite.root.visible).toBe(false);
+    expect(targetSprite.bubble?.root.visible).toBe(false);
+
+    // Chạy liên tục 60 frames cập nhật (mô phỏng 1 giây gameplay)
+    for (let frame = 0; frame < 60; frame++) {
+      crowd.update(1, 1200);
+      // BẤT BIẾN: Nhân vật đã bị loại TUYỆT ĐỐI KHÔNG ĐƯỢC PHÉP HIỆN LẠI
+      expect(targetSprite.root.visible).toBe(false);
+      if (targetSprite.bubble) {
+        expect(targetSprite.bubble.root.visible).toBe(false);
+      }
+    }
+  });
+
+  it('vị trí nhân vật khởi tạo và cập nhật luôn hữu hạn, không bao giờ rơi về (0,0)', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'p1', name: 'Đức Huy', gender: 'nam', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 5, 1200, 460, 800);
+
+    for (const s of crowd.sprites) {
+      expect(Number.isFinite(s.x)).toBe(true);
+      expect(Number.isFinite(s.y)).toBe(true);
+      expect(Number.isFinite(s.root.x)).toBe(true);
+      expect(Number.isFinite(s.root.y)).toBe(true);
+      // Không bị dính tại góc (0,0)
+      expect(s.x).toBeGreaterThan(0);
+      expect(s.y).toBeGreaterThan(0);
+      expect(s.root.x).toBeGreaterThan(0);
+      expect(s.root.y).toBeGreaterThan(0);
+    }
+
+    // Giả lập ngoại lực biến x, y thành NaN
+    const s0 = crowd.sprites[0]!;
+    s0.x = NaN;
+    s0.y = NaN;
+
+    // Sau khi update, hệ thống tự động khử trùng vị trí về tọa độ hợp lệ trên phố đi bộ
+    crowd.update(1, 1200);
+    expect(Number.isFinite(s0.x)).toBe(true);
+    expect(Number.isFinite(s0.y)).toBe(true);
+    expect(s0.x).toBeGreaterThan(0);
+    expect(s0.y).toBeGreaterThanOrEqual(crowd.sidewalkYMin);
+  });
+});
+
+describe('Phase 3d Scene Invariants & resetAll()', () => {
+  it('checkSceneInvariants phát hiện chính xác vi phạm người chết render, vị trí NaN, kẹt góc, thoại lạ', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'inv-p1', name: 'Khánh An', gender: 'nam', weight: 1, alive: true },
+    ];
+    store.createList('Test Inv ' + Date.now(), persons);
+    crowd.setupCrowd(persons, 0, 1200, 460, 800);
+
+    // Ban đầu: Cảnh hoàn toàn sạch sẽ, 0 vi phạm
+    let violations = crowd.checkSceneInvariants();
+    expect(violations).toHaveLength(0);
+
+    const sprite = crowd.sprites[0]!;
+
+    // Case 1: Giả lập nhân vật bị kẹt ở góc (0, 0)
+    sprite.root.position.set(0, 0);
+    violations = crowd.checkSceneInvariants();
+    expect(violations.some((v) => v.type === 'CORNER_STUCK')).toBe(true);
+    sprite.root.position.set(200, 400);
+
+    // Case 2: Giả lập nhân vật bị loại nhưng vẫn render
+    sprite.alive = false;
+    sprite.root.visible = true;
+    violations = crowd.checkSceneInvariants();
+    expect(violations.some((v) => v.type === 'NOT_IN_STORE_OR_DEAD')).toBe(true);
+    sprite.alive = true;
+
+    // Case 3: Giả lập bong bóng hiển thị câu thoại lạ ngoài lượt diễn (không có token)
+    store.setRunning(false);
+    sprite.bubble?.setPanicText('???', true);
+    violations = crowd.checkSceneInvariants();
+    expect(violations.some((v) => v.type === 'INVALID_BUBBLE')).toBe(true);
+
+    // Khi cấp token "đang nói" hợp lệ trong lượt diễn: không còn vi phạm
+    store.setRunning(true);
+    crowd.grantSpeakingToken(sprite.id, 'ufo_panic');
+    violations = crowd.checkSceneInvariants();
+    expect(violations.some((v) => v.type === 'INVALID_BUBBLE')).toBe(false);
+
+    store.setRunning(false);
+  });
+
+  it('crowdManager.resetAll() và worldScene.resetAll() dọn dẹp sạch sẽ toàn diện, khôi phục tên và tư thế', () => {
+    const persons: Person[] = [
+      { id: 'res-p1', name: 'Bảo Long', gender: 'nam', weight: 1, alive: true },
+      { id: 'res-p2', name: 'Thu Thảo', gender: 'nu', weight: 1, alive: true },
+    ];
+    store.createList('Test Res ' + Date.now(), persons);
+    store.setRunning(false);
+
+    worldScene.populateCrowd(persons, 2);
+
+    // Gây nhiễu loạn trạng thái đám đông (giả lập sau mode bị lỗi dở dang)
+    const sp1 = worldScene.crowdManager.sprites[0]!;
+    sp1.setPanic(true);
+    sp1.bubble?.setPanicText('Ủa cái gì dợ?!', true);
+    sp1.root.position.set(0, 0);
+
+    const sp2 = worldScene.crowdManager.sprites[1]!;
+    sp2.setPose('panicRun');
+    sp2.bubble?.setPanicText('???', true);
+
+    // Kích hoạt resetAll() cuối lượt
+    const resetResult = worldScene.resetAll();
+
+    expect(resetResult.clean).toBe(true);
+    expect(resetResult.violations).toHaveLength(0);
+
+    // Mọi nhân vật quay về pose 'walk'
+    expect(sp1.currentPose).toBe('walk');
+    expect(sp2.currentPose).toBe('walk');
+
+    // Bong bóng phục hồi về tên chuẩn
+    expect(sp1.bubble?.text).toBe('Bảo Long');
+    expect(sp2.bubble?.text).toBe('Thu Thảo');
+
+    // Vị trí không còn dính ở (0, 0)
+    expect(sp1.root.x).toBeGreaterThan(0);
+    expect(sp1.root.y).toBeGreaterThan(0);
+  });
+});
+
+describe('Phase 3d Tái hiện tự động 30 lượt liên tiếp (All 5 Modes, N = 1..15)', () => {
+  it('chạy 30 lượt liên tiếp qua toàn bộ các mode với N biến thiên 1..15, không có nhân vật ma, không vi phạm bất biến nào', async () => {
+    // Chuẩn bị 30 người chơi đa dạng
+    const testPersons: Person[] = Array.from({ length: 30 }, (_, i) => ({
+      id: `sim-p-${i + 1}`,
+      name: `Thành Viên ${i + 1}`,
+      gender: i % 3 === 0 ? 'nu' : i % 3 === 1 ? 'nam' : 'khac',
+      weight: i === 0 ? 0 : (i % 3) + 1, // Người đầu tiên có weight = 0
+      alive: true,
+    }));
+
+    store.createList('Test 30 Rounds ' + Date.now(), testPersons);
+    worldScene.populateCrowd(testPersons, 5);
+
+    const modes = [ufoMode, clawMode, tsunamiMode, pelicanMode, auraDogMode];
+
+    // Chạy 30 lượt bốc liên tiếp
+    for (let round = 1; round <= 30; round++) {
+      const mode = modes[(round - 1) % modes.length]!;
+      // N biến thiên từ 1 đến 15
+      const n = (round % 15) + 1;
+
+      // Lọc danh sách người chơi còn sống có weight > 0
+      const currentPersons = store.getState().persons;
+      const aliveEligible = currentPersons.filter((p) => p.alive && p.weight > 0);
+      const chosenCount = Math.min(n, aliveEligible.length);
+      const chosen = aliveEligible.slice(0, chosenCount);
+
+      if (chosen.length === 0) break;
+
+      const ctx: PickModeContext = {
+        config: {
+          ...DEFAULT_CONFIG,
+          picksPerRound: chosenCount,
+          soundOn: false,
+          showZeroWeightInScene: true,
+          removeAfterPick: round % 2 === 0, // Xen kẽ lượt loại người và lượt giữ nguyên
+        } as unknown as Config,
+        round,
+        reportProgress: () => {},
+      };
+
+      store.setRunning(true);
+      await mode.run(ctx, chosen);
+
+      if (ctx.config.removeAfterPick) {
+        store.eliminatePersons(chosen.map((p) => p.id));
+      }
+
+      store.setRunning(false);
+
+      // Cuối mỗi lượt: BẮT BUỘC worldScene.resetAll() dọn dẹp cảnh sạch sẽ
+      const result = worldScene.resetAll();
+
+      // TIÊU CHÍ BẮT BUỘC: 100% các lượt đều phải sạch sẽ, không có bất thường nào
+      expect(result.clean).toBe(true);
+      expect(result.violations).toHaveLength(0);
+
+      // Kiểm tra độc lập: Không nhân vật ma nào còn render
+      const deadIds = new Set(store.getState().persons.filter((p) => !p.alive).map((p) => p.id));
+      for (const sprite of worldScene.crowdManager.sprites) {
+        if (deadIds.has(sprite.id)) {
+          expect(sprite.root.visible).toBe(false);
+        }
+        // Không ai bị kẹt ở góc (0,0)
+        expect(Math.abs(sprite.root.x) < 1 && Math.abs(sprite.root.y) < 1).toBe(false);
+        // Bong bóng tên không còn chứa dấu "???" hay thoại hoảng loạn
+        if (sprite.bubble && sprite.bubble.root.visible) {
+          expect(sprite.bubble.text).not.toBe('???');
+          expect(sprite.bubble.text).not.toContain('Ủa cái gì dợ');
+        }
+      }
+    }
+  });
+});
+

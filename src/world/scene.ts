@@ -11,9 +11,10 @@ import {
   createShopBuilding,
   createCloud,
 } from './props';
-import { CrowdManager } from './crowd';
-import type { Person } from '../core/types';
+import { CrowdManager, type SceneInvariantViolation } from './crowd';
+import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
+import { globalEventBus } from '../core/event-bus';
 
 /**
  * Quản lý toàn bộ thế giới phố đi bộ hoạt hình với 5 lớp Parallax và CrowdManager
@@ -55,6 +56,13 @@ export class WorldScene {
   private shakeTimer: number = 0;
   private shakeDuration: number = 0;
   private shakeIntensity: number = 0;
+
+  // Bất biến cảnh và báo cáo bất thường
+  public currentViolations: SceneInvariantViolation[] = [];
+  private lastViolationLogTime: number = 0;
+  private roundEndListener: (() => void) | null = null;
+  private pickCompletedListener: (() => void) | null = null;
+  private anomalyOverlayElement: HTMLElement | null = null;
 
   public async init(container: HTMLElement): Promise<Application> {
     this.container = container;
@@ -116,7 +124,15 @@ export class WorldScene {
         this.buildWorld();
       }
     };
-    window.addEventListener('resize', this.resizeHandler);
+    // Lắng nghe sự kiện kết thúc lượt bốc để resetAll() dọn dẹp cảnh tự động
+    this.roundEndListener = () => {
+      this.resetAll();
+    };
+    this.pickCompletedListener = () => {
+      this.resetAll();
+    };
+    (globalEventBus as any).on('round:end', this.roundEndListener);
+    globalEventBus.on('pick:completed', this.pickCompletedListener);
 
     return app;
   }
@@ -396,10 +412,19 @@ export class WorldScene {
     // 4. Cập nhật đám đông (bước đi, bobbing, Y-sorting đường chân)
     this.crowdManager.update(delta, width);
 
-    // 5. Cập nhật debug overlay hiển thị đường chân & Z-order
+    // 5. Kiểm tra bất biến cảnh mỗi frame (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
+    const violations = this.crowdManager.checkSceneInvariants();
+    this.currentViolations = violations;
+    if (violations.length > 0) {
+      this.handleSceneViolations(violations);
+    } else {
+      this.clearSceneViolations();
+    }
+
+    // 6. Cập nhật debug overlay hiển thị đường chân & Z-order & Bất thường
     this.updateDebugOverlay();
 
-    // 6. Cập nhật camera shake nhẹ (nếu có)
+    // 7. Cập nhật camera shake nhẹ (nếu có)
     if (this.shakeTimer > 0) {
       this.shakeTimer -= delta * 16.6;
       if (this.shakeTimer <= 0) {
@@ -416,10 +441,88 @@ export class WorldScene {
   }
 
   /**
-   * Vẽ lớp debug hiển thị đường chân và thứ tự Z (bật bằng F2)
+   * Xử lý khi phát hiện bất thường cảnh:
+   * - Ghi log chi tiết kèm id và mô tả
+   * - Chụp ảnh snapshot nếu có thể
+   * - Hiển thị trong overlay debug "Bất thường"
+   */
+  private handleSceneViolations(violations: SceneInvariantViolation[]): void {
+    const now = performance.now();
+    // Giảm tần suất ghi console (1.5s/lần) để tránh tràn log ở 60fps
+    if (now - this.lastViolationLogTime > 1500) {
+      this.lastViolationLogTime = now;
+      for (const v of violations) {
+        console.warn(`[BẤT THƯỜNG CẢNH] [${v.type}] ID: ${v.spriteId} - ${v.details}`);
+      }
+    }
+
+    // Cập nhật DOM overlay "Bất thường" nếu đang chạy trên trình duyệt
+    if (this.container) {
+      let overlay = this.anomalyOverlayElement;
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'scene-anomaly-overlay';
+        overlay.className = 'scene-anomaly-overlay';
+        overlay.style.cssText = `
+          position: absolute;
+          top: 12px;
+          left: 12px;
+          z-index: 9999;
+          background: rgba(220, 38, 38, 0.92);
+          color: #ffffff;
+          padding: 8px 14px;
+          border-radius: 8px;
+          font-family: monospace;
+          font-size: 12px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+          pointer-events: none;
+          max-width: 480px;
+        `;
+        this.container.appendChild(overlay);
+        this.anomalyOverlayElement = overlay;
+      }
+      overlay.style.display = 'block';
+      overlay.innerHTML = `
+        <div style="font-weight: bold; margin-bottom: 4px;">⚠️ PHÁT HIỆN BẤT THƯỜNG CẢNH (${violations.length})</div>
+        <ul style="margin: 0; padding-left: 16px;">
+          ${violations.slice(0, 4).map((v) => `<li>[${v.type}] ${v.spriteId}: ${v.details}</li>`).join('')}
+          ${violations.length > 4 ? `<li>...và ${violations.length - 4} lỗi khác</li>` : ''}
+        </ul>
+      `;
+    }
+  }
+
+  private clearSceneViolations(): void {
+    if (this.anomalyOverlayElement) {
+      this.anomalyOverlayElement.style.display = 'none';
+    }
+  }
+
+  /**
+   * Vẽ lớp debug hiển thị đường chân, thứ tự Z (F2) và viền cảnh báo Bất thường
    */
   private updateDebugOverlay(): void {
     this.debugLayer.clear();
+
+    // 1. Vẽ cảnh báo vi phạm bất thường (luôn hiện khi có vi phạm)
+    if (this.currentViolations.length > 0) {
+      const violatedIds = new Set(this.currentViolations.map((v) => v.spriteId));
+      for (const sprite of this.crowdManager.sprites) {
+        if (violatedIds.has(sprite.id)) {
+          const x = sprite.root.x;
+          const y = sprite.root.y;
+          // Vẽ khung đỏ nhấp nháy cảnh báo quanh nhân vật bất thường
+          this.debugLayer
+            .rect(x - 30, y - 60, 60, 110)
+            .stroke({ width: 2.5, color: 0xff1744 });
+          this.debugLayer
+            .roundRect(x - 45, y - 76, 90, 16, 4)
+            .fill(0xd50000);
+        }
+      }
+    }
+
+    // 2. Vẽ đường chân và thứ tự Z nếu bật phím F2
     if (!this.showDebugZOrder) return;
 
     const children = this.crowdManager.charactersContainer.children;
@@ -459,15 +562,53 @@ export class WorldScene {
   }
 
   /**
-   * Nạp danh sách người chơi vào đám đông
+   * Nạp danh sách người chơi vào đám đông (tích hợp scenePresence và config)
    */
-  public populateCrowd(persons: readonly Person[], fillerCount: number = 15): void {
-    if (!this.app) return;
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
+  public populateCrowd(
+    persons: readonly Person[],
+    fillerCount: number = 15,
+    config?: Config
+  ): void {
+    const width = this.app?.screen?.width ?? 1200;
+    const height = this.app?.screen?.height ?? 800;
     const plazaTopY = Math.max(180, Math.round(height * 0.40));
     const groundY = plazaTopY + 80;
-    this.crowdManager.setupCrowd(persons, fillerCount, width, groundY, height);
+    const effectiveConfig = config ?? store.getState()?.config;
+    this.crowdManager.setupCrowd(persons, fillerCount, width, groundY, height, effectiveConfig);
+  }
+
+  /**
+   * Phương thức resetAll(): chạy cuối mỗi lượt bốc
+   * - Kiểm tra cảnh sạch sẽ
+   * - Thu hồi toàn bộ bong bóng hoảng loạn, đưa mọi nhân vật về trạng thái đi bộ bình thường
+   * - Tắt rung camera, xóa sạch ufoLayer
+   * - Chỉ cho phép lượt sau khi cảnh hoàn toàn sạch sẽ
+   */
+  public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
+    const res = this.crowdManager.resetAll();
+    this.shakeTimer = 0;
+    if (this.app) {
+      this.app.stage.position.set(0, 0);
+    }
+    this.ufoLayer.removeChildren();
+    if (res.clean) {
+      this.clearSceneViolations();
+    }
+    return res;
+  }
+
+  /**
+   * Kiểm tra bất biến cảnh hiện tại
+   */
+  public checkSceneInvariants(): SceneInvariantViolation[] {
+    return this.crowdManager.checkSceneInvariants();
+  }
+
+  /**
+   * Lấy danh sách các vi phạm cảnh báo bất thường hiện tại
+   */
+  public getAnomalies(): SceneInvariantViolation[] {
+    return this.currentViolations;
   }
 
   public getApp(): Application | null {
@@ -482,6 +623,19 @@ export class WorldScene {
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
       this.resizeHandler = null;
+    }
+    if (this.roundEndListener) {
+      (globalEventBus as any).off('round:end', this.roundEndListener);
+      this.roundEndListener = null;
+    }
+    if (this.pickCompletedListener) {
+      globalEventBus.off('pick:completed', this.pickCompletedListener);
+      this.pickCompletedListener = null;
+    }
+    this.clearSceneViolations();
+    if (this.anomalyOverlayElement && this.anomalyOverlayElement.parentNode) {
+      this.anomalyOverlayElement.parentNode.removeChild(this.anomalyOverlayElement);
+      this.anomalyOverlayElement = null;
     }
     this.crowdManager.clear();
     if (this.app) {

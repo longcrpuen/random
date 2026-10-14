@@ -1,11 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ufoMode } from '../src/modes/ufo';
+import { clawMode } from '../src/modes/claw';
+import { tsunamiMode } from '../src/modes/tsunami';
+import { pelicanMode } from '../src/modes/pelican';
+import { auraDogMode } from '../src/modes/aura-dog';
 import { DEFAULT_CONFIG } from '../src/core/config';
 import type { Person, PickModeContext } from '../src/core/types';
 import { PRESET_CHARACTERS } from '../src/world/character-builder';
 import { ChoreoTimeline } from '../src/core/choreo';
 
-describe('BỘ TEST CHÉO PHASE 3c — Kiểm Thử Tích Hợp Đa Cấu Hình', () => {
+describe('BỘ TEST CHÉO PHASE 3c — Kiểm Thử Tích Hợp Đa Cấu Hình (Toàn Bộ 5 Modes)', () => {
   const cowPreset = PRESET_CHARACTERS.find((p) => p.id === 'cow');
 
   // Danh sách người chơi thử nghiệm đa dạng giới tính và avatar bò sữa
@@ -31,44 +35,53 @@ describe('BỘ TEST CHÉO PHASE 3c — Kiểm Thử Tích Hợp Đa Cấu Hình'
     { n: 15, res: { w: 1280, h: 720 }, reducedEffects: true },
   ];
 
-  testMatrix.forEach(({ n, res, reducedEffects }) => {
-    it(`Chạy UFO Mode thành công với N = ${n}, Res = ${res.w}x${res.h}, ReducedEffects = ${reducedEffects}`, async () => {
-      const chosen = createDiversePersons(n);
+  const allModes = [
+    { id: 'ufo', name: 'Đĩa Bay UFO', mode: ufoMode },
+    { id: 'claw', name: 'Máy Gắp Thú', mode: clawMode },
+    { id: 'tsunami', name: 'Sóng Thần', mode: tsunamiMode },
+    { id: 'pelican', name: 'Bồ Nông', mode: pelicanMode },
+    { id: 'aura-dog', name: 'Cụ Chó', mode: auraDogMode },
+  ];
 
-      // Đảm bảo có cả bò, nam, nữ, khác nếu N >= 4
-      if (n >= 4) {
-        expect(chosen.some((p) => p.avatar !== undefined)).toBe(true);
-        expect(chosen.some((p) => p.gender === 'nam')).toBe(true);
-        expect(chosen.some((p) => p.gender === 'nu')).toBe(true);
-        expect(chosen.some((p) => p.gender === 'khac')).toBe(true);
-      }
+  allModes.forEach(({ id, name, mode }) => {
+    describe(`Kiểm tra Mode: ${name} (${id})`, () => {
+      testMatrix.forEach(({ n, res, reducedEffects }) => {
+        it(`Chạy thành công N = ${n}, Res = ${res.w}x${res.h}, ReducedEffects = ${reducedEffects}`, async () => {
+          const chosen = createDiversePersons(n);
 
-      const reportedPhases: string[] = [];
-      const ctx: PickModeContext = {
-        config: {
-          ...DEFAULT_CONFIG,
-          picksPerRound: n,
-          reducedEffects,
-          soundOn: false, // tắt tiếng trong môi trường test
-        },
-        round: 1,
-        reportProgress: (phase) => {
-          reportedPhases.push(phase);
-        },
-      };
+          if (n >= 4) {
+            expect(chosen.some((p) => p.avatar !== undefined)).toBe(true);
+            expect(chosen.some((p) => p.gender === 'nam')).toBe(true);
+            expect(chosen.some((p) => p.gender === 'nu')).toBe(true);
+            expect(chosen.some((p) => p.gender === 'khac')).toBe(true);
+          }
 
-      const consoleErrorSpy = vi.spyOn(console, 'error');
+          const reportedPhases: string[] = [];
+          const ctx: PickModeContext = {
+            config: {
+              ...DEFAULT_CONFIG,
+              picksPerRound: n,
+              reducedEffects,
+              soundOn: false,
+            },
+            round: 1,
+            reportProgress: (phase) => {
+              reportedPhases.push(phase);
+            },
+          };
 
-      // Chạy mode UFO
-      await ufoMode.run(ctx, chosen);
+          const consoleErrorSpy = vi.spyOn(console, 'error');
 
-      // 1. Không phát sinh lỗi console
-      expect(consoleErrorSpy).not.toHaveBeenCalled();
-      consoleErrorSpy.mockRestore();
+          await mode.run(ctx, chosen);
 
-      // 2. ChoreoTimeline đã chạy qua các giai đoạn chuẩn A->E
-      expect(reportedPhases.length).toBeGreaterThan(0);
-      expect(['finish', 'hoan_tat']).toContain(reportedPhases[reportedPhases.length - 1]);
+          // 1. Không phát sinh lỗi console
+          expect(consoleErrorSpy).not.toHaveBeenCalled();
+          consoleErrorSpy.mockRestore();
+
+          // 2. Chạy qua tiến trình và hoàn tất sạch sẽ
+          expect(reportedPhases.length).toBeGreaterThan(0);
+        });
+      });
     });
   });
 

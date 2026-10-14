@@ -1,0 +1,120 @@
+import './ui/index.css';
+import { worldScene } from './world/scene';
+import { modeRegistry } from './modes/registry';
+import { placeholderMode } from './modes/placeholder';
+import { ufoMode } from './modes/ufo';
+import { clawMode } from './modes/claw';
+import { tsunamiMode } from './modes/tsunami';
+import { pelicanMode } from './modes/pelican';
+import { auraDogMode } from './modes/aura-dog';
+import { UIOverlay } from './ui/overlay';
+import { store } from './core/store';
+import { globalEventBus } from './core/event-bus';
+
+async function bootstrap(): Promise<void> {
+  console.log(
+    '%c[AI BỊ HÚT?] 🦤🐕 Khởi động PHASE 6 — Mode Bồ Nông & Cụ Chó Hào Quang',
+    'background: #6B3A5B; color: #FFF7F2; font-weight: bold; font-size: 14px; padding: 6px 12px; border-radius: 6px;'
+  );
+
+  // Đảm bảo Google Fonts (Baloo 2 & Nunito) đã nạp xong
+  if ('fonts' in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Tiếp tục nếu có lỗi mạng font
+    }
+  }
+
+  // 1. Đăng ký các chế độ bốc thăm (UFO, Máy Gắp Thú, Sóng Thần, Bồ Nông, Cụ Chó & Kiểm thử mẫu)
+  modeRegistry.register(ufoMode);
+  modeRegistry.register(clawMode);
+  modeRegistry.register(tsunamiMode);
+  modeRegistry.register(pelicanMode);
+  modeRegistry.register(auraDogMode);
+  modeRegistry.register(placeholderMode);
+
+  // 2. Khởi tạo Canvas PixiJS nền
+  const canvasContainer = document.getElementById('canvas-container');
+  if (canvasContainer) {
+    try {
+      const app = await worldScene.init(canvasContainer);
+      console.log('PixiJS v8 Scene đã khởi tạo thành công với 5 lớp parallax.');
+
+      // 3. Khởi tạo đám đông (30 người mẫu + 15 người qua đường = 45 nhân vật)
+      await store.initAvatarsFromDB();
+      const state = store.getState();
+      worldScene.populateCrowd(state.persons, state.config.fillerCount || 15);
+      console.log(`Đám đông đã sẵn sàng với ${state.persons.length} người chơi + ${state.config.fillerCount} người qua đường.`);
+
+      // 4. Đồng bộ trạng thái loại bỏ / hồi sinh với đám đông
+      const syncEliminated = () => {
+        const currentPersons = store.getState().persons;
+        const eliminatedIds = new Set(
+          currentPersons.filter((p) => !p.alive).map((p) => p.id)
+        );
+        worldScene.crowdManager.syncEliminatedStatus(eliminatedIds);
+      };
+
+      const repopulateCrowd = () => {
+        const s = store.getState();
+        worldScene.populateCrowd(s.persons, s.config.fillerCount ?? 15);
+      };
+
+      globalEventBus.on('person:eliminated', syncEliminated);
+      globalEventBus.on('pool:reset', syncEliminated);
+      globalEventBus.on('lists:updated', repopulateCrowd);
+      globalEventBus.on('avatar:changed', repopulateCrowd);
+      globalEventBus.on('config:updated', repopulateCrowd);
+      globalEventBus.on('store:updated', () => {
+        syncEliminated();
+      });
+
+      // 5. Khởi tạo DOM Overlay UI
+      const appContainer = document.getElementById('app');
+      let overlay: UIOverlay | null = null;
+      if (appContainer) {
+        overlay = new UIOverlay(appContainer);
+        overlay.init();
+      }
+
+      // 6. Bộ đếm FPS mượt mà
+      let lastTime = performance.now();
+      let frames = 0;
+      app.ticker.add(() => {
+        frames++;
+        const now = performance.now();
+        if (now - lastTime >= 500) {
+          const fps = (frames * 1000) / (now - lastTime);
+          overlay?.updateFPS(fps);
+          frames = 0;
+          lastTime = now;
+        }
+      });
+    } catch (e) {
+      console.error('Lỗi khi khởi tạo PixiJS Scene:', e);
+    }
+  }
+
+  console.log(
+    '%c[AI BỊ HÚT?] ✨ Thế giới và đám đông 45 nhân vật đang hoạt động mượt mà 60fps!',
+    'color: #F72585; font-weight: bold;'
+  );
+
+  // 7. Đăng ký PWA Service Worker (hỗ trợ offline và cài vào màn hình chính)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((reg) => console.log('[PWA] Service Worker đã đăng ký thành công:', reg.scope))
+        .catch((err) => console.warn('[PWA] Không thể đăng ký Service Worker:', err));
+    });
+  }
+}
+
+// Chạy khởi động khi DOM đã tải xong
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrap);
+} else {
+  bootstrap();
+}

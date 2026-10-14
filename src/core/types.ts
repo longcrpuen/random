@@ -1,0 +1,71 @@
+export type Gender = 'nam' | 'nu' | 'khac';
+
+export interface Person {
+  id: string;
+  name: string;
+  gender: Gender;
+  avatar?: string; // id tham chiếu trong IndexedDB hoặc dataURL
+  weight: number; // Mặc định là 1, >0
+  alive: boolean; // true nếu còn trong danh sách có thể bốc
+}
+
+export interface NamedList {
+  id: string;
+  name: string; // Tên danh sách (vd: "Nhóm Bạn Thân", "Lớp 12A1")
+  persons: Person[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type DramaLevel = 'thap' | 'vua' | 'cao';
+
+export interface Config {
+  picksPerRound: number; // 1-20, mặc định 1
+  removeAfterPick: boolean; // Loại người trúng sau mỗi lượt
+  modeSelection: 'surprise' | string; // 'surprise' hoặc ID mode cụ thể
+  modeWeights: Record<string, number>; // Trọng số mode khi ở chế độ 'surprise'
+  fillerCount: number; // Số người qua đường không tên
+  dramaLevel: DramaLevel; // 'thap' | 'vua' | 'cao'
+  soundOn: boolean; // Bật / tắt âm thanh
+  soundVolume?: number; // Âm lượng 0.0 - 1.0, mặc định 0.8
+  reducedEffects: boolean; // Giảm hiệu ứng cho máy yếu hoặc trợ năng
+  showFunnyCaptions: boolean; // Hiện câu thoại dí dỏm
+  clothingGagAllowed: boolean; // Bật / tắt trò đùa trang phục (luôn có đồ bảo hộ)
+}
+
+export interface PickResult {
+  round: number;
+  modeId: string;
+  modeName: string;
+  chosen: Person[];
+  quips: Record<string, string>; // personId -> câu thoại hài hước
+  timestamp: number;
+}
+
+export interface PickModeContext {
+  container?: HTMLElement;
+  config: Config;
+  round: number;
+  reportProgress?: (phase: string, progress: number) => void;
+}
+
+export interface PickMode {
+  id: string;
+  name: string; // Tên tiếng Việt đầy đủ
+  description: string;
+  weight: number; // Trọng số mặc định
+  run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
+}
+
+export type CoreEventMap = {
+  'round:start': { round: number; picksRequested: number };
+  'mode:selected': { modeId: string; modeName: string };
+  'pick:chosen': { chosen: Person[]; round: number; modeId: string };
+  'pick:completed': { result: PickResult };
+  'person:eliminated': { person: Person };
+  'store:updated': void;
+  'lists:updated': { lists: NamedList[]; activeListId: string };
+  'config:updated': { config: Config };
+  'pool:reset': void;
+  'avatar:changed': { personId: string; avatarUrl?: string };
+};

@@ -1,0 +1,156 @@
+import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { WORLD_COLORS } from './types';
+
+/**
+ * Cấu hình hiển thị tên tiếng Việt: tự co cỡ chữ khi tên vừa dài, và cắt "…" khi tên quá dài
+ */
+export function getBubbleNameConfig(rawName: string): { displayName: string; fontSize: number } {
+  const trimmed = rawName.trim();
+  if (trimmed.length <= 10) {
+    return { displayName: trimmed, fontSize: 13 };
+  } else if (trimmed.length <= 14) {
+    // Tự co chữ cho các tên tiếng Việt 3-4 chữ (vd: 'Nguyễn Ngọc Mai', 'Trần Phương Thảo')
+    return { displayName: trimmed, fontSize: 11.5 };
+  } else {
+    // Cắt bớt và thêm dấu "…" cho các tên quá dài
+    const truncated = trimmed.slice(0, 13).trimEnd() + '…';
+    return { displayName: truncated, fontSize: 11 };
+  }
+}
+
+export function formatPersonName(rawName: string, maxLength: number = 14): string {
+  const cfg = getBubbleNameConfig(rawName);
+  if (cfg.displayName.length <= maxLength) {
+    return cfg.displayName;
+  }
+  return cfg.displayName.slice(0, maxLength - 1).trimEnd() + '…';
+}
+
+export class NameBubble {
+  public root: Container;
+  private bgGraphics: Graphics;
+  private textNode: Text;
+  private currentOffsetY: number = -52;
+  private originalName: string;
+  private originalFontSize: number = 13;
+
+  constructor(fullName: string) {
+    this.root = new Container();
+    this.originalName = fullName;
+
+    const { displayName, fontSize } = getBubbleNameConfig(fullName);
+    this.originalFontSize = fontSize;
+
+    // Kiểu chữ chuẩn phông Baloo 2 bo tròn tiếng Việt đầy đủ dấu
+    const style = new TextStyle({
+      fontFamily: 'Baloo 2, cursive, sans-serif',
+      fontSize,
+      fontWeight: '700',
+      fill: WORLD_COLORS.strokePlum,
+      align: 'center',
+    });
+
+    this.textNode = new Text({
+      text: displayName,
+      style,
+    });
+    this.textNode.anchor.set(0.5, 0.5);
+
+    this.bgGraphics = new Graphics();
+    this.root.addChild(this.bgGraphics);
+    this.root.addChild(this.textNode);
+
+    this.drawBubble(false);
+  }
+
+  public get text(): string {
+    return this.textNode ? this.textNode.text : '';
+  }
+
+  private drawBubble(isHighlighted: boolean = false): void {
+    const currentText = this.textNode ? this.textNode.text : '';
+    let measuredWidth = 40;
+    if (typeof document !== 'undefined' && this.textNode) {
+      try {
+        measuredWidth = this.textNode.width;
+      } catch {
+        measuredWidth = currentText.length * 8;
+      }
+    } else {
+      measuredWidth = currentText.length * 8;
+    }
+
+    const textW = Math.max(38, measuredWidth + 16);
+    const textH = 22;
+    const r = 10;
+    const halfW = textW / 2;
+
+    this.bgGraphics.clear();
+
+    const bgColor = isHighlighted ? WORLD_COLORS.butter : WORLD_COLORS.surfaceCard;
+    const strokeColor = isHighlighted ? WORLD_COLORS.accentLotus : WORLD_COLORS.strokePlum;
+    const strokeWidth = isHighlighted ? 2.5 : 2;
+
+    // 1. Thân hộp thoại bo tròn
+    this.bgGraphics
+      .roundRect(-halfW, -textH, textW, textH, r)
+      .fill(bgColor)
+      .stroke({ width: strokeWidth, color: strokeColor });
+
+    // 2. Đuôi tam giác hướng xuống đỉnh đầu nhân vật
+    this.bgGraphics
+      .poly([-5, 0, 5, 0, 0, 6])
+      .fill(bgColor)
+      .stroke({ width: strokeWidth, color: strokeColor });
+
+    // 3. Che nét phân cách giữa đuôi và thân hộp thoại để tạo nét liền mạch hoàn mỹ
+    this.bgGraphics
+      .moveTo(-4, 0)
+      .lineTo(4, 0)
+      .stroke({ width: strokeWidth + 0.8, color: bgColor });
+
+    // Định vị lại chữ ở giữa hộp
+    this.textNode.position.set(0, -textH / 2);
+  }
+
+  public setHighlighted(highlight: boolean): void {
+    this.drawBubble(highlight);
+  }
+
+  public setPanicText(text: string, isPanic: boolean = true): void {
+    this.textNode.text = text;
+    this.textNode.style.fontSize = isPanic ? 13.5 : this.originalFontSize;
+    this.drawBubble(isPanic);
+  }
+
+  public restoreName(): void {
+    const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
+    this.textNode.text = displayName;
+    this.textNode.style.fontSize = fontSize;
+    this.drawBubble(false);
+  }
+
+  /**
+   * Cập nhật vị trí bám theo nhân vật kèm bù trừ chống chồng lấn và tỉ lệ xa gần
+   */
+  public updatePosition(
+    characterX: number,
+    characterY: number,
+    staggerOffsetY: number = 0,
+    characterScale: number = 1,
+    customBaseOffsetY: number = -52
+  ): void {
+    const targetY = characterY + customBaseOffsetY * characterScale + staggerOffsetY;
+    this.root.x = characterX;
+    this.currentOffsetY += (targetY - (this.root.y || targetY)) * 0.35;
+    this.root.y = targetY;
+  }
+
+  public setVisible(visible: boolean): void {
+    this.root.visible = visible;
+  }
+
+  public destroy(): void {
+    this.root.destroy({ children: true });
+  }
+}

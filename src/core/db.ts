@@ -1,0 +1,237 @@
+const DB_NAME = 'ai_bi_hut_avatars_db';
+const DB_VERSION = 1;
+const STORE_NAME = 'avatars';
+
+// Bộ nhớ cache tạm thời trong RAM
+const memoryCache = new Map<string, string>();
+
+/**
+ * Mở kết nối IndexedDB một cách an toàn
+ */
+function openDB(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Xử lý ảnh: Resize về kích thước tối đa 160x160, kiểm tra kênh alpha trong suốt
+ * và áp dụng hiệu ứng sticker viền trắng.
+ */
+export async function processAvatarImage(fileOrDataUrl: File | string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    img.onload = () => {
+      const maxDim = 160;
+      let w = img.width;
+      let h = img.height;
+
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+
+      // Tạo canvas với padding để thêm viền sticker trắng
+      const padding = 8;
+      const canvasW = w + padding * 2;
+      const canvasH = h + padding * 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      if (!ctx) {
+        resolve(img.src);
+        return;
+      }
+
+      // Vẽ ảnh lên canvas tạm để kiểm tra độ trong suốt
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+      if (!tempCtx) {
+        resolve(img.src);
+        return;
+      }
+
+      tempCtx.drawImage(img, 0, 0, w, h);
+      const imgData = tempCtx.getImageData(0, 0, w, h);
+      const pixels = imgData.data;
+
+      // Kiểm tra xem ảnh có nhiều điểm ảnh trong suốt (transparent) không
+      let transparentCount = 0;
+      const totalPixels = w * h;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if ((pixels[i] ?? 255) < 200) {
+          transparentCount++;
+        }
+      }
+      const isTransparentPng = transparentCount / totalPixels > 0.05;
+
+      if (isTransparentPng) {
+        // 1. Ảnh PNG trong suốt: Thêm viền trắng sticker bao quanh hình thể
+        ctx.shadowColor = 'rgba(107, 58, 91, 0.2)'; // Bóng đổ mận đậm
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 3;
+
+        // Vẽ lớp viền trắng dày bằng cách dịch chuyển 8 hướng
+        const strokeWidth = 3;
+        for (let dx = -strokeWidth; dx <= strokeWidth; dx++) {
+          for (let dy = -strokeWidth; dy <= strokeWidth; dy++) {
+            if (dx * dx + dy * dy <= strokeWidth * strokeWidth) {
+              ctx.drawImage(tempCanvas, padding + dx, padding + dy, w, h);
+            }
+          }
+        }
+        // Phủ màu trắng lên lớp viền
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Vẽ ảnh gốc lên chính giữa
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.shadowColor = 'transparent';
+        ctx.drawImage(tempCanvas, padding, padding, w, h);
+      } else {
+        // 2. Ảnh không trong suốt: Cắt bo tròn squircle và viền trắng sticker
+        const cx = canvasW / 2;
+        const cy = canvasH / 2;
+        const r = Math.min(w, h) / 2;
+
+        ctx.shadowColor = 'rgba(107, 58, 91, 0.25)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 3;
+
+        // Viền trắng ngoài
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+
+        // Cắt hình tròn cho ảnh
+        ctx.shadowColor = 'transparent';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(tempCanvas, cx - w / 2, cy - h / 2, w, h);
+        ctx.restore();
+
+        // Nét viền mận nhẹ ngăn giữa ảnh và viền trắng
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#6B3A5B';
+        ctx.stroke();
+      }
+
+      const finalDataUrl = canvas.toDataURL('image/png', 0.92);
+      resolve(finalDataUrl);
+    };
+
+    img.onerror = () => reject(new Error('Không thể nạp tệp ảnh'));
+
+    if (typeof fileOrDataUrl === 'string') {
+      img.src = fileOrDataUrl;
+    } else {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(fileOrDataUrl);
+    }
+  });
+}
+
+/**
+ * Lưu ảnh avatar vào IndexedDB và bộ nhớ đệm
+ */
+export async function saveAvatar(personId: string, dataUrl: string): Promise<string> {
+  memoryCache.set(personId, dataUrl);
+  const db = await openDB();
+  if (db) {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.put({ id: personId, dataUrl, updatedAt: Date.now() });
+    } catch (e) {
+      console.warn('Lỗi khi ghi avatar vào IndexedDB:', e);
+    }
+  }
+  return dataUrl;
+}
+
+/**
+ * Lấy ảnh avatar từ RAM hoặc IndexedDB
+ */
+export async function getAvatar(personId: string): Promise<string | null> {
+  if (memoryCache.has(personId)) {
+    return memoryCache.get(personId) || null;
+  }
+
+  const db = await openDB();
+  if (!db) {
+    return null;
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(personId);
+      req.onsuccess = () => {
+        const val = req.result?.dataUrl || null;
+        if (val) {
+          memoryCache.set(personId, val);
+        }
+        resolve(val);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Xóa avatar của người chơi
+ */
+export async function deleteAvatar(personId: string): Promise<void> {
+  memoryCache.delete(personId);
+  const db = await openDB();
+  if (db) {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.delete(personId);
+    } catch (e) {
+      console.warn('Lỗi khi xóa avatar từ IndexedDB:', e);
+    }
+  }
+}

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7F2"/>
+      <stop offset="100%" stop-color="#FFE6DD"/>
+    </linearGradient>
+    <linearGradient id="beamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FFE082" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Nền bo góc hoạt hình -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#6B3A5B" stroke-width="14"/>
+
+  <!-- Chùm tia sáng hút người -->
+  <polygon points="186,280 326,280 430,470 82,470" fill="url(#beamGrad)"/>
+  <line x1="186" y1="280" x2="82" y2="470" stroke="#6B3A5B" stroke-width="8" stroke-dasharray="16,12"/>
+  <line x1="326" y1="280" x2="430" y2="470" stroke="#6B3A5B" stroke-width="8" stroke-dasharray="16,12"/>
+
+  <!-- Trái tim hoặc ngôi sao lơ lửng trong chùm sáng -->
+  <g transform="translate(256, 385) scale(1.4)">
+    <path d="M 0, -14 C -12, -28 -34, -14 -34, 4 C -34, 22 0, 36 0, 36 C 0, 36 34, 22 34, 4 C 34, -14 12, -28 0, -14 Z" fill="#F72585" stroke="#6B3A5B" stroke-width="6"/>
+  </g>
+
+  <!-- Vòm kính đĩa bay UFO -->
+  <path d="M 166,210 C 166,110 346,110 346,210 Z" fill="#98E4D6" stroke="#6B3A5B" stroke-width="14"/>
+  <!-- Điểm bóng sáng vòm kính -->
+  <ellipse cx="220" cy="155" rx="28" ry="14" transform="rotate(-25, 220, 155)" fill="#FFFFFF" opacity="0.8"/>
+
+  <!-- Bạn ngoài hành tinh tí hon mỉm cười -->
+  <circle cx="256" cy="175" r="28" fill="#FF8FAB" stroke="#6B3A5B" stroke-width="8"/>
+  <circle cx="245" cy="170" r="5" fill="#6B3A5B"/>
+  <circle cx="267" cy="170" r="5" fill="#6B3A5B"/>
+  <path d="M 249,182 Q 256,190 263,182" fill="none" stroke="#6B3A5B" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Đĩa bay chính (Thân đĩa elip dày) -->
+  <ellipse cx="256" cy="235" rx="180" ry="52" fill="#FF8FAB" stroke="#6B3A5B" stroke-width="16"/>
+
+  <!-- Đèn nhấp nháy vàng bơ xung quanh đĩa -->
+  <circle cx="120" cy="235" r="14" fill="#FFE082" stroke="#6B3A5B" stroke-width="7"/>
+  <circle cx="180" cy="252" r="15" fill="#FFE082" stroke="#6B3A5B" stroke-width="7"/>
+  <circle cx="256" cy="258" r="16" fill="#FFE082" stroke="#6B3A5B" stroke-width="7"/>
+  <circle cx="332" cy="252" r="15" fill="#FFE082" stroke="#6B3A5B" stroke-width="7"/>
+  <circle cx="392" cy="235" r="14" fill="#FFE082" stroke="#6B3A5B" stroke-width="7"/>
+
+  <!-- Các đốm lấp lánh (Sparkles) -->
+  <path d="M 80,100 L 90,80 L 100,100 L 120,110 L 100,120 L 90,140 L 80,120 L 60,110 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="5"/>
+  <path d="M 410,120 L 418,105 L 426,120 L 441,128 L 426,136 L 418,151 L 410,136 L 395,128 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="5"/>
+</svg>

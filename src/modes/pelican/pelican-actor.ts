@@ -3,71 +3,126 @@ import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
 
 /**
- * Diễn viên Bồ Nông Khổng Lồ Cute (Pelican Actor)
- * - Thiết kế vector 100% nguyên bản theo style guide "Ai Bị Hút?"
- * - Mập mạp, tròn trịa, nét viền mận #6B3A5B dày 3px, mắt to biểu cảm hài
- * - Mỏ vàng bơ to tướng và túi mỏ da đàn hồi phồng to rõ rệt theo số người
- * - Hỗ trợ sải cánh phóng to 50-60% chiều rộng màn hình
- * - Đồng bộ hóa tuyệt đối: mỏ đóng - người biến mất - bọc phồng cùng nhãn
+ * Diễn viên Bồ Nông Khổng Lồ Siêu Cute (Pelican Actor) — Phase 3d
+ *
+ * Thiết kế vector 100% nguyên bản chuẩn Style Guide & Anti-Slop:
+ * - Thân hình giọt nước tròn mập, ngực ức mềm mại, bóng đổ 1-tone đào #FFE6DD
+ * - Cổ cong chữ S thanh thoát kết nối đầu và thân
+ * - Đầu có mào lông xù 3 tầng đáng yêu, mắt tròn to long lanh có đồng tử & 2 đốm highlight, má hồng
+ * - Mỏ vàng bơ dài cong nhẹ, có móng sừng màu mận ở chóp mỏ
+ * - Túi mỏ màu hồng đào đàn hồi, phồng to dần theo số người (0..15) kèm bóng người và bubble tên
+ * - Đôi cánh lớn với các lớp lông có đầu lông bo tròn rõ rệt (scalloped plumage), điểm xuyết hồng đào
+ * - Đuôi bằng lông vũ 3 nhúm bồng bềnh uốn lượn (không răng cưa nhọn)
+ * - Chân vịt màng bơi màu vàng bơ bo tròn
+ * - Dựng bằng các bộ phận tách lớp riêng biệt với điểm xoay tự nhiên cho animation
  */
 export class PelicanActor extends Container {
-  public beakOpenRatio: number = 0; // 0 = ngậm mỏ, 1 = há hốc mồm
+  public beakOpenRatio: number = 0; // 0 = ngậm mỏ, 1 = há to ngoác mồm
   public wingPhase: number = 0;
-  public pouchLevel: number = 0; // Số lượng người đang nằm trong túi mỏ (0..N)
-  public pouchJiggle: number = 0; // Hiệu ứng nảy đàn hồi khi nuốt người
+  public pouchLevel: number = 0; // Số người trong túi mỏ (0..N)
+  public pouchJiggle: number = 0; // Biên độ rung nảy đàn hồi (1.0 -> 0)
 
   public swallowedVictims: { sprite: PersonSprite; name: string }[] = [];
 
   // Chiều rộng sải cánh cơ sở khi scale = 1
   public readonly baseWingspan: number = 260;
 
-  // Các lớp đồ họa (Thứ tự phân lớp chuẩn từ sau ra trước)
-  private leftWingG = new Graphics();
-  private feetG = new Graphics();
-  private bodyG = new Graphics();
-  private headContainer = new Container();
-  private upperBeakG = new Graphics();
-  private lowerBeakG = new Graphics();
+  // Hệ thống phân tầng các bộ phận (từ sau ra trước)
+  private farWingContainer = new Container();
+  private tailContainer = new Container();
+  private feetContainer = new Container();
+  private bodyContainer = new Container();
+  private neckHeadContainer = new Container();
+  private nearWingContainer = new Container();
+
+  // Các Graphics chi tiết bên trong cụm Cổ - Đầu - Mỏ
+  private neckG = new Graphics();
+  private headG = new Graphics();
+  private crestG = new Graphics();
+  private blushG = new Graphics();
+  private eyeG = new Graphics();
   private pouchG = new Graphics();
   private pouchVictimsContainer = new Container();
-  private eyeG = new Graphics();
-  private blushG = new Graphics();
-  private rightWingG = new Graphics();
+  private lowerBeakG = new Graphics();
+  private upperBeakG = new Graphics();
+
+  // Graphics cho các bộ phận khác
+  private farWingG = new Graphics();
+  private nearWingG = new Graphics();
+  private tailG = new Graphics();
+  private feetG = new Graphics();
+  private bodyG = new Graphics();
 
   constructor() {
     super();
 
-    // Thứ tự phân lớp:
-    // 1. Cánh trái (phía sau thân chim)
-    this.addChild(this.leftWingG);
-    // 2. Chân màng vàng bơ
-    this.addChild(this.feetG);
-    // 3. Thân chim tròn mập quả lê
-    this.addChild(this.bodyG);
-    // 4. Cụm đầu, mỏ và bọc mỏ
-    this.addChild(this.headContainer);
-    // 5. Cánh phải (phía trước thân chim)
-    this.addChild(this.rightWingG);
+    // Thiết lập cây phân cấp hiển thị chuẩn chiều sâu:
+    // 1. Cánh xa (nằm sau cùng)
+    this.addChild(this.farWingContainer);
+    this.farWingContainer.addChild(this.farWingG);
 
-    // Trong cụm đầu:
-    this.headContainer.addChild(this.pouchG);
-    this.headContainer.addChild(this.pouchVictimsContainer);
-    this.headContainer.addChild(this.lowerBeakG);
-    this.headContainer.addChild(this.upperBeakG);
-    this.headContainer.addChild(this.eyeG);
-    this.headContainer.addChild(this.blushG);
+    // 2. Chân vịt có màng
+    this.addChild(this.feetContainer);
+    this.feetContainer.addChild(this.feetG);
 
-    this.headContainer.position.set(40, -25);
+    // 3. Đuôi lông mềm mại
+    this.addChild(this.tailContainer);
+    this.tailContainer.addChild(this.tailG);
 
+    // 4. Thân chim giọt nước mập mạp
+    this.addChild(this.bodyContainer);
+    this.bodyContainer.addChild(this.bodyG);
+
+    // 5. Cụm Cổ - Đầu - Mỏ - Túi mỏ
+    this.addChild(this.neckHeadContainer);
+    this.neckHeadContainer.addChild(this.neckG);
+    this.neckHeadContainer.addChild(this.headG);
+    this.neckHeadContainer.addChild(this.crestG);
+    this.neckHeadContainer.addChild(this.pouchG);
+    this.neckHeadContainer.addChild(this.pouchVictimsContainer);
+    this.neckHeadContainer.addChild(this.lowerBeakG);
+    this.neckHeadContainer.addChild(this.upperBeakG);
+    this.neckHeadContainer.addChild(this.blushG);
+    this.neckHeadContainer.addChild(this.eyeG);
+
+    // 6. Cánh gần (nằm trước thân chim)
+    this.addChild(this.nearWingContainer);
+    this.nearWingContainer.addChild(this.nearWingG);
+
+    // Thiết lập tọa độ và khớp xoay (Pivots)
+    this.setupPivots();
+
+    // Vẽ tĩnh các bộ phận nền
     this.renderBody();
+    this.renderTail();
     this.renderFeet();
+    this.renderNeckAndHead();
     this.renderWings(0);
-    this.renderBlush();
     this.updateBeakAndPouch();
   }
 
   /**
-   * Thiết lập kích thước bồ nông sao cho sải cánh chiếm 50-60% chiều rộng màn hình
+   * Thiết lập điểm xoay tự nhiên cho từng bộ phận khớp nối
+   */
+  private setupPivots(): void {
+    // Khớp cánh xa
+    this.farWingContainer.position.set(-18, -18);
+
+    // Khớp chân vịt
+    this.feetContainer.position.set(-5, 34);
+
+    // Khớp đuôi
+    this.tailContainer.position.set(-52, 6);
+
+    // Cụm cổ & đầu
+    this.neckHeadContainer.position.set(22, -16);
+
+    // Khớp cánh gần
+    this.nearWingContainer.position.set(6, -8);
+  }
+
+  /**
+   * Thiết lập kích thước sao cho sải cánh chiếm 50-60% chiều rộng màn hình
    */
   public setTargetWingspan(targetSpan: number): void {
     const s = Math.max(0.6, targetSpan / this.baseWingspan);
@@ -75,224 +130,320 @@ export class PelicanActor extends Container {
   }
 
   /**
-   * Lấy chiều rộng sải cánh thực tế hiển thị
+   * Lấy chiều rộng sải cánh hiển thị thực tế
    */
   public getWingspan(): number {
     return this.baseWingspan * Math.abs(this.scale.x);
   }
 
   /**
-   * Vẽ thân bồ nông béo tròn mập mạp cute theo phong cách Anti-Slop
+   * Tọa độ tương đối của chóp mỏ so với tâm của PelicanActor (phục vụ khóa mục tiêu chính xác 100%)
+   */
+  public getBeakContactOffset(): { x: number; y: number } {
+    // Tọa độ tính từ gốc Actor qua cụm neckHead -> mỏ
+    const baseNeckX = this.neckHeadContainer.x;
+    const baseNeckY = this.neckHeadContainer.y;
+    // Chóp mỏ nằm ở phía trước khoảng x=88, y=14 tính từ gốc neckHead
+    return {
+      x: baseNeckX + 88,
+      y: baseNeckY + 14,
+    };
+  }
+
+  /**
+   * Vẽ thân hình giọt nước tròn mập mạp cute theo chuẩn Style Guide
    */
   private renderBody(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
+    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
     this.bodyG.clear();
 
-    // Thân hình quả lê nằm nghiêng màu kem nắng sớm
+    // 1. Thân chính hình giọt nước mập mạp tròn trĩnh
     this.bodyG
-      .ellipse(0, 0, 56, 42)
+      .moveTo(-48, -12)
+      .bezierCurveTo(-44, -54, 22, -58, 56, -24)
+      .bezierCurveTo(82, 4, 68, 44, 26, 52)
+      .bezierCurveTo(-20, 60, -56, 28, -48, -12)
+      .closePath()
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
 
-    // Mảng ức mềm mại phớt hồng phấn (1 tone bóng đổ mềm)
+    // 2. Mảng bóng đổ 1-tone mềm ở bụng dưới (Hồng đào phấn #FFE6DD)
     this.bodyG
-      .ellipse(15, 10, 30, 24)
-      .fill(WORLD_COLORS.surfaceElevated)
-      .stroke({ width: 1.6, color: WORLD_COLORS.strokePlum });
-
-    // Đuôi lông vũ 3 nhúm bụ bẫm phía sau màu hồng đào
-    this.bodyG
-      .moveTo(-48, -6)
-      .lineTo(-70, -16)
-      .lineTo(-56, -2)
-      .lineTo(-72, 6)
-      .lineTo(-50, 14)
+      .moveTo(-28, 30)
+      .bezierCurveTo(4, 52, 42, 40, 54, 14)
+      .bezierCurveTo(42, 38, 10, 48, -28, 38)
       .closePath()
-      .fill(WORLD_COLORS.accentPink)
-      .stroke(strokeThick);
+      .fill(WORLD_COLORS.surfaceElevated);
+
+    // 3. Mảng ức mềm mại
+    this.bodyG
+      .moveTo(28, -28)
+      .bezierCurveTo(58, -8, 62, 22, 38, 38)
+      .bezierCurveTo(56, 20, 52, -10, 28, -28)
+      .closePath()
+      .fill({ color: WORLD_COLORS.surfaceElevated, alpha: 0.6 });
   }
 
   /**
-   * Vẽ chân màng bơi lội cute
+   * Vẽ đuôi bằng các chỏm lông vũ uốn lượn bồng bềnh (không dùng tam giác nhọn)
+   */
+  private renderTail(): void {
+    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
+    this.tailG.clear();
+
+    // 3 cụm lông vũ xếp lớp uốn cong về phía sau
+    this.tailG
+      .moveTo(0, -10)
+      .bezierCurveTo(-26, -26, -45, -6, -30, 10)
+      .bezierCurveTo(-44, 18, -28, 34, -8, 26)
+      .bezierCurveTo(-18, 38, 2, 42, 16, 28)
+      .closePath()
+      .fill(WORLD_COLORS.bgCream)
+      .stroke(strokeThick);
+
+    // Đường gân lông vũ phớt hồng đào
+    this.tailG
+      .moveTo(-14, -4)
+      .quadraticCurveTo(-24, 4, -15, 12)
+      .stroke({ width: 2.5, color: WORLD_COLORS.accentPink, cap: 'round' as const });
+  }
+
+  /**
+   * Vẽ chân vịt có màng bơi màu vàng bơ
    */
   private renderFeet(): void {
-    const strokeThick = { width: 2.2, color: WORLD_COLORS.strokePlum };
+    const strokeMedium = { width: 2.4, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
     this.feetG.clear();
 
-    // Chân màng vàng bơ giấu sau thân khi bay
+    // Chân xa
     this.feetG
-      .roundRect(-14, 32, 14, 20, 5)
+      .moveTo(-10, 0)
+      .lineTo(-10, 14)
+      .bezierCurveTo(-20, 18, -14, 26, -4, 23)
+      .bezierCurveTo(0, 26, 10, 26, 12, 22)
+      .lineTo(4, 14)
+      .lineTo(4, 0)
+      .closePath()
       .fill(WORLD_COLORS.butter)
-      .stroke(strokeThick);
+      .stroke(strokeMedium);
 
+    // Chân gần
     this.feetG
-      .roundRect(8, 30, 14, 20, 5)
+      .moveTo(12, 2)
+      .lineTo(12, 16)
+      .bezierCurveTo(0, 20, 6, 28, 16, 25)
+      .bezierCurveTo(20, 28, 30, 28, 32, 24)
+      .lineTo(24, 16)
+      .lineTo(24, 2)
+      .closePath()
       .fill(WORLD_COLORS.butter)
-      .stroke(strokeThick);
+      .stroke(strokeMedium);
   }
 
   /**
-   * Vẽ má hồng e thẹn cho biểu cảm vui nhộn
+   * Vẽ Cổ cong chữ S, Đầu tròn mập và Mào lông xù
    */
-  private renderBlush(): void {
+  private renderNeckAndHead(): void {
+    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
+
+    // 1. CỔ CHỮ S CHUBBY
+    this.neckG.clear();
+    this.neckG
+      .moveTo(-6, 14)
+      .bezierCurveTo(6, -6, 12, -36, 28, -44)
+      .bezierCurveTo(40, -50, 48, -42, 42, -24)
+      .bezierCurveTo(36, -4, 22, 24, 14, 34)
+      .closePath()
+      .fill(WORLD_COLORS.bgCream)
+      .stroke(strokeThick);
+
+    // 2. ĐẦU TRÒN BẦU BĨNH
+    this.headG.clear();
+    this.headG
+      .circle(46, -48, 25)
+      .fill(WORLD_COLORS.bgCream)
+      .stroke(strokeThick);
+
+    // 3. MÀO LÔNG XÙ 3 TẦNG TRÊN ĐỈNH ĐẦU
+    this.crestG.clear();
+    this.crestG
+      .moveTo(30, -68)
+      .bezierCurveTo(25, -82, 40, -84, 42, -72)
+      .bezierCurveTo(46, -84, 60, -80, 54, -70)
+      .stroke(strokeThick)
+      .fill(WORLD_COLORS.bgCream);
+
+    // 4. MÁ HỒNG PHẤN ĐÀO
     this.blushG.clear();
     this.blushG
-      .circle(4, -6, 5)
-      .fill({ color: WORLD_COLORS.accentPink, alpha: 0.65 });
+      .ellipse(54, -38, 7.5, 5.2)
+      .fill({ color: WORLD_COLORS.accentPink, alpha: 0.72 });
   }
 
   /**
-   * Vẽ đôi cánh với sải cánh rộng và góc vỗ dập dờn
+   * Vẽ đôi cánh với các lớp lông vũ rõ nét (Scalloped feathers) và chuyển động vỗ
    */
   public renderWings(angle: number): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
+    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
 
-    // Cánh trái (lớp sau)
-    this.leftWingG.clear();
-    this.leftWingG.rotation = -angle * 0.85;
-    this.leftWingG.position.set(-18, -16);
-    this.leftWingG
+    // 1. CÁNH XA (Lớp sau)
+    this.farWingG.clear();
+    this.farWingContainer.rotation = -angle * 0.88;
+    this.farWingG
       .moveTo(0, 0)
-      .bezierCurveTo(-35, -55, 18, -75, 45, -50)
-      .bezierCurveTo(55, -25, 38, -5, 0, 0)
+      .bezierCurveTo(-32, -50, 18, -74, 52, -48)
+      .bezierCurveTo(66, -26, 48, -6, 0, 0)
       .closePath()
       .fill(WORLD_COLORS.surfaceCard)
       .stroke(strokeThick);
 
-    // Cánh phải (lớp trước)
-    this.rightWingG.clear();
-    this.rightWingG.rotation = angle;
-    this.rightWingG.position.set(12, -6);
-    this.rightWingG
+    // Lông viền cánh xa
+    this.farWingG
+      .moveTo(32, -55)
+      .quadraticCurveTo(44, -62, 50, -48)
+      .stroke({ width: 2.4, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
+
+    // 2. CÁNH GẦN (Lớp trước thân)
+    this.nearWingG.clear();
+    this.nearWingContainer.rotation = angle;
+    this.nearWingG
       .moveTo(0, 0)
-      .bezierCurveTo(-20, -68, 45, -80, 72, -42)
-      .bezierCurveTo(78, -18, 45, 6, 0, 0)
+      .bezierCurveTo(28, -50, 84, -44, 104, -12)
+      .bezierCurveTo(116, 16, 88, 46, 48, 35)
+      .bezierCurveTo(16, 30, -6, 15, 0, 0)
       .closePath()
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
 
-    // Lớp lông viền cánh phớt hồng đào
-    this.rightWingG
-      .circle(55, -46, 8)
-      .fill(WORLD_COLORS.accentPink);
-    this.rightWingG
-      .circle(38, -58, 6.5)
-      .fill(WORLD_COLORS.accentPink);
+    // Các đầu mút lông vũ rõ rệt (Scalloped feather lobes)
+    this.nearWingG
+      .moveTo(56, 35)
+      .bezierCurveTo(72, 40, 86, 32, 82, 18)
+      .bezierCurveTo(94, 22, 106, 14, 102, 0)
+      .stroke({ width: 2.6, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
+
+    // Điểm nhấn lông hồng đào mềm mại
+    this.nearWingG.circle(76, 18, 5.5).fill(WORLD_COLORS.accentPink);
+    this.nearWingG.circle(92, 4, 4.8).fill(WORLD_COLORS.accentPink);
   }
 
   /**
-   * Cập nhật tư thế mỏ và kích thước túi mỏ đàn hồi phồng to
+   * Cập nhật tư thế mỏ, độ phồng của túi mỏ đàn hồi và biểu cảm mắt
    */
   public updateBeakAndPouch(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
+    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const, join: 'round' as const };
 
-    // Góc mở của mỏ trên và mỏ dưới
-    const openAngle = this.beakOpenRatio * 0.72; // Lên đến ~41 độ
+    // Góc mở của mỏ (0 đến ~42 độ)
+    const openAngle = this.beakOpenRatio * 0.74;
 
     // 1. MỎ TRÊN (Upper Beak)
     this.upperBeakG.clear();
-    this.upperBeakG.rotation = -openAngle;
+    this.upperBeakG.position.set(58, -54);
+    this.upperBeakG.rotation = -openAngle * 0.55;
     this.upperBeakG
-      .moveTo(0, -6)
-      .lineTo(82, 3)
-      .bezierCurveTo(92, 8, 90, 16, 78, 14)
-      .lineTo(0, 7)
+      .moveTo(0, 0)
+      .bezierCurveTo(40, -4, 76, 2, 94, 10)
+      .bezierCurveTo(98, 13, 95, 18, 85, 17)
+      .lineTo(2, 6)
       .closePath()
       .fill(WORLD_COLORS.butter)
       .stroke(strokeThick);
 
-    // Đốm móng sừng nhỏ màu mận đậm ở chóp mỏ
-    this.upperBeakG
-      .circle(84, 9, 3.8)
-      .fill(WORLD_COLORS.strokePlum);
+    // Móng sừng chóp mỏ màu mận đậm
+    this.upperBeakG.circle(94, 11, 3.4).fill(WORLD_COLORS.strokePlum);
 
     // 2. MỎ DƯỚI (Lower Beak Frame)
     this.lowerBeakG.clear();
-    this.lowerBeakG.rotation = openAngle * 0.95;
+    this.lowerBeakG.position.set(58, -44);
+    this.lowerBeakG.rotation = openAngle * 0.85;
     this.lowerBeakG
-      .moveTo(0, 7)
-      .lineTo(76, 16)
-      .lineTo(0, 16)
+      .moveTo(0, 0)
+      .lineTo(76, 14)
+      .lineTo(0, 14)
       .closePath()
       .stroke(strokeThick);
 
-    // 3. TÚI MỎ ĐÀN HỒI (GULAR SAC / POUCH)
-    // Phồng to theo số người nuốt vào (pouchLevel) kết hợp nhún nảy (pouchJiggle)
-    const expansion = Math.min(130, this.pouchLevel * 16);
-    const jiggleOffset = Math.sin(this.pouchJiggle * Math.PI * 3) * (this.pouchJiggle * 10);
-    const pouchDropY = 24 + expansion + jiggleOffset;
-    const pouchWidth = 62 + expansion * 0.44;
+    // 3. TÚI MỎ ĐÀN HỒI (Gular Sac)
+    // Phồng to dần theo số người (0..15) kết hợp độ nảy đàn hồi (pouchJiggle)
+    const expansion = Math.min(135, this.pouchLevel * 14 + Math.pow(this.pouchLevel, 0.75) * 4);
+    const jiggleOffset = Math.sin(this.pouchJiggle * Math.PI * 3) * (this.pouchJiggle * 12);
+    const dropY = -34 + 28 + expansion + jiggleOffset;
+    const pouchWidth = 120 + expansion * 0.38;
 
     this.pouchG.clear();
     this.pouchG
-      .moveTo(4, 7)
-      .bezierCurveTo(15, pouchDropY * 0.7, 32, pouchDropY, pouchWidth, pouchDropY * 0.9)
-      .bezierCurveTo(pouchWidth * 0.82, 28, 72, 16, 66, 16)
+      .moveTo(58, -44)
+      .bezierCurveTo(68, dropY * 0.7, 88, dropY, pouchWidth, dropY * 0.8)
+      .bezierCurveTo(pouchWidth * 0.85, -34, 95, -45, 72, -45)
       .closePath()
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
 
-    // Các đường gân co giãn trên túi da khi có người
+    // Các đường gân co giãn đàn hồi khi có người
     if (this.pouchLevel > 0) {
       this.pouchG
-        .moveTo(22, 18)
-        .quadraticCurveTo(32, pouchDropY * 0.78, 44, 26)
-        .stroke({ width: 2, color: WORLD_COLORS.strokePlum, alpha: 0.45 });
+        .moveTo(74, -30)
+        .quadraticCurveTo(86, dropY * 0.72, 102, -20)
+        .stroke({ width: 2, color: WORLD_COLORS.strokePlum, alpha: 0.45, cap: 'round' as const });
 
       if (this.pouchLevel > 2) {
         this.pouchG
-          .moveTo(35, 20)
-          .quadraticCurveTo(46, pouchDropY * 0.85, 58, 28)
-          .stroke({ width: 1.8, color: WORLD_COLORS.strokePlum, alpha: 0.35 });
+          .moveTo(88, -26)
+          .quadraticCurveTo(100, dropY * 0.8, 116, -14)
+          .stroke({ width: 1.8, color: WORLD_COLORS.strokePlum, alpha: 0.35, cap: 'round' as const });
       }
     }
 
-    // 4. MẮT ANIME TO TRÒN CHỚP CHỚP HÀI HƯỚC
+    // 4. MẮT ANIME TO TRÒN LONG LANH / CƯỜI HÍP MẮT
     this.eyeG.clear();
     if (this.beakOpenRatio < 0.15 && this.pouchLevel > 0) {
-      // Mắt cười híp tít mãn nguyện sau khi ngoạm được mồi
+      // Mắt cười híp tít mãn nguyện sau khi ngoạm no căng
       this.eyeG
-        .moveTo(-13, -13)
-        .quadraticCurveTo(-7, -20, -1, -13)
-        .stroke({ width: 3, color: WORLD_COLORS.strokePlum });
+        .moveTo(46, -58)
+        .quadraticCurveTo(52, -66, 60, -58)
+        .stroke({ width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
     } else {
-      // Mắt tròn xoe biểu cảm hài hước
+      // Mắt to tròn với 2 đốm highlight long lanh
       this.eyeG
-        .circle(-6, -14, 9.5)
+        .circle(52, -56, 10)
         .fill(WORLD_COLORS.bgCream)
-        .stroke(strokeThick);
-      // Đồng tử mắt màu mận
+        .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+      // Đồng tử màu mận
       this.eyeG
-        .circle(-4, -14, 5.8)
+        .circle(54, -56, 6.2)
         .fill(WORLD_COLORS.strokePlum);
-      // Điểm sáng phản quang
+      // Đốm sáng phản quang lớn
       this.eyeG
-        .circle(-6, -16.5, 2.4)
+        .circle(52, -59, 2.4)
+        .fill(0xffffff);
+      // Đốm sáng nhỏ phụ
+      this.eyeG
+        .circle(56, -54, 1.2)
         .fill(0xffffff);
     }
 
-    // 5. HIỂN THỊ HÌNH BÓNG CÁC NHÂN VẬT BÊN TRONG BỌC MỎ
-    this.renderVictimsInPouch();
+    // 5. HIỂN THỊ HÌNH BÓNG & TÊN NGƯỜI TRONG TÚI MỎ
+    this.renderVictimsInPouch(dropY);
   }
 
   /**
-   * Vẽ hình bóng chibi cựa quậy của các nhân vật đang nằm trong túi mỏ
+   * Vẽ hình bóng chibi cựa quậy của các nhân vật bên trong túi mỏ và bubble tên
    */
-  private renderVictimsInPouch(): void {
+  private renderVictimsInPouch(dropY: number): void {
     this.pouchVictimsContainer.removeChildren();
 
     const count = this.swallowedVictims.length;
     if (count === 0) return;
 
-    const strokeThin = { width: 1.4, color: WORLD_COLORS.strokePlum };
+    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
     const maxShow = Math.min(8, count);
 
     for (let i = 0; i < maxShow; i++) {
       const g = new Graphics();
-      const px = 18 + (i * 36) / Math.max(1, maxShow);
-      const py = 24 + (i % 2) * 14 + (i % 3) * 6;
+      const px = 72 + (i * 44) / Math.max(1, maxShow);
+      const py = -18 + (i % 2) * 14 + (i % 3) * 6 + (this.pouchLevel > 3 ? 10 : 0);
 
-      // Đầu tròn nhỏ xíu cựa quậy trong bọc mỏ
+      // Đầu tròn chibi
       g.circle(px, py, 7.5)
         .fill(i % 2 === 0 ? WORLD_COLORS.butter : WORLD_COLORS.mint)
         .stroke(strokeThin);
@@ -303,7 +454,7 @@ export class PelicanActor extends Container {
       this.pouchVictimsContainer.addChild(g);
     }
 
-    // Nhãn tên người mới nhất nhấp nhô vui nhộn
+    // Nhãn tên người mới nhất (hoặc người đang ở trong mỏ)
     const latest = this.swallowedVictims[count - 1];
     if (latest) {
       try {
@@ -317,42 +468,42 @@ export class PelicanActor extends Container {
           },
         });
         tagText.anchor.set(0.5, 0.5);
-        tagText.position.set(40, 52 + Math.min(45, this.pouchLevel * 3.5));
+        tagText.position.set(96, dropY + 12);
         this.pouchVictimsContainer.addChild(tagText);
       } catch {
-        /* ignore text add error in headless env */
+        /* Bỏ qua trong môi trường test không có canvas DOM */
       }
     }
   }
 
   /**
-   * Kích hoạt hiệu ứng phồng nảy rung nhẹ của túi mỏ
+   * Kích hoạt hiệu ứng phồng nảy rung đàn hồi của túi mỏ
    */
   public triggerPouchJiggle(): void {
     this.pouchJiggle = 1.0;
   }
 
   /**
-   * Cập nhật chuyển động bay và vỗ cánh theo dt
+   * Cập nhật hoạt ảnh bay và vỗ cánh theo dt
    */
   public updateFlight(dt: number): void {
     this.wingPhase += dt * 0.24;
     const flapAngle = Math.sin(this.wingPhase) * 0.48;
     this.renderWings(flapAngle);
 
-    // Giảm dần hiệu ứng nhún túi mỏ
+    // Giảm dần hiệu ứng rung nảy túi mỏ
     if (this.pouchJiggle > 0) {
       this.pouchJiggle = Math.max(0, this.pouchJiggle - dt * 0.06);
       this.updateBeakAndPouch();
     }
 
-    // Thân hơi nhấp nhô theo nhịp vỗ cánh
-    this.bodyG.y = Math.sin(this.wingPhase) * 3.5;
-    this.headContainer.y = -25 + Math.sin(this.wingPhase + 0.4) * 2.5;
+    // Thân và đầu nhấp nhô nhịp nhàng theo nhịp cánh
+    this.bodyContainer.y = Math.sin(this.wingPhase) * 3.5;
+    this.neckHeadContainer.y = -16 + Math.sin(this.wingPhase + 0.4) * 2.5;
   }
 
   /**
-   * Ngoạm một nhân vật vào bọc mỏ
+   * Ngoạm một nhân vật vào túi mỏ
    */
   public swallowPerson(sprite: PersonSprite): void {
     const personName = sprite.person?.name || sprite.name || 'Bạn';

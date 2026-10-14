@@ -3,6 +3,7 @@ import { modeRegistry } from '../modes/registry';
 import { DEFAULT_QUIPS } from '../core/quips';
 import type { DramaLevel } from '../core/types';
 import { soundEffects } from '../audio/sound-effects';
+import { replaceSelectWithDropdown } from './custom-dropdown';
 
 export class SettingsModal {
   private container: HTMLElement;
@@ -28,6 +29,15 @@ export class SettingsModal {
     const config = store.getState().config;
     const quips = store.getState().quips;
     const allModes = modeRegistry.getAll();
+
+    const savedScale =
+      typeof localStorage !== 'undefined'
+        ? (localStorage.getItem('ai_bi_hut_result_scale') ?? 'large')
+        : 'large';
+    const spaceDirectNext =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
+        : true;
 
     const modeOptionsHtml = [
       `<option value="surprise" ${config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ (Ngẫu nhiên có trọng số)</option>`,
@@ -101,6 +111,31 @@ export class SettingsModal {
                     </div>`
                   : ''
               }
+            </div>
+
+            <!-- CỠ HIỂN THỊ KẾT QUẢ CHO MÁY CHIẾU -->
+            <div class="setting-row vertical">
+              <div class="setting-info">
+                <span class="setting-label">Cỡ hiển thị popup kết quả</span>
+                <span class="setting-desc">Tối ưu cho máy chiếu hoặc màn hình hội trường từ xa</span>
+              </div>
+              <select id="select-result-scale" class="styled-select full-width">
+                <option value="projector" ${savedScale === 'projector' ? 'selected' : ''}>📽️ Rất lớn (Máy chiếu / Hội trường)</option>
+                <option value="large" ${savedScale === 'large' ? 'selected' : ''}>🖥️ Lớn (Mặc định)</option>
+                <option value="medium" ${savedScale === 'medium' ? 'selected' : ''}>💻 Vừa (Gọn nhẹ)</option>
+              </select>
+            </div>
+
+            <!-- PHÍM TẮT SPACE KHI HIỆN KẾT QUẢ -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-label">Phím Space: Đóng & Bốc tiếp ngay</span>
+                <span class="setting-desc">Bấm Space trên popup kết quả để bắt đầu lượt mới trong 1 thao tác (tắt: chỉ đóng popup)</span>
+              </div>
+              <label class="switch-toggle">
+                <input type="checkbox" id="check-space-direct-next" ${spaceDirectNext ? 'checked' : ''} />
+                <span class="switch-slider"></span>
+              </label>
             </div>
 
             <!-- 4. NGƯỜI QUA ĐƯỜNG (FILLERS) -->
@@ -233,12 +268,32 @@ export class SettingsModal {
       removeCheck.onchange = () => store.updateConfig({ removeAfterPick: removeCheck.checked });
     }
 
-    // Mode selection
+    // Mode selection (custom cartoon dropdown)
     const modeSelect = document.getElementById('select-mode-selection') as HTMLSelectElement | null;
     if (modeSelect) {
-      modeSelect.onchange = () => {
-        store.updateConfig({ modeSelection: modeSelect.value });
+      replaceSelectWithDropdown(modeSelect, (val) => {
+        store.updateConfig({ modeSelection: val });
         this.render();
+      });
+    }
+
+    // Result scale selection (custom cartoon dropdown)
+    const scaleSelect = document.getElementById('select-result-scale') as HTMLSelectElement | null;
+    if (scaleSelect) {
+      replaceSelectWithDropdown(scaleSelect, (val) => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ai_bi_hut_result_scale', val);
+        }
+      });
+    }
+
+    // Space direct next toggle
+    const spaceCheck = document.getElementById('check-space-direct-next') as HTMLInputElement | null;
+    if (spaceCheck) {
+      spaceCheck.onchange = () => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ai_bi_hut_space_direct_next', spaceCheck.checked ? 'true' : 'false');
+        }
       };
     }
 

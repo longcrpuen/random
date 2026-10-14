@@ -1,10 +1,13 @@
 import { store } from '../core/store';
-import { processAvatarImage, saveAvatar } from '../core/db';
+import { processAvatarImage } from '../core/db';
 import type { Gender } from '../core/types';
+import { replaceSelectWithDropdown } from './custom-dropdown';
+import { listPresets, setPreset, setAvatar, clearAvatar } from './avatar-presets';
 
 export class ListModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
+  private activePresetPopover: HTMLElement | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -16,12 +19,21 @@ export class ListModal {
   }
 
   public close(): void {
+    this.closePresetPopover();
     this.isOpen = false;
     this.container.innerHTML = '';
   }
 
+  private closePresetPopover(): void {
+    if (this.activePresetPopover) {
+      this.activePresetPopover.remove();
+      this.activePresetPopover = null;
+    }
+  }
+
   private render(): void {
     if (!this.isOpen) return;
+    this.closePresetPopover();
 
     const state = store.getState();
     const activeList = store.getActiveList();
@@ -47,6 +59,7 @@ export class ListModal {
             <span class="member-index">#${idx + 1}</span>
             <div class="member-avatar-box">
               ${avatarImg}
+              <button class="btn-avatar-preset" data-id="${p.id}" title="Chọn nhân vật dựng sẵn (bò sữa, mèo mướp, thỏ, vịt, gấu)">🎨</button>
               <label class="btn-avatar-upload" title="Tải tệp ảnh avatar riêng">
                 📷
                 <input type="file" accept="image/*" class="avatar-file-input" data-id="${p.id}" style="display:none;" />
@@ -63,11 +76,13 @@ export class ListModal {
           p.name
         )}" placeholder="Tên thành viên" />
 
-            <select class="member-gender-select" data-id="${p.id}">
-              <option value="nu" ${p.gender === 'nu' ? 'selected' : ''}>Nữ</option>
-              <option value="nam" ${p.gender === 'nam' ? 'selected' : ''}>Nam</option>
-              <option value="khac" ${p.gender === 'khac' ? 'selected' : ''}>Khác</option>
-            </select>
+            <div class="member-gender-wrapper">
+              <select class="member-gender-select" data-id="${p.id}">
+                <option value="nu" ${p.gender === 'nu' ? 'selected' : ''}>Nữ</option>
+                <option value="nam" ${p.gender === 'nam' ? 'selected' : ''}>Nam</option>
+                <option value="khac" ${p.gender === 'khac' ? 'selected' : ''}>Khác</option>
+              </select>
+            </div>
 
             <div class="member-weight-box" title="Trọng số bốc thăm">
               <span>x</span>
@@ -156,13 +171,13 @@ export class ListModal {
       };
     }
 
-    // Đổi danh sách
+    // Đổi danh sách qua custom dropdown
     const selectList = document.getElementById('select-active-list') as HTMLSelectElement | null;
     if (selectList) {
-      selectList.onchange = () => {
-        store.setActiveList(selectList.value);
+      replaceSelectWithDropdown(selectList, (val) => {
+        store.setActiveList(val);
         this.render();
-      };
+      });
     }
 
     // Tạo danh sách mới
@@ -258,12 +273,15 @@ export class ListModal {
       });
     });
 
+    // Thay thế giới tính bằng custom dropdown
     this.container.querySelectorAll('.member-gender-select').forEach((sel) => {
-      sel.addEventListener('change', (e) => {
-        const target = e.target as HTMLSelectElement;
-        const id = target.getAttribute('data-id');
-        if (id) store.updatePerson(id, { gender: target.value as Gender });
-      });
+      const selectEl = sel as HTMLSelectElement;
+      const id = selectEl.getAttribute('data-id');
+      if (id) {
+        replaceSelectWithDropdown(selectEl, (val) => {
+          store.updatePerson(id, { gender: val as Gender });
+        });
+      }
     });
 
     this.container.querySelectorAll('.member-weight-input').forEach((input) => {
@@ -298,6 +316,17 @@ export class ListModal {
       });
     });
 
+    // Chọn nhân vật dựng sẵn (bò sữa, mèo mướp, thỏ, vịt, gấu)
+    this.container.querySelectorAll('.btn-avatar-preset').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = e.currentTarget as HTMLButtonElement;
+        const id = target.getAttribute('data-id');
+        if (!id) return;
+        this.showPresetPicker(target, id);
+      });
+    });
+
     // Upload & Xóa Avatar Custom
     this.container.querySelectorAll('.avatar-file-input').forEach((input) => {
       input.addEventListener('change', async (e) => {
@@ -307,8 +336,7 @@ export class ListModal {
         if (id && file) {
           try {
             const processedDataUrl = await processAvatarImage(file);
-            await saveAvatar(id, processedDataUrl);
-            store.setPersonAvatar(id, processedDataUrl);
+            await setAvatar(id, processedDataUrl);
             this.render();
           } catch (err) {
             alert('Lỗi khi nạp ảnh: ' + (err as Error).message);
@@ -345,8 +373,7 @@ export class ListModal {
         if (pastedUrl) {
           try {
             const processedDataUrl = await processAvatarImage(pastedUrl);
-            await saveAvatar(id, processedDataUrl);
-            store.setPersonAvatar(id, processedDataUrl);
+            await setAvatar(id, processedDataUrl);
             this.render();
           } catch (err) {
             alert('Lỗi khi nạp ảnh dán: ' + (err as Error).message);
@@ -356,15 +383,58 @@ export class ListModal {
     });
 
     this.container.querySelectorAll('.btn-avatar-remove').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         const target = e.target as HTMLButtonElement;
         const id = target.getAttribute('data-id');
         if (id) {
-          store.setPersonAvatar(id, undefined);
+          await clearAvatar(id);
           this.render();
         }
       });
     });
+  }
+
+  private showPresetPicker(anchorEl: HTMLElement, personId: string): void {
+    this.closePresetPopover();
+
+    const presets = listPresets();
+    const popover = document.createElement('div');
+    popover.className = 'preset-picker-popover';
+
+    presets.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-opt-btn';
+      btn.innerHTML = `<span style="font-size:16px;">${p.emoji}</span> <span>${this.escapeHtml(
+        p.name
+      )}</span>`;
+      btn.title = p.description;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        setPreset(personId, p.id);
+        this.closePresetPopover();
+        this.render();
+      };
+      popover.appendChild(btn);
+    });
+
+    // Định vị popover dưới nút bấm
+    const rect = anchorEl.getBoundingClientRect();
+    popover.style.position = 'fixed';
+    popover.style.top = `${rect.bottom + 6}px`;
+    popover.style.left = `${Math.max(10, rect.left - 40)}px`;
+
+    const handleOutside = (e: MouseEvent) => {
+      if (!popover.contains(e.target as Node) && e.target !== anchorEl) {
+        this.closePresetPopover();
+        document.removeEventListener('click', handleOutside, true);
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener('click', handleOutside, true);
+    }, 10);
+
+    document.body.appendChild(popover);
+    this.activePresetPopover = popover;
   }
 
   private escapeHtml(str: string): string {

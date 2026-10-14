@@ -1,6 +1,8 @@
 import type { PickResult } from '../core/types';
 import { exportResultToCanvas } from './export-canvas';
 
+export type ResultDisplayScale = 'medium' | 'large' | 'projector';
+
 export interface ResultModalCallbacks {
   onPickNext: () => void;
   onReroll: () => void;
@@ -14,10 +16,29 @@ export class ResultModal {
   private currentResult: PickResult | null = null;
   private callbacks: ResultModalCallbacks;
   private autoCollapseTimeout: ReturnType<typeof setTimeout> | null = null;
+  public displayScale: ResultDisplayScale = 'large';
 
   constructor(container: HTMLElement, callbacks: ResultModalCallbacks) {
     this.container = container;
     this.callbacks = callbacks;
+
+    // Khôi phục cài đặt cỡ hiển thị từ localStorage
+    if (typeof localStorage !== 'undefined') {
+      const savedScale = localStorage.getItem('ai_bi_hut_result_scale') as ResultDisplayScale;
+      if (savedScale && ['medium', 'large', 'projector'].includes(savedScale)) {
+        this.displayScale = savedScale;
+      }
+    }
+  }
+
+  public setDisplayScale(scale: ResultDisplayScale): void {
+    this.displayScale = scale;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('ai_bi_hut_result_scale', scale);
+    }
+    if (this.isOpen) {
+      this.render();
+    }
   }
 
   public show(result: PickResult): void {
@@ -26,25 +47,32 @@ export class ResultModal {
     this.isChipVisible = false;
     this.render();
 
-    // Tự động thu gọn thành chip ở góc sau 6 giây nếu người dùng không bấm
+    // Lắng nghe phím tắt Space & Escape khi modal mở
+    window.removeEventListener('keydown', this.handleKeyDown, true);
+    window.addEventListener('keydown', this.handleKeyDown, true);
+
+    // Tự động thu gọn thành chip ở góc sau 8 giây nếu người dùng không bấm
     this.clearAutoCollapse();
     this.autoCollapseTimeout = setTimeout(() => {
       if (this.isOpen) {
         this.minimizeToChip();
       }
-    }, 6000);
+    }, 8000);
   }
 
   public minimizeToChip(): void {
     this.isOpen = false;
     this.isChipVisible = true;
     this.clearAutoCollapse();
+    window.removeEventListener('keydown', this.handleKeyDown, true);
     this.render();
   }
 
   public expandFromChip(): void {
     this.isOpen = true;
     this.isChipVisible = false;
+    window.removeEventListener('keydown', this.handleKeyDown, true);
+    window.addEventListener('keydown', this.handleKeyDown, true);
     this.render();
   }
 
@@ -52,6 +80,7 @@ export class ResultModal {
     this.isOpen = false;
     this.isChipVisible = false;
     this.clearAutoCollapse();
+    window.removeEventListener('keydown', this.handleKeyDown, true);
     this.container.innerHTML = '';
   }
 
@@ -62,6 +91,38 @@ export class ResultModal {
     }
   }
 
+  /**
+   * Xử lý phím tắt:
+   * - Space: Đóng popup VÀ bắt đầu lượt mới ngay lập tức trong 1 lần bấm (tôn trọng setting)
+   * - Esc: Đóng popup
+   */
+  private handleKeyDown = (e: KeyboardEvent) => {
+    if (!this.isOpen) return;
+
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const spaceDirectNext =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
+          : true;
+
+      this.close();
+      if (spaceDirectNext) {
+        this.callbacks.onPickNext();
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+    }
+  };
+
   private render(): void {
     if (!this.currentResult) {
       this.container.innerHTML = '';
@@ -70,7 +131,7 @@ export class ResultModal {
 
     const res = this.currentResult;
 
-    // 1. KHI ĐANG THU GỌN THÀNH CHIP Ở GÓC (D3)
+    // 1. KHI ĐANG THU GỌN THÀNH CHIP Ở GÓC
     const modeIcon =
       res.modeId === 'claw'
         ? '🕹️'
@@ -122,7 +183,7 @@ export class ResultModal {
       return;
     }
 
-    // 2. KHI HIỆN THẺ/POPUP GỌN PHÍA TRÊN GẦN UFO (D3)
+    // 2. KHI HIỆN POPUP KẾT QUẢ RÕ RÀNG (CÓ HỖ TRỢ CHẾ ĐỘ MÁY CHIẾU PROJECTOR)
     if (this.isOpen) {
       const cardsHtml = res.chosen
         .map((p) => {
@@ -158,10 +219,18 @@ export class ResultModal {
 
       this.container.innerHTML = `
         <div class="result-floating-overlay" id="result-floating-overlay">
-          <div class="result-compact-card" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
+          <div class="result-compact-card scale-${this.displayScale}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
             <div class="result-compact-header">
               <span class="result-round-pill">${modeIcon} Vòng ${res.round} · ${res.chosen.length} ${modeActionText}</span>
-              <button class="result-compact-close" id="btn-minimize-result" title="Thu gọn thành chip ở góc">✕</button>
+              
+              <!-- Nút chuyển đổi kích cỡ hiển thị nhanh (Vừa / Lớn / Máy chiếu) -->
+              <div class="result-scale-selector" role="group" aria-label="Cỡ hiển thị kết quả">
+                <button class="btn-scale-opt ${this.displayScale === 'medium' ? 'active' : ''}" data-scale="medium" title="Cỡ vừa">Vừa</button>
+                <button class="btn-scale-opt ${this.displayScale === 'large' ? 'active' : ''}" data-scale="large" title="Cỡ lớn">Lớn</button>
+                <button class="btn-scale-opt ${this.displayScale === 'projector' ? 'active' : ''}" data-scale="projector" title="Cỡ rất lớn cho máy chiếu">Máy chiếu 📽️</button>
+              </div>
+
+              <button class="result-compact-close" id="btn-minimize-result" title="Thu gọn thành chip ở góc (Esc)">✕</button>
             </div>
 
             <div class="result-compact-body">
@@ -197,7 +266,7 @@ export class ResultModal {
     const nextBtn = document.getElementById('btn-result-pick-next');
     if (nextBtn) {
       nextBtn.onclick = () => {
-        this.minimizeToChip();
+        this.close();
         this.callbacks.onPickNext();
       };
     }
@@ -223,6 +292,17 @@ export class ResultModal {
         this.callbacks.onReroll();
       };
     }
+
+    // Các nút chuyển đổi kích cỡ hiển thị nhanh
+    this.container.querySelectorAll('.btn-scale-opt').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const scale = (btn as HTMLElement).getAttribute('data-scale') as ResultDisplayScale;
+        if (scale) {
+          this.setDisplayScale(scale);
+        }
+      });
+    });
   }
 
   private escapeHtml(str: string): string {
@@ -231,4 +311,3 @@ export class ResultModal {
     return div.innerHTML;
   }
 }
-

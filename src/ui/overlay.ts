@@ -11,6 +11,7 @@ import { worldScene } from '../world/scene';
 import type { PickResult } from '../core/types';
 import type { PickMode } from '../modes/types';
 import { soundEffects } from '../audio/sound-effects';
+import { replaceSelectWithDropdown } from './custom-dropdown';
 
 export class UIOverlay {
   private container: HTMLElement;
@@ -660,12 +661,12 @@ export class UIOverlay {
 
     const picksSelect = document.getElementById('select-picks-per-round') as HTMLSelectElement | null;
     if (picksSelect) {
-      picksSelect.onchange = (e) => {
-        const val = parseInt((e.target as HTMLSelectElement).value, 10);
-        if (!isNaN(val)) {
-          store.updateConfig({ picksPerRound: val });
+      replaceSelectWithDropdown(picksSelect, (val) => {
+        const num = parseInt(val, 10);
+        if (!isNaN(num)) {
+          store.updateConfig({ picksPerRound: num });
         }
-      };
+      });
     }
 
     // 3. Side Drawer events

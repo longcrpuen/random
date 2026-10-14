@@ -148,7 +148,7 @@ export class WorldScene {
     this.pickCompletedListener = () => {
       this.resetAll();
     };
-    (globalEventBus as any).on('round:end', this.roundEndListener);
+    globalEventBus.on('round:end', this.roundEndListener);
     globalEventBus.on('pick:completed', this.pickCompletedListener);
 
     return app;

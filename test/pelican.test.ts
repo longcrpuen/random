@@ -1,13 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { modeRegistry } from '../src/modes/registry';
 import { pelicanMode } from '../src/modes/pelican';
 import { PelicanActor } from '../src/modes/pelican/pelican-actor';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
 import { PersonSprite } from '../src/world/person-sprite';
+import { assertTargetIsChosen } from '../src/core/engine';
+import { captionsEnabled, getPanicLine } from '../src/core/quips';
 import type { Person, PickModeContext } from '../src/core/types';
 
-describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
+describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
   beforeEach(() => {
     modeRegistry.register(pelicanMode);
   });
@@ -24,7 +26,7 @@ describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
     expect(all.some((m) => m.id === 'pelican')).toBe(true);
   });
 
-  it('2. Khởi tạo PelicanActor với sải cánh phóng to 50-60% chiều rộng màn hình', () => {
+  it('2. Khởi tạo PelicanActor với sải cánh phóng to 50-60% chiều rộng màn hình & cấu trúc phân lớp', () => {
     const pelican = new PelicanActor();
     expect(pelican).toBeDefined();
     expect(pelican.pouchLevel).toBe(0);
@@ -42,6 +44,11 @@ describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
     expect(actualSpan).toBeGreaterThanOrEqual(screenWidth * 0.50);
     expect(actualSpan).toBeLessThanOrEqual(screenWidth * 0.60);
 
+    // Kiểm tra offset chóp mỏ phục vụ khóa mục tiêu chính xác 100%
+    const beakOffset = pelican.getBeakContactOffset();
+    expect(beakOffset.x).toBeGreaterThan(0);
+    expect(typeof beakOffset.y).toBe('number');
+
     // Diễn hoạt vỗ cánh và đóng mở mỏ không lỗi
     expect(() => pelican.renderWings(0.5)).not.toThrow();
     pelican.beakOpenRatio = 0.8;
@@ -50,7 +57,7 @@ describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
     pelican.destroy();
   });
 
-  it('3. Nuốt người vào bọc mỏ, bọc mỏ phồng to dần (Pouch Expansion) và rung nảy', () => {
+  it('3. Nuốt người vào bọc mỏ, bọc mỏ phồng to dần (Pouch Expansion) và rung nảy đàn hồi', () => {
     const pelican = new PelicanActor();
     const p1: Person = { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', alive: true, weight: 1 };
     const p2: Person = { id: 'p-2', name: 'Hoàng Nam', gender: 'nam', alive: true, weight: 1 };
@@ -113,20 +120,95 @@ describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
   });
 
   it('5. Các hiệu ứng âm thanh qua Audio API (pelican_swoop, pelican_gulp, result_pop)', () => {
-    expect(() => {
-      audio.play('pelican_swoop');
-      audio.play('pelican_gulp');
-      audio.play('result_pop');
-    }).not.toThrow();
+    const audioSpy = vi.spyOn(audio, 'play');
+
+    audio.play('pelican_swoop');
+    audio.play('pelican_gulp');
+    audio.play('result_pop');
+
+    expect(audioSpy).toHaveBeenCalledWith('pelican_swoop');
+    expect(audioSpy).toHaveBeenCalledWith('pelican_gulp');
+    expect(audioSpy).toHaveBeenCalledWith('result_pop');
 
     // Giữ tương thích các hàm âm thanh legacy trong soundEffects
     expect(typeof soundEffects.playFlapWings).toBe('function');
     expect(typeof soundEffects.playSwoop).toBe('function');
     expect(typeof soundEffects.playPelicanGulp).toBe('function');
     expect(typeof soundEffects.playPelicanSpit).toBe('function');
+
+    audioSpy.mockRestore();
   });
 
-  it('6. Diễn hoạt lượt bốc pelicanMode.run hoàn tất mượt mà không lỗi với N=2', async () => {
+  it('6. Dev assertion: assertTargetIsChosen bảo vệ tính chính xác của mục tiêu bốc', () => {
+    const chosen: Person[] = [
+      { id: 'p-1', name: 'Mai', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p-2', name: 'Nam', gender: 'nam', alive: true, weight: 1 },
+    ];
+
+    // Người trúng hợp lệ
+    expect(() => assertTargetIsChosen('p-1', chosen)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-2', chosen)).not.toThrow();
+
+    // Người không được chọn bị bắt lỗi ngay lập tức
+    expect(() => assertTargetIsChosen('p-imposter', chosen)).toThrow();
+  });
+
+  it('7. Captions API: Người khác la hoảng/né CHỈ KHI captionsEnabled() === true', () => {
+    const configEnabled = {
+      picksPerRound: 1,
+      removeAfterPick: true,
+      modeSelection: 'pelican',
+      modeWeights: { pelican: 5 },
+      fillerCount: 10,
+      dramaLevel: 'vua' as const,
+      soundOn: true,
+      reducedEffects: false,
+      showFunnyCaptions: true,
+      clothingGagAllowed: true,
+    };
+
+    const configDisabled = {
+      ...configEnabled,
+      showFunnyCaptions: false,
+    };
+
+    expect(captionsEnabled(configEnabled)).toBe(true);
+    expect(getPanicLine('pelican', configEnabled)).not.toBeNull();
+
+    expect(captionsEnabled(configDisabled)).toBe(false);
+    expect(getPanicLine('pelican', configDisabled)).toBeNull();
+  });
+
+  it('8. Diễn hoạt lượt bốc pelicanMode.run với N = 1 (1 người trúng duy nhất)', async () => {
+    let progressCalls = 0;
+    const mockCtx: PickModeContext = {
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: true,
+        modeSelection: 'pelican',
+        modeWeights: { pelican: 5 },
+        fillerCount: 10,
+        dramaLevel: 'vua',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {
+        progressCalls++;
+      },
+    };
+
+    const chosenSingle: Person[] = [
+      { id: 'p-solo', name: 'Chi Chi', gender: 'nu', alive: true, weight: 1 },
+    ];
+
+    await expect(pelicanMode.run(mockCtx, chosenSingle)).resolves.toBeUndefined();
+    expect(progressCalls).toBeGreaterThan(0);
+  });
+
+  it('9. Diễn hoạt lượt bốc pelicanMode.run hoàn tất mượt mà không lỗi với N=2', async () => {
     let progressCalls = 0;
     const mockCtx: PickModeContext = {
       config: {
@@ -156,7 +238,7 @@ describe('PHASE 3c & 6 — Mode Bồ Nông (Pelican Mode)', () => {
     expect(progressCalls).toBeGreaterThan(0);
   });
 
-  it('7. Diễn hoạt lượt bốc pelicanMode.run chạy mượt mà với N lớn (N=5 và N=15)', async () => {
+  it('10. Diễn hoạt lượt bốc pelicanMode.run chạy mượt mà với N lớn (N=5 và N=15)', async () => {
     const mockCtx: PickModeContext = {
       config: {
         picksPerRound: 15,

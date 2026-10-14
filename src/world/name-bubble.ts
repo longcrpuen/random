@@ -1,5 +1,13 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { WORLD_COLORS } from './types';
+import { captionsEnabled } from '../core/quips';
+
+/**
+ * Kiểm tra xem tính năng câu thoại hài hước có đang bật không (qua quips.captionsEnabled)
+ */
+export function isCaptionsEnabled(): boolean {
+  return captionsEnabled();
+}
 
 /**
  * Cấu hình hiển thị tên tiếng Việt: tự co cỡ chữ khi tên vừa dài, và cắt "…" khi tên quá dài
@@ -117,10 +125,15 @@ export class NameBubble {
     this.drawBubble(highlight);
   }
 
-  public setPanicText(text: string, isPanic: boolean = true): void {
+  public setPanicText(text?: string | null, isPanic: boolean = true): void {
+    if (!text || text.trim() === '' || !isCaptionsEnabled()) {
+      this.setVisible(false);
+      return;
+    }
     this.textNode.text = text;
     this.textNode.style.fontSize = isPanic ? 13.5 : this.originalFontSize;
     this.drawBubble(isPanic);
+    this.setVisible(true);
   }
 
   public restoreName(): void {

@@ -8,6 +8,14 @@ import { store } from '../core/store';
 class SoundEffectsManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
+  private lastSoundTimes: Map<string, number> = new Map();
+  private activeBeamLoop: {
+    osc: OscillatorNode;
+    lfo: OscillatorNode;
+    filter: BiquadFilterNode;
+    gain: GainNode;
+  } | null = null;
 
   /**
    * Cập nhật âm lượng tổng thể trực tiếp
@@ -17,6 +25,19 @@ class SoundEffectsManager {
       const vol = Math.max(0, Math.min(1, volume));
       this.masterGain.gain.setValueAtTime(vol, this.ctx.currentTime);
     }
+  }
+
+  /**
+   * Giới hạn tần suất phát cùng một loại âm để tránh vỡ tiếng khi nhiều người cùng bị hút
+   */
+  public canPlay(soundName: string, cooldownMs: number = 35): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const last = this.lastSoundTimes.get(soundName) || 0;
+    if (now - last < cooldownMs) {
+      return false;
+    }
+    this.lastSoundTimes.set(soundName, now);
+    return true;
   }
 
   private getAudioContext(): (AudioContext & { destination: AudioNode }) | null {
@@ -41,7 +62,15 @@ class SoundEffectsManager {
 
     if (!this.masterGain) {
       this.masterGain = this.ctx.createGain();
-      this.masterGain.connect(this.ctx.destination);
+      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter.threshold.setValueAtTime(-2, this.ctx.currentTime);
+      this.limiter.knee.setValueAtTime(6, this.ctx.currentTime);
+      this.limiter.ratio.setValueAtTime(16, this.ctx.currentTime);
+      this.limiter.attack.setValueAtTime(0.003, this.ctx.currentTime);
+      this.limiter.release.setValueAtTime(0.12, this.ctx.currentTime);
+
+      this.masterGain.connect(this.limiter);
+      this.limiter.connect(this.ctx.destination);
     }
 
     const currentVolume = typeof config.soundVolume === 'number' ? config.soundVolume : 0.8;
@@ -112,9 +141,98 @@ class SoundEffectsManager {
   }
 
   /**
+   * Bắt đầu âm thanh loop tia hút UFO đồng bộ theo nhịp thở của tia
+   */
+  public startUfoBeamLoop(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    if (this.activeBeamLoop) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, ctx.currentTime);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(2.0, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(35, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, ctx.currentTime);
+      filter.Q.setValueAtTime(3.0, ctx.currentTime);
+
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.3);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      lfo.start();
+      osc.start();
+
+      this.activeBeamLoop = { osc, lfo, filter, gain };
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Điều chỉnh độ sáng/nhịp thở của tia beam theo sự kiện co giãn phát ra từ mode UFO
+   */
+  public pulseUfoBeam(intensity: number): void {
+    if (!this.ctx || !this.activeBeamLoop) return;
+    try {
+      const now = this.ctx.currentTime;
+      const targetFreq = 480 + Math.min(1.0, Math.max(0, intensity)) * 520;
+      this.activeBeamLoop.filter.frequency.cancelScheduledValues(now);
+      this.activeBeamLoop.filter.frequency.linearRampToValueAtTime(targetFreq, now + 0.1);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
+   * Dừng âm thanh loop tia hút UFO với hiệu ứng fade out mượt mà không bị ngắt cái bụp
+   */
+  public stopUfoBeamLoop(fadeSeconds: number = 0.3): void {
+    if (!this.ctx || !this.activeBeamLoop) return;
+    try {
+      const now = this.ctx.currentTime;
+      const loop = this.activeBeamLoop;
+      this.activeBeamLoop = null;
+
+      loop.gain.gain.cancelScheduledValues(now);
+      loop.gain.gain.setValueAtTime(loop.gain.gain.value, now);
+      loop.gain.gain.exponentialRampToValueAtTime(0.001, now + fadeSeconds);
+
+      setTimeout(() => {
+        try {
+          loop.osc.stop();
+          loop.lfo.stop();
+          loop.osc.disconnect();
+          loop.lfo.disconnect();
+        } catch {
+          /* ignore */
+        }
+      }, fadeSeconds * 1000 + 40);
+    } catch {
+      this.activeBeamLoop = null;
+    }
+  }
+
+  /**
    * Tiếng chùm tia tractor beam rít cao khi phản trọng lực kích hoạt
    */
   public playLaserBeam(): void {
+    if (!this.canPlay('laser_beam', 100)) return;
     const ctx = this.getAudioContext();
     if (!ctx) return;
 
@@ -153,21 +271,72 @@ class SoundEffectsManager {
   }
 
   /**
-   * Tiếng buồng hút chân không nổ bụp khi nuốt người vào đĩa bay
+   * Tiếng la hoảng hốt cute của đám đông khi UFO xuất hiện (nhiều biến thể pitch không chói tai)
    */
-  public playPopVacuum(): void {
+  public playPanicScream(pitchStep: number = 0): void {
+    if (!this.canPlay('panic_scream', 60)) return;
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    if (store.getState().config.reducedEffects) return;
+
+    try {
+      const variants = [
+        { base: 680, target: 980, drop: 720 },
+        { base: 750, target: 1120, drop: 840 },
+        { base: 580, target: 890, drop: 640 },
+      ];
+      const v = variants[Math.abs(pitchStep) % variants.length] || variants[0];
+      const pitchFactor = Math.pow(1.05, pitchStep % 5);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+
+      osc.type = 'triangle';
+      const t = ctx.currentTime;
+      osc.frequency.setValueAtTime(v.base * pitchFactor, t);
+      osc.frequency.exponentialRampToValueAtTime(v.target * pitchFactor, t + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(v.drop * pitchFactor, t + 0.2);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1100, t);
+      filter.Q.setValueAtTime(1.5, t);
+
+      gain.gain.setValueAtTime(0.01, t);
+      gain.gain.linearRampToValueAtTime(0.09, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(t);
+      osc.stop(t + 0.2);
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Tiếng buồng hút chân không nổ bụp khi nuốt người vào đĩa bay (âm sắc tăng dần vui tai)
+   */
+  public playPopVacuum(step: number = 0): void {
+    if (!this.canPlay('pop_vacuum', 30)) return;
     const ctx = this.getAudioContext();
     if (!ctx) return;
 
     try {
+      const pitchFactor = Math.pow(1.07, step % 8);
+      const baseFreq = 380 * pitchFactor;
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(380, ctx.currentTime);
+      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.14);
 
-      gain.gain.setValueAtTime(0.24, ctx.currentTime);
+      gain.gain.setValueAtTime(0.22, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
 
       osc.connect(gain);
@@ -178,9 +347,9 @@ class SoundEffectsManager {
       const chime = ctx.createOscillator();
       const chimeGain = ctx.createGain();
       chime.type = 'triangle';
-      chime.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.02);
-      chime.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.18);
-      chimeGain.gain.setValueAtTime(0.12, ctx.currentTime + 0.02);
+      chime.frequency.setValueAtTime(1046.5 * pitchFactor, ctx.currentTime + 0.02);
+      chime.frequency.exponentialRampToValueAtTime(1318.5 * pitchFactor, ctx.currentTime + 0.18);
+      chimeGain.gain.setValueAtTime(0.11, ctx.currentTime + 0.02);
       chimeGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
 
       chime.connect(chimeGain);

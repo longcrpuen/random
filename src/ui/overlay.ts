@@ -1,8 +1,8 @@
 import { store } from '../core/store';
-import { pickRandomPersons } from '../core/rng';
+import { pickRandomPersons, isEligible } from '../core/rng';
 import { modeRegistry } from '../modes/registry';
 import { globalEventBus } from '../core/event-bus';
-import { getRandomQuip } from '../core/quips';
+import { getQuip, getPanicLine } from '../core/quips';
 import { ListModal } from './list-modal';
 import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
@@ -12,6 +12,8 @@ import type { PickResult } from '../core/types';
 import type { PickMode } from '../modes/types';
 import { soundEffects } from '../audio/sound-effects';
 import { replaceSelectWithDropdown } from './custom-dropdown';
+import { icons } from './icons';
+import './overflow-audit';
 
 export class UIOverlay {
   private container: HTMLElement;
@@ -19,12 +21,13 @@ export class UIOverlay {
   private lastResult: PickResult | null = null;
   private keydownListener: ((e: KeyboardEvent) => void) | null = null;
 
-  // Thuộc tính UI gọn gàng (Group D)
+  // Thuộc tính UI
   public isBottomBarCollapsed: boolean = false;
   public isSideDrawerOpen: boolean = false;
   public sideDrawerTab: 'alive' | 'eliminated' = 'alive';
   public isPresentationMode: boolean = false;
   public isDebugMenuOpen: boolean = false;
+  public isAnimatingRound: boolean = false;
 
   public getLastResult(): PickResult | null {
     return this.lastResult;
@@ -74,6 +77,16 @@ export class UIOverlay {
       this.render();
     });
 
+    // Lắng nghe sự kiện hoạt cảnh: Ẩn UI khi diễn hoạt, Hiện lại khi xong
+    globalEventBus.on('round:start', () => {
+      this.hideUIForAnimation();
+    });
+
+    // Lắng nghe round:end từ Engine hoặc tự phát khi kết thúc hoạt cảnh
+    globalEventBus.on('round:end', () => {
+      this.restoreUIAfterAnimation();
+    });
+
     // Lắng nghe phím tắt Space để bốc nhanh, P bật chế độ trình chiếu, F2/F3 debug
     this.keydownListener = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -118,7 +131,8 @@ export class UIOverlay {
         if (
           this.listModal.isOpen ||
           this.settingsModal.isOpen ||
-          this.matrixModal.isOpen
+          this.matrixModal.isOpen ||
+          this.resultModal.isOpen
         ) {
           return;
         }
@@ -142,6 +156,34 @@ export class UIOverlay {
         }
       });
     }
+  }
+
+  /**
+   * Ẩn thanh tiêu đề và thanh điều khiển khi bắt đầu lượt bốc
+   */
+  private hideUIForAnimation(): void {
+    this.isAnimatingRound = true;
+    const header = this.container.querySelector('.header-bar');
+    const bottomBar = this.container.querySelector('.slim-bottom-bar-wrapper');
+    const fab = this.container.querySelector('.fab-container');
+
+    if (header) header.classList.add('ui-animating-hidden');
+    if (bottomBar) bottomBar.classList.add('ui-animating-hidden');
+    if (fab) fab.classList.add('ui-animating-hidden');
+  }
+
+  /**
+   * Khôi phục thanh tiêu đề và thanh điều khiển khi lượt bốc kết thúc
+   */
+  private restoreUIAfterAnimation(): void {
+    this.isAnimatingRound = false;
+    const header = this.container.querySelector('.header-bar');
+    const bottomBar = this.container.querySelector('.slim-bottom-bar-wrapper');
+    const fab = this.container.querySelector('.fab-container');
+
+    if (header) header.classList.remove('ui-animating-hidden');
+    if (bottomBar) bottomBar.classList.remove('ui-animating-hidden');
+    if (fab) fab.classList.remove('ui-animating-hidden');
   }
 
   /**
@@ -180,15 +222,35 @@ export class UIOverlay {
   }
 
   /**
+   * Hiển thị thông báo toast dễ thương
+   */
+  private showToast(msg: string): void {
+    const existing = document.getElementById('ui-cute-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'ui-cute-toast';
+    toast.className = 'cute-toast-banner animate-pop';
+    toast.innerHTML = `<span class="toast-sparkle">${icons.sparkle}</span> <span>${this.escapeHtml(msg)}</span>`;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.classList.add('fade-out');
+      setTimeout(() => toast.remove(), 350);
+    }, 3200);
+  }
+
+  /**
    * Thực hiện luồng bốc thăm 1 lượt chuẩn theo kiến trúc PROJECT_BRIEF.md
    */
   public async handlePick(): Promise<void> {
     const state = store.getState();
     if (state.isRunning) return;
 
-    const alivePool = state.persons.filter((p) => p.alive);
-    if (alivePool.length === 0) {
-      alert('Tất cả mọi người đều đã bị "hút" hết rồi! Bấm "Hồi sinh" để chơi tiếp nhé.');
+    // Lọc những người thực sự hợp lệ (alive === true && weight > 0)
+    const eligiblePool = state.persons.filter((p) => isEligible(p));
+    if (eligiblePool.length === 0) {
+      this.showToast('Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.');
       return;
     }
 
@@ -201,8 +263,8 @@ export class UIOverlay {
         picksRequested: state.config.picksPerRound,
       });
 
-      // 1. Chốt danh sách người trúng bằng RNG mật mã học
-      const chosen = pickRandomPersons(alivePool, state.config.picksPerRound);
+      // 1. Chốt danh sách người trúng bằng RNG mật mã học (tôn trọng trọng số)
+      const chosen = pickRandomPersons(eligiblePool, state.config.picksPerRound);
 
       // 2. Chọn chế độ diễn hoạt
       const isSurprise = state.config.modeSelection === 'surprise';
@@ -237,10 +299,10 @@ export class UIOverlay {
         chosen
       );
 
-      // 4. Tạo câu quip ngẫu nhiên cho từng người trúng
+      // 4. Tạo câu quip ngẫu nhiên cho từng người trúng (gọi API chuẩn getQuip)
       const quipsMap: Record<string, string> = {};
       for (const p of chosen) {
-        quipsMap[p.id] = getRandomQuip(state.quips);
+        quipsMap[p.id] = getQuip(state.quips) ?? '';
       }
 
       // 5. Lưu kết quả và hiển thị
@@ -262,15 +324,22 @@ export class UIOverlay {
 
       globalEventBus.emit('pick:completed', { result });
 
+      // Phát sự kiện round:end để UI và các hệ thống khác biết lượt bốc kết thúc
+      (globalEventBus as unknown as { emit(event: string, payload?: unknown): void }).emit('round:end', {
+        round,
+        result,
+      });
+
       // Sẵn sàng lượt tiếp theo
       store.advanceRound();
 
-      // Hiển thị thẻ kết quả nổi gần UFO (D3)
+      // Hiển thị popup kết quả
       this.resultModal.show(result);
     } catch (err) {
       console.error('Lỗi trong lượt bốc:', err);
     } finally {
       store.setRunning(false);
+      this.restoreUIAfterAnimation();
     }
   }
 
@@ -279,77 +348,55 @@ export class UIOverlay {
    */
   private async playSurpriseIntro(chosenMode: PickMode, reducedEffects: boolean): Promise<void> {
     if (reducedEffects) {
-      // Khi bật giảm hiệu ứng: chỉ hiển thị thông báo nhẹ nhàng
       const toast = document.createElement('div');
       toast.className = 'surprise-intro-banner';
-      toast.innerHTML = `<span class="surprise-icon">🎲</span> <span>Bất ngờ chọn: <strong>${chosenMode.name}</strong></span>`;
+      toast.innerHTML = `<span class="surprise-icon">${icons.dice}</span> <span>Bất ngờ chọn: <strong>${chosenMode.name}</strong></span>`;
       this.container.appendChild(toast);
       await new Promise((r) => setTimeout(r, 450));
       toast.remove();
       return;
     }
 
-    // Âm thanh nhịp tim / marimba hồi hộp dồn dập
     soundEffects.playSuspenseTension();
 
-    // Đám đông bàn tán tò mò trên đường
+    // Đám đông bàn tán tò mò trên đường (gọi API chuẩn getPanicLine)
     const crowd = worldScene.crowdManager?.sprites || [];
-    const suspenseQuips = [
-      'Ủa chuyện gì sắp tới vậy?!',
-      'Ai sẽ xuất hiện đây?!',
-      'UFO, Bồ nông hay Cụ Chó ta?!',
-      'Sóng thần hay Máy gắp đây?!',
-      'Hồi hộp quá trời ơi!',
-      'Tim đập thình thịch luôn!',
-    ];
     crowd.forEach((sprite, idx) => {
       if (idx % 2 === 0) {
-        const q = suspenseQuips[idx % suspenseQuips.length] || 'Ủa gì vậy?!';
-        sprite.bubble?.setPanicText(q, false);
-        sprite.bubble?.setVisible(true);
+        const line = getPanicLine('general');
+        if (line) {
+          sprite.bubble?.setPanicText(line, false);
+          sprite.bubble?.setVisible(true);
+        }
       }
     });
 
-    // Tạo banner vòng quay slot ngẫu nhiên trên màn hình
     const banner = document.createElement('div');
     banner.className = 'surprise-intro-banner animate-pop';
     banner.id = 'surprise-suspense-banner';
     banner.innerHTML = `
       <div class="surprise-banner-content">
-        <span class="surprise-badge">🎲 CHẾ ĐỘ BẤT NGỜ</span>
+        <span class="surprise-badge">${icons.dice} CHẾ ĐỘ BẤT NGỜ</span>
         <div class="surprise-slot-display">
-          <span class="surprise-cycling-icon" id="surprise-cycle-icon">🎲</span>
+          <span class="surprise-cycling-icon" id="surprise-cycle-icon">${icons.sparkle}</span>
           <span class="surprise-mode-title" id="surprise-cycle-title">Đang quay số...</span>
         </div>
       </div>
     `;
     this.container.appendChild(banner);
 
-    const modeIcons: Record<string, string> = {
-      ufo: '🛸',
-      claw: '🕹️',
-      tsunami: '🌊',
-      pelican: '🦤',
-      'aura-dog': '🐕',
-    };
-
-    const iconsList = ['🛸', '🕹️', '🌊', '🦤', '🐕'];
-    const cycleIconEl = document.getElementById('surprise-cycle-icon');
     const cycleTitleEl = document.getElementById('surprise-cycle-title');
+    const titles = ['Đang tính toán...', 'Ai sẽ tới đây?!', 'Đĩa bay hay Sóng thần?!', 'Bồ nông hay Cụ Chó?!'];
 
-    // Chạy vòng lặp quay icon trong 1.2s
     let spinIdx = 0;
     const interval = setInterval(() => {
-      spinIdx = (spinIdx + 1) % iconsList.length;
-      if (cycleIconEl) cycleIconEl.textContent = iconsList[spinIdx] || '🎲';
-    }, 90);
+      spinIdx = (spinIdx + 1) % titles.length;
+      if (cycleTitleEl) cycleTitleEl.textContent = titles[spinIdx] || 'Đang quay số...';
+    }, 180);
 
     await new Promise((r) => setTimeout(r, 1200));
     clearInterval(interval);
 
-    // Chốt lại mode đã chọn
-    const finalIcon = modeIcons[chosenMode.id] || '✨';
-    if (cycleIconEl) cycleIconEl.textContent = finalIcon;
     if (cycleTitleEl) cycleTitleEl.innerHTML = `<span class="surprise-revealed">${chosenMode.name} XUẤT HIỆN!</span>`;
     banner.classList.add('surprise-banner-locked');
 
@@ -357,7 +404,6 @@ export class UIOverlay {
 
     await new Promise((r) => setTimeout(r, 650));
 
-    // Dọn dẹp
     crowd.forEach((s) => s.bubble?.setVisible(false));
     banner.classList.add('fade-out');
     await new Promise((r) => setTimeout(r, 250));
@@ -367,22 +413,29 @@ export class UIOverlay {
   private render(): void {
     const state = store.getState();
     const activeList = store.getActiveList();
+    const cleanListName = activeList.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
+
     const alivePersons = state.persons.filter((p) => p.alive);
     const eliminatedPersons = state.persons.filter((p) => !p.alive);
+    const eligiblePersons = state.persons.filter((p) => isEligible(p));
+    const eligibleCount = eligiblePersons.length;
     const aliveCount = alivePersons.length;
     const totalCount = state.persons.length;
     const isRunning = state.isRunning;
     const history = state.history;
 
-    // A. CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH (PRESENTATION MODE - D1)
+    const noEligible = eligibleCount === 0;
+
+    // A. CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH
     if (this.isPresentationMode) {
       this.container.innerHTML = `
         <div class="presentation-dock">
-          <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${isRunning || aliveCount === 0 ? 'disabled' : ''} title="Bốc người (Phím Space)">
-            🚀 BỐC! <span class="btn-shortcut-hint">Space</span>
+          <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${isRunning || noEligible ? 'disabled' : ''} title="${noEligible ? 'Không còn ai hợp lệ để bốc!' : 'Bốc người (Phím Space)'}">
+            <span>BỐC!</span>
+            <span class="btn-shortcut-hint">Space</span>
           </button>
           <button id="btn-exit-presentation" class="btn-presentation-exit" title="Thoát chế độ trình chiếu (Phím P hoặc Esc)">
-            ✕ Thoát (P)
+            ${icons.close} <span>Thoát</span>
           </button>
         </div>
       `;
@@ -397,66 +450,73 @@ export class UIOverlay {
       return;
     }
 
-    // B. THANH TIÊU ĐỀ TRÊN CÙNG THU MỎNG (D3)
+    // B. THANH TIÊU ĐỀ TRÊN CÙNG THU MỎNG
+    const currentModeName =
+      state.config.modeSelection === 'surprise'
+        ? 'Bất ngờ'
+        : modeRegistry.get(state.config.modeSelection)?.name || 'UFO';
+
     const headerHtml = `
-      <header class="header-bar slim-header">
-        <h1 class="game-title">🛸 Ai Bị Hút?</h1>
+      <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
+        <div class="game-brand">
+          <span class="brand-icon">${icons.ufo}</span>
+          <h1 class="game-title">Ai Bị Hút?</h1>
+        </div>
         <button id="btn-open-list-modal" class="btn-header-pill" title="Quản lý danh sách thành viên">
-          📋 ${this.escapeHtml(activeList.name)}
+          ${icons.list} <span class="header-btn-text">${this.escapeHtml(cleanListName)}</span>
         </button>
         <button id="btn-open-settings-modal" class="btn-header-pill" title="Cài đặt trò chơi">
-          ⚙️ Cài đặt
+          ${icons.settings} <span class="header-btn-text">Cài đặt</span>
         </button>
         <button id="btn-toggle-presentation" class="btn-header-pill" title="Bật chế độ trình chiếu toàn màn hình (Phím P)">
-          📺 Trình chiếu
+          ${icons.presentation} <span class="header-btn-text">Trình chiếu</span>
         </button>
         <div class="debug-menu-container">
           <button id="btn-toggle-debug-menu" class="btn-header-pill" title="Công cụ kiểm tra & gỡ lỗi">
-            🔬 Debug ▼
+            ${icons.debug} <span class="header-btn-text">Debug</span> ${icons.chevronDown}
           </button>
           <div id="debug-menu-dropdown" class="debug-dropdown ${this.isDebugMenuOpen ? 'show' : ''}">
             <button id="btn-open-matrix-modal" class="debug-dropdown-item">
-              🔬 Soi Nhân Vật (F3)
+              ${icons.debug} Soi Nhân Vật (F3)
             </button>
             <button id="btn-toggle-zorder-debug" class="debug-dropdown-item">
-              🔍 ${worldScene.showDebugZOrder ? '✓ ' : ''}Z-Order Đường Chân (F2)
+              ${worldScene.showDebugZOrder ? '✓ ' : ''}Z-Order Đường Chân (F2)
             </button>
           </div>
         </div>
-        <span class="mode-badge" title="Chế độ hiện tại">${
-          state.config.modeSelection === 'surprise'
-            ? '🎲 Bất ngờ'
-            : modeRegistry.get(state.config.modeSelection)?.name || 'UFO'
-        }</span>
+        <span class="mode-badge" title="Chế độ hiện tại">${currentModeName}</span>
         <span id="fps-badge" class="fps-badge" title="Tốc độ khung hình">60 FPS</span>
       </header>
     `;
 
-    // C. THANH ĐIỀU KHIỂN DƯỚI CÙNG THU GỌN MỎNG (56-64px) (D1)
+    // C. THANH ĐIỀU KHIỂN DƯỚI CÙNG THU GỌN MỎNG (56-64px)
     let bottomBarHtml = '';
 
     if (this.isBottomBarCollapsed) {
-      // Khi thu gọn thành nút tròn nhỏ ở góc
       bottomBarHtml = `
-        <div class="fab-container">
+        <div class="fab-container ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
           <button id="btn-restore-bar" class="btn-floating-fab" title="Mở thanh điều khiển">
-            <span class="fab-icon">⚡</span>
+            <span class="fab-icon">${icons.sparkle}</span>
             <span class="fab-text">Bốc</span>
           </button>
         </div>
       `;
     } else {
-      // Thanh ngang mỏng 56-64px
+      const pickDisabledAttr = isRunning || noEligible ? 'disabled' : '';
+      const pickTitle = noEligible
+        ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
+        : 'Bốc ngay! (Phím Space)';
+
       bottomBarHtml = `
-        <div class="slim-bottom-bar-wrapper">
+        <div class="slim-bottom-bar-wrapper ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
           <div class="slim-bottom-bar">
             <!-- Nút Bốc Hero Button -->
-            <button id="btn-pick-action" class="btn-pick btn-pick-slim" ${isRunning || aliveCount === 0 ? 'disabled' : ''}>
+            <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
               <span class="btn-pick-text">${isRunning ? 'Đang bốc...' : 'Bốc!'}</span>
               <span class="btn-shortcut-hint">Space</span>
             </button>
 
-            <!-- Ô Mỗi lượt -->
+            <!-- Ô Mỗi lượt: X Dropdown -->
             <div class="picks-stepper-compact">
               <span class="stepper-label">Mỗi lượt:</span>
               <select id="select-picks-per-round" class="stepper-select">
@@ -473,43 +533,47 @@ export class UIOverlay {
 
             <!-- Nút Hồi sinh -->
             <button id="btn-revive-action" class="btn-secondary btn-secondary-slim" ${aliveCount === totalCount ? 'disabled' : ''} title="Hồi sinh những người đã bị hút">
-              🔄 Hồi sinh (${totalCount - aliveCount})
+              ${icons.refresh} <span>Hồi sinh (${totalCount - aliveCount})</span>
             </button>
 
             <!-- Chip trạng thái Còn X/Y · Vòng Z -->
-            <div class="status-chip-compact">
-              Còn <strong>${aliveCount}/${totalCount}</strong> · Vòng <strong>${state.currentRound}</strong>
+            <div class="status-chip-compact" title="${eligibleCount} người hợp lệ bốc thăm">
+              <span>Còn <strong>${eligibleCount}/${totalCount}</strong></span>
+              <span class="status-chip-divider">·</span>
+              <span>Vòng <strong>${state.currentRound}</strong></span>
             </div>
 
             <!-- Nút mở Drawer danh sách -->
             <button id="btn-open-drawer" class="btn-drawer-pill" title="Xem danh sách người chơi & lịch sử bị hút">
-              👥 Danh sách
+              ${icons.users} <span>Danh sách</span>
             </button>
 
             <!-- Nút thu gọn thanh điều khiển -->
             <button id="btn-collapse-bar" class="btn-collapse-icon" title="Thu gọn thanh điều khiển thành nút tròn">
-              ▼
+              ${icons.chevronDown}
             </button>
           </div>
         </div>
       `;
     }
 
-    // D. DRAWER / PANEL BÊN CẠNH (2 TABS: CÒN LẠI & ĐÃ BỊ HÚT) (D2)
+    // D. DRAWER / PANEL BÊN CẠNH (2 TABS: CÒN LẠI & ĐÃ BỊ HÚT)
     let drawerHtml = '';
     if (this.isSideDrawerOpen) {
       // Tab 1: Còn lại
       const aliveListHtml = alivePersons
         .map((p) => {
-          const genderIcon = p.gender === 'nu' ? '♀' : p.gender === 'nam' ? '♂' : '★';
+          const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
           const genderClass = p.gender === 'nu' ? 'nu' : p.gender === 'nam' ? 'nam' : 'khac';
-          const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">⭐</span>` : '';
+          const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">★</span>` : '';
+          const isWeightZero = p.weight === 0;
+
           return `
-            <div class="drawer-person-row alive">
-              <span class="drawer-gender-icon ${genderClass}">${genderIcon}</span>
+            <div class="drawer-person-row alive ${isWeightZero ? 'weight-zero' : ''}">
+              <span class="drawer-gender-icon ${genderClass}">${genderLabel}</span>
               ${avatarBadge}
               <span class="drawer-person-name">${this.escapeHtml(p.name)}</span>
-              ${p.weight > 1 ? `<span class="drawer-weight-badge">x${p.weight}</span>` : ''}
+              ${isWeightZero ? `<span class="badge-weight-zero-sm">x0</span>` : p.weight > 1 ? `<span class="drawer-weight-badge">x${p.weight}</span>` : ''}
             </div>
           `;
         })
@@ -524,7 +588,9 @@ export class UIOverlay {
             <div class="drawer-person-row dead">
               <span class="drawer-round-badge">${roundText}</span>
               <span class="drawer-person-name strike">${this.escapeHtml(p.name)}</span>
-              <button class="btn-drawer-revive-one" data-revive-id="${p.id}" title="Hồi sinh người này">↺</button>
+              <button class="btn-drawer-revive-one" data-revive-id="${p.id}" title="Hồi sinh người này">
+                ${icons.refresh}
+              </button>
             </div>
           `;
         })
@@ -534,8 +600,8 @@ export class UIOverlay {
         <div class="drawer-backdrop" id="side-drawer-backdrop">
           <aside class="side-drawer-panel" role="complementary" aria-label="Danh sách thành viên">
             <div class="drawer-header">
-              <h2 class="drawer-title">👥 Thành Viên (${totalCount})</h2>
-              <button class="drawer-close-btn" id="btn-close-drawer" title="Đóng danh sách">✕</button>
+              <h2 class="drawer-title">${icons.users} <span>Thành Viên (${totalCount})</span></h2>
+              <button class="drawer-close-btn" id="btn-close-drawer" title="Đóng danh sách">${icons.close}</button>
             </div>
 
             <div class="drawer-tabs">
@@ -557,10 +623,10 @@ export class UIOverlay {
 
             <div class="drawer-footer">
               <button id="btn-drawer-open-manage" class="btn-secondary" style="font-size: 13px; padding: 6px 12px;">
-                📋 Sửa danh sách
+                ${icons.edit} <span>Sửa danh sách</span>
               </button>
               <button id="btn-drawer-revive-all" class="btn-pick" style="font-size: 13px; padding: 6px 14px;" ${aliveCount === totalCount ? 'disabled' : ''}>
-                🔄 Hồi sinh tất cả
+                ${icons.refresh} <span>Hồi sinh tất cả</span>
               </button>
             </div>
           </aside>
@@ -624,7 +690,16 @@ export class UIOverlay {
 
     // 2. Bottom bar events
     const pickBtn = document.getElementById('btn-pick-action');
-    if (pickBtn) pickBtn.onclick = () => this.handlePick();
+    if (pickBtn) {
+      pickBtn.onclick = () => {
+        const eligibleCount = state.persons.filter((p) => isEligible(p)).length;
+        if (eligibleCount === 0) {
+          this.showToast('Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.');
+          return;
+        }
+        this.handlePick();
+      };
+    }
 
     const restoreBtn = document.getElementById('btn-restore-bar');
     if (restoreBtn) {
@@ -741,4 +816,3 @@ export class UIOverlay {
     return div.innerHTML;
   }
 }
-

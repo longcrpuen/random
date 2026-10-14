@@ -1,13 +1,15 @@
 /**
- * Component Dropdown/Listbox hoạt hình chuẩn phong cách của dự án
- * Thay thế hoàn toàn <select> mặc định của trình duyệt:
- * - Bo góc 12px, viền mận đậm 2.5px (#6B3A5B)
- * - Đổ bóng hoạt hình 0 3px 0 #6B3A5B
- * - Hover / Focus màu hồng (#FFB3C6 / #FFE5EC)
- * - Mũi tên tam giác xoay khi mở
- * - Hỗ trợ đầy đủ phím mũi tên Lên/Xuống, Enter, Space, Escape
- * - Thân thiện với cảm ứng trên điện thoại (tap target >= 40px)
+ * Component Dropdown/Listbox hoạt hình chuẩn phong cách của dự án "Ai Bị Hút?"
+ * Tuân thủ nghiêm ngặt DESIGN.md & Phase 3d UI requirements:
+ * - Render menu qua Portal gắn trực tiếp vào document.body tránh bị overflow: hidden của thanh điều khiển cắt.
+ * - Tự động phát hiện va chạm mép màn hình (drop-up khi thanh bar nằm ở đáy, drop-down khi ở trên).
+ * - z-index: 9999 cao hơn thanh điều khiển và popup.
+ * - Hỗ trợ chuột, chạm cảm ứng di động, phím mũi tên Lên/Xuống, Enter, Space, Escape.
+ * - Chiều cao trigger cố định (~40px) canh thẳng hàng hoàn hảo với các nút hành động.
+ * - Sử dụng SVG vector sạch thay cho emoji.
  */
+
+import { icons } from './icons';
 
 export interface DropdownOption {
   value: string;
@@ -25,10 +27,10 @@ export interface CustomDropdownOptions {
 
 export class CustomDropdown {
   public root: HTMLElement;
-  private trigger: HTMLElement;
+  public trigger: HTMLElement;
   private labelSpan: HTMLElement;
   private arrowSpan: HTMLElement;
-  private menu: HTMLElement;
+  public menu: HTMLElement;
   private options: DropdownOption[] = [];
   private selectedValue: string = '';
   public isOpen: boolean = false;
@@ -54,18 +56,22 @@ export class CustomDropdown {
 
     this.arrowSpan = document.createElement('span');
     this.arrowSpan.className = 'custom-dropdown-arrow';
-    this.arrowSpan.textContent = '▼';
+    this.arrowSpan.innerHTML = icons.chevronDown;
 
     this.trigger.appendChild(this.labelSpan);
     this.trigger.appendChild(this.arrowSpan);
     this.root.appendChild(this.trigger);
 
+    // Menu được quản lý dưới dạng Portal (gắn vào document.body khi mở)
     this.menu = document.createElement('div');
-    this.menu.className = 'custom-dropdown-menu';
+    this.menu.className = 'custom-dropdown-menu custom-dropdown-portal';
     this.menu.setAttribute('role', 'listbox');
-    this.root.appendChild(this.menu);
+    if (!this.menu.style) {
+      (this.menu as unknown as { style: Record<string, string> }).style = {};
+    }
+    this.menu.style.display = 'none';
 
-    this.renderMenu();
+    this.renderMenuItems();
     this.updateTriggerLabel();
     this.bindEvents();
   }
@@ -75,7 +81,7 @@ export class CustomDropdown {
     if (!keepSelected || !this.options.some((o) => o.value === this.selectedValue)) {
       this.selectedValue = this.options[0]?.value || '';
     }
-    this.renderMenu();
+    this.renderMenuItems();
     this.updateTriggerLabel();
   }
 
@@ -97,13 +103,13 @@ export class CustomDropdown {
   private updateTriggerLabel(): void {
     const current = this.options.find((o) => o.value === this.selectedValue);
     if (current) {
-      this.labelSpan.textContent = `${current.icon ? current.icon + ' ' : ''}${current.label}`;
+      this.labelSpan.textContent = current.label;
     } else {
       this.labelSpan.textContent = this.options[0]?.label || 'Chọn...';
     }
   }
 
-  private renderMenu(): void {
+  private renderMenuItems(): void {
     this.menu.innerHTML = '';
     this.options.forEach((opt, idx) => {
       const item = document.createElement('div');
@@ -111,15 +117,23 @@ export class CustomDropdown {
       item.setAttribute('role', 'option');
       item.setAttribute('data-value', opt.value);
       item.setAttribute('data-index', String(idx));
+      item.setAttribute('tabindex', '-1');
+
+      const isSel = opt.value === this.selectedValue;
       item.innerHTML = `
-        <span class="item-text">${opt.icon ? opt.icon + ' ' : ''}${this.escapeHtml(opt.label)}</span>
-        <span class="item-check">${opt.value === this.selectedValue ? '✓' : ''}</span>
+        <span class="item-text">${this.escapeHtml(opt.label)}</span>
+        <span class="item-check">${isSel ? icons.check : ''}</span>
       `;
 
-      item.onclick = (e) => {
+      // Hỗ trợ click chuột và cảm ứng touchend
+      const handleSelect = (e: Event) => {
+        e.preventDefault();
         e.stopPropagation();
         this.selectOption(opt.value);
       };
+
+      item.addEventListener('click', handleSelect);
+      item.addEventListener('touchend', handleSelect);
 
       this.menu.appendChild(item);
     });
@@ -132,8 +146,56 @@ export class CustomDropdown {
       const isSel = val === this.selectedValue;
       it.classList.toggle('selected', isSel);
       const check = it.querySelector('.item-check');
-      if (check) check.textContent = isSel ? '✓' : '';
+      if (check) check.innerHTML = isSel ? icons.check : '';
     });
+  }
+
+  /**
+   * Tính toán vị trí portal menu tự động chống tràn & phát hiện va chạm mép màn hình
+   */
+  private updatePosition(): void {
+    if (!this.isOpen || !this.trigger.isConnected) return;
+
+    const triggerRect = this.trigger.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+
+    // Đo kích thước menu
+    this.menu.style.visibility = 'hidden';
+    this.menu.style.display = 'flex';
+    const menuHeight = this.menu.offsetHeight || 160;
+    const menuWidth = Math.max(triggerRect.width, this.menu.offsetWidth || 140);
+
+    const spaceBelow = viewportHeight - triggerRect.bottom;
+    const spaceAbove = triggerRect.top;
+
+    // Va chạm: Nếu ở dưới không đủ chỗ hoặc trigger nằm ở 35% đáy màn hình -> bung lên trên (drop-up)
+    const shouldDropUp = spaceBelow < menuHeight + 12 || triggerRect.bottom > viewportHeight * 0.65;
+
+    this.menu.style.position = 'fixed';
+    this.menu.style.zIndex = '9999';
+
+    if (shouldDropUp && spaceAbove > 80) {
+      this.menu.style.top = 'auto';
+      this.menu.style.bottom = `${viewportHeight - triggerRect.top + 6}px`;
+      this.menu.classList.add('drop-up');
+      this.menu.classList.remove('drop-down');
+    } else {
+      this.menu.style.bottom = 'auto';
+      this.menu.style.top = `${triggerRect.bottom + 6}px`;
+      this.menu.classList.add('drop-down');
+      this.menu.classList.remove('drop-up');
+    }
+
+    // Căn lề ngang không tràn màn hình
+    let left = triggerRect.left;
+    if (left + menuWidth > viewportWidth - 10) {
+      left = Math.max(10, viewportWidth - menuWidth - 10);
+    }
+    this.menu.style.left = `${left}px`;
+    this.menu.style.minWidth = `${triggerRect.width}px`;
+    this.menu.style.maxWidth = `min(90vw, 360px)`;
+    this.menu.style.visibility = 'visible';
   }
 
   public open(): void {
@@ -143,8 +205,18 @@ export class CustomDropdown {
     this.root.setAttribute('aria-expanded', 'true');
     this.focusedIndex = this.options.findIndex((o) => o.value === this.selectedValue);
 
-    // Đóng dropdown khi click ra ngoài
-    document.addEventListener('click', this.handleOutsideClick, true);
+    // Gắn vào body (Portal)
+    if (!this.menu.parentElement) {
+      document.body.appendChild(this.menu);
+    }
+    this.menu.style.display = 'flex';
+    this.updatePosition();
+    this.highlightFocused();
+
+    // Lắng nghe sự kiện ngoài để đóng
+    window.addEventListener('resize', this.handleWindowChange, { passive: true });
+    window.addEventListener('scroll', this.handleWindowChange, { passive: true });
+    document.addEventListener('pointerdown', this.handleOutsidePointer, true);
   }
 
   public close(): void {
@@ -152,7 +224,15 @@ export class CustomDropdown {
     this.isOpen = false;
     this.root.classList.remove('is-open');
     this.root.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('click', this.handleOutsideClick, true);
+
+    this.menu.style.display = 'none';
+    if (this.menu.parentElement) {
+      this.menu.parentElement.removeChild(this.menu);
+    }
+
+    window.removeEventListener('resize', this.handleWindowChange);
+    window.removeEventListener('scroll', this.handleWindowChange);
+    document.removeEventListener('pointerdown', this.handleOutsidePointer, true);
   }
 
   public toggle(): void {
@@ -169,19 +249,28 @@ export class CustomDropdown {
     this.root.focus();
   }
 
-  private handleOutsideClick = (e: MouseEvent) => {
-    if (!this.root.contains(e.target as Node)) {
+  private handleWindowChange = () => {
+    if (this.isOpen) {
+      this.updatePosition();
+    }
+  };
+
+  private handleOutsidePointer = (e: PointerEvent) => {
+    const target = e.target as Node;
+    if (!this.root.contains(target) && !this.menu.contains(target)) {
       this.close();
     }
   };
 
   private bindEvents(): void {
-    this.trigger.onclick = (e) => {
+    // Hỗ trợ bấm chuột và cảm ứng trên trigger
+    this.trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggle();
-    };
+    });
 
-    this.root.onkeydown = (e: KeyboardEvent) => {
+    // Bàn phím: Mũi tên, Enter, Space, Escape
+    this.root.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (!this.isOpen) {
@@ -193,6 +282,7 @@ export class CustomDropdown {
       } else if (e.key === 'Escape') {
         if (this.isOpen) {
           e.preventDefault();
+          e.stopPropagation();
           this.close();
         }
       } else if (e.key === 'ArrowDown') {
@@ -212,7 +302,7 @@ export class CustomDropdown {
           this.highlightFocused();
         }
       }
-    };
+    });
   }
 
   private highlightFocused(): void {
@@ -220,7 +310,9 @@ export class CustomDropdown {
     items.forEach((it, idx) => {
       it.classList.toggle('focused', idx === this.focusedIndex);
       if (idx === this.focusedIndex) {
-        (it as HTMLElement).scrollIntoView({ block: 'nearest' });
+        if (typeof (it as HTMLElement).scrollIntoView === 'function') {
+          (it as HTMLElement).scrollIntoView({ block: 'nearest' });
+        }
       }
     });
   }
@@ -232,13 +324,13 @@ export class CustomDropdown {
   }
 
   public destroy(): void {
-    document.removeEventListener('click', this.handleOutsideClick, true);
+    this.close();
     this.root.remove();
   }
 }
 
 /**
- * Hàm tiện ích biến đổi một thẻ <select> HTML thành CustomDropdown hoạt hình
+ * Hàm tiện ích biến đổi một thẻ <select> HTML thành CustomDropdown hoạt hình portal
  */
 export function replaceSelectWithDropdown(
   selectEl: HTMLSelectElement,
@@ -250,16 +342,16 @@ export function replaceSelectWithDropdown(
     const opt = optionNodes[i] as HTMLOptionElement;
     options.push({
       value: opt.value ?? opt.getAttribute('value') ?? '',
-      label: opt.text ?? opt.textContent ?? '',
+      label: (opt.text ?? opt.textContent ?? '').trim(),
     });
   }
 
   const customDd = new CustomDropdown({
     options,
-    selectedValue: (selectEl as any).value ?? options[0]?.value ?? '',
-    className: (selectEl as any).className ?? '',
+    selectedValue: selectEl.value ?? options[0]?.value ?? '',
+    className: selectEl.className ?? '',
     onChange: (val) => {
-      (selectEl as any).value = val;
+      selectEl.value = val;
       if (typeof selectEl.dispatchEvent === 'function') {
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
       }
@@ -274,9 +366,9 @@ export function replaceSelectWithDropdown(
     selectEl.setAttribute('style', 'display: none;');
   }
 
-  const parent = selectEl.parentNode ?? (selectEl as any).parentElement;
+  const parent = selectEl.parentNode ?? selectEl.parentElement;
   if (parent && typeof parent.insertBefore === 'function') {
-    parent.insertBefore(customDd.root, (selectEl as any).nextSibling ?? null);
+    parent.insertBefore(customDd.root, selectEl.nextSibling ?? null);
   } else if (parent && typeof parent.appendChild === 'function') {
     parent.appendChild(customDd.root);
   }

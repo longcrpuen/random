@@ -4,6 +4,7 @@ import { DEFAULT_QUIPS } from '../core/quips';
 import type { DramaLevel } from '../core/types';
 import { soundEffects } from '../audio/sound-effects';
 import { replaceSelectWithDropdown } from './custom-dropdown';
+import { icons } from './icons';
 
 export class SettingsModal {
   private container: HTMLElement;
@@ -40,7 +41,7 @@ export class SettingsModal {
         : true;
 
     const modeOptionsHtml = [
-      `<option value="surprise" ${config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ (Ngẫu nhiên có trọng số)</option>`,
+      `<option value="surprise" ${config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ (Ngẫu nhiên có trọng số)</option>`,
       ...allModes.map(
         (m) =>
           `<option value="${m.id}" ${config.modeSelection === m.id ? 'selected' : ''}>${m.name}</option>`
@@ -64,8 +65,8 @@ export class SettingsModal {
       <div class="modal-backdrop" id="settings-modal-backdrop">
         <div class="modal-panel settings-panel" role="dialog" aria-modal="true" aria-label="Cài đặt cấu hình trò chơi">
           <div class="modal-header">
-            <h2 class="modal-title">⚙️ Cài Đặt Trò Chơi</h2>
-            <button class="modal-close-btn" id="btn-close-settings-modal">✕</button>
+            <h2 class="modal-title">${icons.settings} <span>Cài Đặt Trò Chơi</span></h2>
+            <button class="modal-close-btn" id="btn-close-settings-modal">${icons.close}</button>
           </div>
 
           <div class="modal-body settings-body">
@@ -97,7 +98,7 @@ export class SettingsModal {
             <div class="setting-row vertical">
               <div class="setting-info">
                 <span class="setting-label">Chế độ hoạt họa (Mode)</span>
-                <span class="setting-desc">Chọn mode cụ thể hoặc để hệ thống chọn bất ngờ</span>
+                <span class="setting-desc">Chọn mode cụ thể hoặc để hệ thống chọn ngẫu nhiên bất ngờ</span>
               </div>
               <select id="select-mode-selection" class="styled-select full-width">
                 ${modeOptionsHtml}
@@ -120,9 +121,9 @@ export class SettingsModal {
                 <span class="setting-desc">Tối ưu cho máy chiếu hoặc màn hình hội trường từ xa</span>
               </div>
               <select id="select-result-scale" class="styled-select full-width">
-                <option value="projector" ${savedScale === 'projector' ? 'selected' : ''}>📽️ Rất lớn (Máy chiếu / Hội trường)</option>
-                <option value="large" ${savedScale === 'large' ? 'selected' : ''}>🖥️ Lớn (Mặc định)</option>
-                <option value="medium" ${savedScale === 'medium' ? 'selected' : ''}>💻 Vừa (Gọn nhẹ)</option>
+                <option value="projector" ${savedScale === 'projector' ? 'selected' : ''}>Rất lớn (Máy chiếu / Hội trường)</option>
+                <option value="large" ${savedScale === 'large' ? 'selected' : ''}>Lớn (Màn hình lớn / TV)</option>
+                <option value="medium" ${savedScale === 'medium' ? 'selected' : ''}>Vừa (Laptop / Mặc định gọn)</option>
               </select>
             </div>
 
@@ -138,7 +139,19 @@ export class SettingsModal {
               </label>
             </div>
 
-            <!-- 4. NGƯỜI QUA ĐƯỜNG (FILLERS) -->
+            <!-- 4. NGƯỜI HỆ SỐ 0 TRONG CẢNH -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-label">Người hệ số 0 vẫn hiện trong cảnh</span>
+                <span class="setting-desc">Đi dạo như người qua đường (không tên), không bao giờ bị bốc</span>
+              </div>
+              <label class="switch-toggle">
+                <input type="checkbox" id="check-show-zero-weight" ${config.showZeroWeightInScene ? 'checked' : ''} />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <!-- 5. NGƯỜI QUA ĐƯỜNG (FILLERS) -->
             <div class="setting-row">
               <div class="setting-info">
                 <span class="setting-label">Người qua đường (Không tên)</span>
@@ -150,7 +163,7 @@ export class SettingsModal {
               </div>
             </div>
 
-            <!-- 5. MỨC ĐỘ KỊCH TÍNH -->
+            <!-- 6. MỨC ĐỘ KỊCH TÍNH -->
             <div class="setting-row">
               <div class="setting-info">
                 <span class="setting-label">Mức độ kịch tính</span>
@@ -163,7 +176,7 @@ export class SettingsModal {
               </div>
             </div>
 
-            <!-- 6. ÂM THANH & ÂM LƯỢNG -->
+            <!-- 7. ÂM THANH & ÂM LƯỢNG -->
             <div class="setting-row">
               <div class="setting-info">
                 <span class="setting-label">Âm thanh hiệu ứng</span>
@@ -197,7 +210,7 @@ export class SettingsModal {
               </label>
             </div>
 
-            <!-- 7. GAG QUẦN ÁO AN TOÀN -->
+            <!-- 8. GAG QUẦN ÁO AN TOÀN -->
             <div class="setting-row">
               <div class="setting-info">
                 <span class="setting-label">Trò đùa trang phục (Gag quần/váy)</span>
@@ -209,11 +222,11 @@ export class SettingsModal {
               </label>
             </div>
 
-            <!-- 8. CÂU QUIP HÀI HƯỚC -->
+            <!-- 9. CÂU THOẠI HÀI HƯỚC -->
             <div class="setting-row">
               <div class="setting-info">
                 <span class="setting-label">Hiện câu thoại hài hước</span>
-                <span class="setting-desc">Hiển thị lời bình dí dỏm trên thẻ kết quả</span>
+                <span class="setting-desc">Hiển thị lời bình dí dỏm trên thẻ kết quả và đám đông</span>
               </div>
               <label class="switch-toggle">
                 <input type="checkbox" id="check-show-quips" ${config.showFunnyCaptions ? 'checked' : ''} />
@@ -221,9 +234,9 @@ export class SettingsModal {
               </label>
             </div>
 
-            <!-- 9. TÙY CHỈNH KHO CÂU THOẠI -->
+            <!-- 10. TÙY CHỈNH KHO CÂU THOẠI -->
             <details class="paste-import-box">
-              <summary class="paste-summary">📝 Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</summary>
+              <summary class="paste-summary">Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</summary>
               <div class="paste-content">
                 <textarea id="quips-textarea" class="import-textarea" rows="4">${quips.join('\n')}</textarea>
                 <div class="paste-actions">
@@ -294,6 +307,14 @@ export class SettingsModal {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('ai_bi_hut_space_direct_next', spaceCheck.checked ? 'true' : 'false');
         }
+      };
+    }
+
+    // Show zero weight in scene toggle
+    const zeroWeightCheck = document.getElementById('check-show-zero-weight') as HTMLInputElement | null;
+    if (zeroWeightCheck) {
+      zeroWeightCheck.onchange = () => {
+        store.updateConfig({ showZeroWeightInScene: zeroWeightCheck.checked });
       };
     }
 

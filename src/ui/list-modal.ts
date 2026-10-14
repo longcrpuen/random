@@ -3,6 +3,7 @@ import { processAvatarImage } from '../core/db';
 import type { Gender } from '../core/types';
 import { replaceSelectWithDropdown } from './custom-dropdown';
 import { listPresets, setPreset, setAvatar, clearAvatar } from './avatar-presets';
+import { icons } from './icons';
 
 export class ListModal {
   private container: HTMLElement;
@@ -39,13 +40,14 @@ export class ListModal {
     const activeList = store.getActiveList();
     const lists = state.lists;
 
+    // Khử trùng tên danh sách để không bao giờ bị lặp chuỗi "(30 người) (30 người)"
     const listOptionsHtml = lists
-      .map(
-        (l) =>
-          `<option value="${l.id}" ${l.id === state.activeListId ? 'selected' : ''}>${this.escapeHtml(
-            l.name
-          )} (${l.persons.length} người)</option>`
-      )
+      .map((l) => {
+        const cleanName = l.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
+        return `<option value="${l.id}" ${l.id === state.activeListId ? 'selected' : ''}>${this.escapeHtml(
+          cleanName
+        )} (${l.persons.length} người)</option>`;
+      })
       .join('');
 
     const membersHtml = activeList.persons
@@ -54,20 +56,26 @@ export class ListModal {
           ? `<img src="${p.avatar}" class="member-avatar-img" alt="${this.escapeHtml(p.name)}" />`
           : `<div class="member-avatar-placeholder">${p.gender === 'nu' ? '♀' : p.gender === 'nam' ? '♂' : '★'}</div>`;
 
+        const isWeightZero = p.weight === 0;
+
         return `
-          <div class="member-row" data-id="${p.id}">
+          <div class="member-row ${isWeightZero ? 'weight-zero' : ''} ${!p.alive ? 'is-dead' : ''}" data-id="${p.id}">
             <span class="member-index">#${idx + 1}</span>
             <div class="member-avatar-box">
               ${avatarImg}
-              <button class="btn-avatar-preset" data-id="${p.id}" title="Chọn nhân vật dựng sẵn (bò sữa, mèo mướp, thỏ, vịt, gấu)">🎨</button>
+              <button class="btn-avatar-preset" data-id="${p.id}" title="Chọn nhân vật dựng sẵn (bò sữa, mèo mướp, thỏ, vịt, gấu)">
+                ${icons.palette}
+              </button>
               <label class="btn-avatar-upload" title="Tải tệp ảnh avatar riêng">
-                📷
+                ${icons.camera}
                 <input type="file" accept="image/*" class="avatar-file-input" data-id="${p.id}" style="display:none;" />
               </label>
-              <button class="btn-avatar-paste" data-id="${p.id}" title="Dán ảnh hoặc nhập link ảnh (vd: ảnh con bò)">📋</button>
+              <button class="btn-avatar-paste" data-id="${p.id}" title="Dán ảnh hoặc nhập link ảnh">
+                ${icons.paste}
+              </button>
               ${
                 p.avatar
-                  ? `<button class="btn-avatar-remove" data-id="${p.id}" title="Xóa ảnh riêng">✕</button>`
+                  ? `<button class="btn-avatar-remove" data-id="${p.id}" title="Xóa ảnh riêng">${icons.close}</button>`
                   : ''
               }
             </div>
@@ -84,18 +92,21 @@ export class ListModal {
               </select>
             </div>
 
-            <div class="member-weight-box" title="Trọng số bốc thăm">
-              <span>x</span>
-              <input type="number" min="1" max="10" class="member-weight-input" data-id="${
+            <div class="member-weight-box" title="Hệ số trọng số (0 = không bao giờ bị bốc)">
+              <span class="weight-label">Hệ số:</span>
+              <input type="number" min="0" max="10" step="0.5" class="member-weight-input" data-id="${
                 p.id
-              }" value="${p.weight || 1}" />
+              }" value="${p.weight ?? 1}" />
+              ${isWeightZero ? `<span class="badge-weight-zero" title="Hệ số 0: Người này không bao giờ bị bốc!">Loại (x0)</span>` : ''}
             </div>
 
             <button class="member-status-btn ${p.alive ? 'alive' : 'dead'}" data-id="${p.id}" title="Nhấn để đổi trạng thái">
-              ${p.alive ? 'Sống' : 'Loại'}
+              ${p.alive ? 'Còn' : 'Đã loại'}
             </button>
 
-            <button class="member-delete-btn" data-id="${p.id}" title="Xóa khỏi danh sách">🗑️</button>
+            <button class="member-delete-btn" data-id="${p.id}" title="Xóa khỏi danh sách">
+              ${icons.trash}
+            </button>
           </div>
         `;
       })
@@ -105,35 +116,43 @@ export class ListModal {
       <div class="modal-backdrop" id="list-modal-backdrop">
         <div class="modal-panel list-manager-panel" role="dialog" aria-modal="true" aria-label="Quản lý danh sách người chơi">
           <div class="modal-header">
-            <h2 class="modal-title">📋 Quản Lý Danh Sách</h2>
-            <button class="modal-close-btn" id="btn-close-list-modal">✕</button>
+            <h2 class="modal-title">${icons.list} <span>Quản Lý Danh Sách</span></h2>
+            <button class="modal-close-btn" id="btn-close-list-modal">${icons.close}</button>
           </div>
 
           <div class="modal-body">
             <!-- THANH CHỌN & THAO TÁC DANH SÁCH -->
             <div class="list-selector-row">
               <label class="list-select-label">
-                Danh sách:
+                <span>Danh sách:</span>
                 <select id="select-active-list" class="styled-select">
                   ${listOptionsHtml}
                 </select>
               </label>
 
               <div class="list-btn-group">
-                <button id="btn-create-new-list" class="btn-pill-action">➕ Tạo mới</button>
-                <button id="btn-rename-list" class="btn-pill-action">✏️ Đổi tên</button>
+                <button id="btn-create-new-list" class="btn-pill-action">
+                  ${icons.plus} <span>Tạo mới</span>
+                </button>
+                <button id="btn-rename-list" class="btn-pill-action">
+                  ${icons.edit} <span>Đổi tên</span>
+                </button>
                 <button id="btn-delete-list" class="btn-pill-action danger" ${
                   lists.length <= 1 ? 'disabled' : ''
-                }>🗑️ Xóa</button>
-                <button id="btn-revive-current-list" class="btn-pill-action">✨ Hồi sinh tất cả</button>
+                }>
+                  ${icons.trash} <span>Xóa</span>
+                </button>
+                <button id="btn-revive-current-list" class="btn-pill-action">
+                  ${icons.sparkle} <span>Hồi sinh tất cả</span>
+                </button>
               </div>
             </div>
 
             <!-- KHUNG DÁN VĂN BẢN NHANH -->
             <details class="paste-import-box">
-              <summary class="paste-summary">📥 Nhập nhanh bằng dán văn bản (Mỗi dòng "Tên, nam/nữ/khác")</summary>
+              <summary class="paste-summary">Nhập nhanh bằng dán văn bản (Mỗi dòng "Tên, giới tính, hệ số")</summary>
               <div class="paste-content">
-                <textarea id="import-textarea" class="import-textarea" rows="4" placeholder="Ví dụ:&#10;Ngọc Mai, nu&#10;Hoàng Nam, nam&#10;Bảo Vy"></textarea>
+                <textarea id="import-textarea" class="import-textarea" rows="4" placeholder="Ví dụ:&#10;Ngọc Mai, nu, 1&#10;Hoàng Nam, nam, 2&#10;Bảo Vy, nu, 0&#10;Minh Trí, nam, 0.5"></textarea>
                 <div class="paste-actions">
                   <button id="btn-import-replace" class="btn-pill-action">Ghi đè danh sách</button>
                   <button id="btn-import-append" class="btn-pill-action">Thêm vào đuôi</button>
@@ -144,8 +163,15 @@ export class ListModal {
             <!-- DANH SÁCH THÀNH VIÊN CHI TIẾT -->
             <div class="members-table-container">
               <div class="members-header-bar">
-                <span style="font-weight:700;">Thành viên (${activeList.persons.length})</span>
-                <button id="btn-add-single-member" class="btn-pill-action">➕ Thêm người</button>
+                <span class="members-count-label">Thành viên (${activeList.persons.length})</span>
+                <div class="members-header-actions">
+                  <button id="btn-reset-all-weights" class="btn-pill-action" title="Đặt lại hệ số của tất cả thành viên trong danh sách về 1">
+                    Đặt tất cả = 1
+                  </button>
+                  <button id="btn-add-single-member" class="btn-pill-action">
+                    ${icons.plus} <span>Thêm người</span>
+                  </button>
+                </div>
               </div>
               <div class="members-rows-list">
                 ${membersHtml}
@@ -197,9 +223,10 @@ export class ListModal {
     if (renameBtn) {
       renameBtn.onclick = () => {
         const currentList = store.getActiveList();
-        const newName = prompt('Đổi tên danh sách:', currentList.name);
+        const cleanName = currentList.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
+        const newName = prompt('Đổi tên danh sách:', cleanName);
         if (newName && newName.trim()) {
-          store.renameList(currentList.id, newName);
+          store.renameList(currentList.id, newName.trim());
           this.render();
         }
       };
@@ -222,6 +249,18 @@ export class ListModal {
     if (reviveBtn) {
       reviveBtn.onclick = () => {
         store.reviveAll();
+        this.render();
+      };
+    }
+
+    // Thao tác hàng loạt: "Đặt tất cả = 1"
+    const resetAllWeightsBtn = document.getElementById('btn-reset-all-weights');
+    if (resetAllWeightsBtn) {
+      resetAllWeightsBtn.onclick = () => {
+        const currentList = store.getActiveList();
+        currentList.persons.forEach((p) => {
+          store.updatePerson(p.id, { weight: 1 });
+        });
         this.render();
       };
     }
@@ -264,7 +303,7 @@ export class ListModal {
       }
     }
 
-    // Sửa tên, giới tính, trọng số, trạng thái và xóa người
+    // Sửa tên
     this.container.querySelectorAll('.member-name-input').forEach((input) => {
       input.addEventListener('change', (e) => {
         const target = e.target as HTMLInputElement;
@@ -284,15 +323,21 @@ export class ListModal {
       }
     });
 
+    // Sửa hệ số (0 đến 10, bước 0.5, cho phép 0)
     this.container.querySelectorAll('.member-weight-input').forEach((input) => {
       input.addEventListener('change', (e) => {
         const target = e.target as HTMLInputElement;
         const id = target.getAttribute('data-id');
-        const val = parseInt(target.value, 10);
-        if (id && !isNaN(val)) store.updatePerson(id, { weight: Math.max(1, Math.min(10, val)) });
+        const val = parseFloat(target.value);
+        if (id && !isNaN(val)) {
+          const clamped = Math.max(0, Math.min(10, Math.round(val * 2) / 2));
+          store.updatePerson(id, { weight: clamped });
+          this.render();
+        }
       });
     });
 
+    // Đổi trạng thái alive / eliminated
     this.container.querySelectorAll('.member-status-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const target = e.target as HTMLButtonElement;
@@ -305,6 +350,7 @@ export class ListModal {
       });
     });
 
+    // Xóa người
     this.container.querySelectorAll('.member-delete-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const target = e.target as HTMLButtonElement;
@@ -327,7 +373,7 @@ export class ListModal {
       });
     });
 
-    // Upload & Xóa Avatar Custom
+    // Upload Avatar Custom
     this.container.querySelectorAll('.avatar-file-input').forEach((input) => {
       input.addEventListener('change', async (e) => {
         const target = e.target as HTMLInputElement;
@@ -345,6 +391,7 @@ export class ListModal {
       });
     });
 
+    // Dán link ảnh
     this.container.querySelectorAll('.btn-avatar-paste').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         const target = e.target as HTMLButtonElement;
@@ -359,7 +406,7 @@ export class ListModal {
               pastedUrl = clipText.trim();
             }
           } catch {
-            // Không có quyền clipboard tự động, dùng prompt
+            // bỏ qua
           }
         }
 
@@ -382,6 +429,7 @@ export class ListModal {
       });
     });
 
+    // Xóa avatar
     this.container.querySelectorAll('.btn-avatar-remove').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         const target = e.target as HTMLButtonElement;
@@ -404,9 +452,7 @@ export class ListModal {
     presets.forEach((p) => {
       const btn = document.createElement('button');
       btn.className = 'preset-opt-btn';
-      btn.innerHTML = `<span style="font-size:16px;">${p.emoji}</span> <span>${this.escapeHtml(
-        p.name
-      )}</span>`;
+      btn.innerHTML = `<span class="preset-name">${this.escapeHtml(p.name)}</span>`;
       btn.title = p.description;
       btn.onclick = (e) => {
         e.stopPropagation();
@@ -417,7 +463,9 @@ export class ListModal {
       popover.appendChild(btn);
     });
 
-    // Định vị popover dưới nút bấm
+    if (!popover.style) {
+      (popover as unknown as { style: Record<string, string> }).style = {};
+    }
     const rect = anchorEl.getBoundingClientRect();
     popover.style.position = 'fixed';
     popover.style.top = `${rect.bottom + 6}px`;

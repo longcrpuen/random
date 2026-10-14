@@ -129,7 +129,9 @@ export class WorldScene {
 
     const width = this.app.screen.width;
     const height = this.app.screen.height;
-    const groundY = Math.max(320, height * 0.60);
+    // Mở rộng khu đi bộ sâu chiếm 55-60% chiều cao màn hình phía dưới
+    const plazaTopY = Math.max(180, Math.round(height * 0.40));
+    const groundY = plazaTopY + 80;
 
     // 1. SKY LAYER
     this.skyLayer.removeChildren();
@@ -175,7 +177,7 @@ export class WorldScene {
       const hColor = i % 2 === 0 ? 0xf5e8dd : 0xf2dfd7;
 
       // Thân nhà xa
-      farG.roundRect(hX, groundY - 140 - hHeight, houseW - 12, hHeight + 40, 6)
+      farG.roundRect(hX, plazaTopY - 110 - hHeight, houseW - 12, hHeight + 40, 6)
         .fill(hColor)
         .stroke(farStroke);
 
@@ -183,11 +185,11 @@ export class WorldScene {
       if (i % 3 === 0) {
         farG.poly([
           hX - 4,
-          groundY - 140 - hHeight,
+          plazaTopY - 110 - hHeight,
           hX + (houseW - 12) / 2,
-          groundY - 140 - hHeight - 24,
+          plazaTopY - 110 - hHeight - 24,
           hX + houseW - 8,
-          groundY - 140 - hHeight,
+          plazaTopY - 110 - hHeight,
         ])
           .fill(0xe8d0c5)
           .stroke(farStroke);
@@ -196,7 +198,7 @@ export class WorldScene {
     this.farHousesLayer.addChild(farG);
     this.farHousesLayer.alpha = 0.85;
 
-    // 3. NEAR SHOPS LAYER (Cửa tiệm & phố gần)
+    // 3. NEAR SHOPS LAYER (Cửa tiệm & phố gần bám sát mép trên quảng trường)
     this.nearShopsLayer.removeChildren();
     const shopThemes: ('bakery' | 'cafe' | 'flowers')[] = ['cafe', 'bakery', 'flowers'];
     const shopInterval = Math.max(340, width / 3.5);
@@ -207,46 +209,58 @@ export class WorldScene {
         const theme = shopThemes[i % shopThemes.length]!;
         const shop = createShopBuilding(theme, 200, 160);
         shop.x = shopX;
-        shop.y = groundY - 170;
+        shop.y = plazaTopY - 145;
         this.nearShopsLayer.addChild(shop);
 
         // Đặt chú mèo ngủ trên mái hiên tiệm bánh
         if (theme === 'bakery') {
           const cat = createSleepingCat(0.9);
           cat.x = shopX + 160;
-          cat.y = groundY - 150;
+          cat.y = plazaTopY - 125;
           this.nearShopsLayer.addChild(cat);
         }
       }
     }
 
-    // 4. STREET & SIDEWALK LAYER
+    // 4. STREET & PROMENADE LAYER (Khu vỉa hè + đại lộ đi bộ sâu 55-60%)
     this.streetLayer.removeChildren();
     const streetG = new Graphics();
     const mainStroke = { width: 3, color: WORLD_COLORS.strokePlum };
 
-    // Vỉa hè (Sidewalk)
+    const plazaSpan = height - plazaTopY;
+    const promenadeH = Math.round(plazaSpan * 0.38);
+
+    // Phần 1: Vỉa hè đi bộ trước dãy tiệm (Promenade)
     streetG
-      .roundRect(-20, groundY - 60, width + 40, 110, 8)
+      .roundRect(-20, plazaTopY, width + 40, promenadeH, 8)
       .fill(WORLD_COLORS.surfaceCard)
       .stroke(mainStroke);
 
-    // Kẻ vạch gạch đi bộ lát đá bo tròn
-    const tileW = 50;
-    for (let x = 0; x < width; x += tileW) {
-      streetG.moveTo(x, groundY - 60).lineTo(x, groundY + 50).stroke({ width: 1.5, color: 0xead9cf });
+    // Lát đá hoa văn pastel nhẹ nhàng
+    const tileW = 55;
+    for (let x = 0; x < width + 50; x += tileW) {
+      streetG.moveTo(x, plazaTopY).lineTo(x, plazaTopY + promenadeH).stroke({ width: 1.5, color: 0xead9cf });
     }
-    streetG.moveTo(0, groundY).lineTo(width, groundY).stroke({ width: 1.5, color: 0xead9cf });
+    streetG.moveTo(0, plazaTopY + promenadeH / 2).lineTo(width, plazaTopY + promenadeH / 2).stroke({ width: 1.5, color: 0xead9cf });
 
-    // Lòng đường (Roadway) phía dưới
+    // Gờ đá mận phân cách vỉa hè & đại lộ quảng trường (Curb)
+    streetG.roundRect(-20, plazaTopY + promenadeH - 4, width + 40, 10, 3)
+      .fill(WORLD_COLORS.strokePlum);
+
+    // Phần 2: Đại lộ quảng trường đi bộ thênh thang (Boulevard / Plaza)
     streetG
-      .rect(-20, groundY + 50, width + 40, height - (groundY + 50) + 20)
+      .rect(-20, plazaTopY + promenadeH + 6, width + 40, height - (plazaTopY + promenadeH) + 20)
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(mainStroke);
 
+    // Vạch hoa văn trang trí chỉ dẫn người đi bộ
+    for (let x = 40; x < width; x += 140) {
+      streetG.roundRect(x, plazaTopY + promenadeH + 24, 70, 8, 4).fill({ color: WORLD_COLORS.bgCream, alpha: 0.8 });
+    }
+
     this.streetLayer.addChild(streetG);
 
-    // 5. PROPS (Cây xanh, đèn đường, xe đạp, biển báo, thùng rác, chó)
+    // 5. PROPS (Cây xanh, đèn đường, xe đạp, biển báo, thùng rác, chó rải đều 3 tầng sâu)
     for (const prop of this.propsList) {
       if (prop.parent === this.crowdManager.charactersContainer) {
         this.crowdManager.charactersContainer.removeChild(prop);
@@ -263,64 +277,70 @@ export class WorldScene {
       return c;
     };
 
-    // Cây xanh lớn hai bên (điểm chân tại đáy gốc cây y + 85 * scale)
-    const tree1 = createTree(1.1);
+    // Tầng 1: Sát mép tiệm phố (xa)
+    const tree1 = createTree(1.05);
     tree1.x = 40;
-    tree1.y = groundY - 30;
-    assignEntity(tree1, () => tree1.y + 85 * 1.1, 'prop');
+    tree1.y = plazaTopY + 12;
+    assignEntity(tree1, () => tree1.y + 85 * 1.05, 'prop');
 
-    const tree2 = createTree(1.05);
-    tree2.x = width - 70;
-    tree2.y = groundY - 20;
-    assignEntity(tree2, () => tree2.y + 85 * 1.05, 'prop');
+    const tree2 = createTree(1.02);
+    tree2.x = width - 65;
+    tree2.y = plazaTopY + 15;
+    assignEntity(tree2, () => tree2.y + 85 * 1.02, 'prop');
 
-    // Cột đèn (điểm chân tại đế cột y + 34 * scale)
+    const sign = createStreetSign(0.95);
+    sign.x = width * 0.16;
+    sign.y = plazaTopY + 28;
+    assignEntity(sign, () => sign.y + 20 * 0.95, 'prop');
+
+    const trash1 = createTrashCan(0.95);
+    trash1.x = width * 0.50;
+    trash1.y = plazaTopY + 32;
+    assignEntity(trash1, () => trash1.y + 16 * 0.95, 'prop');
+
+    // Tầng 2: Giữa quảng trường (gờ vỉa hè)
     const lamp1 = createLampPost(1.0);
     lamp1.x = width * 0.28;
-    lamp1.y = groundY + 10;
+    lamp1.y = plazaTopY + promenadeH - 12;
     assignEntity(lamp1, () => lamp1.y + 34 * 1.0, 'prop');
 
-    const lamp2 = createLampPost(1.0);
-    lamp2.x = width * 0.72;
-    lamp2.y = groundY + 15;
-    assignEntity(lamp2, () => lamp2.y + 34 * 1.0, 'prop');
-
-    // Xe đạp (điểm chân tại đáy bánh xe y + 14 * scale)
     const bicycle = createBicycle(1.0);
     bicycle.x = width * 0.28 + 36;
-    bicycle.y = groundY + 16;
+    bicycle.y = plazaTopY + promenadeH - 8;
     assignEntity(bicycle, () => bicycle.y + 14 * 1.0, 'prop');
 
-    // Thùng rác (điểm chân tại đáy thùng y + 16 * scale)
-    const trash = createTrashCan(1.0);
-    trash.x = width * 0.52;
-    trash.y = groundY + 24;
-    assignEntity(trash, () => trash.y + 16 * 1.0, 'prop');
+    const lamp2 = createLampPost(1.0);
+    lamp2.x = width * 0.74;
+    lamp2.y = plazaTopY + promenadeH - 10;
+    assignEntity(lamp2, () => lamp2.y + 34 * 1.0, 'prop');
 
-    // Biển báo (điểm chân tại đáy cột y + 20 * scale)
-    const sign = createStreetSign(1.0);
-    sign.x = width * 0.88;
-    sign.y = groundY + 12;
-    assignEntity(sign, () => sign.y + 20 * 1.0, 'prop');
+    // Tầng 3: Cận cảnh phía trước (gần camera, to hơn)
+    const lamp3 = createLampPost(1.15);
+    lamp3.x = width * 0.54;
+    lamp3.y = height - 95;
+    assignEntity(lamp3, () => lamp3.y + 34 * 1.15, 'prop');
 
-    // Chú chó nhỏ lon ton — đi ở làn riêng sát mép ngoài vỉa hè
-    // Điểm chân y + 14 * scale. isPet = true đảm bảo luôn vẽ DƯỚI người khi đi qua cùng vị trí
-    const dog = createCuteDog(0.95);
+    const trash2 = createTrashCan(1.1);
+    trash2.x = width * 0.88;
+    trash2.y = height - 85;
+    assignEntity(trash2, () => trash2.y + 16 * 1.1, 'prop');
+
+    // Chú chó nhỏ lon ton — đi ở làn cận cảnh sát mép dưới màn hình
+    const dog = createCuteDog(1.05);
     dog.x = width * 0.58;
-    dog.y = groundY + 48; // Làn riêng sát mép vỉa hè
-    assignEntity(dog, () => dog.y + 14 * 0.95, 'pet', true);
+    dog.y = height - 52;
+    assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
     this.dogProp = dog;
     this.dogDirection = 1;
 
-    this.propsList = [tree1, tree2, lamp1, lamp2, bicycle, trash, sign, dog];
+    this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, dog];
 
-    // Thêm toàn bộ vật thể vào charactersContainer để tham gia sắp xếp độ sâu Y-sorting
     for (const p of this.propsList) {
       this.crowdManager.charactersContainer.addChild(p);
     }
 
-    // Cập nhật tọa độ vỉa hè cho CrowdManager
-    this.crowdManager.resize(groundY, width);
+    // Cập nhật tọa độ khu đi bộ cho CrowdManager (truyền cả height)
+    this.crowdManager.resize(groundY, width, height);
   }
 
   /**
@@ -444,9 +464,9 @@ export class WorldScene {
   public populateCrowd(persons: readonly Person[], fillerCount: number = 15): void {
     if (!this.app) return;
     const width = this.app.screen.width;
-    const height = this.app.screen.height;
-    const groundY = Math.max(320, height * 0.60);
-    this.crowdManager.setupCrowd(persons, fillerCount, width, groundY);
+    const plazaTopY = Math.max(180, Math.round(height * 0.40));
+    const groundY = plazaTopY + 80;
+    this.crowdManager.setupCrowd(persons, fillerCount, width, groundY, height);
   }
 
   public getApp(): Application | null {

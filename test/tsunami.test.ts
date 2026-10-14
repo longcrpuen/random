@@ -7,9 +7,11 @@ import { AirBubbleActor } from '../src/modes/tsunami/bubble-actor';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
 import { PersonSprite } from '../src/world/person-sprite';
-import type { Person, PickModeContext } from '../src/core/types';
+import type { Person, PickModeContext, Config } from '../src/core/types';
+import { assertTargetIsChosen } from '../src/core/engine';
+import { captionsEnabled, getPanicLine } from '../src/core/quips';
 
-describe('PHASE 3c — Mode Sóng Thần Nâng Cấp (Tsunami Mode)', () => {
+describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode)', () => {
   beforeEach(() => {
     modeRegistry.register(tsunamiMode);
   });
@@ -27,7 +29,7 @@ describe('PHASE 3c — Mode Sóng Thần Nâng Cấp (Tsunami Mode)', () => {
   });
 
   it('2. Hoạt cảnh sóng vector 6 tầng cuộn cong của TsunamiWaveActor', () => {
-    const wave = new TsunamiWaveActor();
+    const wave = new TsunamiWaveActor('woodblock');
 
     // Khởi đầu sóng ở ngoài mép phải
     wave.updateWave(0.0, 1000, 700, 420);
@@ -56,6 +58,10 @@ describe('PHASE 3c — Mode Sóng Thần Nâng Cấp (Tsunami Mode)', () => {
 
     // Diễn hoạt cập nhật môi trường nhiều khung hình không lỗi
     expect(() => env.update(1.0, 1024, 768)).not.toThrow();
+    expect(() => env.update(0.5, 1024, 768)).not.toThrow();
+
+    // Chế độ reducedEffects
+    env.reducedEffects = true;
     expect(() => env.update(0.5, 1024, 768)).not.toThrow();
 
     env.destroy();
@@ -210,5 +216,129 @@ describe('PHASE 3c — Mode Sóng Thần Nâng Cấp (Tsunami Mode)', () => {
     expect(() => soundEffects.playWaveRush()).not.toThrow();
     expect(() => soundEffects.playUnderwaterBubbles()).not.toThrow();
     expect(() => soundEffects.playBubblePop()).not.toThrow();
+  });
+
+  it('9. Dev assertion: assertTargetIsChosen xác nhận chính xác người trong bong bóng là chosen', () => {
+    const chosen: Person[] = [
+      { id: 'p-chosen-1', name: 'Mai Anh', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p-chosen-2', name: 'Hải Đăng', gender: 'nam', alive: true, weight: 1 },
+    ];
+
+    // Kiểm tra trực tiếp hàm assertTargetIsChosen
+    expect(() => assertTargetIsChosen('p-chosen-1', chosen)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-imposter', chosen)).toThrow();
+
+    const bubble = new AirBubbleActor('Mai Anh', 66);
+    const spriteValid = new PersonSprite(chosen[0]!, false, 0, 1000);
+
+    // Gắn đúng người trong chosen -> KHÔNG ném lỗi
+    expect(() => bubble.attachPerson(spriteValid, chosen)).not.toThrow();
+
+    // Gắn người sai không nằm trong chosen -> BẮT BUỘC ném lỗi Dev Assertion
+    const spriteInvalid = new PersonSprite(
+      { id: 'p-imposter', name: 'Người Lạ', gender: 'nam', alive: true, weight: 1 },
+      false,
+      1,
+      1000
+    );
+    const bubble2 = new AirBubbleActor('Người Lạ', 66);
+    expect(() => bubble2.attachPerson(spriteInvalid, chosen)).toThrowError(
+      '[assertTargetIsChosen] Nhân vật ID "p-imposter" không nằm trong danh sách người được chọn (chosen)!'
+    );
+
+    bubble.destroy();
+    bubble2.destroy();
+  });
+
+  it('10. Pose API chuẩn hóa: Chuyển sang flail khi ở trong bóng và armsUp khi bóng vỡ', () => {
+    const person: Person = { id: 'p-pose', name: 'Thanh Tùng', gender: 'nam', alive: true, weight: 1 };
+    const sprite = new PersonSprite(person, false, 0, 1000);
+    const bubble = new AirBubbleActor('Thanh Tùng', 66);
+
+    // Khi được bọc vào bóng: Pose đổi thành 'flail' (vùng vẫy trong nước)
+    bubble.attachPerson(sprite);
+    expect(sprite.currentPose).toBe('flail');
+    expect(sprite.isControlled).toBe(true);
+
+    // Khi bong bóng nổ: Pose đổi thành 'armsUp' (giơ tay ăn mừng)
+    bubble.pop();
+    expect(sprite.currentPose).toBe('armsUp');
+
+    bubble.destroy();
+  });
+
+  it('11. Bong bóng ôm người liên tục: Phình to đàn hồi tại chỗ và tản dần ra vị trí đích', () => {
+    const person: Person = { id: 'p-motion', name: 'Lan Hương', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(person, false, 0, 1000);
+    sprite.x = 220;
+    sprite.y = 540;
+
+    const bubble = new AirBubbleActor('Lan Hương', 66);
+    bubble.startX = 220;
+    bubble.startY = 540;
+    bubble.targetX = 450;
+    bubble.targetY = 250;
+
+    bubble.attachPerson(sprite);
+
+    // Giai đoạn phình bóng tại chỗ: scale từ 0 lên 1
+    bubble.setInflateProgress(0.0);
+    expect(bubble.scale.x).toBe(0);
+
+    bubble.setInflateProgress(0.5);
+    expect(bubble.scale.x).toBeGreaterThan(0.5);
+
+    bubble.setInflateProgress(1.0);
+    expect(bubble.scale.x).toBe(1.0);
+
+    // Giai đoạn nổi lên và tản ra vị trí đích: tọa độ di chuyển liên tục
+    bubble.setFlightProgress(0.0);
+    expect(bubble.x).toBe(220);
+    expect(bubble.y).toBe(540);
+
+    bubble.setFlightProgress(0.5);
+    expect(bubble.x).toBeGreaterThan(220);
+    expect(bubble.y).toBeLessThan(540);
+
+    bubble.setFlightProgress(1.0);
+    expect(bubble.x).toBe(450);
+    expect(bubble.y).toBe(250);
+
+    bubble.destroy();
+  });
+
+  it('12. Hỗ trợ cả 2 phong cách sóng Woodblock và Rising Water, cùng chế độ reducedEffects', () => {
+    const wave = new TsunamiWaveActor('woodblock');
+    expect(wave.waveStyle).toBe('woodblock');
+
+    // Chạy thử phong cách sóng cuộn khắc gỗ
+    expect(() => wave.updateWave(0.4, 1200, 800, 480)).not.toThrow();
+
+    // Chuyển sang phong cách nước dâng đa tầng
+    wave.waveStyle = 'rising';
+    expect(wave.waveStyle).toBe('rising');
+    expect(() => wave.updateWave(0.6, 1200, 800, 480)).not.toThrow();
+
+    // Chế độ giảm hiệu ứng reducedEffects
+    wave.reducedEffects = true;
+    expect(() => wave.updateWave(0.8, 1200, 800, 480)).not.toThrow();
+    expect(() => wave.updateWithdraw(0.5, 1200, 800)).not.toThrow();
+
+    wave.destroy();
+  });
+
+  it('13. Captions API tuân thủ cấu hình bật/tắt câu thoại hài hước', () => {
+    // Khi bật thoại
+    const configOn = { showFunnyCaptions: true } as unknown as Config;
+    expect(captionsEnabled(configOn)).toBe(true);
+    const quip = getPanicLine('tsunami', configOn);
+    expect(quip).not.toBeNull();
+    expect(typeof quip).toBe('string');
+
+    // Khi tắt thoại
+    const configOff = { showFunnyCaptions: false } as unknown as Config;
+    expect(captionsEnabled(configOff)).toBe(false);
+    const silent = getPanicLine('tsunami', configOff);
+    expect(silent).toBeNull();
   });
 });

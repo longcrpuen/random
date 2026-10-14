@@ -3,7 +3,7 @@ import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { worldScene } from '../../world/scene';
 import { AuraDogActor, DEFAULT_HEADWEAR_TYPE } from './aura-dog-actor';
-import { soundEffects } from '../../audio/sound-effects';
+import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
 import { WORLD_COLORS } from '../../world/types';
 
 export const AURA_DOG_CROWD_QUIPS = [
@@ -15,6 +15,8 @@ export const AURA_DOG_CROWD_QUIPS = [
   'Chân cụ không chạm đất kìa!',
   'Cụ gõ gậy là có biến!',
   'Xin cụ phù hộ độ trì!',
+  'Cụ ơi đừng bắt con!',
+  'Tiên ông Cụ Chó hiển linh!',
 ];
 
 export const AURA_DOG_VICTIM_QUIPS = [
@@ -24,43 +26,19 @@ export const AURA_DOG_VICTIM_QUIPS = [
   'Bái phục bái phục cụ!',
   'Bay bổng thanh tịnh quá!',
   'Con vào bao cụ đây!',
+  'Cụ móc cổ áo con êm ru!',
+  'Á á lơ lửng rồi!',
 ];
 
 /**
- * Điều khiển timeline chuyển động mượt mà 60 FPS
- */
-function animateTimeline(
-  durationMs: number,
-  onFrame: (t: number, dt: number) => void
-): Promise<void> {
-  return new Promise((resolve) => {
-    let lastTime = performance.now();
-    const startTime = lastTime;
-
-    function frame(now: number) {
-      const elapsed = now - startTime;
-      const dt = Math.min(3, Math.max(0.1, (now - lastTime) / 16.666));
-      lastTime = now;
-      const t = Math.min(1, elapsed / durationMs);
-
-      onFrame(t, dt);
-
-      if (t < 1) {
-        requestAnimationFrame(frame);
-      } else {
-        resolve();
-      }
-    }
-
-    requestAnimationFrame(frame);
-  });
-}
-
-/**
- * Chế độ bốc thăm Cụ Chó (Aura Dog Mode)
- * - Cụ Chó tiên phong chống gậy trúc, đội nón lá xuất hiện cùng hào quang rực rỡ
- * - Toàn cảnh tối mờ huyền bí, Cụ lướt đi chân không chạm đất phong thái đĩnh đạc
- * - Gõ gậy có nhịp, người được chọn phát sáng quay tròn và hút gọn vào bao tải thần
+ * Chế độ bốc thăm Cụ Chó (Aura Dog Mode) — Phase 3c
+ * - Thiết kế vector 100% nguyên bản chuẩn phong cách app
+ * - Cụ Chó cao khoảng 40-50% chiều cao màn hình, aura tỏa rộng tương ứng
+ * - Phụ kiện: Nón lá Việt Nam tinh xảo + gậy trúc hồ lô vàng
+ * - Bao tải nằm SAU LƯNG (layer sau thân, bám vào lưng, không đè lên mặt hay thân)
+ * - Cơ chế bắt: Cụ Chó túm người (móc cổ áo, nhấc bổng vùng vẫy) -> vung ra sau bỏ vào bao -> bao phồng rung nhẹ
+ * - Kéo dây rút bao: Miệng bao và dây rút thu lại khớp nhau từng frame (không tween rời)
+ * - Đồng bộ toàn diện qua ChoreoTimeline, SFX qua audio API (dog_aura, dog_tap, sack_pull, result_pop)
  */
 export const auraDogMode: PickMode = {
   id: 'aura-dog',
@@ -84,7 +62,12 @@ export const auraDogMode: PickMode = {
 
     const screenWidth = app.screen.width;
     const screenHeight = app.screen.height;
-    const groundY = Math.max(320, screenHeight * 0.60);
+    const groundY = Math.max(320, Math.round(screenHeight * 0.60));
+
+    // Hệ số thời gian theo mức kịch tính (dramaLevel)
+    let dramaFactor = 1.0;
+    if (ctx.config.dramaLevel === 'thap') dramaFactor = 0.75;
+    if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
 
     // Thu thập danh sách nhân vật
     const allSprites = [...worldScene.crowdManager.sprites];
@@ -92,207 +75,308 @@ export const auraDogMode: PickMode = {
     const chosenSprites = allSprites.filter((s) => !s.isFiller && chosenIds.has(s.id));
     const bystanders = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
 
-    // 1. Tạo lớp phủ mờ tối cảnh vật (Mystic Vignette Overlay)
+    // 1. Lớp phủ huyền bí (Mystic Vignette Overlay)
     const vignetteG = new Graphics();
     vignetteG.rect(0, 0, screenWidth, screenHeight).fill({ color: 0x1d0f28, alpha: 0.65 });
     vignetteG.alpha = 0;
     worldScene.ufoLayer.addChild(vignetteG);
 
-    // 2. Tạo diễn viên Cụ Chó
+    // 2. Diễn viên Cụ Chó phóng to đạt 40-50% chiều cao màn hình
     const dogActor = new AuraDogActor(DEFAULT_HEADWEAR_TYPE);
-    dogActor.scale.set(1.15);
+    const targetDogHeight = Math.round(screenHeight * 0.45);
+    dogActor.setTargetHeight(targetDogHeight);
     worldScene.ufoLayer.addChild(dogActor);
 
-    // Vệt hào quang hút người (Vortex beam graphic)
+    // 3. Đồ họa vệt sáng hào quang dẫn đường (Vortex trail)
     const vortexBeamG = new Graphics();
     worldScene.ufoLayer.addChild(vortexBeamG);
 
-    // Lưu lại vị trí gốc của người trúng để phục hồi sau này
+    // Lưu lại vị trí ban đầu của các nạn nhân
     const originalPositions = new Map<string, { x: number; y: number }>();
     chosenSprites.forEach((s) => {
       originalPositions.set(s.id, { x: s.root.position.x, y: s.root.position.y });
     });
 
+    const timeline = new ChoreoTimeline();
     let totalTime = 0;
 
     try {
       // ========================================================
-      // GIAI ĐOẠN 1: CẢNH TỐI ĐI & CỤ CHÓ XUẤT HIỆN ĐẦY AURA (~2.2s)
+      // GIAI ĐOẠN 1: CẢNH TỐI MỜ & CỤ CHÓ GIÁNG THẾ VỚI AURA (~1.6s)
       // ========================================================
-      ctx.reportProgress?.('cu_xuat_hien', 0.15);
-      soundEffects.playMysticAura();
+      const dur1 = 1.6 * dramaFactor;
+      timeline.addLabel('phase_1_arrive', 0);
 
-      // Đám đông ngơ ngác trầm trồ bái vọng Cụ
-      bystanders.forEach((sprite, idx) => {
-        const quip = AURA_DOG_CROWD_QUIPS[idx % AURA_DOG_CROWD_QUIPS.length] ?? 'Hào quang chói lóa quá!';
-        sprite.bubble?.setPanicText(quip, true);
-        sprite.bubble?.setVisible(true);
+      timeline.addCue('phase_1_arrive', {
+        label: 'dog_arrive_cue',
+        sfx: 'dog_aura',
+        visual: () => {
+          ctx.reportProgress?.('cu_xuat_hien', 0.15);
+
+          // Đám đông ngơ ngác trầm trồ bái vọng Cụ
+          bystanders.forEach((sprite, idx) => {
+            const quip = AURA_DOG_CROWD_QUIPS[(idx + ctx.round) % AURA_DOG_CROWD_QUIPS.length]!;
+            sprite.bubble?.setPanicText(quip, true);
+            sprite.bubble?.setVisible(true);
+          });
+        },
       });
 
-      const startDogX = -120;
-      const targetDogX = Math.min(220, screenWidth * 0.26);
-      const targetDogY = groundY - 45;
+      const startDogX = -targetDogHeight;
+      const targetDogX = Math.min(screenWidth * 0.28, 280);
+      const targetDogY = groundY - 50;
 
-      await animateTimeline(2200, (t, dt) => {
-        totalTime += dt * 0.016;
+      timeline.addTween({
+        start: 'phase_1_arrive',
+        duration: dur1,
+        ease: ChoreoEase.easeOutCubic,
+        onUpdate: (t, _eased, dt) => {
+          totalTime += dt * 0.016;
 
-        // Cảnh dần tối mờ huyền ảo
-        vignetteG.alpha = Math.min(0.68, t * 0.68);
+          // Cảnh mờ tối dần
+          vignetteG.alpha = Math.min(0.68, t * 0.68);
 
-        // Cụ Chó lướt vào chậm rãi (slow-motion ease-out)
-        const ease = 1 - Math.pow(1 - t, 3);
-        dogActor.position.x = startDogX + (targetDogX - startDogX) * ease;
-        dogActor.position.y = targetDogY;
+          // Cụ Chó lướt vào lơ lửng bồng bềnh
+          dogActor.x = startDogX + (targetDogX - startDogX) * t;
+          dogActor.y = targetDogY;
 
-        // Cập nhật chuyển động hào quang & bay bồng bềnh
-        dogActor.updateAura(totalTime);
-        dogActor.updateHover(totalTime);
+          dogActor.updateAura(totalTime);
+          dogActor.updateHover(totalTime);
+        },
       });
 
       // ========================================================
-      // GIAI ĐOẠN 2: CHỈ GẬY / GÕ GẬY CÓ NHỊP & HÚT TỪNG NGƯỜI (~1.8s/người)
+      // GIAI ĐOẠN 2: CHU KỲ TÚM - NHẤC - BỎ VÀO BAO TỪNG NGƯỜI MỘT (N >= 1)
       // ========================================================
-      ctx.reportProgress?.('diem_danh', 0.35);
+      const victimCount = chosenSprites.length;
+      let cumulativeTime = dur1;
 
-      const count = chosenSprites.length;
-      for (let i = 0; i < count; i++) {
-        const victimSprite = chosenSprites[i];
-        if (!victimSprite) continue;
+      // Tính toán nhịp điệu thích ứng theo số người
+      const perHookDur = (victimCount === 1 ? 0.42 : Math.max(0.18, 0.45 / Math.pow(victimCount, 0.35))) * dramaFactor;
+      const perLiftDur = (victimCount === 1 ? 0.48 : Math.max(0.20, 0.50 / Math.pow(victimCount, 0.35))) * dramaFactor;
+      const perSwingDur = (victimCount === 1 ? 0.46 : Math.max(0.18, 0.48 / Math.pow(victimCount, 0.35))) * dramaFactor;
+
+      for (let i = 0; i < victimCount; i++) {
+        const victimSprite = chosenSprites[i]!;
         const victimX = victimSprite.root.position.x;
         const victimY = victimSprite.root.position.y;
 
-        // Cụ Chó quay mặt về hướng nạn nhân
-        const dir = victimX > dogActor.position.x ? 1 : -1;
-        dogActor.dogBodyContainer.scale.x = dir;
+        const hookLabel = `hook_${i}`;
+        const liftLabel = `lift_${i}`;
+        const swingLabel = `swing_${i}`;
+        const absorbLabel = `absorb_${i}`;
 
-        // Nạn nhân kinh ngạc phát biểu
-        const quip = AURA_DOG_VICTIM_QUIPS[i % AURA_DOG_VICTIM_QUIPS.length] ?? 'Con vào bao cụ đây!';
-        victimSprite.bubble?.setPanicText(quip, true);
-        victimSprite.bubble?.setVisible(true);
+        // 1. TÚM LẤY: Cụ Chó quay người, vươn gậy/tay móc lấy cổ áo
+        timeline.addLabel(hookLabel, cumulativeTime);
 
-        // Cú gõ gậy uy phong của Cụ Chó
-        soundEffects.playStaffTap();
+        timeline.addCue(hookLabel, {
+          label: `cue_hook_${i}`,
+          sfx: 'dog_tap',
+          visual: () => {
+            // Hướng mặt về phía nạn nhân
+            const dir = victimX > dogActor.x ? 1 : -1;
+            dogActor.dogBodyContainer.scale.x = dir;
 
-        // 1. Giai đoạn gõ gậy & sóng năng lượng lan tỏa (0.5s)
-        await animateTimeline(480, (t, dt) => {
-          totalTime += dt * 0.016;
-          dogActor.updateAura(totalTime);
-          dogActor.updateHover(totalTime);
+            // Nạn nhân hoảng hốt
+            const quip = AURA_DOG_VICTIM_QUIPS[(i + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
+            victimSprite.bubble?.setPanicText(quip, true);
+            victimSprite.bubble?.setVisible(true);
 
-          // Cánh tay giơ gậy lên rồi gõ xuống đất
-          if (t < 0.4) {
-            dogActor.staffAngle = -0.35 * (t / 0.4);
-          } else {
-            dogActor.staffAngle = 0.25 * ((t - 0.4) / 0.6);
-          }
-
-          // Sóng chấn động lan tỏa từ gậy
-          dogActor.triggerStaffTapWave(t);
+            // Sóng chấn động lan tỏa
+            dogActor.triggerStaffTapWave(0.5);
+          },
         });
 
-        // 2. Nạn nhân phát sáng, nổi lên, xoay tròn trong vòng aura (0.6s)
-        soundEffects.playMagicVortex();
+        timeline.addTween({
+          start: hookLabel,
+          duration: perHookDur,
+          ease: ChoreoEase.easeOutQuad,
+          onUpdate: (t, _eased, dt) => {
+            totalTime += dt * 0.016;
+            dogActor.updateAura(totalTime);
+            dogActor.updateHover(totalTime);
+            dogActor.setHookPose(t);
 
-        await animateTimeline(650, (t, dt) => {
-          totalTime += dt * 0.016;
-          dogActor.updateAura(totalTime);
-          dogActor.updateHover(totalTime);
-
-          // Nạn nhân nổi lên không trung và xoay nhẹ
-          const liftY = victimY - Math.sin(t * Math.PI) * 75;
-          victimSprite.root.position.y = liftY;
-          victimSprite.floatRotation = t * Math.PI * 2.5;
-
-          // Vòng hào quang sáng rực dưới chân người bị chọn
-          vortexBeamG.clear();
-          vortexBeamG
-            .circle(victimX, liftY, 35 * Math.sin(t * Math.PI))
-            .fill({ color: WORLD_COLORS.sunButter, alpha: 0.35 })
-            .stroke({ width: 2.5, color: WORLD_COLORS.mintFresh, alpha: 0.8 });
+            // Cụ gõ nhẹ đầu gậy
+            dogActor.staffAngle = -0.32 * Math.sin(t * Math.PI);
+          },
         });
 
-        // 3. Người bị hút gọn vào bao tải của Cụ Chó trong một vệt sáng (0.6s)
-        const sackGlobalX = dogActor.position.x + (dir === 1 ? -24 : 24);
-        const sackGlobalY = dogActor.position.y - 10;
+        cumulativeTime += perHookDur;
 
-        await animateTimeline(550, (t, dt) => {
-          totalTime += dt * 0.016;
-          dogActor.updateAura(totalTime);
-          dogActor.updateHover(totalTime);
+        // 2. NHẤC BỔNG: Nạn nhân bị nhấc lên khỏi mặt đất, chân tay vùng vẫy
+        timeline.addLabel(liftLabel, cumulativeTime);
 
-          // Quỹ đạo xoáy uốn cong bay về miệng bao tải
-          const ease = t * t;
-          const currentX = victimX + (sackGlobalX - victimX) * ease;
-          const currentY = (victimY - 75) + (sackGlobalY - (victimY - 75)) * ease;
-
-          victimSprite.root.position.set(currentX, currentY);
-          const shrinkScale = Math.max(0.1, 1 - t * 0.9);
-          victimSprite.root.scale.set(shrinkScale);
-          victimSprite.floatRotation += 0.25;
-
-          // Vẽ vệt sáng nối dài từ người đến bao tải (Light Vortex Streak)
-          vortexBeamG.clear();
-          vortexBeamG
-            .moveTo(sackGlobalX, sackGlobalY)
-            .quadraticCurveTo(
-              (sackGlobalX + currentX) / 2,
-              Math.min(sackGlobalY, currentY) - 40,
-              currentX,
-              currentY
-            )
-            .stroke({ width: 6 * (1 - t), color: WORLD_COLORS.sunButter, alpha: 0.85 });
-
-          // Tia chớp ngọc bích phụ
-          vortexBeamG
-            .moveTo(sackGlobalX, sackGlobalY)
-            .lineTo(currentX, currentY)
-            .stroke({ width: 2.5 * (1 - t), color: WORLD_COLORS.mintFresh, alpha: 0.6 });
+        timeline.addCue(liftLabel, {
+          visual: () => {
+            victimSprite.setStrugglingFloating(true);
+          },
         });
 
-        // Hút gọn vào bao tải: bao tải phồng to, người biến mất
-        vortexBeamG.clear();
-        dogActor.absorbVictim(victimSprite);
+        timeline.addTween({
+          start: liftLabel,
+          duration: perLiftDur,
+          ease: ChoreoEase.easeOutBack,
+          onUpdate: (t, _eased, dt) => {
+            totalTime += dt * 0.016;
+            dogActor.updateAura(totalTime);
+            dogActor.updateHover(totalTime);
 
-        // Báo cáo tiến độ bốc thăm
-        ctx.reportProgress?.('diem_danh', 0.35 + 0.45 * ((i + 1) / count));
+            // Nhấc bổng nạn nhân lên không trung
+            const liftDist = Math.sin(t * Math.PI * 0.5) * 80;
+            victimSprite.root.position.y = victimY - liftDist;
 
-        // Nhịp nghỉ ngắn giữa các nạn nhân (nếu N > 1)
-        if (i < count - 1) {
-          await new Promise((r) => setTimeout(r, 160));
-        }
+            // Vùng vẫy chao đảo
+            victimSprite.floatRotation = Math.sin(t * Math.PI * 4) * 0.25;
+
+            // Vòng hào quang sáng rực quanh người bị nhấc
+            vortexBeamG.clear();
+            vortexBeamG
+              .circle(victimX, victimY - liftDist, 38 * Math.sin(t * Math.PI))
+              .fill({ color: WORLD_COLORS.butter, alpha: 0.35 })
+              .stroke({ width: 2.8, color: WORLD_COLORS.mint, alpha: 0.85 });
+          },
+        });
+
+        cumulativeTime += perLiftDur;
+
+        // 3. VUNG RA SAU BỎ VÀO BAO TẢI: Quỹ đạo cong vòng qua vai vào miệng bao
+        timeline.addLabel(swingLabel, cumulativeTime);
+
+        timeline.addTween({
+          start: swingLabel,
+          duration: perSwingDur,
+          ease: ChoreoEase.easeInOutQuad,
+          onUpdate: (t, _eased, dt) => {
+            totalTime += dt * 0.016;
+            dogActor.updateAura(totalTime);
+            dogActor.updateHover(totalTime);
+
+            const sackMouth = dogActor.getSackMouthPosition();
+            const startX = victimX;
+            const startY = victimY - 80;
+
+            // Đường cong parabol uốn qua đỉnh đầu cụ vào miệng bao tải sau lưng
+            const currentX = startX + (sackMouth.x - startX) * t;
+            const peakArcY = Math.min(startY, sackMouth.y) - 60;
+            const currentY = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * peakArcY + t * t * sackMouth.y;
+
+            victimSprite.root.position.set(currentX, currentY);
+
+            // Thu nhỏ dần khi chui vào miệng bao
+            const shrink = Math.max(0.15, 1 - t * 0.85);
+            victimSprite.root.scale.set(shrink, shrink);
+            victimSprite.floatRotation += 0.22;
+
+            // Vệt sáng nối từ người vào miệng bao
+            vortexBeamG.clear();
+            vortexBeamG
+              .moveTo(sackMouth.x, sackMouth.y)
+              .quadraticCurveTo((sackMouth.x + currentX) / 2, peakArcY - 20, currentX, currentY)
+              .stroke({ width: 5.5 * (1 - t), color: WORLD_COLORS.butter, alpha: 0.8 });
+          },
+        });
+
+        cumulativeTime += perSwingDur;
+
+        // 4. BAO PHỒNG LÊN & RUNG NHẸ: Người biến mất, phát SFX sack_pull
+        timeline.addLabel(absorbLabel, cumulativeTime);
+
+        timeline.addCue(absorbLabel, {
+          label: `cue_absorb_${i}`,
+          sfx: 'sack_pull',
+          visual: () => {
+            vortexBeamG.clear();
+            victimSprite.setStrugglingFloating(false);
+            dogActor.absorbVictim(victimSprite);
+            dogActor.setHookPose(0);
+
+            if (!ctx.config.reducedEffects) {
+              worldScene.shake(140, 2);
+            }
+
+            ctx.reportProgress?.('diem_danh', 0.25 + 0.45 * ((i + 1) / victimCount));
+          },
+        });
       }
 
       // ========================================================
-      // GIAI ĐOẠN 3: CỤ GẬT ĐẦU VÀ BIẾN MẤT CÙNG HÀO QUANG (~1.8s)
+      // GIAI ĐOẠN 3: KÉO DÂY RÚT BAO ĐỒNG BỘ TỪNG FRAME (~0.8s)
+      // Dây rút và miệng bao thu lại phải khớp nhau từng frame (không tween rời)
       // ========================================================
-      ctx.reportProgress?.('hoan_tat', 0.9);
+      const dur3 = 0.8 * dramaFactor;
+      timeline.addLabel('phase_3_cinch', cumulativeTime);
 
-      // Cụ Chó nở nụ cười hiền hậu, gật đầu tao nhã
-      dogActor.nodSage();
-      soundEffects.playMysticAura();
-
-      // Đám đông reo hò bái vọng tiễn đưa
-      bystanders.forEach((s) => {
-        s.bubble?.setPanicText('Cụ Chó vạn tuế!', false);
+      timeline.addCue('phase_3_cinch', {
+        label: 'cinch_cue',
+        sfx: 'sack_pull',
       });
 
-      await animateTimeline(1600, (t, dt) => {
-        totalTime += dt * 0.016;
-        dogActor.updateAura(totalTime);
-        dogActor.updateHover(totalTime);
+      timeline.addTween({
+        start: 'phase_3_cinch',
+        duration: dur3,
+        ease: ChoreoEase.easeInOutQuad,
+        onUpdate: (t, _eased, dt) => {
+          totalTime += dt * 0.016;
+          dogActor.updateAura(totalTime);
+          dogActor.updateHover(totalTime);
 
-        // Cụ Chó và hào quang thu nhỏ lại rồi biến mất
-        if (t > 0.4) {
-          const fadeT = (t - 0.4) / 0.6;
-          dogActor.alpha = 1 - fadeT;
-          dogActor.scale.set(1.15 * (1 - fadeT * 0.4));
-        }
-
-        // Cảnh sáng dần trở lại bình thường
-        vignetteG.alpha = 0.68 * (1 - t);
+          // Cập nhật đồng bộ cả miệng bao và độ dài dây rút từng frame
+          dogActor.setDrawstringCinch(t);
+        },
       });
+
+      cumulativeTime += dur3;
+
+      // ========================================================
+      // GIAI ĐOẠN 4: CỤ GẬT ĐẦU VÀ BIẾN MẤT CÙNG HÀO QUANG (~1.2s)
+      // ========================================================
+      const dur4 = 1.2 * dramaFactor;
+      timeline.addLabel('phase_4_departure', cumulativeTime);
+
+      timeline.addCue('phase_4_departure', {
+        label: 'departure_cue',
+        sfx: 'result_pop',
+        visual: () => {
+          ctx.reportProgress?.('hoan_tat', 0.95);
+          dogActor.nodSage();
+
+          // Đám đông reo hò bái vọng tiễn đưa
+          bystanders.forEach((s) => {
+            s.bubble?.setPanicText('Cụ Chó vạn tuế!', false);
+          });
+        },
+      });
+
+      timeline.addTween({
+        start: 'phase_4_departure',
+        duration: dur4,
+        ease: ChoreoEase.easeInOutQuad,
+        onUpdate: (t, _eased, dt) => {
+          totalTime += dt * 0.016;
+          dogActor.updateAura(totalTime);
+          dogActor.updateHover(totalTime);
+
+          // Cụ Chó và hào quang thu nhỏ lại rồi mờ dần
+          if (t > 0.3) {
+            const fadeT = (t - 0.3) / 0.7;
+            dogActor.alpha = 1 - fadeT;
+            dogActor.scale.set((targetDogHeight / dogActor.baseDogHeight) * (1 - fadeT * 0.35));
+          }
+
+          // Cảnh sáng dần trở lại
+          vignetteG.alpha = 0.68 * (1 - t);
+        },
+      });
+
+      // Chạy toàn bộ chuỗi diễn hoạt đồng bộ qua ChoreoTimeline
+      await timeline.play({ reducedEffects: ctx.config.reducedEffects });
+
+      ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
-      // Phục hồi lại trạng thái ban đầu của nhân vật để không bị lỗi màn hình sau
+      timeline.cancel();
+
+      // Phục hồi nguyên trạng thái của nhân vật
       chosenSprites.forEach((s) => {
         const orig = originalPositions.get(s.id);
         if (orig) {
@@ -308,19 +392,21 @@ export const auraDogMode: PickMode = {
         s.bubble?.setVisible(false);
       });
 
-      // Dọn dẹp đồ họa Cụ Chó và các layer phụ
+      // Dọn dẹp tài nguyên
       if (dogActor.parent) {
         dogActor.parent.removeChild(dogActor);
-        dogActor.destroy({ children: true });
       }
+      dogActor.destroy({ children: true });
+
       if (vignetteG.parent) {
         vignetteG.parent.removeChild(vignetteG);
-        vignetteG.destroy();
       }
+      vignetteG.destroy();
+
       if (vortexBeamG.parent) {
         vortexBeamG.parent.removeChild(vortexBeamG);
-        vortexBeamG.destroy();
       }
+      vortexBeamG.destroy();
     }
   },
 };

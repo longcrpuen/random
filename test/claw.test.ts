@@ -136,9 +136,8 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   });
 
   it('5. Diễn hoạt lượt bốc clawMode.run hoàn tất mượt mà không lỗi', async () => {
-    const mockContainer = new Container();
     const mockCtx: PickModeContext = {
-      container: mockContainer,
+      container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
       config: {
         picksPerRound: 3,
         removeAfterPick: true,
@@ -331,9 +330,8 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   });
 
   it('11. Chạy clawMode.run an toàn qua nhiều quy mô N = 1, 2, 3, 5 và danh sách rỗng', async () => {
-    const testContainer = new Container();
     const baseCtx: PickModeContext = {
-      container: testContainer,
+      container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
       config: {
         picksPerRound: 5,
         removeAfterPick: false,

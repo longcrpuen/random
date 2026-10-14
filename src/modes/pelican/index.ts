@@ -257,6 +257,8 @@ export const pelicanMode: PickMode = {
       timeline.addLabel('phase_4_regurgitate', cumulativeTime);
 
       // Điểm kích hoạt nhả người: SFX result_pop, há mỏ, bung người ra
+      const targetXMap = new Map<string, number>();
+
       timeline.addCue('phase_4_regurgitate', {
         label: 'regurgitate_cue',
         sfx: 'result_pop',
@@ -274,7 +276,7 @@ export const pelicanMode: PickMode = {
           const spreadStep = Math.min(65, (screenWidth * 0.65) / Math.max(1, releasedVictims.length));
           const startSpreadX = centerX - ((releasedVictims.length - 1) * spreadStep) / 2;
 
-          const targetXMap = new Map<string, number>();
+          targetXMap.clear();
           releasedVictims.forEach((item, idx) => {
             const destX = startSpreadX + idx * spreadStep;
             item.sprite.root.visible = true;

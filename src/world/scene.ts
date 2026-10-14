@@ -11,10 +11,13 @@ import {
   createShopBuilding,
   createCloud,
 } from './props';
+import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
 import { CrowdManager, type SceneInvariantViolation } from './crowd';
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
 import { globalEventBus } from '../core/event-bus';
+
+export type BackdropTheme = 'neu' | 'street';
 
 /**
  * Quản lý toàn bộ thế giới phố đi bộ hoạt hình với 5 lớp Parallax và CrowdManager
@@ -23,6 +26,10 @@ export class WorldScene {
   private app: Application | null = null;
   private container: HTMLElement | null = null;
   private resizeHandler: (() => void) | null = null;
+
+  // Chế độ bối cảnh cảnh quan (Mặc định: 'neu' - Đại học Kinh tế Quốc dân)
+  public backdropTheme: BackdropTheme = 'neu';
+  public neuController: NEUBackdropController | null = null;
 
   // Các lớp hiển thị theo thứ tự chiều sâu
   public skyLayer = new Container();
@@ -99,14 +106,24 @@ export class WorldScene {
     // 8. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
 
-    // Lắng nghe phím F2 để bật/tắt Debug Z-Order
+    // Lắng nghe phím F2 (Debug Z-Order) và F4 (Chuyển đổi bối cảnh NEU / Phố chung)
     this.keydownHandler = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         this.showDebugZOrder = !this.showDebugZOrder;
         console.log(`[DEBUG Z-ORDER] ${this.showDebugZOrder ? 'BẬT' : 'TẮT'}`);
+      } else if (e.key === 'F4') {
+        const nextTheme = this.backdropTheme === 'neu' ? 'street' : 'neu';
+        this.setBackdropTheme(nextTheme);
+        console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
       }
     };
     window.addEventListener('keydown', this.keydownHandler);
+
+    // Gắn helper vào window để dễ dàng kiểm thử từ console devtools
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).setBackdropTheme = (theme: BackdropTheme) => this.setBackdropTheme(theme);
+      (window as unknown as Record<string, unknown>).getBackdropTheme = () => this.getBackdropTheme();
+    }
 
     // Khởi tạo cảnh quan thế giới
     this.buildWorld();
@@ -135,6 +152,22 @@ export class WorldScene {
     globalEventBus.on('pick:completed', this.pickCompletedListener);
 
     return app;
+  }
+
+  /**
+   * Thay đổi bối cảnh cảnh quan giữa 'neu' (Đại học NEU) và 'street' (Phố chung)
+   */
+  public setBackdropTheme(theme: BackdropTheme): void {
+    if (this.backdropTheme === theme) return;
+    this.backdropTheme = theme;
+    this.buildWorld();
+  }
+
+  /**
+   * Lấy bối cảnh cảnh quan hiện tại
+   */
+  public getBackdropTheme(): BackdropTheme {
+    return this.backdropTheme;
   }
 
   /**
@@ -180,73 +213,24 @@ export class WorldScene {
     this.birdsGraphics = new Graphics();
     this.skyLayer.addChild(this.birdsGraphics);
 
-    // 2. FAR HOUSES LAYER (Dãy nhà xa mờ nhẹ)
+    // 2. DỰNG CÁC LỚP BỐI CẢNH (Hỗ trợ chuyển đổi giữa 'neu' và 'street')
+    if (this.neuController) {
+      this.neuController.destroy();
+      this.neuController = null;
+    }
+
     this.farHousesLayer.removeChildren();
-    const farG = new Graphics();
-    const farStroke = { width: 1.5, color: WORLD_COLORS.strokePlum };
-    const houseW = 100;
-    const numFarHouses = Math.ceil(width / houseW) + 2;
-
-    for (let i = 0; i < numFarHouses; i++) {
-      const hX = (i - 1) * houseW;
-      const hHeight = 80 + ((i * 47) % 60);
-      const hColor = i % 2 === 0 ? 0xf5e8dd : 0xf2dfd7;
-
-      // Thân nhà xa
-      farG.roundRect(hX, plazaTopY - 110 - hHeight, houseW - 12, hHeight + 40, 6)
-        .fill(hColor)
-        .stroke(farStroke);
-
-      // Mái nhà tam giác hoặc phẳng
-      if (i % 3 === 0) {
-        farG.poly([
-          hX - 4,
-          plazaTopY - 110 - hHeight,
-          hX + (houseW - 12) / 2,
-          plazaTopY - 110 - hHeight - 24,
-          hX + houseW - 8,
-          plazaTopY - 110 - hHeight,
-        ])
-          .fill(0xe8d0c5)
-          .stroke(farStroke);
-      }
-    }
-    this.farHousesLayer.addChild(farG);
-    this.farHousesLayer.alpha = 0.85;
-
-    // 3. NEAR SHOPS LAYER (Cửa tiệm & phố gần bám sát mép trên quảng trường)
     this.nearShopsLayer.removeChildren();
-    const shopThemes: ('bakery' | 'cafe' | 'flowers')[] = ['cafe', 'bakery', 'flowers'];
-    const shopInterval = Math.max(340, width / 3.5);
-
-    for (let i = 0; i < 4; i++) {
-      const shopX = 60 + i * shopInterval;
-      if (shopX < width + 100) {
-        const theme = shopThemes[i % shopThemes.length]!;
-        const shop = createShopBuilding(theme, 200, 160);
-        shop.x = shopX;
-        shop.y = plazaTopY - 145;
-        this.nearShopsLayer.addChild(shop);
-
-        // Đặt chú mèo ngủ trên mái hiên tiệm bánh
-        if (theme === 'bakery') {
-          const cat = createSleepingCat(0.9);
-          cat.x = shopX + 160;
-          cat.y = plazaTopY - 125;
-          this.nearShopsLayer.addChild(cat);
-        }
-      }
-    }
+    this.streetLayer.removeChildren();
 
     // 4. STREET & PROMENADE LAYER (Khu vỉa hè + đại lộ đi bộ sâu 55-60%)
-    this.streetLayer.removeChildren();
     const streetG = new Graphics();
     const mainStroke = { width: 3, color: WORLD_COLORS.strokePlum };
 
     const plazaSpan = height - plazaTopY;
     const promenadeH = Math.round(plazaSpan * 0.38);
 
-    // Phần 1: Vỉa hè đi bộ trước dãy tiệm (Promenade)
+    // Phần 1: Vỉa hè đi bộ trước dãy tiệm / cổng trường (Promenade)
     streetG
       .roundRect(-20, plazaTopY, width + 40, promenadeH, 8)
       .fill(WORLD_COLORS.surfaceCard)
@@ -276,7 +260,7 @@ export class WorldScene {
 
     this.streetLayer.addChild(streetG);
 
-    // 5. PROPS (Cây xanh, đèn đường, xe đạp, biển báo, thùng rác, chó rải đều 3 tầng sâu)
+    // Xóa các prop cũ khỏi container nhân vật
     for (const prop of this.propsList) {
       if (prop.parent === this.crowdManager.charactersContainer) {
         this.crowdManager.charactersContainer.removeChild(prop);
@@ -293,63 +277,141 @@ export class WorldScene {
       return c;
     };
 
-    // Tầng 1: Sát mép tiệm phố (xa)
-    const tree1 = createTree(1.05);
-    tree1.x = 40;
-    tree1.y = plazaTopY + 12;
-    assignEntity(tree1, () => tree1.y + 85 * 1.05, 'prop');
+    if (this.backdropTheme === 'neu') {
+      // --- BỐI CẢNH 1: TRƯỜNG ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU) ---
+      // Chú chó nhỏ lon ton
+      const dog = createCuteDog(1.05);
+      dog.x = width * 0.58;
+      dog.y = height - 52;
+      assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
+      this.dogProp = dog;
+      this.dogDirection = 1;
 
-    const tree2 = createTree(1.02);
-    tree2.x = width - 65;
-    tree2.y = plazaTopY + 15;
-    assignEntity(tree2, () => tree2.y + 85 * 1.02, 'prop');
+      const neuResult = buildNEUBackdropLayers(
+        width,
+        height,
+        plazaTopY,
+        promenadeH,
+        assignEntity,
+        this.dogProp
+      );
 
-    const sign = createStreetSign(0.95);
-    sign.x = width * 0.16;
-    sign.y = plazaTopY + 28;
-    assignEntity(sign, () => sign.y + 20 * 0.95, 'prop');
+      this.farHousesLayer.addChild(neuResult.skyline);
+      for (const landmark of neuResult.nearLandmarks) {
+        this.nearShopsLayer.addChild(landmark);
+      }
+      this.propsList = neuResult.props;
+      this.neuController = neuResult.controller;
+    } else {
+      // --- BỐI CẢNH 2: PHỐ CHUNG (CLASSIC GENERAL STREET) ---
+      const farG = new Graphics();
+      const farStroke = { width: 1.5, color: WORLD_COLORS.strokePlum };
+      const houseW = 100;
+      const numFarHouses = Math.ceil(width / houseW) + 2;
 
-    const trash1 = createTrashCan(0.95);
-    trash1.x = width * 0.50;
-    trash1.y = plazaTopY + 32;
-    assignEntity(trash1, () => trash1.y + 16 * 0.95, 'prop');
+      for (let i = 0; i < numFarHouses; i++) {
+        const hX = (i - 1) * houseW;
+        const hHeight = 80 + ((i * 47) % 60);
+        const hColor = i % 2 === 0 ? 0xf5e8dd : 0xf2dfd7;
 
-    // Tầng 2: Giữa quảng trường (gờ vỉa hè)
-    const lamp1 = createLampPost(1.0);
-    lamp1.x = width * 0.28;
-    lamp1.y = plazaTopY + promenadeH - 12;
-    assignEntity(lamp1, () => lamp1.y + 34 * 1.0, 'prop');
+        farG.roundRect(hX, plazaTopY - 110 - hHeight, houseW - 12, hHeight + 40, 6)
+          .fill(hColor)
+          .stroke(farStroke);
 
-    const bicycle = createBicycle(1.0);
-    bicycle.x = width * 0.28 + 36;
-    bicycle.y = plazaTopY + promenadeH - 8;
-    assignEntity(bicycle, () => bicycle.y + 14 * 1.0, 'prop');
+        if (i % 3 === 0) {
+          farG.poly([
+            hX - 4,
+            plazaTopY - 110 - hHeight,
+            hX + (houseW - 12) / 2,
+            plazaTopY - 110 - hHeight - 24,
+            hX + houseW - 8,
+            plazaTopY - 110 - hHeight,
+          ])
+            .fill(0xe8d0c5)
+            .stroke(farStroke);
+        }
+      }
+      this.farHousesLayer.addChild(farG);
+      this.farHousesLayer.alpha = 0.85;
 
-    const lamp2 = createLampPost(1.0);
-    lamp2.x = width * 0.74;
-    lamp2.y = plazaTopY + promenadeH - 10;
-    assignEntity(lamp2, () => lamp2.y + 34 * 1.0, 'prop');
+      const shopThemes: ('bakery' | 'cafe' | 'flowers')[] = ['cafe', 'bakery', 'flowers'];
+      const shopInterval = Math.max(340, width / 3.5);
 
-    // Tầng 3: Cận cảnh phía trước (gần camera, to hơn)
-    const lamp3 = createLampPost(1.15);
-    lamp3.x = width * 0.54;
-    lamp3.y = height - 95;
-    assignEntity(lamp3, () => lamp3.y + 34 * 1.15, 'prop');
+      for (let i = 0; i < 4; i++) {
+        const shopX = 60 + i * shopInterval;
+        if (shopX < width + 100) {
+          const theme = shopThemes[i % shopThemes.length]!;
+          const shop = createShopBuilding(theme, 200, 160);
+          shop.x = shopX;
+          shop.y = plazaTopY - 145;
+          this.nearShopsLayer.addChild(shop);
 
-    const trash2 = createTrashCan(1.1);
-    trash2.x = width * 0.88;
-    trash2.y = height - 85;
-    assignEntity(trash2, () => trash2.y + 16 * 1.1, 'prop');
+          if (theme === 'bakery') {
+            const cat = createSleepingCat(0.9);
+            cat.x = shopX + 160;
+            cat.y = plazaTopY - 125;
+            this.nearShopsLayer.addChild(cat);
+          }
+        }
+      }
 
-    // Chú chó nhỏ lon ton — đi ở làn cận cảnh sát mép dưới màn hình
-    const dog = createCuteDog(1.05);
-    dog.x = width * 0.58;
-    dog.y = height - 52;
-    assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
-    this.dogProp = dog;
-    this.dogDirection = 1;
+      // Tầng 1: Sát mép tiệm phố (xa)
+      const tree1 = createTree(1.05);
+      tree1.x = 40;
+      tree1.y = plazaTopY + 12;
+      assignEntity(tree1, () => tree1.y + 85 * 1.05, 'prop');
 
-    this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, dog];
+      const tree2 = createTree(1.02);
+      tree2.x = width - 65;
+      tree2.y = plazaTopY + 15;
+      assignEntity(tree2, () => tree2.y + 85 * 1.02, 'prop');
+
+      const sign = createStreetSign(0.95);
+      sign.x = width * 0.16;
+      sign.y = plazaTopY + 28;
+      assignEntity(sign, () => sign.y + 20 * 0.95, 'prop');
+
+      const trash1 = createTrashCan(0.95);
+      trash1.x = width * 0.50;
+      trash1.y = plazaTopY + 32;
+      assignEntity(trash1, () => trash1.y + 16 * 0.95, 'prop');
+
+      // Tầng 2: Giữa quảng trường (gờ vỉa hè)
+      const lamp1 = createLampPost(1.0);
+      lamp1.x = width * 0.28;
+      lamp1.y = plazaTopY + promenadeH - 12;
+      assignEntity(lamp1, () => lamp1.y + 34 * 1.0, 'prop');
+
+      const bicycle = createBicycle(1.0);
+      bicycle.x = width * 0.28 + 36;
+      bicycle.y = plazaTopY + promenadeH - 8;
+      assignEntity(bicycle, () => bicycle.y + 14 * 1.0, 'prop');
+
+      const lamp2 = createLampPost(1.0);
+      lamp2.x = width * 0.74;
+      lamp2.y = plazaTopY + promenadeH - 10;
+      assignEntity(lamp2, () => lamp2.y + 34 * 1.0, 'prop');
+
+      // Tầng 3: Cận cảnh phía trước (gần camera, to hơn)
+      const lamp3 = createLampPost(1.15);
+      lamp3.x = width * 0.54;
+      lamp3.y = height - 95;
+      assignEntity(lamp3, () => lamp3.y + 34 * 1.15, 'prop');
+
+      const trash2 = createTrashCan(1.1);
+      trash2.x = width * 0.88;
+      trash2.y = height - 85;
+      assignEntity(trash2, () => trash2.y + 16 * 1.1, 'prop');
+
+      const dog = createCuteDog(1.05);
+      dog.x = width * 0.58;
+      dog.y = height - 52;
+      assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
+      this.dogProp = dog;
+      this.dogDirection = 1;
+
+      this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, dog];
+    }
 
     for (const p of this.propsList) {
       this.crowdManager.charactersContainer.addChild(p);
@@ -437,6 +499,11 @@ export class WorldScene {
           (Math.random() - 0.5) * currentAmp * 2
         );
       }
+    }
+
+    // 7. Cập nhật hoạt cảnh NEU (xe buýt, gợn sóng hồ A2, sinh viên) nếu đang ở bối cảnh NEU
+    if (this.backdropTheme === 'neu' && this.neuController) {
+      this.neuController.update(delta, width);
     }
   }
 
@@ -625,7 +692,7 @@ export class WorldScene {
       this.resizeHandler = null;
     }
     if (this.roundEndListener) {
-      (globalEventBus as any).off('round:end', this.roundEndListener);
+      globalEventBus.off('round:end', this.roundEndListener);
       this.roundEndListener = null;
     }
     if (this.pickCompletedListener) {
@@ -636,6 +703,10 @@ export class WorldScene {
     if (this.anomalyOverlayElement && this.anomalyOverlayElement.parentNode) {
       this.anomalyOverlayElement.parentNode.removeChild(this.anomalyOverlayElement);
       this.anomalyOverlayElement = null;
+    }
+    if (this.neuController) {
+      this.neuController.destroy();
+      this.neuController = null;
     }
     this.crowdManager.clear();
     if (this.app) {

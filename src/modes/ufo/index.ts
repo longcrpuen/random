@@ -6,9 +6,22 @@ import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
 import { audio } from '../../audio/api';
 import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
-import type { Container } from 'pixi.js';
+import { captionsEnabled, getPanicLine } from '../../core/quips';
+import { assertTargetIsChosen } from '../../core/engine';
+import { Container, Graphics } from 'pixi.js';
 
-// Danh sách câu thoại hoảng hốt tiếng Việt tự nhiên, dí dỏm cho giai đoạn Báo hiệu & Hoảng loạn
+interface PropOriginalState {
+  container: Container;
+  baseY: number;
+  baseRot: number;
+  weight: number; // 0.3 = nhẹ (bay cao), 1.0 = nặng (nhấc nhẹ)
+}
+
+export interface UFOPickMode extends PickMode {
+  hatchPoint(): { x: number; y: number };
+}
+
+// Danh sách câu thoại hoảng hốt (hỗ trợ tương thích ngược cho test suites)
 export const PANIC_QUIPS = [
   'Á!',
   'Chạy đii!',
@@ -26,23 +39,23 @@ export const PANIC_QUIPS = [
   'Chạy đi má ơi!',
 ];
 
-interface PropOriginalState {
-  container: Container;
-  baseY: number;
-  baseRot: number;
-  weight: number; // 0.3 = nhẹ (bay cao), 1.0 = nặng (nhấc nhẹ)
-}
+let activeUfoActor: UFOActor | null = null;
 
 /**
  * Chế độ bốc thăm Đĩa Bay UFO — Flagship Pick Mode
- * Đồng bộ toàn diện qua ChoreoTimeline, đường hút cong mượt hội tụ về bụng đĩa,
- * tia thẳng đứng đối xứng, âm thanh khớp khung hình và tôn trọng cấu hình.
+ * Đồng bộ toàn diện qua ChoreoTimeline, đường hút cong mượt hội tụ về bụng đĩa (hatchPoint),
+ * chui vào bụng đĩa qua MASK cắt theo mép bụng, đĩa nhún nảy và chớp sáng,
+ * nhân vật vẫn sống và giữ đúng pose theo giới tính, thoại tuân thủ công tắc captions.
  */
-export const ufoMode: PickMode = {
+export const ufoMode: UFOPickMode = {
   id: 'ufo',
   name: 'Đĩa Bay UFO',
   description: 'UFO xuất hiện phủ bóng, chiếu chùm sáng phản trọng lực hút người lên trời với các trò đùa trang phục hài hước',
   weight: 5,
+
+  hatchPoint(): { x: number; y: number } {
+    return activeUfoActor ? activeUfoActor.hatchPoint() : { x: 0, y: 0 };
+  },
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
     const app = worldScene.getApp();
@@ -61,7 +74,9 @@ export const ufoMode: PickMode = {
     const screenHeight = app.screen.height;
     const groundY = Math.max(320, Math.round(screenHeight * 0.60));
     const ufoTargetX = screenWidth * 0.5;
-    const ufoTargetY = groundY - 260;
+
+    // UFO nằm ở vị trí mà bụng đĩa nhìn thấy rõ trong khung hình (đáy đĩa cách mép trên màn hình đủ xa)
+    const ufoTargetY = Math.max(160, Math.min(groundY - 200, Math.round(screenHeight * 0.25)));
 
     // Hệ số thời gian theo mức kịch tính (dramaLevel)
     let dramaFactor = 1.0;
@@ -72,9 +87,10 @@ export const ufoMode: PickMode = {
     const ufo = new UFOActor();
     const beam = new TractorBeam();
     const gagManager = new UFOGagManager(worldScene.ufoLayer);
+    activeUfoActor = ufo;
 
     ufo.x = ufoTargetX;
-    ufo.y = -160;
+    ufo.y = -180;
     ufo.setShadowVisible(false);
 
     worldScene.ufoLayer.addChild(beam.root);
@@ -115,6 +131,10 @@ export const ufoMode: PickMode = {
     let runningTime = 0;
     const swallowedVictims = new Set<string>();
 
+    // Container và Mask cho nhân vật chui vào bụng đĩa
+    let suctionContainer: Container | null = null;
+    let suctionMaskG: Graphics | null = null;
+
     try {
       // =========================================================================
       // GIAI ĐOẠN A: BÁO HIỆU (~1.9s)
@@ -130,10 +150,16 @@ export const ufoMode: PickMode = {
         visual: () => {
           ctx.reportProgress?.('bao_hieu', 0.2);
           ufo.setShadowVisible(true);
-          allSprites.forEach((sprite, idx) => {
+          const showCaptions = captionsEnabled(ctx.config);
+          allSprites.forEach((sprite) => {
             sprite.setLookUp(true);
             if (sprite.bubble && sprite.alive) {
-              sprite.bubble.setPanicText(idx % 2 === 0 ? '???' : 'Ủa cái gì dợ?!', true);
+              if (showCaptions) {
+                sprite.bubble.setPanicText('???', true);
+                sprite.bubble.setVisible(true);
+              } else {
+                sprite.bubble.setVisible(false);
+              }
             }
           });
         },
@@ -144,13 +170,19 @@ export const ufoMode: PickMode = {
         label: 'panic_scream_cue',
         sfx: 'panic_scream',
         visual: () => {
+          const showCaptions = captionsEnabled(ctx.config);
           allSprites.forEach((sprite, idx) => {
             sprite.setLookUp(false);
             const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
             sprite.setPanic(true, dir);
             if (sprite.bubble && sprite.alive) {
-              const quip = PANIC_QUIPS[(idx + ctx.round) % PANIC_QUIPS.length]!;
-              sprite.bubble.setPanicText(quip, true);
+              if (showCaptions) {
+                const panicLine = getPanicLine('ufo', ctx.config) || 'Á á á đĩa bay tới!';
+                sprite.bubble.setPanicText(panicLine, true);
+                sprite.bubble.setVisible(true);
+              } else {
+                sprite.bubble.setVisible(false);
+              }
             }
           });
         },
@@ -165,7 +197,7 @@ export const ufoMode: PickMode = {
           runningTime += 0.05 * dt;
 
           const dropEase = 1 - Math.pow(1 - t, 2.8);
-          const dipBounce = t > 0.45 ? Math.sin((t - 0.45) / 0.55 * Math.PI * 2) * Math.exp(-(t - 0.45) * 4) * 32 : 0;
+          const dipBounce = t > 0.45 ? Math.sin(((t - 0.45) / 0.55) * Math.PI * 2) * Math.exp(-(t - 0.45) * 4) * 32 : 0;
           ufo.y = -180 + (ufoTargetY - (-180)) * dropEase + dipBounce;
           ufo.x = ufoTargetX + Math.sin(t * Math.PI * 2.5) * 12;
 
@@ -179,7 +211,8 @@ export const ufoMode: PickMode = {
 
       // =========================================================================
       // GIAI ĐOẠN B: HÚT THẬT (~2.2s)
-      // Bật tia tractor beam loop, camera rung, TẤT CẢ bay bồng bềnh đạp chân
+      // Bật tia tractor beam loop, camera rung, TẤT CẢ bay bồng bềnh đạp chân,
+      // Pose API đúng giới tính: Nam armsUp -> coverBoxers, Nữ holdSkirt, Khác flail
       // =========================================================================
       const durB = 2.2 * dramaFactor;
       timeline.addLabel('phase_b', durA);
@@ -194,10 +227,25 @@ export const ufoMode: PickMode = {
           if (!ctx.config.reducedEffects) {
             worldScene.shake(1400 * dramaFactor, 3.8);
           }
-          gagManager.triggerGagsForSprites(allSprites, ctx.config.clothingGagAllowed);
+
+          // Thiết lập Pose ban đầu khi vừa bị nhấc bổng lên không
           allSprites.forEach((sprite) => {
-            if (sprite.alive) sprite.setStrugglingFloating(true);
+            if (!sprite.alive) return;
+            const gender = sprite.person?.gender || sprite.built.config.gender;
+            if (sprite.built.isCustomAvatar) {
+              sprite.setPose('flail');
+            } else if (gender === 'nam') {
+              sprite.setPose('armsUp');
+            } else if (gender === 'nu') {
+              sprite.setPose('holdSkirt');
+            } else {
+              sprite.setPose('flail');
+            }
+            sprite.setStrugglingFloating(true);
           });
+
+          // Kích hoạt trò đùa trang phục (quần nam bay mất, váy nữ phấp phới, mũ khác bay)
+          gagManager.triggerGagsForSprites(allSprites, ctx.config.clothingGagAllowed);
         },
       });
 
@@ -211,10 +259,9 @@ export const ufoMode: PickMode = {
           const beamAlpha = Math.min(1, t * 3.5);
           beam.setAlpha(beamAlpha);
           beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
-
           ufo.update(dt, groundY, screenWidth);
 
-          // Toàn bộ người bay lơ lửng bồng bềnh
+          // Toàn bộ người bay lơ lửng bồng bềnh, chân đạp tay vẫy sống động
           allSprites.forEach((sprite, idx) => {
             if (!sprite.alive) return;
             const phaseOffset = idx * 0.7;
@@ -224,6 +271,9 @@ export const ufoMode: PickMode = {
             const currentLift = Math.sin(t * Math.PI * 0.9) * maxLift;
             const swayY = Math.sin(runningTime * floatSpeed + phaseOffset) * 8;
             const swayRot = Math.sin(runningTime * 2.2 + phaseOffset) * 0.12;
+
+            sprite.poseOptions.armPhase = runningTime * 8 + phaseOffset;
+            sprite.poseOptions.legPhase = runningTime * 8 + phaseOffset;
 
             sprite.setFloating(
               -(currentLift + swayY),
@@ -247,36 +297,51 @@ export const ufoMode: PickMode = {
       });
 
       // =========================================================================
-      // GIAI ĐOẠN C: CHỐT & NUỐT VÀO ĐĨA BAY (ĐƯỜNG HÚT CONG HỘI TỤ VỀ BỤNG ĐĨA)
-      // Người trúng được kéo theo đường cong spline hội tụ về cửa hút đáy đĩa
-      // N > 1: Lần lượt hút theo nhịp, mỗi lần đĩa nhún & phát SFX
+      // GIAI ĐOẠN C: CHỐT & NUỐT VÀO BỤNG ĐĨA BAY (MASK THEO MÉP BỤNG ĐĨA)
+      // Người trúng bay theo đường cong spline mượt hội tụ về ufo.hatchPoint()
+      // Đến nơi: cửa bụng đĩa mở (đèn chớp)
+      // Nhân vật bị MASK cắt theo mép bụng đĩa và chui vào từng chút một (xoay/thu nhỏ nhẹ cho vừa)
+      // Đĩa nhún một cái rõ ràng và chớp sáng, phát SFX ufo_swallow
+      // TUYỆT ĐỐI không để bay khỏi màn hình hay mờ dần giữa không trung!
+      // N > 1: Lần lượt từng người hoặc nhóm theo nhịp
       // =========================================================================
       const victimCount = chosenSprites.length;
-      const durC = (2.2 + Math.max(0, victimCount - 1) * 0.42) * dramaFactor;
+      const durC = (2.2 + Math.min(2.5, victimCount * 0.35)) * dramaFactor;
       timeline.addLabel('phase_c', durA + durB);
 
-      // Lưu tọa độ xuất phát thực tế của các nạn nhân để vẽ đường cong hội tụ
+      // Tạo suctionContainer và suctionMaskG trong ufoLayer
+      suctionContainer = new Container();
+      worldScene.ufoLayer.addChild(suctionContainer);
+
+      suctionMaskG = new Graphics();
+      worldScene.ufoLayer.addChild(suctionMaskG);
+      suctionContainer.mask = suctionMaskG;
+
       const victimStartCoords: Array<{ x: number; y: number }> = [];
 
       timeline.addCue('phase_c', {
         label: 'ufo_hatch_open_cue',
         visual: () => {
           ctx.reportProgress?.('chot_danh_sach', 0.8);
+          // Cửa bụng đĩa mở (đèn chớp phát sáng viền)
           ufo.setHatchOpen(1.0);
+
           chosenSprites.forEach((s) => {
             victimStartCoords.push({ x: s.root.x, y: s.root.y });
+            // Chuyển sang suctionContainer để hiển thị ở lớp hút trên thân đĩa trước khi chui vào
+            suctionContainer?.addChild(s.root);
           });
         },
       });
 
-      // Thêm các điểm cue ufo_pull theo nhịp từng người
-      const staggerFraction = victimCount > 1 ? 0.62 / victimCount : 0;
+      // Nhịp hút ufo_pull phân bổ đều theo số lượng nạn nhân
+      const staggerFraction = victimCount > 1 ? Math.min(0.68, 0.65 / Math.max(1, victimCount - 1)) : 0;
       chosenSprites.forEach((_sprite, idx) => {
         const pullTime = durA + durB + idx * staggerFraction * durC;
         timeline.addCue(pullTime, {
           label: `ufo_pull_${idx}`,
           sfx: 'ufo_pull',
-          sfxOptions: { pitch: 1 + idx * 0.08 },
+          sfxOptions: { pitch: 1 + (idx % 6) * 0.08 },
         });
       });
 
@@ -290,52 +355,66 @@ export const ufoMode: PickMode = {
           beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
           ufo.update(dt, groundY, screenWidth);
 
-          const hatchTargetX = ufo.x;
-          const hatchTargetY = ufo.y + 46;
+          const hp = ufo.hatchPoint();
 
-          // 1. KÉO NGƯỜI TRÚNG THEO ĐƯỜNG CONG HỘI TỤ VỀ CỬA BỤNG ĐĨA (SPLINE/EASE)
+          // Cập nhật MASK theo tọa độ đáy cửa đĩa bay hiện tại:
+          // Cho phép hiển thị toàn bộ phần cơ thể nằm DƯỚI mép cửa bụng đĩa (hp.y).
+          // Bất kỳ phần nào vượt lên TRÊN hp.y sẽ bị mask cắt biến mất ngay tại cửa bụng!
+          if (suctionMaskG) {
+            suctionMaskG.clear();
+            suctionMaskG.rect(hp.x - 3000, hp.y, 6000, 4000).fill(0xffffff);
+          }
+
+          // 1. KÉO NGƯỜI TRÚNG THEO ĐƯỜNG CONG HỘI TỤ VỀ hatchPoint()
           chosenSprites.forEach((sprite, index) => {
             const startPt = victimStartCoords[index] || { x: sprite.root.x, y: sprite.root.y };
-            const startFrac = index * staggerFraction;
-            const liftWindow = Math.max(0.35, 1 - startFrac);
+            const startFrac = victimCount > 1 ? index * staggerFraction : 0;
+            const liftWindow = victimCount > 1 ? Math.max(0.24, 0.90 - startFrac) : 0.88;
 
             if (t >= startFrac) {
-              const rawProg = (t - startFrac) / liftWindow;
-              const p = Math.min(1, Math.max(0, rawProg));
+              const rawProg = Math.min(1.0, (t - startFrac) / liftWindow);
 
-              // Gia tốc nâng theo trục Y (nhấc lên êm rồi vút mạnh vào cửa)
-              const pY = Math.pow(p, 2.3);
-              const currentY = startPt.y + (hatchTargetY - startPt.y) * pY;
+              // Gia tốc nâng theo trục Y (nhấc lên mượt rồi vút mạnh vào cửa)
+              const pY = Math.pow(rawProg, 1.85);
+              // Điểm đích Y: vượt qua cửa hp.y một khoảng (-52px) để toàn bộ cơ thể chui trọn qua mép cửa và bị mask cắt sạch
+              const targetEnterY = hp.y - 52;
+              const currentY = startPt.y + (targetEnterY - startPt.y) * pY;
 
-              // Đường cong hút ngang theo trục X: hội tụ mượt về hatchTargetX
-              const pX = Math.pow(p, 1.8);
-              const vortexSway = Math.sin(p * Math.PI * 2) * 12 * (1 - p);
-              const currentX = startPt.x + (hatchTargetX - startPt.x) * pX + vortexSway;
-
-              // Góc xoay chao đảo nhẹ trong luồng xoáy
-              const rot = Math.sin(p * Math.PI * 3) * 0.22 + (hatchTargetX > startPt.x ? 0.12 : -0.12) * (1 - p);
+              // Đường cong hút ngang theo trục X: hội tụ mượt về hp.x
+              const pX = Math.pow(rawProg, 1.45);
+              const sway = Math.sin(rawProg * Math.PI) * (startPt.x < hp.x ? -1 : 1) * 22 * (1 - rawProg);
+              const currentX = startPt.x + (hp.x - startPt.x) * pX + sway;
 
               sprite.root.x = currentX;
               sprite.root.y = currentY;
 
-              // Co giãn theo luồng xoáy: dãn dài khi vút lên, thu nhỏ khi vào phễu
-              if (p < 0.72) {
-                const stretchY = 1 + p * 0.35;
-                const shrinkX = Math.max(0.6, 1 - p * 0.25);
-                sprite.setFloating(0, rot, shrinkX, stretchY);
+              // Cử động tay chân liên tục sống động khi bay
+              sprite.poseOptions.armPhase = runningTime * 8;
+              sprite.poseOptions.legPhase = runningTime * 8;
+
+              // Xoay nhẹ và thu nhỏ dần cho vừa cửa khi tiến sát mép bụng đĩa:
+              // "nhân vật bị MASK cắt theo mép bụng đĩa và chui vào từng chút một (xoay/thu nhỏ nhẹ cho vừa)"
+              if (rawProg < 0.65) {
+                const rot = Math.sin(rawProg * Math.PI * 2) * 0.16;
+                sprite.setFloating(0, rot, 1.0, 1.0);
               } else {
-                const enterT = (p - 0.72) / 0.28;
-                const funnelScale = Math.max(0.12, 1 - enterT * 0.88);
-                sprite.setFloating(0, rot + enterT * 0.4, funnelScale, funnelScale * 1.4);
+                const enterT = (rawProg - 0.65) / 0.35;
+                const rot = Math.sin(rawProg * Math.PI * 2) * 0.16 + enterT * 0.28;
+                const scale = 1.0 - enterT * 0.38; // thu nhỏ nhẹ cho vừa cửa
+                sprite.setFloating(0, rot, scale, scale);
               }
 
-              // Khi chạm đáy đĩa và chui vào trong
-              if (p >= 0.96 && !swallowedVictims.has(sprite.id)) {
+              // Khi nhân vật đã chui hoàn toàn qua mép cửa bụng đĩa (chui trọn vào bụng đĩa)
+              if (rawProg >= 0.98 && !swallowedVictims.has(sprite.id)) {
                 swallowedVictims.add(sprite.id);
+
+                // Dev assertion: kiểm tra nhân vật nuốt phải nằm trong chosen (Requirement 4)
+                assertTargetIsChosen(sprite.id, chosen);
+
                 sprite.root.visible = false;
                 if (sprite.bubble) sprite.bubble.setVisible(false);
 
-                // Nuốt người: Đĩa bay nhún mạnh, phát SFX ufo_swallow, thêm vào buồng lái
+                // Đĩa nhún một cái rõ ràng và chớp sáng, phát SFX ufo_swallow
                 ufo.triggerSwallow();
                 audio.play('ufo_swallow');
 
@@ -345,13 +424,13 @@ export const ufoMode: PickMode = {
                 }
 
                 if (!ctx.config.reducedEffects) {
-                  worldScene.shake(220, 2.5);
+                  worldScene.shake(200, 2.2);
                 }
               }
             }
           });
 
-          // 2. NGƯỜI CÒN LẠI RƠI XUỐNG VÀ BÌNH TĨNH LẠI
+          // 2. NGƯỜI KHÔNG TRÚNG RƠI TIẾP ĐẤT, HOẢNG LOẠN CHẠY RỒI BÌNH TĨNH LẠI
           const fallT = Math.min(1, t * 1.5);
           remainingSprites.forEach((sprite) => {
             if (!sprite.alive) return;
@@ -360,7 +439,14 @@ export const ufoMode: PickMode = {
             if (fallT >= 0.7 && !sprite.isPanicking && sprite.calmingRunTimer <= 0) {
               sprite.setStrugglingFloating(false);
               sprite.startCalmingRun(2200);
-              if (sprite.bubble) sprite.bubble.setPanicText('Hú hồn!', true);
+              if (sprite.bubble && sprite.alive) {
+                if (captionsEnabled(ctx.config)) {
+                  sprite.bubble.setPanicText('Hú hồn!', true);
+                  sprite.bubble.setVisible(true);
+                } else {
+                  sprite.bubble.setVisible(false);
+                }
+              }
             }
           });
 
@@ -441,10 +527,20 @@ export const ufoMode: PickMode = {
       // Dọn dẹp an toàn các đối tượng diễn xuất
       audio.stop('ufo_beam_loop');
       timeline.cancel();
+
+      if (suctionContainer) {
+        suctionContainer.mask = null;
+        suctionContainer.destroy({ children: false });
+      }
+      if (suctionMaskG) {
+        suctionMaskG.destroy();
+      }
+
       worldScene.ufoLayer.removeChildren();
       beam.destroy();
       ufo.destroy();
       gagManager.destroy();
+      activeUfoActor = null;
 
       propsStates.forEach((prop) => {
         prop.container.y = prop.baseY;
@@ -452,6 +548,7 @@ export const ufoMode: PickMode = {
       });
 
       chosenSprites.forEach((sprite) => {
+        worldScene.crowdManager.charactersContainer.addChild(sprite.root);
         sprite.root.visible = true;
         sprite.root.alpha = 1;
         sprite.root.scale.set(1, 1);

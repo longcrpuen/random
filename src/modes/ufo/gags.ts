@@ -55,7 +55,7 @@ export class UFOGagManager {
         continue;
       }
 
-      const gender = sprite.built.config.gender;
+      const gender = sprite.person?.gender || sprite.built.config.gender;
 
       if (gender === 'nam') {
         // --- GAG NAM: Tuột quần dài bay mất, lộ quần đùi chấm bi ---
@@ -76,17 +76,19 @@ export class UFOGagManager {
         }
       } else if (gender === 'nu') {
         // --- GAG NỮ: Váy bị gió hất với 6 biến thể, không lặp liên tiếp ---
-        // C3: Nhân vật phản ứng bằng động tác ghì váy/che váy cuống cuồng
+        // C3: Nhân vật phản ứng bằng động tác ghì váy/che váy cuống cuồng, KHÔNG BAO GIỜ mất quần
         let available = this.SKIRT_VARIANTS.filter((v) => v !== this.lastSkirtVariant);
         if (available.length === 0) available = this.SKIRT_VARIANTS;
         const variant = available[Math.floor(Math.random() * available.length)]!;
         this.lastSkirtVariant = variant;
 
+        sprite.setPose?.('holdSkirt', { keepGag: true });
         sprite.applySkirtGag?.(variant, 0);
         sprite.setSkirtHoldingReaction?.(true);
       } else {
-        // --- GAG TRUNG TÍNH: Mũ bay / Khăn quàng bay thẳng vào không trung ---
-        // C3: Nhân vật giơ cao tay cuống cuồng với chụp lấy đồ
+        // --- GAG TRUNG TÍNH (KHÁC): Mũ bay / Khăn quàng bay thẳng vào không trung ---
+        // C3: Nhân vật setPose 'flail' với mũ/khăn bay
+        sprite.setPose?.('flail');
         sprite.setNeutralCatchingReaction?.(true);
         const flyingHat = new Container();
         const g = new Graphics();
@@ -116,7 +118,8 @@ export class UFOGagManager {
   public update(delta: number, time: number, sprites: PersonSprite[]): void {
     // 1. Cập nhật hiệu ứng động cho váy nữ
     for (const sprite of sprites) {
-      if (sprite.built.config.gender === 'nu' && !sprite.built.isCustomAvatar) {
+      const gender = sprite.person?.gender || sprite.built.config.gender;
+      if (gender === 'nu' && !sprite.built.isCustomAvatar) {
         sprite.applySkirtGag(this.lastSkirtVariant || 'umbrella', time);
       }
     }

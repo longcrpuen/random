@@ -345,10 +345,42 @@ export class UFOActor {
   }
 
   /**
+   * Trả về tọa độ thế giới (world coordinates) của tâm cửa hút ở đáy đĩa bay
+   * ở frame hiện tại (Hợp đồng CONTRACTS.md Section 4 & docs/phases/3d-ufo.md)
+   */
+  public hatchPoint(): { x: number; y: number } {
+    const localX = 0;
+    const localY = 46;
+    const rot = this.bodyContainer.rotation || 0;
+    const sx = this.bodyContainer.scale.x || 1;
+    const sy = this.bodyContainer.scale.y || 1;
+
+    const bx = this.bodyContainer.x !== 0 ? this.bodyContainer.x : this.x;
+    const by = this.bodyContainer.y !== 0 ? this.bodyContainer.y : this.y;
+
+    const worldOffsetX = (localX * sx) * Math.cos(rot) - (localY * sy) * Math.sin(rot);
+    const worldOffsetY = (localX * sx) * Math.sin(rot) + (localY * sy) * Math.cos(rot);
+
+    const rootX = this.root.x || 0;
+    const rootY = this.root.y || 0;
+
+    return {
+      x: rootX + bx + worldOffsetX,
+      y: rootY + by + worldOffsetY,
+    };
+  }
+
+  /**
    * Điều chỉnh độ mở của cửa hút
    */
   public setHatchOpen(amount: number): void {
+    const prev = this.hatchOpen;
     this.hatchOpen = Math.min(1, Math.max(0, amount));
+    if (this.hatchOpen > 0.05 && prev <= 0.05) {
+      // Khi cửa vừa mở: đèn chớp sáng quanh mép cửa theo spec
+      this.hatchFlashAlpha = 0.85;
+      this.flashRimTimer = 12;
+    }
     this.drawHatch();
   }
 

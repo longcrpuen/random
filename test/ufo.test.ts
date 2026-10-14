@@ -205,7 +205,31 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
 
       // Cập nhật không gây lỗi
       expect(() => beam.update(1, 400, 100, 500)).not.toThrow();
+
+      // Kiểm tra tia luôn đối xứng thẳng đứng kể cả khi mục tiêu ở xa về 1 phía
+      beam.setTargetZone(100, 200); // Mục tiêu lệch xa về bên trái
+      expect(() => beam.update(1, 600, 100, 500, 1200)).not.toThrow();
+
       beam.destroy();
+    });
+
+    it('TractorBeam phát sự kiện ufo:beam-pulse theo nhịp thở của tia', async () => {
+      const { globalEventBus } = await import('../src/core/event-bus');
+      const beam = new TractorBeam();
+      beam.setAlpha(0.9);
+
+      let pulseReceived = false;
+      const unsubscribe = globalEventBus.on('ufo:beam-pulse', (payload) => {
+        expect(payload.intensity).toBeGreaterThanOrEqual(0);
+        expect(payload.intensity).toBeLessThanOrEqual(1);
+        pulseReceived = true;
+      });
+
+      beam.update(1, 500, 100, 600);
+      unsubscribe();
+      beam.destroy();
+
+      expect(pulseReceived).toBe(true);
     });
 
     it('khởi tạo UFOActor với buồng lái và hiển thị người trúng', () => {

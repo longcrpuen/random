@@ -1,5 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
+import { globalEventBus } from '../../core/event-bus';
+import { soundEffects } from '../../audio/sound-effects';
 
 export interface BeamParticle {
   g: Graphics;
@@ -111,32 +113,40 @@ export class TractorBeam {
     this.root.alpha = this.beamAlpha;
     this.phase += 0.07 * delta;
 
-    // Chiều rộng miệng họng hút UFO phía trên
+    // Miệng họng hút UFO phía trên
     const topW = 95;
     const height = Math.max(100, groundY - (ufoY + 46));
 
-    // Tính toán độ rộng xòe rộng dưới mặt đất
-    // Đảm bảo phủ 60-80% bề ngang cảnh hoặc bao trọn mọi mục tiêu N > 1
-    let bottomW = Math.max(screenWidth * 0.65, 560);
-    let bottomCenterX = ufoX;
+    // Tia sáng luôn bám THẲNG ĐỨNG đối xứng tâm UFO (không bao giờ lệch chéo)
+    const bottomCenterX = ufoX;
 
+    let baseHalfW = Math.max(screenWidth * 0.35, 300);
     if (this.hasCustomTargetZone && this.targetMaxX >= this.targetMinX) {
-      const targetSpan = this.targetMaxX - this.targetMinX;
-      bottomW = Math.max(bottomW, targetSpan + 280);
-      bottomCenterX = (this.targetMinX + this.targetMaxX) / 2;
-      // Dịch chuyển mềm về trung tâm mục tiêu
-      bottomCenterX = ufoX * 0.35 + bottomCenterX * 0.65;
+      const maxOffset = Math.max(Math.abs(ufoX - this.targetMinX), Math.abs(this.targetMaxX - ufoX));
+      baseHalfW = Math.max(baseHalfW, maxOffset + 130);
+    }
+
+    // Co giãn theo nhịp thở đều đặn (breathing pulse)
+    const breathSin = Math.sin(this.phase * 2.2);
+    const pulseFactor = 1.0 + 0.08 * breathSin;
+    const bottomW = baseHalfW * 2 * pulseFactor;
+
+    // Phát sự kiện nhịp thở và đồng bộ tần số âm thanh (nếu audio manager hỗ trợ)
+    const pulseIntensity = (breathSin + 1) / 2;
+    globalEventBus.emit('ufo:beam-pulse', { intensity: pulseIntensity });
+    const audioMgr = soundEffects as unknown as { pulseUfoBeam?: (i: number) => void };
+    if (typeof audioMgr.pulseUfoBeam === 'function') {
+      audioMgr.pulseUfoBeam(pulseIntensity);
     }
 
     const hatchY = ufoY + 46;
-    const waveNoise = Math.sin(this.phase * 2.5) * 12;
+    const waveNoise = Math.sin(this.phase * 2.5) * 10;
 
     // 1. VẼ VỆT SÁNG VÀ SÓNG TIẾP ĐẤT (Ground Contact Footprint)
     this.groundSpotGraphics.clear();
     const spotRx = (bottomW / 2) * 1.05;
     const spotRy = 32;
 
-    // Quầng sáng tiếp đất mềm
     this.groundSpotGraphics
       .ellipse(bottomCenterX, groundY + 18, spotRx, spotRy)
       .fill({ color: WORLD_COLORS.butter, alpha: 0.32 });
@@ -149,13 +159,12 @@ export class TractorBeam {
       .ellipse(bottomCenterX, groundY + 14, spotRx * 0.4, spotRy * 0.5)
       .fill({ color: WORLD_COLORS.bgCream, alpha: 0.65 });
 
-    // Vành gợn sóng năng lượng lan tỏa trên mặt đường
     const groundPulse = (this.phase * 0.6) % 1;
     this.groundSpotGraphics
       .ellipse(bottomCenterX, groundY + 18, spotRx * (0.4 + groundPulse * 0.6), spotRy * (0.4 + groundPulse * 0.6))
       .stroke({ width: 2, color: WORLD_COLORS.mint, alpha: (1 - groundPulse) * 0.5 });
 
-    // 2. VẼ CHÙM SÁNG ĐA TẦNG HÌNH NÓN LOE RỘNG (Multi-layer Flared Tractor Cone)
+    // 2. VẼ CHÙM SÁNG ĐA TẦNG HÌNH NÓN ĐỐI XỨNG THẲNG ĐỨNG
     this.coneGraphics.clear();
 
     const leftTop = ufoX - topW;
@@ -183,7 +192,7 @@ export class TractorBeam {
       ])
       .fill({ color: WORLD_COLORS.mint, alpha: 0.34 });
 
-    // Lớp 3: Lõi lực hút đậm đặc ở trung tâm màu kem sáng
+    // Lớp 3: Lõi lực hút đậm đặc ở trung tâm
     const coreWTop = topW * 0.45;
     const coreWBottom = (bottomW / 2) * 0.45;
     this.coneGraphics
@@ -207,24 +216,22 @@ export class TractorBeam {
         .stroke({ width: 1.5, color: 0xffffff, alpha: 0.28 });
     }
 
-    // 3. VÒNG XOÁY NĂNG LƯỢNG DI CHUYỂN DỌC THEO CHÙM TIA
+    // 3. VÒNG XOÁY NĂNG LƯỢNG THẲNG ĐỨNG
     this.ringsGraphics.clear();
     const ringCount = 5;
     for (let r = 0; r < ringCount; r++) {
       const ringT = ((this.phase * 0.22 + r / ringCount) % 1);
       const ringY = hatchY + ringT * height;
-      const currentCenterX = ufoX + (bottomCenterX - ufoX) * ringT;
       const ringW = topW + (bottomW / 2 - topW) * ringT;
       const ringH = 10 + ringT * 14;
       const ringAlpha = Math.sin(ringT * Math.PI) * 0.7;
 
       this.ringsGraphics
-        .ellipse(currentCenterX, ringY, ringW, ringH)
+        .ellipse(bottomCenterX, ringY, ringW, ringH)
         .stroke({ width: 2.5, color: WORLD_COLORS.mint, alpha: ringAlpha });
 
-      // Vòng phụ màu vàng bơ
       this.ringsGraphics
-        .ellipse(currentCenterX, ringY + 2, ringW * 0.85, ringH * 0.85)
+        .ellipse(bottomCenterX, ringY + 2, ringW * 0.85, ringH * 0.85)
         .stroke({ width: 1.5, color: WORLD_COLORS.butter, alpha: ringAlpha * 0.65 });
     }
 
@@ -238,16 +245,14 @@ export class TractorBeam {
         p.x = (Math.random() - 0.5) * (bottomW * 0.8);
       }
 
-      const progress = Math.max(0, Math.min(1, p.y / height)); // 1 ở đất, 0 ở UFO
-      const currentCenterX = ufoX + (bottomCenterX - ufoX) * progress;
+      const progress = Math.max(0, Math.min(1, p.y / height));
       const spread = (topW + (bottomW / 2 - topW) * progress) * 0.85;
       const swirlX = Math.sin(p.phase + progress * Math.PI * 3) * spread;
 
-      p.g.x = currentCenterX + swirlX;
+      p.g.x = bottomCenterX + swirlX;
       p.g.y = hatchY + p.y;
       p.g.rotation = p.phase;
 
-      // Hạt to ở mặt đất, thu nhỏ dần thành điểm sáng khi chui vào đáy đĩa
       const s = 0.4 + progress * 0.8;
       p.g.scale.set(s, s);
       p.g.alpha = Math.min(1, progress * 1.6) * this.beamAlpha;
@@ -262,4 +267,3 @@ export class TractorBeam {
     this.root.destroy({ children: true });
   }
 }
-

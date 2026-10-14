@@ -5,8 +5,9 @@ export interface Person {
   name: string;
   gender: Gender;
   avatar?: string; // id tham chiếu trong IndexedDB hoặc dataURL
-  weight: number; // Mặc định là 1, >0
+  weight: number; // Mặc định là 1, >= 0 (0 = không bao giờ trúng)
   alive: boolean; // true nếu còn trong danh sách có thể bốc
+  genderWarning?: boolean; // Cảnh báo nếu giới tính lạ được map về 'khac'
 }
 
 export interface NamedList {
@@ -31,6 +32,7 @@ export interface Config {
   reducedEffects: boolean; // Giảm hiệu ứng cho máy yếu hoặc trợ năng
   showFunnyCaptions: boolean; // Hiện câu thoại dí dỏm
   clothingGagAllowed: boolean; // Bật / tắt trò đùa trang phục (luôn có đồ bảo hộ)
+  showZeroWeightInScene?: boolean; // Người hệ số 0 vẫn hiện trong cảnh (không tên)
 }
 
 export interface PickResult {
@@ -46,6 +48,7 @@ export interface PickModeContext {
   container?: HTMLElement;
   config: Config;
   round: number;
+  chosenIds?: readonly string[];
   reportProgress?: (phase: string, progress: number) => void;
 }
 
@@ -59,6 +62,7 @@ export interface PickMode {
 
 export type CoreEventMap = {
   'round:start': { round: number; picksRequested: number };
+  'round:end': { round: number; result?: PickResult };
   'mode:selected': { modeId: string; modeName: string };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string };
   'pick:completed': { result: PickResult };

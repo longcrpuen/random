@@ -1,7 +1,7 @@
 import type { Person, Config, PickResult, Gender, NamedList } from './types';
 import { sanitizeConfig, DEFAULT_CONFIG } from './config';
 import { globalEventBus } from './event-bus';
-import { DEFAULT_QUIPS } from './quips';
+import { DEFAULT_QUIPS, setCaptionsProvider, setQuipsListProvider } from './quips';
 import { deleteAvatar, getAvatar } from './db';
 
 const STORAGE_KEY_LISTS = 'ai_bi_hut_lists_v2';
@@ -9,6 +9,79 @@ const STORAGE_KEY_ACTIVE_LIST_ID = 'ai_bi_hut_active_list_id_v2';
 const STORAGE_KEY_CONFIG = 'ai_bi_hut_config_v1';
 const STORAGE_KEY_HISTORY = 'ai_bi_hut_history_v1';
 const STORAGE_KEY_QUIPS = 'ai_bi_hut_quips_v1';
+
+/**
+ * Chuẩn hóa giá trị giới tính đầu vào không phân biệt hoa thường, dấu, khoảng trắng.
+ * Các biến thể:
+ * - Nam: 'nam', 'm', 'male', 'boy', 'trai', 'đàn ông', 'dan ong' -> 'nam'
+ * - Nữ: 'nu', 'nữ', 'f', 'female', 'girl', 'gai', 'phụ nữ', 'phu nu' -> 'nu'
+ * - Khác: 'khac', 'khác', 'k', 'other', 'non-binary', 'nb' -> 'khac'
+ * - Giá trị lạ: chuyển thành 'khac' (KHÔNG âm thầm biến thành 'nam') và đánh dấu isUnknown: true để UI cảnh báo.
+ */
+export function normalizeGender(raw: unknown): { gender: Gender; isUnknown: boolean } {
+  if (typeof raw !== 'string') {
+    return { gender: 'khac', isUnknown: raw !== undefined && raw !== null };
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) {
+    return { gender: 'khac', isUnknown: false };
+  }
+
+  // Loại bỏ dấu tiếng Việt và chuẩn hóa chữ đ/Đ để so sánh thống nhất
+  const normalized = trimmed
+    .replace(/[đĐ]/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (
+    normalized === 'nam' ||
+    normalized === 'm' ||
+    normalized === 'male' ||
+    normalized === 'boy' ||
+    normalized === 'trai' ||
+    normalized === 'dan ong'
+  ) {
+    return { gender: 'nam', isUnknown: false };
+  }
+
+  if (
+    normalized === 'nu' ||
+    normalized === 'f' ||
+    normalized === 'female' ||
+    normalized === 'girl' ||
+    normalized === 'gai' ||
+    normalized === 'phu nu'
+  ) {
+    return { gender: 'nu', isUnknown: false };
+  }
+
+  if (
+    normalized === 'khac' ||
+    normalized === 'k' ||
+    normalized === 'other' ||
+    normalized === 'non-binary' ||
+    normalized === 'nb'
+  ) {
+    return { gender: 'khac', isUnknown: false };
+  }
+
+  // Giá trị lạ -> 'khac' và đánh dấu cảnh báo
+  return { gender: 'khac', isUnknown: true };
+}
+
+/**
+ * Chuẩn hóa hệ số bốc thăm (weight >= 0, trong khoảng 0-10, bước 0.5, mặc định 1)
+ */
+export function sanitizeWeight(rawWeight: unknown): number {
+  if (typeof rawWeight !== 'number' || !Number.isFinite(rawWeight)) {
+    return 1;
+  }
+  if (rawWeight <= 0) {
+    return 0;
+  }
+  const clamped = Math.max(0, Math.min(10, rawWeight));
+  return Math.round(clamped * 2) / 2;
+}
 
 export const DEFAULT_PERSONS: Person[] = [
   { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', weight: 1, alive: true },
@@ -80,6 +153,10 @@ export class AppStore {
       currentRound: 1,
       isRunning: false,
     };
+
+    // Đăng ký providers cho quips API để tránh phụ thuộc vòng
+    setCaptionsProvider(() => this.state.config.showFunnyCaptions);
+    setQuipsListProvider(() => this.state.quips);
   }
 
   public getState(): Readonly<AppState> {
@@ -106,41 +183,106 @@ export class AppStore {
     globalEventBus.emit('store:updated', undefined);
   }
 
-  // --- PERSISTENCE ---
+  // --- PERSISTENCE & MIGRATION ---
+
+  public migratePersonsList(rawPersons: unknown[]): Person[] {
+    return rawPersons.map((item: unknown, pIdx: number) => {
+      const p = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+      const id = typeof p.id === 'string' && p.id ? p.id : `p-migrated-${pIdx + 1}`;
+      const name = typeof p.name === 'string' && p.name ? p.name.trim() : `Thành viên ${pIdx + 1}`;
+      const norm = normalizeGender(p.gender);
+      const weight = sanitizeWeight(p.weight);
+      const alive = typeof p.alive === 'boolean' ? p.alive : true;
+      const avatar = typeof p.avatar === 'string' && p.avatar ? p.avatar : undefined;
+
+      const person: Person = {
+        id,
+        name,
+        gender: norm.gender,
+        weight,
+        alive,
+        ...(avatar ? { avatar } : {}),
+        ...(norm.isUnknown ? { genderWarning: true } : {}),
+      };
+      return person;
+    });
+  }
 
   private loadLists(): NamedList[] {
+    const defaultList: NamedList = {
+      id: 'list-default',
+      name: 'Nhóm Bạn Thân (30 người)',
+      persons: [...DEFAULT_PERSONS],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
     if (typeof localStorage === 'undefined') {
-      return [
-        {
-          id: 'list-default',
-          name: 'Nhóm Bạn Thân (30 người)',
-          persons: [...DEFAULT_PERSONS],
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        },
-      ];
+      return [defaultList];
     }
+
     try {
+      // 1. Kiểm tra khóa dữ liệu cũ phiên bản 1 (ai_bi_hut_persons_v1) để tự động migrate
       const raw = localStorage.getItem(STORAGE_KEY_LISTS);
+      if (!raw) {
+        const oldPersonsRaw = localStorage.getItem('ai_bi_hut_persons_v1');
+        if (oldPersonsRaw) {
+          try {
+            const oldPersons = JSON.parse(oldPersonsRaw);
+            if (Array.isArray(oldPersons) && oldPersons.length > 0) {
+              const migratedList: NamedList = {
+                id: 'list-migrated-v1',
+                name: 'Danh sách đã chuyển đổi',
+                persons: this.migratePersonsList(oldPersons),
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+              };
+              localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify([migratedList]));
+              localStorage.setItem(STORAGE_KEY_ACTIVE_LIST_ID, migratedList.id);
+              return [migratedList];
+            }
+          } catch {
+            // bỏ qua lỗi parsing data cũ
+          }
+        }
+      }
+
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          let hasMigrated = false;
+          const sanitizedLists: NamedList[] = parsed.map((list: Partial<NamedList>, lIdx: number) => {
+            const validId = typeof list.id === 'string' && list.id ? list.id : `list-${lIdx + 1}`;
+            const validName = typeof list.name === 'string' && list.name ? list.name : `Danh sách ${lIdx + 1}`;
+            const rawPersons = Array.isArray(list.persons) ? list.persons : [];
+            const migratedPersons = this.migratePersonsList(rawPersons);
+
+            if (JSON.stringify(rawPersons) !== JSON.stringify(migratedPersons)) {
+              hasMigrated = true;
+            }
+
+            return {
+              id: validId,
+              name: validName,
+              persons: migratedPersons,
+              createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),
+              updatedAt: typeof list.updatedAt === 'number' ? list.updatedAt : Date.now(),
+            };
+          });
+
+          // Tự động ghi lại bản đã chuẩn hóa vào localStorage
+          if (hasMigrated) {
+            localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(sanitizedLists));
+          }
+
+          return sanitizedLists;
         }
       }
     } catch {
       // Bỏ qua lỗi parsing
     }
 
-    return [
-      {
-        id: 'list-default',
-        name: 'Nhóm Bạn Thân (30 người)',
-        persons: [...DEFAULT_PERSONS],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      },
-    ];
+    return [defaultList];
   }
 
   private saveLists(): void {
@@ -309,7 +451,20 @@ export class AppStore {
   public updatePerson(personId: string, patch: Partial<Person>): void {
     const updatedPersons = this.state.persons.map((p) => {
       if (p.id === personId) {
-        return { ...p, ...patch };
+        const next: Person = { ...p, ...patch };
+        if (patch.weight !== undefined) {
+          next.weight = sanitizeWeight(patch.weight);
+        }
+        if (patch.gender !== undefined) {
+          const norm = normalizeGender(patch.gender);
+          next.gender = norm.gender;
+          if (norm.isUnknown) {
+            next.genderWarning = true;
+          } else {
+            delete next.genderWarning;
+          }
+        }
+        return next;
       }
       return p;
     });
@@ -324,11 +479,14 @@ export class AppStore {
   }
 
   public addPerson(data: Omit<Person, 'id'>): Person {
+    const norm = normalizeGender(data.gender);
     const newPerson: Person = {
       ...data,
       id: `person-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      weight: data.weight > 0 ? data.weight : 1,
+      gender: norm.gender,
+      weight: sanitizeWeight(data.weight),
       alive: typeof data.alive === 'boolean' ? data.alive : true,
+      ...(norm.isUnknown ? { genderWarning: true } : {}),
     };
 
     const updatedPersons = [...this.state.persons, newPerson];
@@ -455,7 +613,6 @@ export class AppStore {
     const lastResult = this.state.history[this.state.history.length - 1]!;
     const chosenIds = new Set(lastResult.chosen.map((p) => p.id));
 
-    // Khôi phục lại trạng thái alive cho những người đã bị loại trong lượt đó
     const updatedPersons = this.state.persons.map((p) => {
       if (chosenIds.has(p.id)) {
         return { ...p, alive: true };
@@ -478,7 +635,7 @@ export class AppStore {
 
   /**
    * Nhập nhanh danh sách từ văn bản dán nhiều dòng.
-   * Định dạng mỗi dòng: "Tên, nam/nữ/khác" (phần giới tính tùy chọn)
+   * Định dạng mỗi dòng: "Tên, nam/nữ/khác, hệ số (tùy chọn)"
    */
   public parseTextToPersons(text: string): Person[] {
     const lines = text.split('\n');
@@ -493,18 +650,28 @@ export class AppStore {
       if (!name) continue;
 
       let gender: Gender = 'khac';
+      let genderWarning = false;
       if (parts[1]) {
-        const g = parts[1].toLowerCase();
-        if (g === 'nam' || g === 'm' || g === 'male') gender = 'nam';
-        else if (g === 'nu' || g === 'nữ' || g === 'f' || g === 'female') gender = 'nu';
+        const norm = normalizeGender(parts[1]);
+        gender = norm.gender;
+        genderWarning = norm.isUnknown;
+      }
+
+      let weight = 1;
+      if (parts[2]) {
+        const parsedW = parseFloat(parts[2]);
+        if (Number.isFinite(parsedW)) {
+          weight = sanitizeWeight(parsedW);
+        }
       }
 
       result.push({
         id: `person-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`,
         name,
         gender,
-        weight: 1,
+        weight,
         alive: true,
+        ...(genderWarning ? { genderWarning: true } : {}),
       });
     }
     return result;

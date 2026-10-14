@@ -23,6 +23,7 @@ export const DEFAULT_CONFIG: Config = {
   reducedEffects: detectPrefersReducedMotion(),
   showFunnyCaptions: true,
   clothingGagAllowed: true,
+  showZeroWeightInScene: false,
 };
 
 /**
@@ -68,5 +69,6 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     reducedEffects: typeof raw.reducedEffects === 'boolean' ? raw.reducedEffects : DEFAULT_CONFIG.reducedEffects,
     showFunnyCaptions: typeof raw.showFunnyCaptions === 'boolean' ? raw.showFunnyCaptions : DEFAULT_CONFIG.showFunnyCaptions,
     clothingGagAllowed: typeof raw.clothingGagAllowed === 'boolean' ? raw.clothingGagAllowed : DEFAULT_CONFIG.clothingGagAllowed,
+    showZeroWeightInScene: typeof raw.showZeroWeightInScene === 'boolean' ? raw.showZeroWeightInScene : DEFAULT_CONFIG.showZeroWeightInScene,
   };
 }

@@ -1,0 +1,6 @@
+Đọc PROJECT\_BRIEF.md, DESIGN.md, docs/STATE.md, docs/handoff/OWNERSHIP.md, docs/handoff/CONTRACTS.md. Làm trên nhánh riêng, CHỈ sửa trong vùng sở hữu của bạn; muốn đổi file dùng chung thì ghi đề xuất vào docs/handoff/<tên-bạn>.md. Dùng src/core/choreo.ts cho mọi chuỗi hoạt ảnh có kèm âm thanh/trạng thái, gọi SFX qua src/audio/api.ts. Không đổi interface PickMode. Làm theo quy trình 7 bước trong brief, rồi DỪNG.
+
+
+
+Ba ảnh chụp gần đây cho thấy FPS chỉ 34-39 khi đang diễn hiệu ứng (mục tiêu >= 55fps). Đo và tối ưu toàn app: dùng Performance profiler, xác định top 5 nguồn tốn (đoán trước: filter nặng, vẽ lại chữ bubble mỗi frame, nhiều nhân vật không cache texture, tạo object mỗi frame, độ phân giải quá cao). Cách làm: cache bubble tên thành texture, atlas/spritesheet cho bộ phận nhân vật, object pooling, tránh cấp phát trong vòng lặp frame, giới hạn devicePixelRatio, giới hạn filter nặng, culling ngoài màn hình. Thêm chất lượng thích ứng: nếu FPS < 45 trong 2 giây thì tự giảm hiệu ứng (có thông báo nhỏ), có thể bật lại thủ công. Đo trước/sau ở từng mode với N = 1, 5, 15 và 30 người + 20 người qua đường, ghi bảng vào docs/handoff/perf.md. Không đổi hành vi hay giao diện đã được duyệt.
+

@@ -16,32 +16,49 @@ export function secureRandomFloat(): number {
 }
 
 /**
- * Chọn N người ngẫu nhiên không trùng từ danh sách những người còn sống (alive).
+ * Kiểm tra người có đủ điều kiện hợp lệ để tham gia bốc thăm hay không:
+ * - Còn sống (alive === true)
+ * - Có hệ số hợp lệ và lớn hơn 0 (weight > 0)
+ * Người có weight === 0 (hoặc <= 0) tuyệt đối KHÔNG BAO GIỜ được bốc.
+ */
+export function isEligible(person: Person): boolean {
+  return Boolean(
+    person &&
+    person.alive === true &&
+    typeof person.weight === 'number' &&
+    Number.isFinite(person.weight) &&
+    person.weight > 0
+  );
+}
+
+/**
+ * Chọn N người ngẫu nhiên không trùng từ danh sách những người hợp lệ (alive VÀ weight > 0).
  * - Sử dụng thuật toán Efraimidis-Spirakis (Weighted Random Sampling Without Replacement).
- * - Tự động giới hạn N = min(requestedCount, số người còn sống).
+ * - Tự động giới hạn N = min(requestedCount, số người hợp lệ).
  * - Hỗ trợ trọng số: người có trọng số cao hơn sẽ có xác suất được chọn cao hơn tương ứng.
+ * - Người có weight = 0 không bao giờ nằm trong pool bốc.
+ * - Trả về mảng bất biến (frozen).
  */
 export function pickRandomPersons(
   pool: readonly Person[],
   requestedCount: number
 ): Person[] {
-  // 1. Lọc ra những người còn sống (alive)
-  const eligible = pool.filter((p) => p.alive);
+  // 1. Lọc ra những người hợp lệ (còn sống VÀ weight > 0)
+  const eligible = pool.filter(isEligible);
   const eligibleCount = eligible.length;
 
   if (eligibleCount === 0 || requestedCount <= 0) {
-    return [];
+    return Object.freeze([]) as unknown as Person[];
   }
 
-  // 2. Tự động giới hạn N theo số người còn lại
+  // 2. Tự động giới hạn N theo số người hợp lệ còn lại
   const countToPick = Math.min(Math.floor(requestedCount), eligibleCount);
 
   // 3. Tính toán khóa ngẫu nhiên (key) cho từng người theo trọng số:
   // key = U^(1 / weight), với U ~ Uniform(0, 1)
   // Phần tử có key càng lớn thì càng có độ ưu tiên cao được chọn.
   const scored = eligible.map((person) => {
-    const rawWeight = Number.isFinite(person.weight) ? person.weight : 1;
-    const weight = rawWeight > 0 ? rawWeight : 1;
+    const weight = person.weight;
     const u = secureRandomFloat();
     const key = Math.pow(u, 1 / weight);
     return { person, key };
@@ -50,5 +67,6 @@ export function pickRandomPersons(
   // 4. Sắp xếp giảm dần theo key và lấy đúng countToPick người
   scored.sort((a, b) => b.key - a.key);
 
-  return scored.slice(0, countToPick).map((item) => item.person);
+  const picked = scored.slice(0, countToPick).map((item) => item.person);
+  return Object.freeze(picked) as unknown as Person[];
 }

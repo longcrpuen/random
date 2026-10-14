@@ -1,64 +1,53 @@
-# BẢNG PHÂN CHIA VÙNG SỞ HỮU MÃ NGUỒN (OWNERSHIP MATRIX)
-*Dự án: "Ai Bị Hút?" — Phase 3c: Sửa lỗi & Nâng cấp sau chơi thử*
+# BẢNG PHÂN CHIA VÙNG SỞ HỮU MÃ NGUỒN — PHASE 3d
+*Dự án: "Ai Bị Hút?" — Phase 3d: Sửa lỗi chơi thử, thêm tính năng, đổi background trường NEU*
 
 ---
 
-## 1. NGUYÊN TẮC BẮT BUỘC CHO MỌI AGENT
-
-1. **Độc lập nhánh / vùng làm việc:** Mỗi agent làm trên nhánh/worktree riêng của mình và **CHỈ ĐƯỢC PHÉP** chỉnh sửa các file thuộc vùng sở hữu được phân công.
-2. **Khu vực dùng chung (Shared Files):**
-   - Chỉ duy nhất agent **TÍCH HỢP (`integration`)** được phép sửa các file dùng chung:
-     - `src/core/*` (bao gồm `choreo.ts`, `rng.ts`, `store.ts`, `config.ts`, `event-bus.ts`, `types.ts`, `db.ts`, `quips.ts`).
-     - `src/audio/api.ts` (hợp đồng gọi tên SFX).
-     - `src/modes/registry.ts`, `src/modes/types.ts`.
-     - `src/main.ts`.
-     - `DESIGN.md`, `PROJECT_BRIEF.md`, `docs/*`.
-     - `package.json`, `vite.config.ts`, `tsconfig.json`.
-   - Nếu agent khác cần sửa đổi hoặc bổ sung vào file dùng chung: **GHI ĐỀ XUẤT** vào `docs/handoff/<tên-agent>.md` để agent Tích Hợp xem xét và thực hiện.
-3. **Đồng bộ bằng ChoreoTimeline:** Mọi mode bắt buộc sử dụng `ChoreoTimeline` (`src/core/choreo.ts`) để đồng bộ hoạt ảnh, SFX và cập nhật trạng thái. Tuyệt đối **KHÔNG** dùng các hàm `setTimeout` hoặc tween rời rạc tự biên tự diễn.
-4. **Chuẩn âm thanh Audio API:** Các mode chỉ gọi phát âm thanh thông qua `audio.play(name, opts)`, `audio.loop(name)`, `audio.stop(name)` (`src/audio/api.ts`). Không tự tạo `AudioContext` riêng trong code mode.
-5. **Giữ vững quy tắc cốt lõi:**
-   - Interface `PickMode` và kiểu dữ liệu chuẩn không thay đổi nếu không có lệnh từ User.
-   - Mode chỉ diễn hoạt cho đúng danh sách `chosen` đã chốt sẵn từ Engine, không tự quyết ai trúng.
-   - Mọi mode phải tôn trọng cấu hình số người mỗi lượt (1 đến 20 người).
-   - Tuyệt đối tuân thủ Anti-Slop (DESIGN.md): Viền mận `#6B3A5B`, 12 design tokens, không blur glassmorphism, gag trang phục luôn an toàn (đồ lót bảo hộ vĩnh viễn).
+## 1. NGUYÊN TẮC CỐT LÕI
+1. **Mỗi agent làm trên nhánh git riêng** và **CHỈ ĐƯỢC PHÉP** chỉnh sửa các file thuộc vùng sở hữu được phân công dưới đây.
+2. **Ủy quyền tạm thời vùng `src/core/*`:** Trong Phase 3d, quyền sửa các file trong `src/core/*` được **ỦY QUYỀN TẠM cho agent `logic`**. Các agent khác nếu muốn thay đổi interface hoặc store phải đề xuất vào `docs/handoff/<tên-agent>.md`.
+3. **Tuân thủ tuyệt đối Hợp đồng chung:** Mọi agent phải đọc và tuân thủ chặt chẽ `docs/handoff/CONTRACTS.md` (Person schema, Captions API, Pose API, Hatch Point, Event `round:start`/`round:end`, `ChoreoTimeline`, `Audio API`).
+4. **Quy trình 7 bước bắt buộc:** Trước khi nộp bài để tích hợp:
+   - `npm run build`: Type-check & build production 0 lỗi.
+   - `npm run lint`: Không phát sinh lỗi lint / nợ kỹ thuật.
+   - `npm test`: 100% tests liên quan đều PASS.
+   - Mở app kiểm tra: Console 0 lỗi, FPS >= 55fps.
+   - Ảnh/clip trước - sau.
+   - Tự phê bình theo `impeccable` và `design-taste-frontend`.
+   - Ghi báo cáo bàn giao vào `docs/handoff/<tên-agent>.md`.
 
 ---
 
-## 2. BẢNG PHÂN CHIA VÙNG SỞ HỮU (ĐỢT 1 & ĐỢT 2)
+## 2. BẢNG PHÂN CHIA VÙNG SỞ HỮU THEO TỪNG ĐỢT
 
-| Agent | Nhánh Git | Thư mục & Tệp tin sở hữu | Trách nhiệm chính |
+### ĐỢT 1: Nền tảng Core, Nhân vật, Giao diện & Thế giới NEU (Chạy song song 5 agent)
+
+| Agent | Nhánh Git | Thư mục & Tệp tin sở hữu | Trách nhiệm chính trong Phase 3d |
 | :--- | :--- | :--- | :--- |
-| **`integration`** | `integration` | • `src/core/*`<br>• `src/audio/api.ts`<br>• `src/modes/registry.ts`, `src/modes/types.ts`<br>• `src/main.ts`<br>• `docs/*`<br>• Cấu hình root (`vite.config.ts`, v.v.) | Điều phối, tạo hợp đồng API, giải quyết xung đột khi merge, chạy bộ test chéo, nghiệm thu tổng thể. |
-| **`char-art`** | `agent/char-art` | • `src/world/character-builder.ts`<br>• `src/world/person-sprite.ts`<br>• `src/world/name-bubble.ts` | Tinh chỉnh vector nhân vật (nối cổ - áo liền mạch, tóc, mắt, dáng đi), gag trang phục an toàn, bong bóng tên, avatar sticker bò custom. |
-| **`world-layout`** | `agent/world-layout` | • `src/world/scene.ts`<br>• `src/world/crowd.ts`<br>• `src/world/props.ts` | Sắp xếp 5 lớp parallax, bố trí cảnh vật đường phố (đèn, thùng rác, cây cối, xe cộ), cơ chế z-order theo đường chân (`footY`), né chướng ngại vật mượt mà. |
-| **`ui`** | `agent/ui` | • `src/ui/index.css`<br>• `src/ui/overlay.ts`<br>• `src/ui/list-modal.ts`<br>• `src/ui/settings-modal.ts`<br>• `src/ui/result-modal.ts`<br>• `src/ui/character-matrix-modal.ts`<br>• `src/ui/export-canvas.ts` | Tinh chỉnh giao diện DOM overlay, Slim Bottom Bar 56px, FAB button, Side Drawer 2 tabs, Card kết quả trên cao, 100% tiếng Việt tự nhiên, chuẩn Anti-Slop 12 tokens. |
-| **`audio`** | `agent/audio` | • `src/audio/sound-effects.ts` | Hiện thực hóa toàn bộ 20 hiệu ứng âm thanh procedural Web Audio API chất lượng cao, đúng âm sắc hoạt hình cute/hài hước, hỗ trợ master volume và reducedEffects. |
-| **`ufo`** | `agent/ufo` | • `src/modes/ufo/index.ts`<br>• `src/modes/ufo/ufo-actor.ts`<br>• `src/modes/ufo/beam.ts`<br>• `src/modes/ufo/gags.ts` | Chuẩn hóa Mode Đĩa Bay UFO với `ChoreoTimeline`, mở rộng đĩa bay & tia hút, nuốt người vào buồng lái, kết nối audio API, đám đông hoảng loạn chạy và la hét. |
-| **`claw`** *(Đợt 2)* | `agent/claw` | • `src/modes/claw/*` | Chuyển đổi sang `ChoreoTimeline`, tinh chỉnh vật lý con lắc gắp thú, enclosure, capsule theo dramaLevel. |
-| **`tsunami`** *(Đợt 2)* | `agent/tsunami` | • `src/modes/tsunami/*` | Chuyển đổi sang `ChoreoTimeline`, 3 tầng sóng vector, caustics nước, bóng khí khổng lồ. |
-| **`creatures`** *(Đợt 2)*| `agent/creatures` | • `src/modes/pelican/*`<br>• `src/modes/aura-dog/*` | Chuyển đổi sang `ChoreoTimeline`, bồ nông sà xuống nuốt vào bọc mỏ, Cụ Chó nón lá gậy trúc vung bao tải thần. |
+| **`logic`** | `agent/logic` | • `src/core/*`<br>• `test/core.test.ts`<br>• `test/rng.test.ts` | • Trọng số `Person.weight >= 0` (hệ số 0 = không bao giờ bị bốc, > 0 = bốc theo trọng số).<br>• Chuẩn hóa giới tính `gender`: `'nam' \| 'nu' \| 'khac'`.<br>• Cung cấp các hàm `captionsEnabled()`, `getPanicLine()`, `getQuip()` trả `null` khi tắt thoại.<br>• Bổ sung event `round:end` vào `CoreEventMap`. |
+| **`char`** | `agent/char` | • `src/world/character-builder.ts`<br>• `src/world/person-sprite.ts`<br>• `src/world/name-bubble.ts` | • Hiện thực **Pose API** đầy đủ: `setPose(person, pose, opts)` với các pose: `walk`, `panicRun`, `armsUp`, `holdSkirt`, `coverBoxers`, `dangle`, `flail`.<br>• Hàm `renderPortrait(person, size)` vẽ chân dung sắc nét cho thẻ kết quả.<br>• Cải thiện dáng giữ quần đùi/váy bảo hộ cute, tự nhiên. |
+| **`world`** | `agent/world` | • `src/world/crowd.ts`<br>• `src/world/scene.ts` *(phần crowd & entities)* | • Phối hợp đám đông với Pose API (khi có báo động thì chuyển sang `panicRun` hoặc `armsUp`).<br>• Phân bổ Poisson-disk & scale theo trục Y mượt mà, z-ordering chuẩn đường chân `footY`.<br>• Hỗ trợ di chuyển né tránh chướng ngại vật trong khuôn viên trường. |
+| **`backdrop`** | `agent/backdrop` | • `src/world/props.ts`<br>• `src/world/neu-backdrop.ts`<br>• `src/world/scene.ts` *(phần background layers)* | • **Đổi background theo Trường Đại học Kinh tế Quốc dân (NEU):** Tòa nhà Thế kỷ A2 vòm cong, Nhà văn hóa NEU, khuôn viên trường học, cây bàng/cây phượng, ghế đá, cổng trường / biển hiệu NEU.<br>• Bám sát ảnh tư liệu thực tế tại `assets/reference/neu/`. |
+| **`ui`** | `agent/ui` | • `src/ui/*`<br>• `src/ui/index.css` | • Lắng nghe `round:start` để tự động thu gọn/ẩn thanh điều khiển (tránh che cảnh); `round:end` hiện lại.<br>• Sửa lỗi ngắt dòng nút "Tiếp tục Space" (`white-space: nowrap;`).<br>• Bổ sung toggle bật/tắt câu thoại trong SettingsModal.<br>• Sửa lỗi lặp chuỗi `(30 người) (30 người)` trong list dropdown.<br>• Thay thế emoji thành SVG icon vector hoặc nhãn sạch theo chuẩn Anti-Slop. |
+
+*Thứ tự Merge Đợt 1:* `logic` $\longrightarrow$ `char` $\longrightarrow$ `world` $\longrightarrow$ `backdrop` $\longrightarrow$ `ui`.
 
 ---
 
-## 3. QUY TRÌNH NỘP BÀI CỦA MỖI AGENT (7 BƯỚC BẮT BUỘC)
+### ĐỢT 2: Hoàn thiện 4 Mode Hoạt Cảnh (Chạy song song 4 agent, sau khi duyệt Đợt 1)
 
-Trước khi bàn giao nhánh để agent Tích Hợp merge, mỗi agent phải thực hiện:
-1. `npm run build`: Type-check và build production 0 lỗi.
-2. `npm run lint`: Không có lỗi cú pháp hoặc nợ kỹ thuật phát sinh.
-3. `npm test`: Toàn bộ unit tests liên quan đến vùng sở hữu đều PASS.
-4. Mở app chạy thực tế: Kiểm tra console 0 lỗi ngoại lệ, FPS >= 55fps.
-5. Chụp ảnh / clip minh chứng trước - sau.
-6. Tự phê bình theo skill `impeccable` và `design-taste-frontend`.
-7. Ghi báo cáo bàn giao vào file: `docs/handoff/<tên-agent>.md` gồm:
-   - Danh sách file đã chỉnh sửa.
-   - Hướng dẫn tự kiểm tra.
-   - Vấn đề còn tồn đọng hoặc đề xuất sửa file dùng chung (nếu có).
+| Agent | Nhánh Git | Thư mục & Tệp tin sở hữu | Trách nhiệm chính trong Phase 3d |
+| :--- | :--- | :--- | :--- |
+| **`ufo`** | `agent/ufo` | • `src/modes/ufo/*`<br>• `test/ufo.test.ts` | • Cung cấp `ufo.hatchPoint()` trả tọa độ cửa hút ở bụng đĩa bay.<br>• Dùng Pose API (`armsUp`, `dangle`, `flail`, `holdSkirt`/`coverBoxers`) khi hút người.<br>• Gọi câu thoại qua `getPanicLine()` (chỉ hiện khi bật thoại). |
+| **`tsunami`** | `agent/tsunami` | • `src/modes/tsunami/*`<br>• `test/tsunami.test.ts` | • **Được phép làm lại từ đầu:** Cơn sóng thần ngập sân trường NEU hoành tráng, bong bóng ôm trọn người trúng, highlight đè lên người, nổ đồng bộ `bubble_pop`.<br>• Pose `flail` hoặc `dangle` khi lơ lửng trong nước. |
+| **`pelican`** | `agent/pelican` | • `src/modes/pelican/*`<br>• `test/pelican.test.ts` | • **Được phép vẽ lại hình bồ nông từ đầu:** Chim bồ nông khổng lồ siêu cute, bọc mỏ xúc người, hạ cánh nảy tưng, há mỏ nhả người trúng.<br>• Dùng Pose API cho người bị xúc vào mỏ. |
+| **`dog`** | `agent/dog` | • `src/modes/aura-dog/*`<br>• `test/aura-dog.test.ts` | • Cụ Chó nón lá gậy trúc, vầng hào quang rực rỡ; bao tải sau lưng (layer 0); động tác vung gậy túm cổ áo (dùng pose `dangle`/`holdSkirt`), bỏ vào bao tải, kéo dây rút đồng bộ. |
 
 ---
 
-## 4. THỨ TỰ MERGE TÍCH HỢP (KHI ĐỢT 1 HOÀN TẤT)
+### ĐỢT 3: Tối ưu hóa Toàn Diện & Đánh Giá Độc Lập (Chạy tuần tự)
 
-Khi cả 5 agent Đợt 1 nộp bài, agent Tích Hợp sẽ merge tuần tự vào nhánh `integration`:
-$$\text{audio} \longrightarrow \text{char-art} \longrightarrow \text{world-layout} \longrightarrow \text{ufo} \longrightarrow \text{ui}$$
-Sau mỗi lần merge, giải quyết xung đột (conflict) ngay lập tức, chạy `npm run build`, `npm run lint`, `npm test` và chạy **Bộ Test Chéo**.
+| Agent | Thứ tự | Thư mục & Tệp tin sở hữu | Trách nhiệm chính |
+| :--- | :---: | :--- | :--- |
+| **`perf`** | 1 | **Toàn bộ codebase** (`src/*`) | • Tối ưu hóa hiệu năng PixiJS (cacheAsBitmap, hạn chế re-render Graphics tĩnh).<br>• Đảm bảo 60 FPS mượt mà trên mọi độ phân giải (1080p, 720p, mobile 390x844). |
+| **`review`** | 2 | **Chỉ đọc** (`docs/review/5.md`) | • Chạy bộ test chéo 30 lượt liên tiếp, kiểm tra mọi kích thước màn hình & zoom 125%, lập báo cáo độc lập. |

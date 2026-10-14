@@ -1,6 +1,26 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import type { Person } from '../../core/types';
+
+/**
+ * Tính toán tọa độ thực tế của điểm cổ áo (collar point) của nhân vật theo từng frame.
+ * Tuyệt đối không tween rời rạc, luôn bám theo chuyển động của nhân vật.
+ */
+export function getPersonCollarPosition(sprite: PersonSprite): { x: number; y: number } {
+  if (sprite.root.parent) {
+    try {
+      const p = sprite.root.toGlobal({ x: 0, y: -10 });
+      return { x: p.x, y: p.y };
+    } catch {
+      // fallback
+    }
+  }
+  return {
+    x: sprite.root.position.x,
+    y: sprite.root.position.y - 10 * (sprite.root.scale?.y || 1),
+  };
+}
 
 /**
  * Hằng số cấu hình loại nón của Cụ Chó.
@@ -10,7 +30,7 @@ export type DogHeadwearType = 'non_la' | 'farmer_hat' | 'bucket_hat' | 'none';
 export const DEFAULT_HEADWEAR_TYPE: DogHeadwearType = 'non_la';
 
 /**
- * Diễn viên Cụ Chó Tiên Tri (Aura Dog Actor) — Phase 3c
+ * Diễn viên Cụ Chó Tiên Tri (Aura Dog Actor) — Phase 3d
  * - Thiết kế vector 100% nguyên bản theo style guide "Ai Bị Hút?"
  * - Mập mạp tròn trịa, nét viền mận #6B3A5B dày, khuôn mặt hiền từ phúc hậu, râu tóc bạc phơ
  * - Nón lá Việt Nam tinh xảo với các nan nón mộc mạc và gậy trúc hồ lô vàng
@@ -80,6 +100,9 @@ export class AuraDogActor extends Container {
   public sackBulge: number = 0; // Độ phồng nảy rung của bao tải
   public absorbedCount: number = 0;
   public cinchRatio: number = 0; // 0 = mở miệng bao, 1 = thắt chặt dây rút
+  public capturedPersonIds: string[] = []; // Danh sách ID người đã bị bắt vào giỏ (theo đúng thứ tự)
+  public capturedPersons: Person[] = []; // Danh sách Person đã bị bắt
+  public capturedSprites: PersonSprite[] = []; // Danh sách sprite đã bị bắt
 
   // Hạt bụi tiên lấp lánh (sparkle particles)
   private sparkleParticles: Array<{
@@ -382,8 +405,9 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Vẽ BAO TẢI SAU LƯNG (Layer sau thân)
-   * Đồng bộ từng frame: Độ co miệng bao và độ dài dây rút cùng phụ thuộc vào cinchRatio
+   * Vẽ GIỎ TRE ĐEO LƯNG (gùi) SAU LƯNG (Layer sau thân)
+   * Giỏ tre đan nan mộc mạc phong cách Việt Nam, bám sát sau lưng, không bao giờ che mặt/thân kể cả khi Cụ quay ngang.
+   * Đồng bộ từng frame: Độ co miệng giỏ, nắp đậy và độ dài dây rút cùng phụ thuộc vào cinchRatio.
    */
   public renderSack(): void {
     const strokeThick = { width: 2.6, color: WORLD_COLORS.strokePlum };
@@ -391,7 +415,7 @@ export class AuraDogActor extends Container {
     this.sackMouthG.clear();
     this.sackDrawstringG.clear();
 
-    // Bao tải phồng to dần theo số người đã hút + độ rung nảy đàn hồi
+    // Giỏ tre phồng to dần theo số người đã hút + độ rung nảy đàn hồi
     const expansion = Math.min(42, this.absorbedCount * 6 + this.sackBulge * 12);
     const jiggleX = Math.sin(this.sackBulge * Math.PI * 4) * (this.sackBulge * 4);
     const jiggleY = Math.cos(this.sackBulge * Math.PI * 4) * (this.sackBulge * 3);
@@ -403,13 +427,33 @@ export class AuraDogActor extends Container {
     const sx = -36 + jiggleX;
     const sy = 10 + jiggleY;
 
-    // Bầu bao tải tròn mập màu hồng phấn nhạt
+    // Thân giỏ tre đan mộc mạc màu vàng nứa ấm áp
+    const bambooColor = 0xe2c48d; // Màu tre nứa vàng nhạt
     this.sackG
       .ellipse(sx, sy, sackRadiusX, sackRadiusY)
-      .fill(WORLD_COLORS.surfaceElevated)
+      .fill(bambooColor)
       .stroke(strokeThick);
 
-    // Miếng vá hoạt hình có đường chỉ khâu ngộ nghĩnh
+    // Các vành cạp tre ngang tạo họa tiết đan lát truyền thống
+    for (let i = 1; i <= 3; i++) {
+      const ringY = sy - sackRadiusY + (sackRadiusY * 2 * i) / 4;
+      const normalizedDist = Math.max(0, 1 - Math.pow((ringY - sy) / sackRadiusY, 2));
+      const ringW = Math.sqrt(normalizedDist) * sackRadiusX;
+      this.sackG
+        .moveTo(sx - ringW + 2, ringY)
+        .quadraticCurveTo(sx, ringY + 4, sx + ringW - 2, ringY)
+        .stroke({ width: 1.4, color: WORLD_COLORS.strokePlum, alpha: 0.42 });
+    }
+
+    // Các nan tre đan dọc uốn cong theo bầu giỏ
+    [-sackRadiusX * 0.45, 0, sackRadiusX * 0.45].forEach((offX) => {
+      this.sackG
+        .moveTo(sx + offX, sy - sackRadiusY + 8)
+        .quadraticCurveTo(sx + offX * 1.1, sy, sx + offX * 0.75, sy + sackRadiusY - 5)
+        .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha: 0.35 });
+    });
+
+    // Miếng vá hoạt hình có đường chỉ khâu ngộ nghĩnh giữ nét đáng yêu
     this.sackG
       .roundRect(sx - 12, sy, 16, 14, 3)
       .fill(WORLD_COLORS.accentPink)
@@ -421,33 +465,37 @@ export class AuraDogActor extends Container {
     this.sackG
       .moveTo(sx - 2, sy + 3).lineTo(sx - 8, sy + 9).stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
 
-    // Tọa độ cổ và miệng bao tải (nơi người chui vào hoặc được rút dây)
+    // Tọa độ cổ và miệng giỏ tre (nơi người chui vào hoặc được rút dây/đậy nắp)
     const neckX = sx + 8;
     const neckY = sy - sackRadiusY + 6;
 
     // ==============================================================
-    // ĐỒNG BỘ MIỆNG BAO & DÂY RÚT TỪNG FRAME THEO cinchRatio (0 -> 1)
+    // ĐỒNG BỘ MIỆNG GIỎ & DÂY RÚT/NẮP ĐẬY TỪNG FRAME THEO cinchRatio (0 -> 1)
     // ==============================================================
-    const openWidth = Math.max(4, 20 * (1 - this.cinchRatio * 0.85));
-    const openHeight = Math.max(2, 9 * (1 - this.cinchRatio * 0.85));
+    const openWidth = Math.max(4, 21 * (1 - this.cinchRatio * 0.85));
+    const openHeight = Math.max(2, 9.5 * (1 - this.cinchRatio * 0.85));
 
-    // Viền mép miệng bao vải nhún ruffles
+    // Cạp miệng giỏ tre dày dặn bo tròn
     this.sackMouthG
-      .ellipse(neckX, neckY, openWidth, openHeight)
-      .fill(WORLD_COLORS.surfaceElevated)
+      .ellipse(neckX, neckY, openWidth + 2.5, openHeight + 1.8)
+      .fill(0xd4a056)
       .stroke(strokeThick);
 
     if (this.cinchRatio < 0.85) {
-      // Khi miệng bao còn mở: Vùng tối bên trong nơi nuốt người
+      // Khi miệng giỏ còn mở: Vùng tối bên trong nơi nuốt người vào giỏ
       this.sackMouthG
         .ellipse(neckX, neckY, openWidth * 0.75, openHeight * 0.65)
         .fill(WORLD_COLORS.textBody);
     } else {
-      // Khi đã thắt chặt: Các nếp gấp vải nhăn rúm
+      // Khi đã thắt chặt/đậy nắp: Nắp đan tre kín miệng khớp hoàn hảo với miệng giỏ
       this.sackMouthG
-        .moveTo(neckX - 6, neckY - 2).lineTo(neckX + 6, neckY + 2).stroke({ width: 1.8, color: WORLD_COLORS.strokePlum });
+        .ellipse(neckX, neckY, openWidth + 1, openHeight + 0.8)
+        .fill(WORLD_COLORS.butter)
+        .stroke({ width: 1.8, color: WORLD_COLORS.strokePlum });
       this.sackMouthG
-        .moveTo(neckX - 4, neckY + 3).lineTo(neckX + 5, neckY - 3).stroke({ width: 1.8, color: WORLD_COLORS.strokePlum });
+        .moveTo(neckX - 6, neckY).lineTo(neckX + 6, neckY).stroke({ width: 1.6, color: WORLD_COLORS.strokePlum });
+      this.sackMouthG
+        .moveTo(neckX, neckY - 3).lineTo(neckX, neckY + 3).stroke({ width: 1.6, color: WORLD_COLORS.strokePlum });
     }
 
     // Dây rút vàng bơ: Đầu dây gắn từ cổ bao neckX, neckY kéo dài đến tay Cụ Chó
@@ -480,7 +528,7 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Thiết lập tỉ lệ thắt dây rút bao (0 = mở toang, 1 = thắt chặt)
+   * Thiết lập tỉ lệ thắt dây rút bao/giỏ (0 = mở toang, 1 = thắt chặt)
    */
   public setDrawstringCinch(ratio: number): void {
     this.cinchRatio = Math.max(0, Math.min(1, ratio));
@@ -488,16 +536,51 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Lấy tọa độ toàn cục của miệng bao tải sau lưng
+   * Lấy tọa độ toàn cục của miệng giỏ tre sau lưng
    */
   public getSackMouthPosition(): { x: number; y: number } {
     const expansion = Math.min(42, this.absorbedCount * 6 + this.sackBulge * 12);
     const sackRadiusY = 28 + expansion;
     const localX = (-36 + 8) * this.dogBodyContainer.scale.x;
     const localY = this.hoverOffset + (10 - sackRadiusY + 6);
+
+    if (this.parent) {
+      try {
+        const p = this.sackContainer.toGlobal({ x: -36 + 8, y: 10 - sackRadiusY + 6 });
+        return { x: p.x, y: p.y };
+      } catch {
+        // fallback
+      }
+    }
+
     return {
       x: this.x + localX * this.scale.x,
       y: this.y + localY * this.scale.y,
+    };
+  }
+
+  /**
+   * Lấy tọa độ toàn cục của đầu gậy trúc (staff tip)
+   * Nơi thòng lọng được quăng ra theo từng frame
+   */
+  public getStaffTipPosition(): { x: number; y: number } {
+    if (this.parent) {
+      try {
+        const p = this.staffArmContainer.toGlobal({ x: 0, y: -55 });
+        return { x: p.x, y: p.y };
+      } catch {
+        // fallback
+      }
+    }
+    const dir = this.dogBodyContainer.scale.x;
+    const rad = this.staffArmContainer.rotation;
+    const armX = 22 * dir;
+    const armY = -12 + this.hoverOffset;
+    const rotX = (-Math.sin(rad) * -55) * dir;
+    const rotY = Math.cos(rad) * -55;
+    return {
+      x: this.x + (armX + rotX) * this.scale.x,
+      y: this.y + (armY + rotY) * this.scale.y,
     };
   }
 
@@ -703,7 +786,8 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Hút thêm người vào bao tải: bao phồng to và rung nhẹ
+   * Hút / bỏ thêm người vào giỏ tre sau lưng: giỏ phồng to và rung nhẹ
+   * Ghi nhận người bị bắt vào danh sách theo đúng thứ tự
    */
   public absorbVictim(sprite: PersonSprite): void {
     this.absorbedCount++;
@@ -712,6 +796,34 @@ export class AuraDogActor extends Container {
 
     // Ẩn người đã bị hút
     sprite.root.visible = false;
+    if (sprite.bubble) {
+      sprite.bubble.setVisible(false);
+    }
+
+    if (sprite.id) {
+      this.capturedPersonIds.push(sprite.id);
+    }
+    if (sprite.person) {
+      this.capturedPersons.push(sprite.person);
+    }
+    this.capturedSprites.push(sprite);
+  }
+
+  /**
+   * Đặt lại trạng thái diễn viên Cụ Chó
+   */
+  public reset(): void {
+    this.absorbedCount = 0;
+    this.sackBulge = 0;
+    this.cinchRatio = 0;
+    this.hookArmProgress = 0;
+    this.nodAngle = 0;
+    this.staffAngle = 0;
+    this.capturedPersonIds = [];
+    this.capturedPersons = [];
+    this.capturedSprites = [];
+    this.renderSack();
+    this.renderHookArm();
   }
 
   /**

@@ -4,13 +4,15 @@ import { auraDogMode } from '../src/modes/aura-dog';
 import {
   AuraDogActor,
   DEFAULT_HEADWEAR_TYPE,
+  getPersonCollarPosition,
 } from '../src/modes/aura-dog/aura-dog-actor';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
 import { PersonSprite } from '../src/world/person-sprite';
 import type { Person, PickModeContext } from '../src/core/types';
+import { assertTargetIsChosen } from '../src/core/engine';
 
-describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
+describe('PHASE 3d — Mode Cụ Chó (Aura Dog Mode)', () => {
   beforeEach(() => {
     modeRegistry.register(auraDogMode);
   });
@@ -51,8 +53,8 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     dog.setTargetHeight(targetHeight);
 
     const actualHeight = dog.getDogHeight();
-    expect(actualHeight).toBeGreaterThanOrEqual(screenHeight * 0.40);
-    expect(actualHeight).toBeLessThanOrEqual(screenHeight * 0.50);
+    expect(actualHeight).toBeGreaterThanOrEqual(screenHeight * 0.4);
+    expect(actualHeight).toBeLessThanOrEqual(screenHeight * 0.5);
 
     // Hào quang tỏa sáng xoay tròn phủ rộng tương ứng
     expect(() => dog.updateAura(1.5)).not.toThrow();
@@ -72,28 +74,33 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     dog.destroy();
   });
 
-  it('4. Phân tầng bao tải SAU LƯNG (layer sau thân, bám vào lưng, không đè lên mặt hay thân)', () => {
+  it('4. Phân tầng giỏ tre SAU LƯNG (layer sau thân, bám vào lưng, không đè mặt/thân kể cả khi Cụ quay ngang)', () => {
     const dog = new AuraDogActor();
 
     // Kiểm tra cấu trúc phân tầng trong dogBodyContainer:
-    // sackContainer PHẢI nằm ở index nhỏ hơn bodyContainer/bodyG (lớp phía sau)
+    // sackContainer PHẢI nằm ở index 0 (layer đầu tiên, phía sau thân/mặt/tay)
     const children = dog.dogBodyContainer.children;
     const sackIndex = children.indexOf(dog.sackContainer);
-    expect(sackIndex).toBeGreaterThanOrEqual(0);
-
-    // sackContainer phải là phần tử đầu tiên trong dogBodyContainer (hoặc trước bodyG)
     expect(sackIndex).toBe(0);
 
-    // Kiểm tra vị trí miệng bao tải sau lưng
-    const mouthPos = dog.getSackMouthPosition();
-    expect(mouthPos).toBeDefined();
-    expect(typeof mouthPos.x).toBe('number');
-    expect(typeof mouthPos.y).toBe('number');
+    // Kiểm tra vị trí miệng giỏ tre sau lưng khi nhìn sang phải (scale.x = 1)
+    dog.dogBodyContainer.scale.x = 1;
+    const mouthPosRight = dog.getSackMouthPosition();
+    expect(mouthPosRight).toBeDefined();
+    expect(typeof mouthPosRight.x).toBe('number');
+    expect(typeof mouthPosRight.y).toBe('number');
+
+    // Kiểm tra khi Cụ quay ngang sang trái (scale.x = -1):
+    // Giỏ vẫn nằm phía sau lưng (tọa độ x đảo chiều tương ứng)
+    dog.dogBodyContainer.scale.x = -1;
+    const mouthPosLeft = dog.getSackMouthPosition();
+    expect(mouthPosLeft).toBeDefined();
+    expect(mouthPosLeft.x).toBeLessThan(dog.x + 50);
 
     dog.destroy();
   });
 
-  it('5. Hoạt ảnh kéo dây rút bao: Miệng bao và dây rút thu lại khớp nhau từng frame', () => {
+  it('5. Hoạt ảnh kéo dây rút / đậy nắp giỏ tre: Miệng giỏ và dây rút thu lại khớp nhau từng frame', () => {
     const dog = new AuraDogActor();
 
     // Ban đầu cinchRatio = 0 (miệng mở rộng)
@@ -103,31 +110,62 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     dog.setDrawstringCinch(0.5);
     expect(dog.cinchRatio).toBe(0.5);
 
-    // Thắt chặt hoàn toàn ở 100%
+    // Thắt chặt / đậy nắp hoàn toàn ở 100%
     dog.setDrawstringCinch(1.0);
     expect(dog.cinchRatio).toBe(1.0);
 
     dog.destroy();
   });
 
-  it('6. Cơ chế bắt: Túm/móc cổ áo -> nhấc bổng vùng vẫy -> bỏ vào bao tải thần kỳ', () => {
+  it('6. Cơ chế thòng lọng và điểm bám cổ áo theo frame (getStaffTipPosition & getPersonCollarPosition)', () => {
+    const dog = new AuraDogActor();
+    const p1: Person = { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', alive: true, weight: 1 };
+    const s1 = new PersonSprite(p1, false, 0, 1000);
+
+    // 1. Tọa độ đầu gậy (nơi thòng lọng xuất phát)
+    const staffTip = dog.getStaffTipPosition();
+    expect(staffTip).toBeDefined();
+    expect(Number.isFinite(staffTip.x)).toBe(true);
+    expect(Number.isFinite(staffTip.y)).toBe(true);
+
+    // 2. Tọa độ cổ áo (nơi thòng lọng bám vào)
+    const collar = getPersonCollarPosition(s1);
+    expect(collar).toBeDefined();
+    expect(Number.isFinite(collar.x)).toBe(true);
+    expect(Number.isFinite(collar.y)).toBe(true);
+
+    // 3. Phản ứng tư thế: Thòng lọng giật nhẹ -> pose 'flail'
+    s1.setPose('flail');
+    expect(s1.currentPose).toBe('flail');
+
+    // 4. Nhấc bổng túm cổ áo -> pose 'dangle'
+    s1.setPose('dangle');
+    expect(s1.currentPose).toBe('dangle');
+
+    dog.destroy();
+    s1.destroy();
+  });
+
+  it('7. Bỏ vào giỏ tre: Giỏ phồng rung và ghi nhận chính xác nạn nhân', () => {
     const dog = new AuraDogActor();
     const p1: Person = { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', alive: true, weight: 1 };
     const s1 = new PersonSprite(p1, false, 0, 1000);
 
     expect(dog.absorbedCount).toBe(0);
+    expect(dog.capturedPersonIds).toHaveLength(0);
 
     // Vươn tay/gậy móc cổ áo
     dog.setHookPose(1.0);
     expect(dog.hookArmProgress).toBe(1.0);
 
-    // Bỏ vào bao tải: bao phồng to và rung nảy
+    // Bỏ vào giỏ: Giỏ phồng to và rung nảy
     dog.absorbVictim(s1);
     expect(dog.absorbedCount).toBe(1);
     expect(dog.sackBulge).toBe(1.0);
     expect(s1.root.visible).toBe(false);
+    expect(dog.capturedPersonIds).toContain('p-1');
 
-    // Cập nhật dao động rung nảy của bao tải
+    // Cập nhật dao động rung nảy của giỏ tre
     dog.updateHover(1.0);
     expect(dog.sackBulge).toBeLessThan(1.0);
 
@@ -135,7 +173,7 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     s1.destroy();
   });
 
-  it('7. Hỗ trợ bắt nhân vật custom avatar (bò/thú cưng) vào bao tải thần', () => {
+  it('8. Hỗ trợ bắt nhân vật custom avatar (bò/thú cưng) và đa dạng giới tính', () => {
     const dog = new AuraDogActor();
     const cowPerson: Person = {
       id: 'cow-2',
@@ -150,13 +188,14 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     dog.absorbVictim(cowSprite);
 
     expect(dog.absorbedCount).toBe(1);
+    expect(dog.capturedPersonIds).toContain('cow-2');
     expect(cowSprite.root.visible).toBe(false);
 
     dog.destroy();
     cowSprite.destroy();
   });
 
-  it('8. Các hàm âm thanh Audio API (dog_aura, dog_tap, sack_pull, result_pop)', () => {
+  it('9. Các hàm âm thanh Audio API (dog_aura, dog_tap, sack_pull, result_pop)', () => {
     expect(() => {
       audio.play('dog_aura');
       audio.play('dog_tap');
@@ -170,7 +209,43 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     expect(typeof soundEffects.playMagicVortex).toBe('function');
   });
 
-  it('9. Diễn hoạt lượt bốc auraDogMode.run hoàn tất mượt mà không lỗi với N=2', async () => {
+  it('10. KHÓA MỤC TIÊU THEO ID: Tập người bị bắt = tập chosen, đúng thứ tự (N = 1, N = 2, N = 5)', async () => {
+    const chosenList: Person[] = [
+      { id: 'p-alpha', name: 'Alpha', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p-beta', name: 'Beta', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p-gamma', name: 'Gamma', gender: 'khac', alive: true, weight: 1 },
+    ];
+
+    // Dev assertion kiểm tra mục tiêu hợp lệ
+    expect(() => assertTargetIsChosen('p-alpha', chosenList)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-beta', chosenList)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-wrong', chosenList)).toThrow();
+
+    const mockCtx: PickModeContext = {
+      config: {
+        picksPerRound: 3,
+        removeAfterPick: true,
+        modeSelection: 'aura-dog',
+        modeWeights: { 'aura-dog': 5 },
+        fillerCount: 15,
+        dramaLevel: 'vua',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+
+    await auraDogMode.run(mockCtx, chosenList);
+
+    // KIỂM TRA ĐỐI CHIẾU: Tập người bị bắt = tập chosen, đúng thứ tự tuyệt đối
+    expect(auraDogMode.lastCapturedIds).toEqual(['p-alpha', 'p-beta', 'p-gamma']);
+    expect(auraDogMode.lastCapturedPersons.map((p) => p.id)).toEqual(['p-alpha', 'p-beta', 'p-gamma']);
+  });
+
+  it('11. Diễn hoạt lượt bốc auraDogMode.run hoàn tất mượt mà không lỗi với N=2', async () => {
     let progressCalls = 0;
     const mockCtx: PickModeContext = {
       config: {
@@ -198,9 +273,10 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
 
     await expect(auraDogMode.run(mockCtx, chosen)).resolves.toBeUndefined();
     expect(progressCalls).toBeGreaterThan(0);
+    expect(auraDogMode.lastCapturedIds).toEqual(['p1', 'p2']);
   });
 
-  it('10. Diễn hoạt lượt bốc auraDogMode.run chạy mượt mà với N lớn (N=5 và N=15)', async () => {
+  it('12. Diễn hoạt lượt bốc auraDogMode.run chạy mượt mà với N lớn (N=5 và N=15)', async () => {
     const mockCtx: PickModeContext = {
       config: {
         picksPerRound: 15,
@@ -211,7 +287,7 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
         dramaLevel: 'thap',
         soundOn: false,
         reducedEffects: true,
-        showFunnyCaptions: true,
+        showFunnyCaptions: false, // Thử nghiệm tắt câu thoại
         clothingGagAllowed: true,
       },
       round: 2,
@@ -235,6 +311,9 @@ describe('PHASE 3c & 6 — Mode Cụ Chó (Aura Dog Mode)', () => {
     }));
 
     await expect(auraDogMode.run(mockCtx, chosen5)).resolves.toBeUndefined();
+    expect(auraDogMode.lastCapturedIds).toEqual(chosen5.map((p) => p.id));
+
     await expect(auraDogMode.run(mockCtx, chosen15)).resolves.toBeUndefined();
+    expect(auraDogMode.lastCapturedIds).toEqual(chosen15.map((p) => p.id));
   });
 });

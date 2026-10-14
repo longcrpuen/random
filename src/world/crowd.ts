@@ -1,7 +1,18 @@
 import { Container } from 'pixi.js';
-import type { Person } from '../core/types';
+import type { Person, Config } from '../core/types';
+import { scenePresence } from '../core/engine';
+import { store } from '../core/store';
 import { PersonSprite } from './person-sprite';
 import type { GroundEntityContainer } from './types';
+import { getBubbleNameConfig } from './name-bubble';
+
+export interface SceneInvariantViolation {
+  spriteId: string;
+  name?: string;
+  type: 'NOT_IN_STORE_OR_DEAD' | 'INVALID_POSITION' | 'INVALID_BUBBLE' | 'CORNER_STUCK';
+  details: string;
+  timestamp: number;
+}
 
 /**
  * Thuật toán lấy mẫu Poisson-disk thích ứng (Adaptive Poisson-disk Sampling)
@@ -15,8 +26,12 @@ export function generatePoissonCrowdPoints(
   seed: number = 42
 ): Array<{ x: number; y: number }> {
   if (count <= 0) return [];
+  const safeWidth = Number.isFinite(width) && width > 100 ? width : 1200;
+  const safeYMin = Number.isFinite(yMin) ? yMin : 320;
+  const safeYMax = Number.isFinite(yMax) && yMax > safeYMin + 30 ? yMax : safeYMin + 300;
+
   const points: Array<{ x: number; y: number }> = [];
-  const area = width * Math.max(10, yMax - yMin);
+  const area = safeWidth * Math.max(10, safeYMax - safeYMin);
   // Bán kính phân tán lý tưởng theo mật độ đám đông
   const idealRadius = Math.sqrt(area / (count * 1.35));
   let minDistance = Math.min(95, Math.max(40, idealRadius * 0.85));
@@ -29,14 +44,14 @@ export function generatePoissonCrowdPoints(
 
   const marginX = 45;
   const marginY = 18;
-  const effectiveWidth = Math.max(100, width - marginX * 2);
-  const effectiveHeight = Math.max(50, yMax - yMin - marginY * 2);
+  const effectiveWidth = Math.max(100, safeWidth - marginX * 2);
+  const effectiveHeight = Math.max(50, safeYMax - safeYMin - marginY * 2);
 
   let attempts = 0;
   while (points.length < count && attempts < count * 35) {
     attempts++;
     const candX = marginX + nextRand() * effectiveWidth;
-    const candY = yMin + marginY + nextRand() * effectiveHeight;
+    const candY = safeYMin + marginY + nextRand() * effectiveHeight;
 
     let tooClose = false;
     for (const p of points) {
@@ -61,7 +76,7 @@ export function generatePoissonCrowdPoints(
   while (points.length < count) {
     const idx = points.length;
     const fx = marginX + ((idx * 137.5) % effectiveWidth);
-    const fy = yMin + marginY + ((idx * 83.3) % effectiveHeight);
+    const fy = safeYMin + marginY + ((idx * 83.3) % effectiveHeight);
     points.push({ x: fx, y: fy });
   }
 
@@ -78,6 +93,9 @@ export class CrowdManager {
   public sidewalkYMax: number = 660;
   public screenWidth: number = 1200;
 
+  // Quản lý token "đang nói" của các mode đang hoạt động
+  public activeSpeakingTokens = new Map<string, string>();
+
   constructor() {
     this.root = new Container();
     this.charactersContainer = new Container();
@@ -87,19 +105,40 @@ export class CrowdManager {
     this.root.addChild(this.bubblesContainer);
   }
 
+  public grantSpeakingToken(spriteId: string, token: string = 'speaking'): void {
+    this.activeSpeakingTokens.set(spriteId, token);
+  }
+
+  public revokeSpeakingToken(spriteId: string): void {
+    this.activeSpeakingTokens.delete(spriteId);
+  }
+
+  public clearAllSpeakingTokens(): void {
+    this.activeSpeakingTokens.clear();
+  }
+
+  public hasSpeakingToken(spriteId: string): boolean {
+    return this.activeSpeakingTokens.has(spriteId);
+  }
+
   /**
    * Khởi tạo hoặc cập nhật đám đông từ danh sách người chơi + người qua đường
-   * Mở rộng khu đi bộ sâu chiếm 55-65% chiều cao màn hình với phân bổ Poisson-disk
+   * Tích hợp scenePresence(person, config):
+   * - Người có weight === 0:
+   *   * showZeroWeightInScene === false: ẩn hoàn toàn khỏi cảnh
+   *   * showZeroWeightInScene === true: hiện làm người qua đường KHÔNG TÊN (không có NameBubble)
+   * - Người alive === false: ẩn hoàn toàn khỏi cảnh (không tạo / không render)
    */
   public setupCrowd(
     namedPersons: readonly Person[],
     fillerCount: number = 15,
     screenWidth: number = 1200,
     groundY: number = 460,
-    screenHeight?: number
+    screenHeight?: number,
+    config?: Config
   ): void {
     this.clear();
-    this.screenWidth = screenWidth;
+    this.screenWidth = Number.isFinite(screenWidth) && screenWidth > 0 ? screenWidth : 1200;
 
     // Chiều sâu khu đi bộ: 55-65% chiều cao màn hình
     if (screenHeight && screenHeight > 300) {
@@ -110,7 +149,25 @@ export class CrowdManager {
       this.sidewalkYMax = groundY + 160;
     }
 
-    const totalCount = namedPersons.length + fillerCount;
+    const effectiveConfig = (config ?? store.getState()?.config ?? {
+      showZeroWeightInScene: false,
+    }) as unknown as Config;
+
+    // 1. Phân loại theo scenePresence
+    const activePersons: Person[] = [];
+    const passerbyPersons: Person[] = [];
+
+    for (const person of namedPersons) {
+      const presence = scenePresence(person, effectiveConfig);
+      if (presence === 'active') {
+        activePersons.push(person);
+      } else if (presence === 'passerby') {
+        passerbyPersons.push(person);
+      }
+      // 'hidden': người đã bị loại hoặc hệ số 0 khi showZeroWeightInScene = false -> KHÔNG spawn
+    }
+
+    const totalCount = activePersons.length + passerbyPersons.length + fillerCount;
     const spawnPoints = generatePoissonCrowdPoints(
       totalCount,
       this.screenWidth,
@@ -121,30 +178,63 @@ export class CrowdManager {
 
     let seed = 0;
 
-    // 1. Tạo các nhân vật có tên (người chơi trong danh sách)
-    for (const person of namedPersons) {
-      const pt = spawnPoints[seed] || { x: (seed * 137) % this.screenWidth, y: this.sidewalkYMin + 40 };
+    const clampSpawnPoint = (rawPt: { x: number; y: number } | undefined, currentSeed: number) => {
+      const fallbackX = 40 + ((currentSeed * 137.5) % Math.max(100, this.screenWidth - 80));
+      const fallbackY = this.sidewalkYMin + 30 + ((currentSeed * 53) % Math.max(20, this.sidewalkYMax - this.sidewalkYMin - 60));
+      const x = rawPt && Number.isFinite(rawPt.x) ? Math.max(25, Math.min(this.screenWidth - 25, rawPt.x)) : fallbackX;
+      const y = rawPt && Number.isFinite(rawPt.y) ? Math.max(this.sidewalkYMin + 10, Math.min(this.sidewalkYMax - 10, rawPt.y)) : fallbackY;
+      return { x, y };
+    };
+
+    // 2. Tạo các nhân vật có tên (người chơi hợp lệ, active)
+    for (const person of activePersons) {
+      const pt = clampSpawnPoint(spawnPoints[seed], seed);
       const sprite = new PersonSprite(person, false, seed, this.screenWidth);
       sprite.x = pt.x;
       sprite.y = pt.y;
       sprite.baseY = pt.y;
+      sprite.root.x = pt.x;
+      sprite.root.y = pt.y;
+      sprite.root.visible = sprite.alive;
 
       this.updateSpriteDepth(sprite);
       this.sprites.push(sprite);
       this.charactersContainer.addChild(sprite.root);
       if (sprite.bubble) {
+        sprite.bubble.updatePosition(pt.x, pt.y, 0, sprite.baseScale, sprite.getHeadOffsetY());
+        sprite.bubble.setVisible(sprite.alive);
         this.bubblesContainer.addChild(sprite.bubble.root);
       }
       seed++;
     }
 
-    // 2. Tạo người qua đường không tên (Fillers)
+    // 3. Tạo người chơi hệ số 0 làm người qua đường không tên (passerby)
+    for (const person of passerbyPersons) {
+      const pt = clampSpawnPoint(spawnPoints[seed], seed);
+      const sprite = new PersonSprite(person, true, seed, this.screenWidth);
+      sprite.x = pt.x;
+      sprite.y = pt.y;
+      sprite.baseY = pt.y;
+      sprite.root.x = pt.x;
+      sprite.root.y = pt.y;
+      sprite.root.visible = sprite.alive;
+
+      this.updateSpriteDepth(sprite);
+      this.sprites.push(sprite);
+      this.charactersContainer.addChild(sprite.root);
+      seed++;
+    }
+
+    // 4. Tạo người qua đường ngẫu nhiên (Fillers)
     for (let i = 0; i < fillerCount; i++) {
-      const pt = spawnPoints[seed] || { x: (seed * 137) % this.screenWidth, y: this.sidewalkYMin + 40 };
+      const pt = clampSpawnPoint(spawnPoints[seed], seed);
       const sprite = new PersonSprite(null, true, seed, this.screenWidth);
       sprite.x = pt.x;
       sprite.y = pt.y;
       sprite.baseY = pt.y;
+      sprite.root.x = pt.x;
+      sprite.root.y = pt.y;
+      sprite.root.visible = true;
 
       this.updateSpriteDepth(sprite);
       this.sprites.push(sprite);
@@ -153,6 +243,7 @@ export class CrowdManager {
     }
 
     this.sortDepth();
+    this.updateBubbles();
   }
 
   /**
@@ -170,9 +261,10 @@ export class CrowdManager {
 
   /**
    * Cập nhật vị trí toàn bộ đám đông mỗi frame (60fps, culling ngoài màn hình)
+   * Đảm bảo bất biến: người đã loại (alive=false) TUYỆT ĐỐI không render.
    */
   public update(delta: number, screenWidth: number): void {
-    this.screenWidth = screenWidth;
+    this.screenWidth = Number.isFinite(screenWidth) && screenWidth > 0 ? screenWidth : this.screenWidth;
 
     // Thu thập các vật cản tĩnh trên đường để người đi bộ tự né
     const obstacles: Array<{ x: number; footY: number; radius: number }> = [];
@@ -188,7 +280,23 @@ export class CrowdManager {
     }
 
     for (const sprite of this.sprites) {
-      // Culling ngoài màn hình: tiết kiệm CPU/GPU khi nhân vật ra khỏi tầm nhìn
+      // 1. Kiểm tra trạng thái còn sống: Người đã bị loại TUYỆT ĐỐI KHÔNG ĐƯỢC RENDER
+      if (!sprite.alive) {
+        sprite.root.visible = false;
+        if (sprite.bubble) {
+          sprite.bubble.root.visible = false;
+        }
+        continue;
+      }
+
+      // 2. Bảo vệ vị trí hữu hạn, chống NaN/undefined rơi về (0,0)
+      if (!Number.isFinite(sprite.x) || !Number.isFinite(sprite.y)) {
+        sprite.x = (sprite.seed * 137) % Math.max(100, this.screenWidth);
+        sprite.y = (this.sidewalkYMin + this.sidewalkYMax) / 2;
+        sprite.baseY = sprite.y;
+      }
+
+      // 3. Culling ngoài màn hình (chỉ áp dụng cho người còn sống)
       const isOffscreen = sprite.x < -110 || sprite.x > this.screenWidth + 110;
       sprite.root.visible = !isOffscreen;
       if (sprite.bubble) {
@@ -270,6 +378,13 @@ export class CrowdManager {
       );
     }
 
+    // Ẩn bóng thoại của các nhân vật không thuộc diện hiển thị
+    for (const sprite of this.sprites) {
+      if (sprite.bubble && (!sprite.alive || !sprite.root.visible)) {
+        sprite.bubble.root.visible = false;
+      }
+    }
+
     // Sắp xếp container bong bóng tên để bóng của người phía trước luôn hiển thị bên trên
     this.bubblesContainer.children.sort((a, b) => {
       return (a.y ?? 0) - (b.y ?? 0);
@@ -284,8 +399,247 @@ export class CrowdManager {
       if (!sprite.isFiller) {
         const isDead = eliminatedIds.has(sprite.id);
         sprite.setEliminated(isDead);
+        if (isDead) {
+          sprite.alive = false;
+          sprite.root.visible = false;
+          if (sprite.bubble) {
+            sprite.bubble.setVisible(false);
+            sprite.bubble.root.visible = false;
+          }
+        }
       }
     }
+  }
+
+  /**
+   * KIỂM TRA BẤT BIẾN CẢNH (Scene Invariants Checker):
+   * Mỗi frame kiểm tra:
+   * 1. Mọi nhân vật đang render đều tồn tại trong store (còn sống hoặc là người qua đường).
+   * 2. Vị trí hữu hạn (isFinite) và nằm trong biên thế giới (0 <= x <= worldWidth, y nằm trong pedestrian zone).
+   * 3. Bubble chỉ chứa tên trừ khi có token "đang nói" từ mode đang hoạt động.
+   */
+  public checkSceneInvariants(): SceneInvariantViolation[] {
+    const violations: SceneInvariantViolation[] = [];
+    const state = store.getState();
+    const personsMap = new Map<string, Person>(
+      state?.persons ? state.persons.map((p) => [p.id, p]) : []
+    );
+    const isModeActive = state?.isRunning ?? false;
+
+    for (const sprite of this.sprites) {
+      // Chỉ kiểm tra các nhân vật đang thực sự hiển thị (render)
+      if (!sprite.root.visible) continue;
+
+      // 1. Kiểm tra tồn tại trong store (còn sống hoặc là người qua đường)
+      if (!sprite.isFiller) {
+        const p = personsMap.get(sprite.id);
+        if (!p) {
+          violations.push({
+            spriteId: sprite.id,
+            name: sprite.name,
+            type: 'NOT_IN_STORE_OR_DEAD',
+            details: `Nhân vật '${sprite.name}' (${sprite.id}) không tồn tại trong store nhưng vẫn đang render!`,
+            timestamp: Date.now(),
+          });
+        } else if (!p.alive || !sprite.alive) {
+          violations.push({
+            spriteId: sprite.id,
+            name: sprite.name,
+            type: 'NOT_IN_STORE_OR_DEAD',
+            details: `Nhân vật '${sprite.name}' (${sprite.id}) đã bị loại (alive=false) nhưng vẫn đang render!`,
+            timestamp: Date.now(),
+          });
+        }
+      } else if (sprite.person && !sprite.alive) {
+        // Passerby nhưng đã bị loại
+        violations.push({
+          spriteId: sprite.id,
+          name: sprite.name,
+          type: 'NOT_IN_STORE_OR_DEAD',
+          details: `Người qua đường (${sprite.id}) đã bị loại nhưng vẫn đang render!`,
+          timestamp: Date.now(),
+        });
+      }
+
+      // 2. Vị trí hữu hạn và nằm trong biên thế giới
+      const currentX = sprite.root.x;
+      const currentY = sprite.root.y;
+      const isFinitePos =
+        Number.isFinite(currentX) &&
+        Number.isFinite(currentY) &&
+        Number.isFinite(sprite.x) &&
+        Number.isFinite(sprite.y);
+
+      if (!isFinitePos) {
+        violations.push({
+          spriteId: sprite.id,
+          name: sprite.name,
+          type: 'INVALID_POSITION',
+          details: `Vị trí không hữu hạn (NaN/Infinite): root=(${currentX}, ${currentY}), pos=(${sprite.x}, ${sprite.y})`,
+          timestamp: Date.now(),
+        });
+      } else {
+        // Bắt lỗi kẹt tại góc (0, 0)
+        if (Math.abs(currentX) < 1 && Math.abs(currentY) < 1) {
+          violations.push({
+            spriteId: sprite.id,
+            name: sprite.name,
+            type: 'CORNER_STUCK',
+            details: `Nhân vật bị kẹt tại góc màn hình (0, 0)!`,
+            timestamp: Date.now(),
+          });
+        }
+
+        // Biên ngang thế giới: [-120, screenWidth + 120] cho culling
+        if (currentX < -120 || currentX > this.screenWidth + 120) {
+          violations.push({
+            spriteId: sprite.id,
+            name: sprite.name,
+            type: 'INVALID_POSITION',
+            details: `Tọa độ X (${currentX}) nằm ngoài biên thế giới [-120, ${this.screenWidth + 120}]!`,
+            timestamp: Date.now(),
+          });
+        }
+
+        // Nếu không bị mode nhấc bổng (isControlled === false), Y phải nằm trong pedestrian zone
+        if (!sprite.isControlled) {
+          const yMin = this.sidewalkYMin - 35;
+          const yMax = this.sidewalkYMax + 45;
+          if (currentY < yMin || currentY > yMax) {
+            violations.push({
+              spriteId: sprite.id,
+              name: sprite.name,
+              type: 'INVALID_POSITION',
+              details: `Tọa độ Y (${currentY}) nằm ngoài khu vực đi bộ [${yMin}, ${yMax}]!`,
+              timestamp: Date.now(),
+            });
+          }
+        }
+      }
+
+      // 3. Bong bóng chỉ chứa tên trừ khi có token "đang nói" từ mode đang hoạt động
+      if (sprite.bubble && sprite.bubble.root.visible) {
+        const bubbleText = sprite.bubble.text;
+        const { displayName } = getBubbleNameConfig(sprite.name);
+        const hasToken = this.hasSpeakingToken(sprite.id);
+        const isAllowedToSpeak = isModeActive && (hasToken || sprite.isPanicking || sprite.isControlled);
+
+        if (!isAllowedToSpeak && bubbleText !== displayName) {
+          violations.push({
+            spriteId: sprite.id,
+            name: sprite.name,
+            type: 'INVALID_BUBBLE',
+            details: `Bóng thoại hiển thị câu thoại lạ ngoài lượt diễn '${bubbleText}' (tên chuẩn: '${displayName}')!`,
+            timestamp: Date.now(),
+          });
+        }
+      }
+    }
+
+    return violations;
+  }
+
+  /**
+   * Phương thức resetAll(): chạy cuối mỗi lượt bốc
+   * - Kiểm tra cảnh sạch sẽ
+   * - Thu hồi toàn bộ bong bóng hoảng loạn, đưa mọi nhân vật về trạng thái đi bộ bình thường
+   * - Phục hồi trang phục, xóa bỏ gag
+   * - Khắc phục vị trí nếu rơi vào (0,0) hoặc NaN
+   * - Chỉ cho phép lượt sau khi cảnh hoàn toàn sạch sẽ
+   */
+  public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
+    this.clearAllSpeakingTokens();
+
+    const state = store.getState();
+    const eliminatedIds = new Set(
+      state?.persons ? state.persons.filter((p) => !p.alive).map((p) => p.id) : []
+    );
+
+    for (const sprite of this.sprites) {
+      // 1. Đồng bộ trạng thái alive từ store
+      if (!sprite.isFiller) {
+        const isDead = eliminatedIds.has(sprite.id);
+        if (isDead) {
+          sprite.alive = false;
+          sprite.root.visible = false;
+          if (sprite.bubble) {
+            sprite.bubble.setVisible(false);
+            sprite.bubble.root.visible = false;
+          }
+          continue;
+        }
+      }
+
+      // 2. Thu hồi toàn bộ bong bóng hoảng loạn, trả về tên gốc
+      if (sprite.bubble) {
+        sprite.bubble.restoreName();
+        sprite.bubble.setHighlighted(false);
+        sprite.bubble.setVisible(sprite.alive);
+      }
+
+      // 3. Đưa mọi nhân vật về trạng thái đi bộ bình thường, dọn sạch gags & poses
+      sprite.resetPose();
+      sprite.setPanic(false);
+      sprite.setStrugglingFloating(false);
+      sprite.setSkirtHoldingReaction(false);
+      sprite.setNeutralCatchingReaction(false);
+      sprite.calmingRunTimer = 0;
+      sprite.isControlled = false;
+      sprite.floatOffsetY = 0;
+      sprite.floatRotation = 0;
+      sprite.floatScaleX = 1;
+      sprite.floatScaleY = 1;
+
+      // 4. Khôi phục trang phục nếu bị tuột trong gag
+      if (sprite.built && sprite.built.bottomsContainer) {
+        sprite.built.bottomsContainer.visible = true;
+        sprite.built.bottomsContainer.scale.set(1, 1);
+        sprite.built.bottomsContainer.rotation = 0;
+        sprite.built.bottomsContainer.position.set(0, 14);
+      }
+      sprite.setBlushVisible(false);
+
+      // 5. Kiểm tra và sửa vị trí nếu không hợp lệ hoặc rơi vào (0, 0)
+      if (
+        !Number.isFinite(sprite.x) ||
+        !Number.isFinite(sprite.y) ||
+        (Math.abs(sprite.x) < 1 && Math.abs(sprite.y) < 1)
+      ) {
+        sprite.x = (sprite.seed * 137) % Math.max(100, this.screenWidth);
+        sprite.y = (this.sidewalkYMin + this.sidewalkYMax) / 2;
+        sprite.baseY = sprite.y;
+      }
+
+      // Giữ Y trong pedestrian zone
+      if (sprite.y < this.sidewalkYMin || sprite.y > this.sidewalkYMax) {
+        sprite.y = Math.max(this.sidewalkYMin, Math.min(this.sidewalkYMax, sprite.y));
+        sprite.baseY = sprite.y;
+      }
+
+      // Đồng bộ vị trí root container
+      sprite.root.x = sprite.x;
+      sprite.root.y = sprite.y;
+      sprite.root.alpha = 1;
+      sprite.root.scale.set(1, 1);
+      sprite.root.visible = sprite.alive;
+    }
+
+    // 6. Cập nhật Y-sorting & Bubbles
+    this.sortDepth();
+    this.updateBubbles();
+
+    // 7. Kiểm tra cảnh sạch sẽ (invariants)
+    const violations = this.checkSceneInvariants();
+    const clean = violations.length === 0;
+
+    if (!clean) {
+      console.warn(
+        `[world.resetAll] Cảnh chưa sạch sẽ, phát hiện ${violations.length} vi phạm:`,
+        violations
+      );
+    }
+
+    return { clean, violations };
   }
 
   public clear(): void {
@@ -297,10 +651,11 @@ export class CrowdManager {
     }
     this.sprites = [];
     this.bubblesContainer.removeChildren();
+    this.clearAllSpeakingTokens();
   }
 
   public resize(groundY: number, screenWidth: number, screenHeight?: number): void {
-    this.screenWidth = screenWidth;
+    this.screenWidth = Number.isFinite(screenWidth) && screenWidth > 0 ? screenWidth : 1200;
     if (screenHeight && screenHeight > 300) {
       this.sidewalkYMin = Math.max(180, Math.round(screenHeight * 0.42));
       this.sidewalkYMax = Math.round(screenHeight - 45);

@@ -1,0 +1,385 @@
+import { audio, type SfxName, type SfxOptions } from '../audio/api';
+
+/**
+ * Hàm biến đổi gia tốc hoạt ảnh (Easing Function)
+ */
+export type EaseFn = (t: number) => number;
+
+export const ChoreoEase = {
+  linear: (t: number) => t,
+  easeInQuad: (t: number) => t * t,
+  easeOutQuad: (t: number) => t * (2 - t),
+  easeInOutQuad: (t: number) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
+  easeInCubic: (t: number) => t * t * t,
+  easeOutCubic: (t: number) => --t * t * t + 1,
+  easeInOutCubic: (t: number) =>
+    t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
+  easeOutBack: (t: number) => {
+    const s = 1.70158;
+    return --t * t * ((s + 1) * t + s) + 1;
+  },
+  easeOutBounce: (t: number) => {
+    const n1 = 7.5625;
+    const d1 = 2.75;
+    if (t < 1 / d1) {
+      return n1 * t * t;
+    } else if (t < 2 / d1) {
+      return n1 * (t -= 1.5 / d1) * t + 0.75;
+    } else if (t < 2.5 / d1) {
+      return n1 * (t -= 2.25 / d1) * t + 0.9375;
+    } else {
+      return n1 * (t -= 2.625 / d1) * t + 0.984375;
+    }
+  },
+} as const;
+
+/**
+ * Định nghĩa cấu hình một Điểm Nhãn Đồng Bộ (Synchronized Cue)
+ * Kích hoạt đồng thời: Hình ảnh, Âm thanh SFX, Thay đổi trạng thái dữ liệu
+ */
+export interface ChoreoCueOptions {
+  label?: string;
+  /** Thay đổi diện mạo / vị trí / hiển thị hình ảnh */
+  visual?: () => void;
+  /** Tên SFX (từ audio/api) hoặc hàm phát âm thanh tùy chỉnh */
+  sfx?: SfxName | (() => void);
+  /** Tùy chọn truyền vào khi sfx là SfxName */
+  sfxOptions?: SfxOptions;
+  /** Thay đổi trạng thái dữ liệu lõi (vd: loại người, nhả người, cập nhật điểm) */
+  state?: () => void;
+  /** Hành động tổng quát tùy chọn */
+  action?: () => void;
+}
+
+interface InternalCue extends ChoreoCueOptions {
+  time: number;
+  triggered: boolean;
+}
+
+/**
+ * Cấu hình đoạn diễn hoạt liên tục (Tween Segment)
+ */
+export interface ChoreoTweenOptions {
+  start: number | string;
+  duration: number;
+  ease?: EaseFn;
+  /**
+   * Hàm callback cập nhật mỗi frame:
+   * @param progress Giá trị tuyến tính từ 0.0 -> 1.0
+   * @param eased Giá trị sau khi qua hàm gia tốc easing
+   * @param dt Khoảng thời gian delta frame (giây)
+   */
+  onUpdate: (progress: number, eased: number, dt: number) => void;
+  onStart?: () => void;
+  onComplete?: () => void;
+}
+
+interface InternalTween {
+  startTime: number;
+  duration: number;
+  ease: EaseFn;
+  onUpdate: (progress: number, eased: number, dt: number) => void;
+  onStart?: () => void;
+  onComplete?: () => void;
+  started: boolean;
+  completed: boolean;
+}
+
+/**
+ * ChoreoTimeline: Trục thời gian đồng bộ duy nhất cho mỗi phân cảnh / mode bốc.
+ * Giải quyết dứt điểm hiện tượng hình ảnh chạy trước âm thanh hoặc trạng thái bị lệch nhịp.
+ */
+export class ChoreoTimeline {
+  private labels: Map<string, number> = new Map();
+  private cues: InternalCue[] = [];
+  private tweens: InternalTween[] = [];
+
+  private currentTime: number = 0;
+  private isRunning: boolean = false;
+  private isCancelled: boolean = false;
+  private animFrameId: number | null = null;
+  private timerId: ReturnType<typeof setTimeout> | null = null;
+
+  public totalDuration: number = 0;
+
+  constructor() {
+    this.labels.set('start', 0);
+  }
+
+  /**
+   * Đặt một nhãn thời gian trên timeline (vd: 'arrive', 'beam_down', 'swallow', 'finish')
+   * @param name Tên nhãn định danh
+   * @param timeSeconds Tọa độ thời gian tính bằng giây (nếu bỏ trống, sẽ bằng tổng thời gian hiện tại)
+   */
+  public addLabel(name: string, timeSeconds?: number): this {
+    const t = typeof timeSeconds === 'number' ? Math.max(0, timeSeconds) : this.totalDuration;
+    this.labels.set(name, t);
+    this.totalDuration = Math.max(this.totalDuration, t);
+    return this;
+  }
+
+  /**
+   * Chuyển đổi nhãn hoặc số giây thành tọa độ thời gian tuyệt đối
+   */
+  public resolveTime(timeOrLabel: number | string): number {
+    if (typeof timeOrLabel === 'number') {
+      return Math.max(0, timeOrLabel);
+    }
+
+    // Hỗ trợ cú pháp offset, ví dụ: 'arrive+0.5' hoặc 'beam-0.2'
+    const match = timeOrLabel.match(/^([a-zA-Z0-9_-]+)([+-][0-9.]+)?$/);
+    if (match && match[1]) {
+      const baseLabel = match[1];
+      const offsetStr = match[2];
+      const offset = offsetStr ? parseFloat(offsetStr) : 0;
+      if (this.labels.has(baseLabel)) {
+        return Math.max(0, (this.labels.get(baseLabel) || 0) + offset);
+      }
+    }
+
+    if (this.labels.has(timeOrLabel)) {
+      return this.labels.get(timeOrLabel) || 0;
+    }
+
+    console.warn(`[ChoreoTimeline] Không tìm thấy nhãn "${timeOrLabel}", mặc định dùng t=0.`);
+    return 0;
+  }
+
+  /**
+   * Thêm một Điểm Nhãn Đồng Bộ (kích hoạt visual, sfx, state cùng lúc)
+   */
+  public addCue(timeOrLabel: number | string, options: ChoreoCueOptions): this {
+    const time = this.resolveTime(timeOrLabel);
+    if (options.label) {
+      this.labels.set(options.label, time);
+    }
+    this.cues.push({
+      ...options,
+      time,
+      triggered: false,
+    });
+    this.totalDuration = Math.max(this.totalDuration, time);
+    return this;
+  }
+
+  /**
+   * Viết gọn: Thêm nhãn và cue cùng lúc
+   */
+  public label(name: string, timeSeconds?: number, options?: Omit<ChoreoCueOptions, 'label'>): this {
+    this.addLabel(name, timeSeconds);
+    if (options) {
+      this.addCue(name, { ...options, label: name });
+    }
+    return this;
+  }
+
+  /**
+   * Viết gọn: Kích hoạt âm thanh SFX tại một mốc thời gian / nhãn
+   */
+  public sfx(timeOrLabel: number | string, name: SfxName | (() => void), opts?: SfxOptions): this {
+    return this.addCue(timeOrLabel, { sfx: name, sfxOptions: opts });
+  }
+
+  /**
+   * Viết gọn: Kích hoạt thay đổi hình ảnh tại một mốc thời gian / nhãn
+   */
+  public visual(timeOrLabel: number | string, fn: () => void): this {
+    return this.addCue(timeOrLabel, { visual: fn });
+  }
+
+  /**
+   * Viết gọn: Cập nhật trạng thái dữ liệu (State mutation) tại một mốc thời gian / nhãn
+   */
+  public state(timeOrLabel: number | string, fn: () => void): this {
+    return this.addCue(timeOrLabel, { state: fn });
+  }
+
+  /**
+   * Thêm một đoạn diễn hoạt chuyển động mượt mà (Tween) vào timeline
+   */
+  public addTween(options: ChoreoTweenOptions): this {
+    const startTime = this.resolveTime(options.start);
+    const duration = Math.max(0.001, options.duration);
+    const ease = options.ease || ChoreoEase.linear;
+
+    this.tweens.push({
+      startTime,
+      duration,
+      ease,
+      onUpdate: options.onUpdate,
+      onStart: options.onStart,
+      onComplete: options.onComplete,
+      started: false,
+      completed: false,
+    });
+
+    this.totalDuration = Math.max(this.totalDuration, startTime + duration);
+    return this;
+  }
+
+  /**
+   * Cập nhật timeline tiến thêm dt giây (dùng khi tích hợp vào Pixi ticker hoặc loop ngoài)
+   */
+  public update(dtSeconds: number): void {
+    if (this.isCancelled) return;
+    this.currentTime += dtSeconds;
+
+    // 1. Kiểm tra và kích hoạt các Cues nằm trong khoảng [prevTime, currentTime]
+    for (const cue of this.cues) {
+      if (!cue.triggered && this.currentTime >= cue.time) {
+        cue.triggered = true;
+
+        // Kích hoạt đồng thời Visual, SFX, State
+        try {
+          if (cue.visual) cue.visual();
+        } catch (e) {
+          console.error('[ChoreoTimeline] Lỗi khi thực thi cue.visual:', e);
+        }
+
+        try {
+          if (cue.sfx) {
+            if (typeof cue.sfx === 'string') {
+              audio.play(cue.sfx, cue.sfxOptions);
+            } else if (typeof cue.sfx === 'function') {
+              cue.sfx();
+            }
+          }
+        } catch (e) {
+          console.error('[ChoreoTimeline] Lỗi khi thực thi cue.sfx:', e);
+        }
+
+        try {
+          if (cue.state) cue.state();
+        } catch (e) {
+          console.error('[ChoreoTimeline] Lỗi khi thực thi cue.state:', e);
+        }
+
+        try {
+          if (cue.action) cue.action();
+        } catch (e) {
+          console.error('[ChoreoTimeline] Lỗi khi thực thi cue.action:', e);
+        }
+      }
+    }
+
+    // 2. Cập nhật các Tweens
+    for (const tween of this.tweens) {
+      if (this.currentTime >= tween.startTime && !tween.completed) {
+        if (!tween.started) {
+          tween.started = true;
+          if (tween.onStart) {
+            try {
+              tween.onStart();
+            } catch (e) {
+              console.error('[ChoreoTimeline] Lỗi onStart tween:', e);
+            }
+          }
+        }
+
+        const elapsed = this.currentTime - tween.startTime;
+        const rawProgress = Math.min(1.0, Math.max(0.0, elapsed / tween.duration));
+        const easedProgress = tween.ease(rawProgress);
+
+        try {
+          tween.onUpdate(rawProgress, easedProgress, dtSeconds);
+        } catch (e) {
+          console.error('[ChoreoTimeline] Lỗi onUpdate tween:', e);
+        }
+
+        if (rawProgress >= 1.0) {
+          tween.completed = true;
+          if (tween.onComplete) {
+            try {
+              tween.onComplete();
+            } catch (e) {
+              console.error('[ChoreoTimeline] Lỗi onComplete tween:', e);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Chạy timeline như một Promise duy nhất đến khi hoàn tất mọi hoạt ảnh & âm thanh.
+   * Đảm bảo mode kết thúc chuẩn xác, không còn timer/tween rò rỉ.
+   */
+  public play(options?: { speed?: number; reducedEffects?: boolean }): Promise<void> {
+    return new Promise((resolve) => {
+      this.reset();
+      this.isRunning = true;
+      this.isCancelled = false;
+
+      const speed = options?.speed || (options?.reducedEffects ? 2.5 : 1.0);
+      let lastTimestamp = performance.now();
+
+      const step = () => {
+        if (!this.isRunning || this.isCancelled) {
+          resolve();
+          return;
+        }
+
+        const now = performance.now();
+        const dt = ((now - lastTimestamp) / 1000) * speed;
+        lastTimestamp = now;
+
+        // Giới hạn dt tối đa để tránh giật frame khi tab background
+        this.update(Math.min(0.1, dt));
+
+        if (this.currentTime >= this.totalDuration && this.areAllTweensFinished()) {
+          this.isRunning = false;
+          resolve();
+          return;
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+          this.animFrameId = requestAnimationFrame(step);
+        } else {
+          this.timerId = setTimeout(step, 16);
+        }
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        this.animFrameId = requestAnimationFrame(step);
+      } else {
+        this.timerId = setTimeout(step, 16);
+      }
+    });
+  }
+
+  /**
+   * Dừng khẩn cấp timeline và dọn dẹp tài nguyên
+   */
+  public stop(): void {
+    this.isRunning = false;
+    this.isCancelled = true;
+    if (this.animFrameId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.animFrameId);
+      this.animFrameId = null;
+    }
+    if (this.timerId !== null) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+  }
+
+  /**
+   * Khôi phục trạng thái ban đầu của timeline
+   */
+  public reset(): void {
+    this.currentTime = 0;
+    this.cues.forEach((c) => (c.triggered = false));
+    this.tweens.forEach((t) => {
+      t.started = false;
+      t.completed = false;
+    });
+  }
+
+  private areAllTweensFinished(): boolean {
+    return this.tweens.every((t) => t.completed);
+  }
+
+  public getCurrentTime(): number {
+    return this.currentTime;
+  }
+}

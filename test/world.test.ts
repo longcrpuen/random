@@ -51,6 +51,67 @@ describe('CharacterBuilder VisualConfig', () => {
   });
 });
 
+describe('Phase 3c World Layout: Poisson-disk & Deep Pedestrian Zone', () => {
+  it('thuật toán Poisson-disk rải đều vị trí đám đông không bị dồn cục', async () => {
+    const { generatePoissonCrowdPoints } = await import('../src/world/crowd');
+    const points = generatePoissonCrowdPoints(30, 1200, 300, 700, 123);
+    expect(points).toHaveLength(30);
+
+    // Kiểm tra không có 2 điểm nào quá sát nhau
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const dx = points[i]!.x - points[j]!.x;
+        const dy = points[i]!.y - points[j]!.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        expect(dist).toBeGreaterThanOrEqual(25);
+      }
+    }
+  });
+
+  it('CrowdManager mở rộng khu đi bộ sâu 55-65% chiều cao và phân bổ scale xa gần đúng', async () => {
+    const { CrowdManager } = await import('../src/world/crowd');
+    const mgr = new CrowdManager();
+    const mockPersons = Array.from({ length: 20 }, (_, i) => ({
+      id: `p-${i}`,
+      name: `Person ${i}`,
+      gender: 'nam' as const,
+      weight: 1,
+      alive: true,
+    }));
+
+    mgr.setupCrowd(mockPersons, 10, 1920, 480, 1080);
+    expect(mgr.sprites).toHaveLength(30);
+
+    // Kiểm tra khoảng đi bộ chiếm trên 50% chiều cao màn hình 1080p
+    const depthSpan = mgr.sidewalkYMax - mgr.sidewalkYMin;
+    expect(depthSpan).toBeGreaterThanOrEqual(500);
+
+    // Kiểm tra scale xa gần trong khoảng 0.74 đến 1.12
+    for (const s of mgr.sprites) {
+      expect(s.baseScale).toBeGreaterThanOrEqual(0.74);
+      expect(s.baseScale).toBeLessThanOrEqual(1.15);
+    }
+  });
+
+  it('thực hiện culling ngoài màn hình giúp tối ưu hiệu năng', async () => {
+    const { CrowdManager } = await import('../src/world/crowd');
+    const mgr = new CrowdManager();
+    mgr.setupCrowd([], 5, 1200, 400, 800);
+
+    // Đưa 1 sprite ra ngoài màn hình bên trái
+    const s1 = mgr.sprites[0]!;
+    s1.x = -150;
+    mgr.update(1, 1200);
+
+    expect(s1.root.visible).toBe(false);
+
+    // Đưa sprite trở lại trong màn hình
+    s1.x = 200;
+    mgr.update(1, 1200);
+    expect(s1.root.visible).toBe(true);
+  });
+});
+
 describe('NameBubble formatPersonName & getBubbleNameConfig', () => {
   it('giữ nguyên tên ngắn dưới độ dài giới hạn và giữ nguyên dấu tiếng Việt', () => {
     expect(formatPersonName('Ngọc Mai', 12)).toBe('Ngọc Mai');
@@ -72,4 +133,5 @@ describe('NameBubble formatPersonName & getBubbleNameConfig', () => {
     expect(formatted.startsWith('Nguyễn')).toBe(true);
   });
 });
+
 

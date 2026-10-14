@@ -260,6 +260,10 @@ export class PersonSprite {
       }
       this.nudgeY += (targetNudge - this.nudgeY) * Math.min(1, 0.18 * delta);
       this.y = this.baseY + this.nudgeY;
+    } else if (!this.isControlled && !this.isPanicking) {
+      // Lang thang đa hướng nhẹ nhàng trên làn đi bộ
+      const wander = Math.sin(this.walkPhase * 0.45 + this.seed) * 5.5;
+      this.y = this.baseY + this.nudgeY + wander;
     }
 
     // Xử lý đếm ngược giai đoạn chạy bình tĩnh lại sau khi rơi
@@ -300,8 +304,14 @@ export class PersonSprite {
     // Xử lý đi vòng lặp vô tận 2 chiều (Wrap-around)
     if (this.direction > 0 && this.x > maxX) {
       this.x = minX;
+      if (this.baseY > 0) {
+        this.baseY += Math.sin(this.walkPhase * 2.5) * 14;
+      }
     } else if (this.direction < 0 && this.x < minX) {
       this.x = maxX;
+      if (this.baseY > 0) {
+        this.baseY += Math.cos(this.walkPhase * 2.5) * 14;
+      }
     }
 
     const wp = this.walkPhase;

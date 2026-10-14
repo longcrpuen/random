@@ -5,7 +5,7 @@ import { tsunamiMode } from '../src/modes/tsunami';
 import { pelicanMode } from '../src/modes/pelican';
 import { auraDogMode } from '../src/modes/aura-dog';
 import { DEFAULT_CONFIG } from '../src/core/config';
-import type { Person, PickModeContext, Config } from '../src/core/types';
+import type { Person, Config } from '../src/core/types';
 import { PRESET_CHARACTERS } from '../src/world/character-builder';
 import { store } from '../src/core/store';
 import { worldScene } from '../src/world/scene';

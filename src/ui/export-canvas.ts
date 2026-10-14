@@ -81,8 +81,10 @@ export async function exportResultToCanvas(result: PickResult): Promise<void> {
   // Đảm bảo font chữ đã tải
   if ('fonts' in document) {
     try {
-      await (document as any).fonts.ready;
-    } catch {}
+      await (document as unknown as { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
+    } catch {
+      /* ignore font load error in offline mode */
+    }
   }
 
   // 1. NỀN TOÀN CẢNH: Gradient kem nắng ấm (#FFF7F2 -> #FFE6DD)
@@ -252,10 +254,10 @@ export async function exportResultToCanvas(result: PickResult): Promise<void> {
           files: [file],
         });
         return;
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name !== 'AbortError') {
           console.warn('Lỗi chia sẻ Web Share, chuyển sang tải file:', err);
-        } else {
+        } else if (err instanceof Error && err.name === 'AbortError') {
           return; // Người dùng tự hủy share
         }
       }

@@ -54,7 +54,7 @@ class MockElement {
     if (!html) return;
 
     // Phân tích các thẻ HTML trong chuỗi
-    const tagRegex = /<([a-zA-Z0-9\-]+)([^>]*)>/g;
+    const tagRegex = /<([a-zA-Z0-9-]+)([^>]*)>/g;
     let match: RegExpExecArray | null;
     while ((match = tagRegex.exec(html)) !== null) {
       const tagName = match[1];

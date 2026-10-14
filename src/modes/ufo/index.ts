@@ -4,6 +4,7 @@ import { worldScene } from '../../world/scene';
 import { UFOActor } from './ufo-actor';
 import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
+import { soundEffects } from '../../audio/sound-effects';
 import type { Container } from 'pixi.js';
 
 // Danh sách câu thoại hoảng hốt tiếng Việt tự nhiên, dí dỏm cho giai đoạn Báo hiệu & Hoảng loạn
@@ -139,6 +140,7 @@ export const ufoMode: PickMode = {
       // B1: Chuyển động vào có độ nảy/lắc có trọng lượng
       // =========================================================================
       ctx.reportProgress?.('bao_hieu', 0.2);
+      soundEffects.playUfoHum();
       ufo.setShadowVisible(true);
 
       // Cấu hình vùng phủ mục tiêu cho chùm tia
@@ -148,20 +150,33 @@ export const ufoMode: PickMode = {
         beam.setTargetZone(minX, maxX);
       }
 
-      // Cho tất cả người chạy hoảng loạn và hiện câu thoại hoảng hốt
-      // C1: TẤT CẢ người chạy hoảng loạn với chu kỳ chạy nhanh, tay vung, hướng chạy lộn xộn/ngược nhau
+      // Nhịp đầu: Tất cả nhân vật dừng bước ngẩng đầu nhìn lên trời (DESIGN.md Giai đoạn A)
       allSprites.forEach((sprite, idx) => {
-        const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
-        sprite.setPanic(true, dir);
+        sprite.setLookUp(true);
         if (sprite.bubble && sprite.alive) {
-          const quip = PANIC_QUIPS[(idx + ctx.round) % PANIC_QUIPS.length]!;
-          sprite.bubble.setPanicText(quip, true);
+          sprite.bubble.setPanicText(idx % 2 === 0 ? '???' : 'Ủa cái gì dợ?!', true);
         }
       });
+
+      let panicTriggered = false;
 
       const phaseADuration = 1950 * dramaFactor;
       await animateTimeline(phaseADuration, (t, dt) => {
         runningTime += 0.05 * dt;
+
+        // Khi bóng đĩa bay to dần và UFO hạ thấp (t >= 0.35): Đám đông chuyển sang chạy hoảng loạn
+        if (t >= 0.35 && !panicTriggered) {
+          panicTriggered = true;
+          allSprites.forEach((sprite, idx) => {
+            sprite.setLookUp(false);
+            const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
+            sprite.setPanic(true, dir);
+            if (sprite.bubble && sprite.alive) {
+              const quip = PANIC_QUIPS[(idx + ctx.round) % PANIC_QUIPS.length]!;
+              sprite.bubble.setPanicText(quip, true);
+            }
+          });
+        }
 
         // B1: UFO bay từ trên cao xuống với gia tốc trọng trường và độ nảy lắc có trọng lượng
         // Hạ xuống nhanh, nhún sâu qua đích (overshoot dip), đàn hồi nảy lên rồi ổn định
@@ -187,6 +202,7 @@ export const ufoMode: PickMode = {
       // C1: Người trúng vùng vẫy/đạp chân trong lúc bay lên
       // =========================================================================
       ctx.reportProgress?.('dang_hut', 0.5);
+      soundEffects.playLaserBeam();
 
       // Kích hoạt rung lắc camera nếu không bật giảm hiệu ứng
       if (!ctx.config.reducedEffects) {
@@ -260,6 +276,7 @@ export const ufoMode: PickMode = {
       const phaseCDuration = (2200 + Math.max(0, victimCount - 1) * 380) * dramaFactor;
       const staggerFraction = victimCount > 1 ? 0.65 / victimCount : 0;
       const swallowedVictims = new Set<string>();
+      let bounceSoundPlayed = false;
 
       // Mở cửa hút đáy đĩa bay
       ufo.setHatchOpen(1.0);
@@ -313,6 +330,7 @@ export const ufoMode: PickMode = {
 
               // ĐĨA BAY NHÚN MẠNH (Squash & Stretch) VÀ CHỚP ĐÈN
               ufo.triggerSwallow();
+              soundEffects.playPopVacuum();
 
               // Cho nhân vật xuất hiện ngay trong buồng lái vòm kính cạnh alien
               const personData = chosen.find((p) => p.id === sprite.id);
@@ -337,6 +355,10 @@ export const ufoMode: PickMode = {
 
           // Khi đã tiếp đất (fallT >= 0.7), kích hoạt chạy hoảng loạn một đoạn
           if (fallT >= 0.7 && !sprite.isPanicking && sprite.calmingRunTimer <= 0) {
+            if (!bounceSoundPlayed) {
+              bounceSoundPlayed = true;
+              soundEffects.playSquashBounce();
+            }
             sprite.setStrugglingFloating(false);
             sprite.startCalmingRun(2200);
             if (sprite.bubble) {
@@ -392,12 +414,17 @@ export const ufoMode: PickMode = {
       beam.setAlpha(0);
 
       const phaseEDuration = 1100 * dramaFactor;
+      let flyAwayPlayed = false;
       await animateTimeline(phaseEDuration, (t, dt) => {
         // UFO nhún lấy đà rồi phóng thẳng lên không trung
         if (t < 0.25) {
           // Nhún xuống nhẹ lấy đà
           ufo.y = ufoTargetY + Math.sin((t / 0.25) * Math.PI) * 14;
         } else {
+          if (!flyAwayPlayed) {
+            flyAwayPlayed = true;
+            soundEffects.playUfoFlyAway();
+          }
           // Phóng vút lên trời với gia tốc cực lớn
           const blastT = (t - 0.25) / 0.75;
           const blastEase = Math.pow(blastT, 3);

@@ -316,7 +316,7 @@ export const clawMode: PickMode = {
             // Rơi xuống phễu và ẩn đi
             const startY = victim.y;
             const dropY = enclosure.chuteTopY + 45;
-            await animateTimeline(300, (t, _dt) => {
+            await animateTimeline(300, (t) => {
               victim.y = startY + (dropY - startY) * (t * t);
               victim.root.alpha = 1 - t * 0.8;
             });

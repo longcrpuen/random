@@ -21,6 +21,8 @@ export class PersonSprite {
   // Thuộc tính vị trí & chuyển động
   public x: number = 0;
   public y: number = 0;
+  public baseY: number = 0;
+  private nudgeY: number = 0;
   public speed: number = 1.2;
   public direction: number = 1; // 1: sang phải, -1: sang trái
   public personality: Personality = 'normal';
@@ -227,9 +229,37 @@ export class PersonSprite {
   /**
    * Cập nhật bước đi, lắc mình và cử chỉ qua từng frame
    */
-  public update(delta: number, screenWidth: number, minX: number = -80, maxX: number = screenWidth + 80): void {
+  public update(
+    delta: number,
+    screenWidth: number,
+    minX: number = -80,
+    maxX: number = screenWidth + 80,
+    obstacles?: Array<{ x: number; footY: number; radius?: number }>
+  ): void {
     if (!this.alive) {
       return;
+    }
+
+    if (this.baseY === 0) {
+      this.baseY = this.y;
+    }
+
+    // Tự động né tránh các chướng ngại vật cố định trên vỉa hè (cột đèn, thùng rác, xe đạp...)
+    if (obstacles && obstacles.length > 0 && !this.isControlled && !this.isPanicking) {
+      let targetNudge = 0;
+      const myFootY = this.baseY + 48;
+      for (const obs of obstacles) {
+        const dx = Math.abs(this.x - obs.x);
+        if (dx < 36) {
+          const dy = myFootY - obs.footY;
+          if (Math.abs(dy) < 18) {
+            targetNudge = dy >= 0 ? 16 : -16;
+            break;
+          }
+        }
+      }
+      this.nudgeY += (targetNudge - this.nudgeY) * Math.min(1, 0.18 * delta);
+      this.y = this.baseY + this.nudgeY;
     }
 
     // Xử lý đếm ngược giai đoạn chạy bình tĩnh lại sau khi rơi
@@ -595,7 +625,7 @@ export class PersonSprite {
     bottoms.scale.set(1, 1);
     bottoms.rotation = 0;
     bottoms.skew.set(0, 0);
-    bottoms.position.set(0, 16);
+    bottoms.position.set(0, 14);
 
     // Bong bóng phục hồi tên
     if (this.bubble) {

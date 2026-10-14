@@ -101,7 +101,7 @@ describe('PHASE 6 — Mode Bồ Nông (Pelican Mode)', () => {
         clothingGagAllowed: true,
       },
       round: 1,
-      reportProgress: (_stage, _pct) => {
+      reportProgress: () => {
         progressCalls++;
       },
     };

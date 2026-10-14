@@ -25,7 +25,9 @@ class SoundEffectsManager {
     if (!config.soundOn) return null;
 
     if (!this.ctx) {
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtxClass) {
         this.ctx = new AudioCtxClass();
       }
@@ -51,10 +53,201 @@ class SoundEffectsManager {
         if (prop === 'destination') {
           return this.masterGain;
         }
-        const val = (target as any)[prop];
-        return typeof val === 'function' ? val.bind(target) : val;
+        const val = Reflect.get(target, prop);
+        return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val;
       },
-    }) as any;
+    }) as AudioContext & { destination: AudioNode };
+  }
+
+  // ==========================================
+  // MODE ĐĨA BAY UFO (UFO FLAGSHIP SFX)
+  // ==========================================
+
+  /**
+   * Tiếng vo ve UFO rền tần số thấp khi đĩa bay xuất hiện và hạ cánh
+   */
+  public playUfoHum(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(85, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(110, ctx.currentTime + 1.2);
+      osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 2.0);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(6, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(22, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(320, ctx.currentTime);
+      filter.frequency.linearRampToValueAtTime(480, ctx.currentTime + 1.0);
+      filter.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 2.0);
+
+      gain.gain.setValueAtTime(0.01, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + 1.4);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.0);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      lfo.start();
+      osc.start();
+      lfo.stop(ctx.currentTime + 2.0);
+      osc.stop(ctx.currentTime + 2.0);
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Tiếng chùm tia tractor beam rít cao khi phản trọng lực kích hoạt
+   */
+  public playLaserBeam(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(980, ctx.currentTime + 0.6);
+      osc.frequency.linearRampToValueAtTime(740, ctx.currentTime + 2.2);
+
+      lfo.type = 'triangle';
+      lfo.frequency.setValueAtTime(12, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(45, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      gain.gain.setValueAtTime(0.02, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.25);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime + 1.8);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.3);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      lfo.start();
+      osc.start();
+      lfo.stop(ctx.currentTime + 2.3);
+      osc.stop(ctx.currentTime + 2.3);
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Tiếng buồng hút chân không nổ bụp khi nuốt người vào đĩa bay
+   */
+  public playPopVacuum(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(380, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.14);
+
+      gain.gain.setValueAtTime(0.24, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.14);
+
+      const chime = ctx.createOscillator();
+      const chimeGain = ctx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.02);
+      chime.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.18);
+      chimeGain.gain.setValueAtTime(0.12, ctx.currentTime + 0.02);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+
+      chime.connect(chimeGain);
+      chimeGain.connect(ctx.destination);
+      chime.start(ctx.currentTime + 0.02);
+      chime.stop(ctx.currentTime + 0.2);
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Tiếng rơi chạm đất đàn hồi squish & bounce của đám đông và đồ vật
+   */
+  public playSquashBounce(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(130, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(360, ctx.currentTime + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.22);
+
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start();
+      osc.stop(ctx.currentTime + 0.22);
+    } catch {
+      /* ignore audio context error */
+    }
+  }
+
+  /**
+   * Tiếng UFO vút bay lên không trung biến mất
+   */
+  public playUfoFlyAway(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1450, ctx.currentTime + 0.55);
+
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start();
+      osc.stop(ctx.currentTime + 0.55);
+    } catch {
+      /* ignore audio context error */
+    }
   }
 
   /**
@@ -108,7 +301,7 @@ class SoundEffectsManager {
 
       osc.start();
       osc.stop(ctx.currentTime + 0.18);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -135,7 +328,7 @@ class SoundEffectsManager {
 
       osc.start();
       osc.stop(ctx.currentTime + 0.22);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -175,7 +368,7 @@ class SoundEffectsManager {
       gain2.connect(ctx.destination);
       osc2.start(ctx.currentTime + 0.02);
       osc2.stop(ctx.currentTime + 0.18);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -203,7 +396,7 @@ class SoundEffectsManager {
         osc.start(ctx.currentTime + t);
         osc.stop(ctx.currentTime + t + 0.06);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -232,7 +425,7 @@ class SoundEffectsManager {
         osc.start(startTime);
         osc.stop(startTime + 0.35);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -261,7 +454,7 @@ class SoundEffectsManager {
         osc.start(t);
         osc.stop(t + 0.14);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -288,7 +481,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 1.4);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -317,7 +510,7 @@ class SoundEffectsManager {
         osc.start(t);
         osc.stop(t + 0.07);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -342,7 +535,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.045);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   // ==========================================
@@ -371,7 +564,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.12);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -396,7 +589,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.35);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -422,7 +615,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.22);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -451,7 +644,7 @@ class SoundEffectsManager {
         osc.start(t);
         osc.stop(t + 0.1);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   // ==========================================
@@ -482,7 +675,7 @@ class SoundEffectsManager {
         osc.start();
         osc.stop(ctx.currentTime + 1.2);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -522,7 +715,7 @@ class SoundEffectsManager {
       gain2.connect(ctx.destination);
       osc2.start();
       osc2.stop(ctx.currentTime + 0.4);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -549,7 +742,7 @@ class SoundEffectsManager {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.55);
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   // ==========================================
@@ -590,7 +783,7 @@ class SoundEffectsManager {
         // Khoảng cách nhịp dồn dập ngắn dần (tạo cảm giác hồi hộp dâng cao)
         tOffset += Math.max(0.08, initialGap * Math.pow(0.85, idx));
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 
   /**
@@ -620,7 +813,7 @@ class SoundEffectsManager {
         osc.start(t);
         osc.stop(t + 0.45);
       });
-    } catch {}
+    } catch { /* ignore audio context error */ }
   }
 }
 

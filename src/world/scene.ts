@@ -404,9 +404,10 @@ export class WorldScene {
 
     const children = this.crowdManager.charactersContainer.children;
     children.forEach((child) => {
-      const footY = (child as any).getFootY ? (child as any).getFootY() : (child as any).footY ?? child.y;
+      const entity = child as unknown as GroundEntityContainer;
+      const footY = entity.getFootY ? entity.getFootY() : entity.footY ?? child.y;
       const x = child.x;
-      const entityType = (child as any).entityType || 'unknown';
+      const entityType = entity.entityType || 'unknown';
 
       let color: number = WORLD_COLORS.mint;
       if (entityType === 'prop') color = WORLD_COLORS.butter;

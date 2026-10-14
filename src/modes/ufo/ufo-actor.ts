@@ -2,6 +2,10 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
 
+interface ShockwaveRing extends Graphics {
+  life: number;
+}
+
 export class UFOActor {
   public root: Container;
   public bodyContainer: Container;
@@ -331,9 +335,9 @@ export class UFOActor {
     this.flashRimTimer = 18; // Chớp đèn viền trong 18 frames
 
     // Tạo vòng sóng xung kích tỏa ra từ đáy đĩa
-    const ring = new Graphics();
+    const ring = new Graphics() as unknown as ShockwaveRing;
     ring.ellipse(0, 46, 70, 24).stroke({ width: 4, color: 0xffffff, alpha: 0.95 });
-    (ring as any).life = 1.0;
+    ring.life = 1.0;
     this.burstRingsContainer.addChild(ring);
 
     // Alien trong buồng lái nảy lên reo vui
@@ -384,7 +388,7 @@ export class UFOActor {
 
     // Cập nhật vòng sóng xung kích
     for (let i = this.burstRingsContainer.children.length - 1; i >= 0; i--) {
-      const ring = this.burstRingsContainer.children[i] as any;
+      const ring = this.burstRingsContainer.children[i] as unknown as ShockwaveRing;
       ring.life -= 0.06 * delta;
       if (ring.life <= 0) {
         this.burstRingsContainer.removeChild(ring);

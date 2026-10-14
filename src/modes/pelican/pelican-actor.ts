@@ -267,7 +267,9 @@ export class PelicanActor extends Container {
         tagText.anchor.set(0.5, 0.5);
         tagText.position.set(38, 48 + this.pouchLevel * 4);
         this.pouchVictimsContainer.addChild(tagText);
-      } catch {}
+      } catch {
+        /* ignore text add error in headless env */
+      }
     }
   }
 

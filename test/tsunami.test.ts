@@ -92,7 +92,7 @@ describe('PHASE 5 — Mode Sóng Thần (Tsunami Mode)', () => {
         clothingGagAllowed: true,
       },
       round: 1,
-      reportProgress: (_stage, _pct) => {},
+      reportProgress: () => {},
     };
 
     const chosen: Person[] = [

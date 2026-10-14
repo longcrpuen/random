@@ -82,8 +82,21 @@ export class CrowdManager {
   public update(delta: number, screenWidth: number): void {
     this.screenWidth = screenWidth;
 
+    // Thu thập các vật cản tĩnh trên đường để người đi bộ tự né
+    const obstacles: Array<{ x: number; footY: number; radius: number }> = [];
+    for (const child of this.charactersContainer.children) {
+      const ent = child as unknown as GroundEntityContainer;
+      if (ent.entityType === 'prop' && ent.getFootY) {
+        obstacles.push({
+          x: child.x,
+          footY: ent.getFootY(),
+          radius: 28,
+        });
+      }
+    }
+
     for (const sprite of this.sprites) {
-      sprite.update(delta, this.screenWidth);
+      sprite.update(delta, this.screenWidth, -80, this.screenWidth + 80, obstacles);
     }
 
     // Sắp xếp thứ tự hiển thị theo trục Y (Y-sorting) để người trước đè lên người sau

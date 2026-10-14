@@ -118,7 +118,7 @@ export class CharacterMatrixModal {
     // Lắng nghe nút lọc giới tính
     this.container.querySelectorAll('[data-gender]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.currentGender = btn.getAttribute('data-gender') as any;
+        this.currentGender = (btn.getAttribute('data-gender') as 'all' | Gender) || 'all';
         this.rebuildMatrix();
       });
     });

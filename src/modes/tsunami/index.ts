@@ -124,7 +124,7 @@ export const tsunamiMode: PickMode = {
         }
       });
 
-      await animateTimeline(1600 * dramaFactor, (_t) => {});
+      await animateTimeline(1600 * dramaFactor, () => {});
 
       // ==============================================================
       // GIAI ĐOẠN B: SÓNG ỤP (~2.2s)

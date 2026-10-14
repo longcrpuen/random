@@ -143,7 +143,7 @@ describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
         clothingGagAllowed: true,
       },
       round: 2,
-      reportProgress: (_stage, _pct) => {},
+      reportProgress: () => {},
     };
 
     const chosen: Person[] = [

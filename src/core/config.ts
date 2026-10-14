@@ -4,7 +4,9 @@ function detectPrefersReducedMotion(): boolean {
   if (typeof window !== 'undefined' && window.matchMedia) {
     try {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {}
+    } catch {
+      /* ignore matchMedia error in non-browser env */
+    }
   }
   return false;
 }

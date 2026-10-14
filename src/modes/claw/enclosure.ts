@@ -228,12 +228,14 @@ export class PrizeCapsuleActor extends Container {
   public topShell = new Graphics();
   public bottomShell = new Graphics();
   public sparkleG = new Graphics();
+  public ticketG = new Graphics();
   public openProgress: number = 0; // 0 = đóng kín, 1 = bung mở hoàn toàn
 
   constructor(public primaryColor: number = WORLD_COLORS.accentPink) {
     super();
 
     this.addChild(this.bottomShell);
+    this.addChild(this.ticketG);
     this.addChild(this.topShell);
     this.addChild(this.sparkleG);
 
@@ -264,6 +266,20 @@ export class PrizeCapsuleActor extends Container {
       .roundRect(-r - 2, -2, (r + 2) * 2, 6, 2)
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
+
+    // THẺ PHẦN THƯỞNG BẬT LÊN KHI MỞ
+    this.ticketG.clear();
+    if (this.openProgress > 0.05) {
+      const ticketW = 32;
+      const ticketH = 16 * this.openProgress;
+      const ticketY = -separation * 0.45;
+      this.ticketG
+        .roundRect(-ticketW / 2, ticketY - ticketH, ticketW, ticketH, 3)
+        .fill(WORLD_COLORS.bgCream)
+        .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+      // Ngôi sao vàng trên vé
+      this.ticketG.circle(0, ticketY - ticketH * 0.5, 3).fill(WORLD_COLORS.butter);
+    }
 
     // NỬA TRÊN: Màu pastel nổi bật (hồng đào / mint / tím lavender)
     this.topShell.clear();

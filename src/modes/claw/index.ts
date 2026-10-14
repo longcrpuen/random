@@ -4,54 +4,34 @@ import { worldScene } from '../../world/scene';
 import { ClawActor } from './claw-actor';
 import { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 import { ClawGagManager } from './gags';
-import { soundEffects } from '../../audio/sound-effects';
+import { ChoreoTimeline } from '../../core/choreo';
+import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import {
+  CLAW_PANIC_QUIPS,
+  determineMissCount,
+  planClawBatch,
+  buildClawBatchTimeline,
+  MIN_CLAW_SEPARATION,
+  type ClawPlan,
+} from './state-machine';
 
-// Danh sách câu thoại khi né càng gắp hụt hoặc bị rình rập
-export const CLAW_PANIC_QUIPS = [
-  'Né được rùi nha!',
-  'Hụt rồi le le!',
-  'Úi suýt trúng tui!',
-  'Kẹp hụt rồi kìa!',
-  'Càng gì mà lỏng le!',
-  'Hú hồn chim én!',
-  'Gắp trượt rùi bạn ơi!',
-  'Cười xỉu luôn á!',
-  'Đừng gắp tui nha!',
-];
-
-/**
- * Hàm điều khiển dòng thời gian diễn hoạt theo thời gian thực (60 FPS)
- */
-function animateTimeline(
-  durationMs: number,
-  onFrame: (t: number, dt: number) => void
-): Promise<void> {
-  return new Promise((resolve) => {
-    let lastTime = performance.now();
-    const startTime = lastTime;
-
-    function frame(now: number) {
-      const elapsed = now - startTime;
-      const dt = Math.min(3, Math.max(0.1, (now - lastTime) / 16.666));
-      lastTime = now;
-      const t = Math.min(1, elapsed / durationMs);
-
-      onFrame(t, dt);
-
-      if (t < 1) {
-        requestAnimationFrame(frame);
-      } else {
-        resolve();
-      }
-    }
-
-    requestAnimationFrame(frame);
-  });
-}
+export {
+  CLAW_PANIC_QUIPS,
+  determineMissCount,
+  planClawBatch,
+  buildClawBatchTimeline,
+  MIN_CLAW_SEPARATION,
+  type ClawPlan,
+};
+export { ClawActor } from './claw-actor';
+export { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
+export { ClawGagManager } from './gags';
 
 /**
  * Chế độ bốc thăm Máy Gắp Thú Arcade (Arcade Claw Machine)
+ * Mỗi người trúng có một càng gắp riêng chạy máy trạng thái độc lập,
+ * điều khiển toàn diện qua ChoreoTimeline đồng bộ âm thanh & hình ảnh.
  */
 export const clawMode: PickMode = {
   id: 'claw',
@@ -75,14 +55,8 @@ export const clawMode: PickMode = {
 
     const screenWidth = app.screen.width;
     const screenHeight = app.screen.height;
-    const groundY = Math.max(320, screenHeight * 0.60);
-
-    // Xác định số lần gắp hụt theo dramaLevel
-    let missCount = 1;
-    if (ctx.config.dramaLevel === 'thap') missCount = 0;
-    if (ctx.config.dramaLevel === 'cao') missCount = 2;
-
-    const gagEnabled = ctx.config.clothingGagAllowed ?? true;
+    const groundY = Math.max(320, Math.round(screenHeight * 0.60));
+    const clothingGagAllowed = ctx.config.clothingGagAllowed ?? true;
 
     // 1. Khởi tạo Khung máy Arcade Enclosure và Gag Manager
     const enclosure = new ArcadeEnclosure();
@@ -91,278 +65,115 @@ export const clawMode: PickMode = {
 
     const gagManager = new ClawGagManager(worldScene.ufoLayer);
 
-    // Tìm sprite của những người được chọn trong đám đông
+    // 2. Tìm sprite tương ứng cho từng người được chọn
     const allSprites = [...worldScene.crowdManager.sprites];
-    const chosenSprites: PersonSprite[] = [];
+    const chosenWithSprites: { sprite: PersonSprite; person: Person }[] = [];
     for (const p of chosen) {
       const sp = allSprites.find((s) => s.person && s.person.id === p.id);
-      if (sp) chosenSprites.push(sp);
+      if (sp) {
+        chosenWithSprites.push({ sprite: sp, person: p });
+      }
     }
 
-    // Nếu N > 4, chia thành các đợt (batches) có nhịp, mỗi đợt tối đa 4 người
+    const passerbySprites = allSprites.filter(
+      (s) => !chosenWithSprites.some((item) => item.sprite === s)
+    );
+
+    // 3. Phân chia đợt gắp (Batching) - Tối đa 4 càng đồng thời
     const BATCH_SIZE = 4;
-    const batches: PersonSprite[][] = [];
-    for (let i = 0; i < chosenSprites.length; i += BATCH_SIZE) {
-      batches.push(chosenSprites.slice(i, i + BATCH_SIZE));
+    const batches: { sprite: PersonSprite; person: Person }[][] = [];
+    for (let i = 0; i < chosenWithSprites.length; i += BATCH_SIZE) {
+      batches.push(chosenWithSprites.slice(i, i + BATCH_SIZE));
     }
 
-    // Nếu không tìm thấy sprite nào (danh sách rỗng trong test), tạo giả lập 1 đợt trống
+    // Nếu danh sách chosen rỗng, tạo 1 batch rỗng để diễn hoạt tối thiểu
     if (batches.length === 0) {
       batches.push([]);
     }
 
     try {
-      // VÒNG LẶP QUA TỪNG ĐỢT GẮP
       for (let bIndex = 0; bIndex < batches.length; bIndex++) {
         const batch = batches[bIndex]!;
         const numClaws = Math.max(1, batch.length);
 
-        // Tạo danh sách các càng gắp cho đợt này (1 đến 4 càng)
+        // Tạo diễn viên càng gắp cho đợt này
         const claws: ClawActor[] = [];
         for (let i = 0; i < numClaws; i++) {
           const claw = new ClawActor();
-          claw.carriageY = 40;
-          claw.carriageX = screenWidth * 0.15 + (i * (screenWidth * 0.7)) / numClaws;
-          claw.clawX = claw.carriageX;
-          claw.clawY = 120;
           worldScene.ufoLayer.addChild(claw);
           claws.push(claw);
         }
 
-        // ==============================================================
-        // GIAI ĐOẠN 1: GẮP HỤT CÓ CHỦ Ý (0 đến 2 lần tùy dramaLevel)
-        // ==============================================================
-        if (bIndex === 0 && missCount > 0) {
-          for (let m = 0; m < missCount; m++) {
-            ctx.reportProgress?.('gap_hut', 0.2 + m * 0.15);
-
-            // Chọn 1 vị trí ngẫu nhiên để càng lao xuống gắp hụt
-            const targetClaw = claws[0]!;
-            const missX = Math.min(
-              screenWidth - 100,
-              Math.max(160, screenWidth * (0.35 + m * 0.25) + (Math.random() - 0.5) * 80)
-            );
-
-            // Tìm một người gần vị trí đó để diễn hoạt né đòn
-            const passerby = allSprites.find(
-              (s) => Math.abs(s.x - missX) < 120 && !chosenSprites.includes(s)
-            );
-
-            // A. Càng di chuyển đến vị trí ngắm bắn
-            soundEffects.playClawMove();
-            const startCarriageX = targetClaw.carriageX;
-            await animateTimeline(600, (t, dt) => {
-              targetClaw.carriageX = startCarriageX + (missX - startCarriageX) * t;
-              targetClaw.clawX = targetClaw.carriageX;
-              targetClaw.addImpulse((Math.random() - 0.5) * 0.04);
-              targetClaw.updatePhysics(dt);
-              targetClaw.updateClawPose();
-              enclosure.update(dt);
-            });
-
-            // B. Càng lắc lư ngắm nghía, mở bung chấu đón mồi
-            targetClaw.openRatio = 0.95;
-            targetClaw.updateClawPose();
-            await animateTimeline(350, (_t, dt) => {
-              targetClaw.updatePhysics(dt);
-              targetClaw.updateClawPose();
-              enclosure.update(dt);
-            });
-
-            // C. Càng lao vút xuống
-            soundEffects.playClawDrop();
-            const startClawY = targetClaw.clawY;
-            const targetDropY = groundY + 10;
-            await animateTimeline(450, (t, dt) => {
-              targetClaw.clawY = startClawY + (targetDropY - startClawY) * (t * t);
-              targetClaw.updatePhysics(dt);
-              targetClaw.updateClawPose();
-              enclosure.update(dt);
-            });
-
-            // D. Người qua đường nhanh chân nhảy né sang bên
-            if (passerby) {
-              const dodgeDir = passerby.x < missX ? -1 : 1;
-              passerby.x += dodgeDir * 35;
-              const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
-              if (passerby.bubble) {
-                passerby.bubble.setPanicText(quip, true);
-              }
-            }
-
-            // E. Càng kẹp hụt vào khoảng không và kéo vút lên
-            soundEffects.playClawMiss();
-            targetClaw.openRatio = 0.3; // Khép lại vì hụt
-            targetClaw.updateClawPose();
-
-            await animateTimeline(500, (t, dt) => {
-              targetClaw.clawY = targetDropY - (targetDropY - 120) * t;
-              targetClaw.addImpulse(0.08); // Rung giật khi kéo lên
-              targetClaw.updatePhysics(dt);
-              targetClaw.updateClawPose();
-              enclosure.update(dt);
-            });
-          }
-        }
-
-        // ==============================================================
-        // GIAI ĐOẠN 2: DI CHUYỂN ĐẾN MỤC TIÊU THẬT & GẮP TRÚNG
-        // ==============================================================
-        ctx.reportProgress?.('gap_trung', 0.55);
-
-        // Đồng loạt hoặc so le di chuyển các càng đến phía trên người trúng
-        soundEffects.playClawMove();
-        await Promise.all(
-          claws.map((claw, idx) => {
-            const victim = batch[idx];
-            const targetX = victim ? victim.x : screenWidth * 0.5;
-            const startX = claw.carriageX;
-
-            return animateTimeline(750 + idx * 80, (t, dt) => {
-              claw.carriageX = startX + (targetX - startX) * t;
-              claw.clawX = claw.carriageX;
-              claw.addImpulse((Math.random() - 0.5) * 0.05);
-              claw.updatePhysics(dt);
-              claw.updateClawPose();
-            });
-          })
+        // Tạo quả cầu capsule phần thưởng
+        const capsuleColors = [
+          WORLD_COLORS.accentPink,
+          WORLD_COLORS.mint,
+          WORLD_COLORS.lavender,
+          WORLD_COLORS.accentLotus,
+        ];
+        const capsuleColor = capsuleColors[bIndex % capsuleColors.length]!;
+        const capsule = new PrizeCapsuleActor(
+          capsuleColor
         );
-
-        // Mở rộng càng chuẩn bị hạ
-        for (const claw of claws) {
-          claw.openRatio = 0.95;
-          claw.updateClawPose();
-        }
-        await new Promise((r) => setTimeout(r, 250));
-
-        // Hạ các càng xuống kẹp mục tiêu
-        soundEffects.playClawDrop();
-        await Promise.all(
-          claws.map((claw, idx) => {
-            const startY = claw.clawY;
-            const targetY = groundY + 12;
-
-            return animateTimeline(500 + idx * 60, (t, dt) => {
-              claw.clawY = startY + (targetY - startY) * (t * t);
-              claw.updatePhysics(dt);
-              claw.updateClawPose();
-            });
-          })
-        );
-
-        // Kẹp dính mục tiêu (Claw Grab impact)
-        soundEffects.playClawGrab();
-        worldScene.shake(250, 3); // Rung nhẹ camera hoạt hình
-
-        for (let i = 0; i < claws.length; i++) {
-          const claw = claws[i]!;
-          const victim = batch[i];
-          if (victim) {
-            claw.attach(victim);
-            victim.setStrugglingFloating(true);
-            if (victim.bubble) {
-              victim.bubble.setPanicText('Cứu tuiii!', true);
-            }
-            gagManager.triggerClawGag(victim, gagEnabled);
-          }
-        }
-
-        // Kéo các nạn nhân bị kẹp lên cao lơ lửng giữa trời
-        await Promise.all(
-          claws.map((claw, idx) => {
-            const startY = claw.clawY;
-            const liftY = groundY - 170;
-
-            return animateTimeline(700 + idx * 50, (t, dt) => {
-              claw.clawY = startY + (liftY - startY) * (1 - Math.pow(1 - t, 2));
-              claw.addImpulse((Math.random() - 0.5) * 0.04);
-              claw.updatePhysics(dt);
-              claw.updateClawPose();
-              enclosure.update(dt);
-              gagManager.update(dt, groundY);
-            });
-          })
-        );
-
-        // ==============================================================
-        // GIAI ĐOẠN 3: VẬN CHUYỂN VỀ ỐNG XẢ GIẢI THƯỞNG (PRIZE CHUTE)
-        // ==============================================================
-        ctx.reportProgress?.('tha_ong_qua', 0.8);
-
-        // Di chuyển xe đẩy về phía trên miệng phễu của ống trả giải ở góc trái
-        soundEffects.playClawMove();
-        await Promise.all(
-          claws.map((claw, idx) => {
-            const startCarriageX = claw.carriageX;
-            // Xếp so le nhẹ trên miệng phễu
-            const targetX = enclosure.chuteX + (idx - claws.length / 2) * 18;
-
-            return animateTimeline(850 + idx * 80, (t, dt) => {
-              claw.carriageX = startCarriageX + (targetX - startCarriageX) * t;
-              claw.clawX = claw.carriageX;
-              claw.updatePhysics(dt);
-              claw.updateClawPose();
-              enclosure.update(dt);
-              gagManager.update(dt, groundY);
-            });
-          })
-        );
-
-        // Nhả từng người rơi vào trong lòng phễu ống quà
-        soundEffects.playPrizeDrop();
-        for (const claw of claws) {
-          const victim = claw.release();
-          if (victim) {
-            // Rơi xuống phễu và ẩn đi
-            const startY = victim.y;
-            const dropY = enclosure.chuteTopY + 45;
-            await animateTimeline(300, (t) => {
-              victim.y = startY + (dropY - startY) * (t * t);
-              victim.root.alpha = 1 - t * 0.8;
-            });
-            victim.root.visible = false;
-            if (victim.bubble) {
-              victim.bubble.setVisible(false);
-            }
-          }
-        }
-
-        // ==============================================================
-        // GIAI ĐOẠN 4: REVEAL QUẢ CẦU CAPSULE BUNG NẮP
-        // ==============================================================
-        ctx.reportProgress?.('mo_capsule', 0.95);
-
-        // Xuất hiện quả cầu capsule tại khay lấy quà bên dưới
-        const capsule = new PrizeCapsuleActor();
-        capsule.x = enclosure.chuteX;
-        capsule.y = enclosure.chuteBottomY - 10;
-        capsule.scale.set(0.2, 0.2);
         worldScene.ufoLayer.addChild(capsule);
 
-        // Quả cầu nảy tưng ra khỏi khay
-        await animateTimeline(450, (t) => {
-          capsule.scale.set(0.2 + t * 0.8, 0.2 + t * 0.8);
-          // Đường cong nảy lên rồi hạ xuống
-          const bounce = Math.sin(t * Math.PI) * 24;
-          capsule.y = enclosure.chuteBottomY - 10 - bounce;
+        // Lập kế hoạch gắp độc lập cho từng càng
+        const plans = planClawBatch(
+          batch,
+          enclosure.chuteX,
+          screenWidth,
+          ctx.config.dramaLevel
+        );
+
+        // Xây dựng ChoreoTimeline đồng bộ
+        const timeline = new ChoreoTimeline();
+        buildClawBatchTimeline({
+          timeline,
+          claws,
+          plans,
+          enclosure,
+          capsule,
+          gagManager,
+          passerbySprites,
+          groundY,
+          clothingGagAllowed,
+          onShake: (durationMs, intensity) => {
+            if (!ctx.config.reducedEffects) {
+              worldScene.shake(durationMs, intensity);
+            }
+          },
+          onProgress: (step, progress) => {
+            const batchProgress = (bIndex + progress) / batches.length;
+            ctx.reportProgress?.(step, batchProgress);
+          },
         });
 
-        // Bung mở nắp quả cầu kèm âm thanh ting arcade
-        soundEffects.playCapsuleOpen();
-        await animateTimeline(500, (t, dt) => {
-          capsule.setOpen(t);
-          enclosure.update(dt);
+        // Chạy timeline của đợt này
+        await timeline.play({
+          speed: ctx.config.reducedEffects ? 2.2 : 1.0,
+          reducedEffects: ctx.config.reducedEffects,
         });
 
-        // Dọn dẹp các càng gắp của đợt này
+        // Dọn dẹp các diễn viên của đợt này
         for (const claw of claws) {
           claw.destroy();
         }
+        capsule.destroy();
       }
+
+      ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
-      // Dọn dẹp sạch sẽ sau khi hoàn tất lượt bốc
+      // Dọn dẹp triệt để các đối tượng đồ họa
       gagManager.destroy();
       enclosure.destroy();
+      worldScene.ufoLayer.removeChildren();
+
+      // Phục hồi lại diện mạo ban đầu của người qua đường
+      passerbySprites.forEach((sprite) => {
+        if (sprite.bubble && sprite.alive) {
+          sprite.bubble.restoreName();
+        }
+      });
     }
   },
 };

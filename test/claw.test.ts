@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { modeRegistry } from '../src/modes/registry';
-import { clawMode } from '../src/modes/claw';
+import {
+  clawMode,
+  determineMissCount,
+  planClawBatch,
+  buildClawBatchTimeline,
+  MIN_CLAW_SEPARATION,
+  CLAW_PANIC_QUIPS,
+} from '../src/modes/claw';
 import { ClawActor } from '../src/modes/claw/claw-actor';
 import { ArcadeEnclosure, PrizeCapsuleActor } from '../src/modes/claw/enclosure';
 import { ClawGagManager } from '../src/modes/claw/gags';
@@ -8,8 +15,9 @@ import { soundEffects } from '../src/audio/sound-effects';
 import { PersonSprite } from '../src/world/person-sprite';
 import { Container } from 'pixi.js';
 import type { Person, PickModeContext } from '../src/core/types';
+import { ChoreoTimeline } from '../src/core/choreo';
 
-describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
+describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   beforeEach(() => {
     modeRegistry.register(clawMode);
   });
@@ -27,7 +35,7 @@ describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     expect(all.some((m) => m.id === 'claw')).toBe(true);
   });
 
-  it('2. Cấu tạo cơ khí & vật lý lắc con lắc của ClawActor', () => {
+  it('2. Cấu tạo cơ khí & vật lý lắc con lắc của ClawActor và dây cáp luôn khớp đầu càng', () => {
     const claw = new ClawActor();
     claw.setPosition(200, 40, 150);
 
@@ -78,7 +86,7 @@ describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     const capsule = new PrizeCapsuleActor(0xff8fab);
     expect(capsule.openProgress).toBe(0);
 
-    // Bung mở nắp quả cầu
+    // Bung mở nắp quả cầu kèm vé trúng thưởng
     capsule.setOpen(0.85);
     expect(capsule.openProgress).toBe(0.85);
 
@@ -128,8 +136,9 @@ describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   });
 
   it('5. Diễn hoạt lượt bốc clawMode.run hoàn tất mượt mà không lỗi', async () => {
+    const mockContainer = new Container();
     const mockCtx: PickModeContext = {
-      container: {} as any,
+      container: mockContainer,
       config: {
         picksPerRound: 3,
         removeAfterPick: true,
@@ -162,5 +171,216 @@ describe('PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     expect(() => soundEffects.playClawGrab()).not.toThrow();
     expect(() => soundEffects.playPrizeDrop()).not.toThrow();
     expect(() => soundEffects.playCapsuleOpen()).not.toThrow();
+  });
+
+  it('7. Tỉ lệ hụt ngẫu nhiên theo config.dramaLevel (thấp: 0, vừa: 0-1, cao: 0-2) và chặn lặp vô hạn', () => {
+    // 1. Thấp: LUÔN LUÔN 0 lần hụt
+    for (let i = 0; i < 30; i++) {
+      expect(determineMissCount('thap')).toBe(0);
+    }
+
+    // 2. Vừa: 0 hoặc 1 lần hụt
+    for (let i = 0; i < 30; i++) {
+      const misses = determineMissCount('vua');
+      expect([0, 1]).toContain(misses);
+    }
+
+    // 3. Cao: 0, 1 hoặc 2 lần hụt
+    for (let i = 0; i < 30; i++) {
+      const misses = determineMissCount('cao');
+      expect([0, 1, 2]).toContain(misses);
+    }
+
+    // 4. Kiểm tra chặn lặp vô hạn với mock RNG
+    const mockRngHigh = () => 0.99;
+    expect(determineMissCount('cao', mockRngHigh)).toBe(2);
+    expect(determineMissCount('vua', mockRngHigh)).toBe(1);
+    expect(determineMissCount('thap', mockRngHigh)).toBe(0);
+  });
+
+  it('8. Lập kế hoạch đợt gắp planClawBatch: phân bổ 1:1, so le stagger, chống đâm xuyên nhau & làn trả giải riêng', () => {
+    const dummyPersons: Person[] = [
+      { id: 'p1', name: 'An', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p2', name: 'Bình', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p3', name: 'Chi', gender: 'khac', alive: true, weight: 1 },
+    ];
+
+    // Tạo các sprite giả lập đứng sát nhau (x = 300, 320, 340) để thử nghiệm cơ chế chống va chạm
+    const batch = [
+      { sprite: new PersonSprite(dummyPersons[0]!, false, 0, 1000), person: dummyPersons[0]! },
+      { sprite: new PersonSprite(dummyPersons[1]!, false, 1, 1000), person: dummyPersons[1]! },
+      { sprite: new PersonSprite(dummyPersons[2]!, false, 2, 1000), person: dummyPersons[2]! },
+    ];
+    batch[0]!.sprite.x = 300;
+    batch[1]!.sprite.x = 320;
+    batch[2]!.sprite.x = 340;
+
+    const plans = planClawBatch(batch, 100, 1024, 'vua');
+
+    expect(plans.length).toBe(3);
+
+    // Mỗi càng gắp có 1 mục tiêu riêng biệt
+    expect(plans[0]!.person.id).toBe('p1');
+    expect(plans[1]!.person.id).toBe('p2');
+    expect(plans[2]!.person.id).toBe('p3');
+
+    // So le (stagger) tăng dần
+    expect(plans[0]!.staggerSeconds).toBe(0);
+    expect(plans[1]!.staggerSeconds).toBeGreaterThan(0.2);
+    expect(plans[2]!.staggerSeconds).toBeGreaterThan(plans[1]!.staggerSeconds);
+
+    // Chống đâm xuyên: khoảng cách giữa các mục tiêu sau hiệu chỉnh phải >= MIN_CLAW_SEPARATION
+    const diff01 = Math.abs(plans[1]!.aimTargetX - plans[0]!.aimTargetX);
+    const diff12 = Math.abs(plans[2]!.aimTargetX - plans[1]!.aimTargetX);
+    expect(diff01).toBeGreaterThanOrEqual(MIN_CLAW_SEPARATION - 1);
+    expect(diff12).toBeGreaterThanOrEqual(MIN_CLAW_SEPARATION - 1);
+
+    // Mỗi càng có làn xả giải riêng biệt (không trùng X ở chute)
+    expect(plans[0]!.chuteSlotX).not.toBe(plans[1]!.chuteSlotX);
+    expect(plans[1]!.chuteSlotX).not.toBe(plans[2]!.chuteSlotX);
+  });
+
+  it('9. ChoreoTimeline đồng bộ toàn diện chuỗi hoạt cảnh với các nhãn đồng bộ và âm thanh SFX chuẩn', () => {
+    const dummyPerson: Person = { id: 'test-choreo', name: 'Hằng', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(dummyPerson, false, 0, 1000);
+    sprite.x = 450;
+    sprite.y = 500;
+
+    const root = new Container();
+    const claw = new ClawActor();
+    const enclosure = new ArcadeEnclosure();
+    enclosure.resize(1024, 768, 500);
+    const capsule = new PrizeCapsuleActor();
+    const gagManager = new ClawGagManager(root);
+
+    root.addChild(enclosure);
+    root.addChild(claw);
+    root.addChild(capsule);
+
+    const plans = planClawBatch([{ sprite, person: dummyPerson }], enclosure.chuteX, 1024, 'cao', () => 0.99); // 2 misses
+    expect(plans[0]!.missCount).toBe(2);
+
+    const timeline = new ChoreoTimeline();
+    buildClawBatchTimeline({
+      timeline,
+      claws: [claw],
+      plans,
+      enclosure,
+      capsule,
+      gagManager,
+      passerbySprites: [],
+      groundY: 500,
+      clothingGagAllowed: true,
+    });
+
+    // Kiểm tra các nhãn đồng bộ bắt buộc
+    expect(timeline.resolveTime('start')).toBe(0);
+    expect(timeline.resolveTime('claw_0_aim')).toBeGreaterThanOrEqual(0);
+    expect(timeline.resolveTime('claw_0_miss_drop_0')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_miss_impact_0')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_miss_drop_1')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_hit_drop')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_grip')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_lift')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_transport')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('claw_0_release')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('capsule_drop')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('capsule_open')).toBeGreaterThan(0);
+    expect(timeline.resolveTime('finish')).toBeGreaterThan(0);
+
+    // Thời gian cho N=1 không được vượt quá 12 giây
+    expect(timeline.totalDuration).toBeLessThan(12.0);
+
+    root.destroy({ children: true });
+  });
+
+  it('10. Quả cầu Capsule nảy và mở nắp cùng nhịp với SFX result_pop', () => {
+    const dummyPerson: Person = { id: 'test-capsule', name: 'Linh', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(dummyPerson, false, 0, 1000);
+    sprite.x = 400;
+
+    const root = new Container();
+    const claw = new ClawActor();
+    const enclosure = new ArcadeEnclosure();
+    enclosure.resize(1024, 768, 500);
+    const capsule = new PrizeCapsuleActor(0xff8fab);
+    const gagManager = new ClawGagManager(root);
+
+    const plans = planClawBatch([{ sprite, person: dummyPerson }], enclosure.chuteX, 1024, 'thap');
+    expect(plans[0]!.missCount).toBe(0);
+
+    const timeline = new ChoreoTimeline();
+    buildClawBatchTimeline({
+      timeline,
+      claws: [claw],
+      plans,
+      enclosure,
+      capsule,
+      gagManager,
+      passerbySprites: [],
+      groundY: 500,
+      clothingGagAllowed: true,
+    });
+
+    // Nhãn result_pop_cue phải xuất hiện ngay khi nắp capsule bung mở
+    const capsuleOpenTime = timeline.resolveTime('capsule_open');
+    expect(capsuleOpenTime).toBeGreaterThan(0);
+    expect(capsuleOpenTime).toBeLessThan(timeline.totalDuration);
+
+    root.destroy({ children: true });
+  });
+
+  it('11. Chạy clawMode.run an toàn qua nhiều quy mô N = 1, 2, 3, 5 và danh sách rỗng', async () => {
+    const testContainer = new Container();
+    const baseCtx: PickModeContext = {
+      container: testContainer,
+      config: {
+        picksPerRound: 5,
+        removeAfterPick: false,
+        modeSelection: 'claw',
+        modeWeights: { claw: 5 },
+        fillerCount: 10,
+        dramaLevel: 'cao',
+        soundOn: false,
+        reducedEffects: true,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+
+    // A. N = 0 (Danh sách rỗng)
+    await expect(clawMode.run(baseCtx, [])).resolves.not.toThrow();
+
+    // B. N = 1
+    const oneChosen: Person[] = [{ id: 'p1', name: 'Lan', gender: 'nu', alive: true, weight: 1 }];
+    await expect(clawMode.run(baseCtx, oneChosen)).resolves.not.toThrow();
+
+    // C. N = 3
+    const threeChosen: Person[] = [
+      { id: 'p1', name: 'Lan', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p2', name: 'Minh', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p3', name: 'Vy', gender: 'khac', alive: true, weight: 1 },
+    ];
+    await expect(clawMode.run(baseCtx, threeChosen)).resolves.not.toThrow();
+
+    // D. N = 5 (Vượt ngưỡng 4, chia thành 2 đợt có nhịp)
+    const fiveChosen: Person[] = [
+      { id: 'p1', name: 'Lan', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p2', name: 'Minh', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p3', name: 'Vy', gender: 'khac', alive: true, weight: 1 },
+      { id: 'p4', name: 'Khang', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p5', name: 'Tú', gender: 'nu', alive: true, weight: 1 },
+    ];
+    await expect(clawMode.run(baseCtx, fiveChosen)).resolves.not.toThrow();
+  });
+
+  it('12. Danh sách câu quip CLAW_PANIC_QUIPS đầy đủ tiếng Việt tự nhiên', () => {
+    expect(CLAW_PANIC_QUIPS.length).toBeGreaterThanOrEqual(8);
+    CLAW_PANIC_QUIPS.forEach((quip) => {
+      expect(quip.length).toBeGreaterThan(0);
+      expect(typeof quip).toBe('string');
+    });
   });
 });

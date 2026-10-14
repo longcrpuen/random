@@ -153,8 +153,9 @@ export class ClawActor extends Container {
     this.cableG.clear();
     const startX = this.carriageX;
     const startY = this.carriageY + 8;
-    const endX = this.clawX;
-    const endY = this.clawY - 22;
+    // Vị trí móc cáp tính chính xác theo góc lắc con lắc của đầu càng
+    const endX = this.clawX + 22 * Math.sin(this.swingAngle);
+    const endY = this.clawY - 22 * Math.cos(this.swingAngle);
 
     // Vẽ dây cáp kim loại màu mận đậm
     this.cableG

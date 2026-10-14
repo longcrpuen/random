@@ -1,0 +1,570 @@
+import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
+import type { PersonSprite } from '../../world/person-sprite';
+import type { Person } from '../../core/types';
+import type { ClawActor } from './claw-actor';
+import type { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
+import type { ClawGagManager } from './gags';
+
+// Danh sách câu thoại hoảng hốt khi né càng gắp hụt hoặc bị kẹp tuột
+export const CLAW_PANIC_QUIPS = [
+  'Né được rùi nha!',
+  'Hụt rồi le le!',
+  'Úi suýt trúng tui!',
+  'Kẹp hụt rồi kìa!',
+  'Càng gì mà lỏng le!',
+  'Hú hồn chim én!',
+  'Gắp trượt rùi bạn ơi!',
+  'Cười xỉu luôn á!',
+  'Đừng gắp tui nha!',
+  'Tuột rùi le le!',
+  'Ủa tha tui ra!',
+  'Gắp nhầm người ùi!',
+];
+
+/**
+ * Xác định số lần gắp hụt theo dramaLevel:
+ * - 'thap': 0 lần hụt (chủ yếu gắp trúng ngay).
+ * - 'vua': 0 đến 1 lần hụt ngẫu nhiên.
+ * - 'cao': 0 đến 2 lần hụt ngẫu nhiên.
+ */
+export function determineMissCount(dramaLevel: string | undefined, rng: () => number = Math.random): number {
+  if (dramaLevel === 'thap') {
+    return 0;
+  }
+  if (dramaLevel === 'cao') {
+    const r = rng();
+    if (r < 0.25) return 0;
+    if (r < 0.65) return 1;
+    return 2;
+  }
+  // dramaLevel === 'vua' hoặc mặc định
+  return rng() < 0.5 ? 0 : 1;
+}
+
+/**
+ * Kế hoạch hoạt động độc lập cho một Càng Gắp (Claw Plan)
+ */
+export interface ClawPlan {
+  clawIndex: number;
+  victim: PersonSprite;
+  person: Person;
+  missCount: number;
+  aimTargetX: number;
+  staggerSeconds: number;
+  chuteSlotX: number;
+  initialX: number;
+}
+
+/**
+ * Khoảng cách tối thiểu giữa các càng gắp để tránh va chạm hoặc đè lên nhau
+ */
+export const MIN_CLAW_SEPARATION = 68;
+
+/**
+ * Lập kế hoạch cho một đợt gắp (batch) tối đa 4 người:
+ * - Mỗi người trúng có 1 càng riêng độc lập.
+ * - Các càng không nhắm cùng 1 người.
+ * - Giữ khoảng cách tối thiểu giữa các càng để không đâm xuyên nhau.
+ * - Các càng bắt đầu so le (stagger).
+ * - Phân bổ làn trả giải (chuteSlotX) không bị đè chồng lên nhau.
+ */
+export function planClawBatch(
+  batch: { sprite: PersonSprite; person: Person }[],
+  chuteX: number,
+  screenWidth: number,
+  dramaLevel: string | undefined,
+  rng: () => number = Math.random
+): ClawPlan[] {
+  const count = batch.length;
+  if (count === 0) return [];
+
+  const plans: ClawPlan[] = [];
+  const STAGGER_STEP = 0.28; // So le 280ms giữa các càng
+
+  // Tính toán vị trí ngắm không trùng nhau
+  const rawPositions = batch.map((item) => item.sprite.x);
+  const adjustedPositions = [...rawPositions];
+
+  // Điều chỉnh khoảng cách tối thiểu giữa các mục tiêu gần nhau
+  for (let i = 0; i < count; i++) {
+    for (let j = i + 1; j < count; j++) {
+      const diff = adjustedPositions[j]! - adjustedPositions[i]!;
+      if (Math.abs(diff) < MIN_CLAW_SEPARATION) {
+        const push = (MIN_CLAW_SEPARATION - Math.abs(diff)) * 0.5;
+        if (diff >= 0) {
+          adjustedPositions[i] = Math.max(80, adjustedPositions[i]! - push);
+          adjustedPositions[j] = Math.min(screenWidth - 80, adjustedPositions[j]! + push);
+        } else {
+          adjustedPositions[i] = Math.min(screenWidth - 80, adjustedPositions[i]! + push);
+          adjustedPositions[j] = Math.max(80, adjustedPositions[j]! - push);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < count; i++) {
+    const item = batch[i]!;
+    const aimX = Math.max(70, Math.min(screenWidth - 70, adjustedPositions[i]!));
+    const stagger = i * STAGGER_STEP;
+
+    // Vị trí đỗ xả giải thưởng lệch làn nhẹ quanh tâm phễu
+    const chuteSlotX = chuteX + (i - (count - 1) * 0.5) * 24;
+
+    // Vị trí xuất phát trên ray nóc
+    const initialX = count === 1
+      ? screenWidth * 0.5
+      : screenWidth * 0.2 + (i * (screenWidth * 0.6)) / (count - 1);
+
+    const misses = determineMissCount(dramaLevel, rng);
+
+    plans.push({
+      clawIndex: i,
+      victim: item.sprite,
+      person: item.person,
+      missCount: misses,
+      aimTargetX: aimX,
+      staggerSeconds: stagger,
+      chuteSlotX,
+      initialX,
+    });
+  }
+
+  return plans;
+}
+
+/**
+ * Tham số xây dựng Timeline cho một đợt gắp
+ */
+export interface BuildBatchTimelineOptions {
+  timeline: ChoreoTimeline;
+  claws: ClawActor[];
+  plans: ClawPlan[];
+  enclosure: ArcadeEnclosure;
+  capsule: PrizeCapsuleActor;
+  gagManager: ClawGagManager;
+  passerbySprites: PersonSprite[];
+  groundY: number;
+  clothingGagAllowed: boolean;
+  onShake?: (durationMs: number, intensity: number) => void;
+  onProgress?: (step: string, progress: number) => void;
+}
+
+/**
+ * Xây dựng ChoreoTimeline hoàn chỉnh cho một đợt gắp máy arcade:
+ * Mỗi càng chạy máy trạng thái độc lập:
+ * SWEEP & AIM -> ANTICIPATE -> [MISS -> GAG -> ASCEND -> RE-AIM]* -> HIT DROP -> GRIP -> LIFT -> TRANSPORT -> RELEASE
+ * Sau đó viên Capsule rơi ra và mở nắp cùng nhịp với SFX result_pop.
+ */
+export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoTimeline {
+  const {
+    timeline,
+    claws,
+    plans,
+    enclosure,
+    capsule,
+    gagManager,
+    passerbySprites,
+    groundY,
+    clothingGagAllowed,
+    onShake,
+    onProgress,
+  } = opts;
+
+  timeline.addLabel('start', 0);
+
+  const clawFinishTimes: number[] = [];
+
+  plans.forEach((plan) => {
+    const { clawIndex, victim, missCount, aimTargetX, staggerSeconds, chuteSlotX, initialX } = plan;
+    const claw = claws[clawIndex]!;
+
+    claw.carriageX = initialX;
+    claw.clawX = initialX;
+    claw.carriageY = 40;
+    claw.clawY = 120;
+    claw.openRatio = 0.8;
+    claw.updateClawPose();
+
+    let t = staggerSeconds;
+
+    // -------------------------------------------------------------
+    // 1. QUÉT & NGẮM (SWEEP & AIM)
+    // -------------------------------------------------------------
+    const durAim = 0.6;
+    const aimLabel = `claw_${clawIndex}_aim`;
+    timeline.addLabel(aimLabel, t);
+    timeline.addCue(aimLabel, {
+      label: `${aimLabel}_cue`,
+      sfx: 'claw_move',
+      visual: () => {
+        onProgress?.('ngam_ban', 0.25);
+      },
+    });
+
+    const startX = claw.carriageX;
+    timeline.addTween({
+      start: aimLabel,
+      duration: durAim,
+      ease: ChoreoEase.easeInOutQuad,
+      onUpdate: (_p, eased, dt) => {
+        claw.carriageX = startX + (aimTargetX - startX) * eased;
+        claw.clawX = claw.carriageX;
+        claw.addImpulse((Math.random() - 0.5) * 0.05);
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+      },
+    });
+    t += durAim;
+
+    // -------------------------------------------------------------
+    // 2. NGẮM NGHÍA / XÒE CÀNG (ANTICIPATE)
+    // -------------------------------------------------------------
+    const durAnticipate = 0.25;
+    const antLabel = `claw_${clawIndex}_anticipate`;
+    timeline.addLabel(antLabel, t);
+    timeline.addCue(antLabel, {
+      label: `${antLabel}_cue`,
+      visual: () => {
+        claw.openRatio = 0.95;
+        claw.updateClawPose();
+      },
+    });
+    timeline.addTween({
+      start: antLabel,
+      duration: durAnticipate,
+      ease: ChoreoEase.linear,
+      onUpdate: (_p, _eased, dt) => {
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+      },
+    });
+    t += durAnticipate;
+
+    // -------------------------------------------------------------
+    // 3. CÁC LẦN GẮP HỤT (MISS CYCLES) - 0 đến 2 lần theo dramaLevel
+    // -------------------------------------------------------------
+    for (let m = 0; m < missCount; m++) {
+      const durMissDrop = 0.38;
+      const missDropLabel = `claw_${clawIndex}_miss_drop_${m}`;
+      timeline.addLabel(missDropLabel, t);
+      timeline.addCue(missDropLabel, {
+        label: `${missDropLabel}_cue`,
+        sfx: 'claw_drop',
+        visual: () => {
+          onProgress?.('gap_hut', 0.4 + m * 0.1);
+        },
+      });
+
+      const startDropY = claw.clawY;
+      const targetDropY = groundY + 12;
+      timeline.addTween({
+        start: missDropLabel,
+        duration: durMissDrop,
+        ease: ChoreoEase.easeInQuad,
+        onUpdate: (_p, eased, dt) => {
+          claw.clawY = startDropY + (targetDropY - startDropY) * eased;
+          claw.updatePhysics(dt);
+          claw.updateClawPose();
+          enclosure.update(dt);
+        },
+      });
+      t += durMissDrop;
+
+      // MOMENT CÀNG HỤT & GAG HÀI HƯỚNG
+      const durMissGag = 0.32;
+      const missImpactLabel = `claw_${clawIndex}_miss_impact_${m}`;
+      timeline.addLabel(missImpactLabel, t);
+      timeline.addCue(missImpactLabel, {
+        label: `${missImpactLabel}_cue`,
+        sfx: 'claw_miss',
+        visual: () => {
+          claw.openRatio = 0.3; // Khép hờ vì hụt
+          claw.addImpulse(0.12); // Rung giật kim loại
+
+          // Diễn hoạt né đòn hài hước
+          // Tìm người qua đường gần đó hoặc chính nạn nhân né sang bên
+          const nearbyPasserby = passerbySprites.find(
+            (s) => Math.abs(s.x - claw.clawX) < 90 && s !== victim
+          );
+
+          if (nearbyPasserby) {
+            // Người qua đường né hoặc giãy tuột
+            const dodgeDir = nearbyPasserby.x < claw.clawX ? -1 : 1;
+            nearbyPasserby.x += dodgeDir * 32;
+            const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
+            if (nearbyPasserby.bubble) {
+              nearbyPasserby.bubble.setPanicText(quip, true);
+            }
+          } else {
+            // Nạn nhân chính cúi né
+            const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
+            if (victim.bubble) {
+              victim.bubble.setPanicText(quip, true);
+            }
+          }
+        },
+      });
+      timeline.addTween({
+        start: missImpactLabel,
+        duration: durMissGag,
+        ease: ChoreoEase.linear,
+        onUpdate: (_p, _eased, dt) => {
+          claw.updatePhysics(dt);
+          claw.updateClawPose();
+          enclosure.update(dt);
+        },
+      });
+      t += durMissGag;
+
+      // KÉO CÀNG LÊN LẠI ĐỂ THỬ LẠI
+      const durMissAscend = 0.38;
+      const missAscendLabel = `claw_${clawIndex}_miss_ascend_${m}`;
+      timeline.addLabel(missAscendLabel, t);
+      timeline.addTween({
+        start: missAscendLabel,
+        duration: durMissAscend,
+        ease: ChoreoEase.easeOutQuad,
+        onUpdate: (_p, eased, dt) => {
+          claw.clawY = targetDropY - (targetDropY - 120) * eased;
+          claw.updatePhysics(dt);
+          claw.updateClawPose();
+          enclosure.update(dt);
+        },
+      });
+      t += durMissAscend;
+
+      // CĂN LẠI TỌA ĐỘ VÀ MỞ RỘNG CÀNG
+      const durReAim = 0.3;
+      const reAimLabel = `claw_${clawIndex}_reaim_${m}`;
+      timeline.addLabel(reAimLabel, t);
+      timeline.addCue(reAimLabel, {
+        label: `${reAimLabel}_cue`,
+        sfx: 'claw_move',
+        visual: () => {
+          claw.openRatio = 0.95;
+          claw.updateClawPose();
+        },
+      });
+      timeline.addTween({
+        start: reAimLabel,
+        duration: durReAim,
+        ease: ChoreoEase.easeInOutQuad,
+        onUpdate: (_p, eased, dt) => {
+          claw.carriageX = claw.carriageX + (aimTargetX - claw.carriageX) * eased;
+          claw.clawX = claw.carriageX;
+          claw.updatePhysics(dt);
+          claw.updateClawPose();
+          enclosure.update(dt);
+        },
+      });
+      t += durReAim;
+    }
+
+    // -------------------------------------------------------------
+    // 4. LẦN GẮP CHỐT HẠ (HIT DROP) - LUÔN GẮP TRÚNG NGƯỜI CHOSEN
+    // -------------------------------------------------------------
+    const durHitDrop = 0.4;
+    const hitDropLabel = `claw_${clawIndex}_hit_drop`;
+    timeline.addLabel(hitDropLabel, t);
+    timeline.addCue(hitDropLabel, {
+      label: `${hitDropLabel}_cue`,
+      sfx: 'claw_drop',
+      visual: () => {
+        onProgress?.('gap_trung', 0.65);
+      },
+    });
+
+    const hitStartDropY = claw.clawY;
+    const hitTargetDropY = groundY + 12;
+    timeline.addTween({
+      start: hitDropLabel,
+      duration: durHitDrop,
+      ease: ChoreoEase.easeInQuad,
+      onUpdate: (_p, eased, dt) => {
+        claw.clawY = hitStartDropY + (hitTargetDropY - hitStartDropY) * eased;
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+      },
+    });
+    t += durHitDrop;
+
+    // KẸP DÍNH MỤC TIÊU (GRIP) & KÍCH HOẠT GAG TRANG PHỤC
+    const durGrip = 0.25;
+    const gripLabel = `claw_${clawIndex}_grip`;
+    timeline.addLabel(gripLabel, t);
+    timeline.addCue(gripLabel, {
+      label: `${gripLabel}_cue`,
+      sfx: 'claw_grip',
+      visual: () => {
+        claw.attach(victim);
+        victim.setStrugglingFloating(true);
+        if (victim.bubble) {
+          victim.bubble.setPanicText('Cứu tuiii!', true);
+        }
+        gagManager.triggerClawGag(victim, clothingGagAllowed);
+        onShake?.(220, 2.8);
+      },
+    });
+    timeline.addTween({
+      start: gripLabel,
+      duration: durGrip,
+      ease: ChoreoEase.linear,
+      onUpdate: (_p, _eased, dt) => {
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+        gagManager.update(dt, groundY);
+      },
+    });
+    t += durGrip;
+
+    // KÉO NẠN NHÂN LÊN CAO (LIFT)
+    const durLift = 0.55;
+    const liftLabel = `claw_${clawIndex}_lift`;
+    timeline.addLabel(liftLabel, t);
+    const liftStartY = claw.clawY;
+    const liftTargetY = groundY - 170;
+    timeline.addTween({
+      start: liftLabel,
+      duration: durLift,
+      ease: ChoreoEase.easeOutQuad,
+      onUpdate: (_p, eased, dt) => {
+        claw.clawY = liftStartY + (liftTargetY - liftStartY) * eased;
+        claw.addImpulse((Math.random() - 0.5) * 0.04);
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+        gagManager.update(dt, groundY);
+      },
+    });
+    t += durLift;
+
+    // -------------------------------------------------------------
+    // 5. VẬN CHUYỂN VỀ ỐNG XẢ (TRANSPORT TO CHUTE)
+    // -------------------------------------------------------------
+    const durTransport = 0.65;
+    const transportLabel = `claw_${clawIndex}_transport`;
+    timeline.addLabel(transportLabel, t);
+    timeline.addCue(transportLabel, {
+      label: `${transportLabel}_cue`,
+      sfx: 'claw_move',
+      visual: () => {
+        onProgress?.('van_chuyen', 0.8);
+      },
+    });
+
+    const transStartX = claw.carriageX;
+    timeline.addTween({
+      start: transportLabel,
+      duration: durTransport,
+      ease: ChoreoEase.easeInOutQuad,
+      onUpdate: (_p, eased, dt) => {
+        claw.carriageX = transStartX + (chuteSlotX - transStartX) * eased;
+        claw.clawX = claw.carriageX;
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+        gagManager.update(dt, groundY);
+      },
+    });
+    t += durTransport;
+
+    // -------------------------------------------------------------
+    // 6. THẢ NẠN NHÂN VÀO MIỆNG ỐNG QUÀ (RELEASE)
+    // -------------------------------------------------------------
+    const durRelease = 0.35;
+    const releaseLabel = `claw_${clawIndex}_release`;
+    timeline.addLabel(releaseLabel, t);
+    timeline.addCue(releaseLabel, {
+      label: `${releaseLabel}_cue`,
+      sfx: 'claw_win',
+      visual: () => {
+        claw.release();
+      },
+    });
+
+    const victimStartY = victim.y;
+    const victimDropY = enclosure.chuteTopY + 45;
+    timeline.addTween({
+      start: releaseLabel,
+      duration: durRelease,
+      ease: ChoreoEase.easeInQuad,
+      onUpdate: (_p, eased, dt) => {
+        victim.y = victimStartY + (victimDropY - victimStartY) * eased;
+        victim.root.alpha = Math.max(0, 1 - eased * 0.9);
+        claw.updatePhysics(dt);
+        claw.updateClawPose();
+        enclosure.update(dt);
+        gagManager.update(dt, groundY);
+      },
+      onComplete: () => {
+        victim.root.visible = false;
+        if (victim.bubble) {
+          victim.bubble.setVisible(false);
+        }
+      },
+    });
+    t += durRelease;
+
+    clawFinishTimes.push(t);
+  });
+
+  // ---------------------------------------------------------------
+  // 7. VIÊN CAPSULE RƠI RA VÀ BUNG MỞ CÙNG NHỊP VỚI RESULT_POP
+  // ---------------------------------------------------------------
+  const maxClawTime = clawFinishTimes.length > 0 ? Math.max(...clawFinishTimes) : 0;
+  const capsuleStart = maxClawTime + 0.1;
+  const capsuleDropLabel = 'capsule_drop';
+  timeline.addLabel(capsuleDropLabel, capsuleStart);
+
+  capsule.x = enclosure.chuteX;
+  capsule.y = enclosure.chuteBottomY - 10;
+  capsule.scale.set(0.2, 0.2);
+  capsule.visible = true;
+
+  // Quả cầu nảy tưng ra khỏi khay
+  const durCapsuleBounce = 0.45;
+  timeline.addTween({
+    start: capsuleDropLabel,
+    duration: durCapsuleBounce,
+    ease: ChoreoEase.linear,
+    onUpdate: (progress, _eased, dt) => {
+      capsule.scale.set(0.2 + progress * 0.8, 0.2 + progress * 0.8);
+      const bounce = Math.sin(progress * Math.PI) * 24;
+      capsule.y = enclosure.chuteBottomY - 10 - bounce;
+      enclosure.update(dt);
+      gagManager.update(dt, groundY);
+    },
+  });
+
+  // Điểm nổ nắp viên capsule kèm SFX result_pop
+  const capsuleOpenTime = capsuleStart + durCapsuleBounce;
+  const durCapsuleOpen = 0.5;
+  timeline.addLabel('capsule_open', capsuleOpenTime);
+  timeline.addCue(capsuleOpenTime, {
+    label: 'result_pop_cue',
+    sfx: 'result_pop',
+    visual: () => {
+      onProgress?.('mo_capsule', 0.95);
+      onShake?.(180, 2.0);
+    },
+  });
+
+  timeline.addTween({
+    start: 'capsule_open',
+    duration: durCapsuleOpen,
+    ease: ChoreoEase.easeOutBack,
+    onUpdate: (_progress, eased, dt) => {
+      capsule.setOpen(eased);
+      enclosure.update(dt);
+      gagManager.update(dt, groundY);
+    },
+  });
+
+  timeline.addLabel('finish', capsuleOpenTime + durCapsuleOpen);
+
+  return timeline;
+}

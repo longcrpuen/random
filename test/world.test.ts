@@ -51,6 +51,60 @@ describe('CharacterBuilder VisualConfig', () => {
   });
 });
 
+describe('Phase 3c Character Art: Hair Layering & Presets', () => {
+  it('tạo nhân vật nữ có backHairContainer nằm sau thân áo và không bị đè lên ngực', async () => {
+    const { buildCharacter } = await import('../src/world/character-builder');
+    const femaleCfg = generateRandomVisualConfig('nu', 0);
+    femaleCfg.hairStyle = 'long_straight';
+    const built = buildCharacter(femaleCfg);
+
+    expect(built.backHairContainer).toBeDefined();
+    // backHairContainer được add vào bodyContainer trước torsoContainer
+    const bodyChildren = built.bodyContainer.children;
+    const backHairIndex = bodyChildren.indexOf(built.backHairContainer);
+    expect(backHairIndex).toBe(0); // Chỉ số thấp nhất trong body (sau cùng về mặt hiển thị)
+    expect(built.headContainer).toBeDefined();
+    expect(built.isCustomAvatar).toBe(false);
+  });
+
+  it('hỗ trợ đầy đủ 5 nhân vật dựng sẵn (bò, mèo, thỏ, vịt, gấu) vẽ chuẩn token', async () => {
+    const { listPresets, getPresetById, setPreset } = await import('../src/world/character-builder');
+    const presets = listPresets();
+    expect(presets).toHaveLength(5);
+
+    const cow = getPresetById('cow');
+    expect(cow).toBeDefined();
+    expect(cow?.name).toContain('Bò Sữa');
+    expect(cow?.previewSvg).toContain('data:image/svg+xml');
+
+    const cat = getPresetById('cat');
+    expect(cat?.name).toContain('Mèo');
+
+    const rabbit = getPresetById('rabbit');
+    expect(rabbit?.name).toContain('Thỏ');
+
+    const duck = getPresetById('duck');
+    expect(duck?.name).toContain('Vịt');
+
+    const bear = getPresetById('bear');
+    expect(bear?.name).toContain('Gấu');
+
+    const avatarUrl = setPreset('test-person-1', 'cow');
+    expect(avatarUrl).toContain('data:image/svg+xml');
+  });
+
+  it('tạo nhân vật custom avatar với viền sticker die-cut và không bị gán clothing gag', async () => {
+    const { buildCustomStickerCharacter } = await import('../src/world/character-builder');
+    const cfg = generateRandomVisualConfig('nu', 1);
+    const mockAvatar = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+    const stickerBuilt = buildCustomStickerCharacter(mockAvatar, cfg);
+
+    expect(stickerBuilt.isCustomAvatar).toBe(true);
+    expect(stickerBuilt.avatarSprite).toBeDefined();
+    expect(stickerBuilt.root.children.length).toBeGreaterThanOrEqual(2); // Có shadow + body
+  });
+});
+
 describe('NameBubble formatPersonName & getBubbleNameConfig', () => {
   it('giữ nguyên tên ngắn dưới độ dài giới hạn và giữ nguyên dấu tiếng Việt', () => {
     expect(formatPersonName('Ngọc Mai', 12)).toBe('Ngọc Mai');
@@ -72,4 +126,5 @@ describe('NameBubble formatPersonName & getBubbleNameConfig', () => {
     expect(formatted.startsWith('Nguyễn')).toBe(true);
   });
 });
+
 

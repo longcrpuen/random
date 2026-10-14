@@ -442,6 +442,10 @@ export class PersonSprite {
       this.built.root.rotation = 0;
     }
 
+    if (this.built.backHairContainer) {
+      this.built.backHairContainer.rotation = this.built.headContainer.rotation;
+    }
+
     this.root.x = this.x;
     this.root.y = this.y;
   }
@@ -615,6 +619,9 @@ export class PersonSprite {
     this.built.root.y = 0;
     this.built.root.rotation = 0;
     this.built.headContainer.rotation = 0;
+    if (this.built.backHairContainer) {
+      this.built.backHairContainer.rotation = 0;
+    }
     this.built.leftArm.rotation = 0;
     this.built.rightArm.rotation = 0;
     this.built.leftLeg.rotation = 0;

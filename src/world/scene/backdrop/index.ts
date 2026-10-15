@@ -24,9 +24,23 @@ export type {
 
 export {
   BackdropDebugModal,
+  backdropDebugModal,
 } from './debug-modal';
 
 export { ParallaxShaker } from './parallax-shaker';
 export { WindSystem } from './wind-system';
 export { AtmosphereEffects } from './atmosphere-effects';
 export { WaterSystem } from './water-system';
+
+export {
+  createAutoFitText,
+  fitTextToBox,
+} from './text-autofit';
+export type { AutoFitTextOptions } from './text-autofit';
+
+export {
+  toaA2LayerManager,
+  TOA_A2_LAYER_MANIFEST,
+  ToaA2LayerManager,
+} from './a2-layers';
+export type { ToaA2LayerId, ToaA2LayerManifestItem } from './a2-layers';

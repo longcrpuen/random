@@ -1,94 +1,58 @@
 import { backdrop } from './backdrop-controller';
 import type { BackdropEffectName } from './types';
 import { store } from '../../../core/store';
+import {
+  toaA2LayerManager,
+  TOA_A2_LAYER_MANIFEST,
+  type ToaA2LayerId,
+} from './a2-layers';
+import { isTributeBannerActive, setTributeBanner } from '../../neu-backdrop';
 
+/**
+ * PANEL THỬ NỀN (BACKDROP DEBUG PANEL) — PHASE 3f
+ * 
+ * - Thu gọn gọn gàng (rộng tối đa 240px), có thể thu nhỏ thành nút biểu tượng
+ * - Ẩn mặc định, mở bằng tổ hợp phím Ctrl+Shift+B (hoặc F6, hoặc hàm dev)
+ * - Không che khuất màn hình (không có lớp nền phủ toàn màn hình, pointer-events tự do)
+ * - Tích hợp bộ kiểm tra 7 lớp Tòa A2 theo manifest từ dưới lên
+ * - Tích hợp bật/tắt Băng rôn tri ân 20/10 và Trình kiểm tra phong cách (Style Inspector)
+ */
 export class BackdropDebugModal {
-  private modalElement: HTMLElement | null = null;
-  private toggleButton: HTMLElement | null = null;
+  private panelElement: HTMLElement | null = null;
+  private miniPillElement: HTMLElement | null = null;
+  private styleInspectorModal: HTMLElement | null = null;
   public isOpen: boolean = false;
-
-  private state = {
-    shakeIntensity: 0.8,
-    shakeDuration: 2.5,
-    dimIntensity: 0.75,
-    blackoutIntensity: 0.85,
-    flickerIntensity: 0.8,
-    windIntensity: 0.85,
-    tintIntensity: 0.7,
-    tintColor: '#9c27b0',
-    raysIntensity: 0.8,
-    raysColor: '#fffae0',
-    glowIntensity: 0.85,
-    glowColor: '#ffe066',
-    waterLevelIntensity: 0.65,
-  };
+  public isCollapsed: boolean = false;
 
   constructor() {
-    this.createFloatingTrigger();
     this.bindKeyboardShortcut();
-  }
-
-  private createFloatingTrigger(): void {
-    if (typeof document === 'undefined') return;
-
-    const existingBtn = document.getElementById('btn-backdrop-lab-trigger');
-    if (existingBtn) existingBtn.remove();
-
-    const btn = document.createElement('button');
-    btn.id = 'btn-backdrop-lab-trigger';
-    btn.className = 'btn-backdrop-lab-trigger';
-    btn.title = 'Mở Phòng Thử Hiệu Ứng Nền (Phím F6)';
-    btn.innerHTML = `🎨 <span>Thử Nền (F6)</span>`;
-    btn.style.cssText = `
-      position: fixed;
-      bottom: 74px;
-      right: 18px;
-      z-index: 9998;
-      background: linear-gradient(135deg, #6B3A5B 0%, #4A233E 100%);
-      color: #FFE8A3;
-      border: 2px solid #FFE8A3;
-      border-radius: 999px;
-      padding: 7px 15px;
-      font-family: 'Baloo 2', cursive, system-ui, sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 4px 14px rgba(74, 35, 62, 0.4);
-      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-    `;
-
-    btn.addEventListener('mouseenter', () => {
-      btn.style.transform = 'scale(1.06) translateY(-2px)';
-      btn.style.boxShadow = '0 6px 18px rgba(74, 35, 62, 0.55)';
-    });
-    btn.addEventListener('mouseleave', () => {
-      btn.style.transform = 'scale(1.0) translateY(0)';
-      btn.style.boxShadow = '0 4px 14px rgba(74, 35, 62, 0.4)';
-    });
-    btn.addEventListener('click', () => {
-      this.toggle();
-    });
-
-    document.body.appendChild(btn);
-    this.toggleButton = btn;
+    this.exposeDevHelpers();
   }
 
   private bindKeyboardShortcut(): void {
     if (typeof window === 'undefined') return;
 
     window.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'F6') {
+      // Phím tắt chính: Ctrl + Shift + B (Backdrop)
+      if (e.ctrlKey && e.shiftKey && (e.key === 'B' || e.key === 'b')) {
+        e.preventDefault();
+        this.toggle();
+      }
+      // Phím tắt phụ tương thích ngược: F6
+      else if (e.key === 'F6') {
         e.preventDefault();
         this.toggle();
       }
     });
+  }
 
-    // Dev helper on window
-    (window as unknown as Record<string, unknown>).openBackdropLab = () => this.show();
-    (window as unknown as Record<string, unknown>).closeBackdropLab = () => this.close();
+  private exposeDevHelpers(): void {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as Record<string, unknown>;
+    w.openBackdropLab = () => this.show();
+    w.closeBackdropLab = () => this.close();
+    w.toggleBackdropDebug = () => this.toggle();
+    w.openStyleInspector = () => this.openStyleInspector();
   }
 
   public toggle(): void {
@@ -101,82 +65,137 @@ export class BackdropDebugModal {
 
   public show(): void {
     this.isOpen = true;
-    if (!this.modalElement) {
+    if (!this.panelElement) {
       this.render();
     } else {
-      this.modalElement.style.display = 'flex';
+      this.panelElement.style.display = this.isCollapsed ? 'none' : 'flex';
+      if (this.miniPillElement) {
+        this.miniPillElement.style.display = this.isCollapsed ? 'flex' : 'none';
+      }
     }
   }
 
   public close(): void {
     this.isOpen = false;
-    if (this.modalElement) {
-      this.modalElement.style.display = 'none';
+    if (this.panelElement) {
+      this.panelElement.style.display = 'none';
+    }
+    if (this.miniPillElement) {
+      this.miniPillElement.style.display = 'none';
+    }
+  }
+
+  public setCollapsed(collapsed: boolean): void {
+    this.isCollapsed = collapsed;
+    if (this.panelElement) {
+      this.panelElement.style.display = collapsed ? 'none' : 'flex';
+    }
+    if (this.miniPillElement) {
+      this.miniPillElement.style.display = collapsed ? 'flex' : 'none';
     }
   }
 
   private render(): void {
     if (typeof document === 'undefined') return;
 
-    const modal = document.createElement('div');
-    modal.id = 'backdrop-lab-modal';
-    modal.className = 'backdrop-lab-modal';
-    modal.style.cssText = `
+    // 1. MINI PILL KHI THU GỌN
+    const pill = document.createElement('div');
+    pill.id = 'backdrop-debug-mini-pill';
+    pill.style.cssText = `
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: rgba(40, 20, 35, 0.45);
-      backdrop-filter: blur(5px);
-      z-index: 10000;
-      display: flex;
+      top: 14px;
+      right: 14px;
+      z-index: 99999;
+      background: #6B3A5B;
+      color: #FFE8A3;
+      border: 2px solid #FFE8A3;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: 'Baloo 2', cursive, system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
       align-items: center;
-      justify-content: center;
-      padding: 16px;
+      gap: 5px;
+      box-shadow: 0 4px 14px rgba(74, 35, 62, 0.4);
+      user-select: none;
+    `;
+    pill.innerHTML = `🎨 <span>Thử Nền</span>`;
+    pill.addEventListener('click', () => this.setCollapsed(false));
+    document.body.appendChild(pill);
+    this.miniPillElement = pill;
+
+    // 2. PANEL CHÍNH (RỘNG TỐI ĐA 240PX, KHÔNG CHE KHUẤT MÀN HÌNH)
+    const panel = document.createElement('div');
+    panel.id = 'backdrop-debug-panel';
+    panel.style.cssText = `
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 236px;
+      max-width: 240px;
+      max-height: calc(100vh - 28px);
+      background: rgba(255, 253, 249, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid #6B3A5B;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(107, 58, 91, 0.3);
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      font-family: 'Baloo 2', cursive, system-ui, sans-serif;
+      color: #4A233E;
       box-sizing: border-box;
+      overflow-y: auto;
+      overflow-x: hidden;
+      user-select: none;
     `;
 
     const isReduced = Boolean(store.getState()?.config?.reducedEffects);
+    const tributeChecked = isTributeBannerActive();
 
-    modal.innerHTML = `
-      <div class="backdrop-lab-card" style="
-        background: #FFFDF9;
-        border: 3px solid #6B3A5B;
-        border-radius: 20px;
-        width: 100%;
-        max-width: 680px;
-        max-height: 88vh;
-        overflow-y: auto;
-        box-shadow: 0 16px 36px rgba(107, 58, 91, 0.35);
+    panel.innerHTML = `
+      <!-- HEADER -->
+      <div style="
+        padding: 8px 12px;
+        background: #FFE8A3;
+        border-bottom: 2px solid #6B3A5B;
         display: flex;
-        flex-direction: column;
-        color: #4A233E;
-        font-family: 'Baloo 2', cursive, system-ui, sans-serif;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: 12px 12px 0 0;
+        position: sticky;
+        top: 0;
+        z-index: 2;
       ">
-        <!-- HEADER -->
-        <div style="
-          padding: 14px 20px;
-          background: #FFE8A3;
-          border-bottom: 2px solid #6B3A5B;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-radius: 16px 16px 0 0;
-        ">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 22px;">🎨</span>
-            <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #4A233E;">
-              PHÒNG THỬ HIỆU ỨNG NỀN (Backdrop Lab)
-            </h2>
-          </div>
-          <button id="btn-lab-close" style="
+        <div style="display: flex; align-items: center; gap: 5px;">
+          <span style="font-size: 15px;">🎨</span>
+          <span style="font-weight: 800; font-size: 13px; color: #4A233E;">
+            THỬ CẢNH QUAN
+          </span>
+        </div>
+        <div style="display: flex; gap: 4px;">
+          <button id="btn-lab-collapse" title="Thu nhỏ" style="
+            background: #FFE8A3;
+            border: 1.5px solid #6B3A5B;
+            border-radius: 4px;
+            width: 20px;
+            height: 20px;
+            font-size: 11px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          ">–</button>
+          <button id="btn-lab-close" title="Đóng (Ctrl+Shift+B)" style="
             background: #FF7597;
-            border: 2px solid #6B3A5B;
-            border-radius: 50%;
-            width: 30px;
-            height: 30px;
-            font-size: 14px;
+            border: 1.5px solid #6B3A5B;
+            border-radius: 4px;
+            width: 20px;
+            height: 20px;
+            font-size: 11px;
             font-weight: 800;
             color: #ffffff;
             cursor: pointer;
@@ -185,308 +204,285 @@ export class BackdropDebugModal {
             justify-content: center;
           ">✕</button>
         </div>
+      </div>
 
-        <div style="padding: 18px; display: flex; flex-direction: column; gap: 16px;">
-          <!-- 1. BỘ PHỐI HỢP NHIỀU HIỆU ỨNG (PRESETS) -->
-          <div style="
-            background: #F8F1EB;
-            border: 2px solid #6B3A5B;
-            border-radius: 14px;
-            padding: 12px 14px;
-          ">
-            <div style="font-weight: 800; font-size: 14px; margin-bottom: 8px; color: #6B3A5B; display: flex; justify-content: space-between;">
-              <span>⚡ PHỐI HỢP NHIỀU HIỆU ỨNG CÙNG LÚC (PRESETS)</span>
-              <span style="font-size: 11px; opacity: 0.75;">Click để thử ngay</span>
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px;">
-              <button class="btn-lab-preset" data-preset="ufo" style="${this.presetBtnStyle('#8A2BE2')}">
-                🛸 UFO Đổ Bộ
-              </button>
-              <button class="btn-lab-preset" data-preset="tsunami" style="${this.presetBtnStyle('#0097A7')}">
-                🌊 Sóng Thần Dâng
-              </button>
-              <button class="btn-lab-preset" data-preset="dog" style="${this.presetBtnStyle('#FF8F00')}">
-                🐕 Aura Cụ Chó
-              </button>
-              <button class="btn-lab-preset" data-preset="claw" style="${this.presetBtnStyle('#E91E63')}">
-                🕹️ Máy Gắp Arcade
-              </button>
-              <button class="btn-lab-preset" data-preset="storm" style="${this.presetBtnStyle('#455A64')}">
-                ⛈️ Giông Bão NEU
-              </button>
-              <button id="btn-lab-reset-all" style="${this.presetBtnStyle('#D32F2F', true)}">
-                ☀️ Reset Về Bình Thường
-              </button>
-            </div>
+      <div style="padding: 10px; display: flex; flex-direction: column; gap: 10px; font-size: 12px;">
+        <!-- PRESETS 1 CHẠM -->
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <div style="font-weight: 800; font-size: 11px; color: #6B3A5B; text-transform: uppercase;">
+            ⚡ Presets Một Chạm
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+            <button class="btn-lab-preset" data-preset="ufo" style="${this.btnStyle('#8A2BE2')}">🛸 UFO</button>
+            <button class="btn-lab-preset" data-preset="tsunami" style="${this.btnStyle('#0097A7')}">🌊 Sóng Thần</button>
+            <button class="btn-lab-preset" data-preset="dog" style="${this.btnStyle('#FF8F00')}">🐕 Cụ Chó</button>
+            <button class="btn-lab-preset" data-preset="claw" style="${this.btnStyle('#E91E63')}">🕹️ Máy Gắp</button>
+            <button class="btn-lab-preset" data-preset="storm" style="${this.btnStyle('#455A64')}">⛈️ Giông Bão</button>
+            <button id="btn-lab-reset-all" style="${this.btnStyle('#D32F2F', true)}">☀️ Reset Hết</button>
+          </div>
+        </div>
+
+        <!-- 9 HIỆU ỨNG ĐỘC LẬP -->
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <div style="font-weight: 800; font-size: 11px; color: #6B3A5B; text-transform: uppercase;">
+            🎛️ 9 Hiệu Ứng Nền
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+            <button class="btn-quick-effect" data-eff="shake" style="${this.effBtnStyle()}">📳 Rung (Shake)</button>
+            <button class="btn-quick-effect" data-eff="dim" style="${this.effBtnStyle()}">🌑 Tối (Dim)</button>
+            <button class="btn-quick-effect" data-eff="blackout" style="${this.effBtnStyle()}">💡 Mất điện</button>
+            <button class="btn-quick-effect" data-eff="flicker" style="${this.effBtnStyle()}">⚡ Chớp nháy</button>
+            <button class="btn-quick-effect" data-eff="wind" style="${this.effBtnStyle()}">🍃 Gió bão</button>
+            <button class="btn-quick-effect" data-eff="tint" style="${this.effBtnStyle()}">🎨 Tint màu</button>
+            <button class="btn-quick-effect" data-eff="lightRays" style="${this.effBtnStyle()}">☀️ Tia sáng</button>
+            <button class="btn-quick-effect" data-eff="glow" style="${this.effBtnStyle()}">✨ Viền sáng</button>
+            <button class="btn-quick-effect" data-eff="waterLevel" style="${this.effBtnStyle(), 'grid-column: span 2'}">🌊 Mực nước ngập</button>
+          </div>
+        </div>
+
+        <!-- SỬA LỖI LỚP TÒA A2 (MANIFEST 7 LỚP) -->
+        <div style="
+          background: #F8F1EB;
+          border: 1.5px solid #6B3A5B;
+          border-radius: 8px;
+          padding: 8px;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        ">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 800; font-size: 11px; color: #6B3A5B; text-transform: uppercase;">
+              🏛️ 7 Lớp Tòa A2 (Từ Dưới Lên)
+            </span>
+            <button id="btn-a2-show-all" style="
+              background: #70D6C3;
+              border: 1px solid #6B3A5B;
+              border-radius: 4px;
+              font-size: 9px;
+              font-weight: 700;
+              padding: 2px 6px;
+              cursor: pointer;
+            ">Hiện Đủ</button>
           </div>
 
-          <!-- 2. THỬ TỪNG HIỆU ỨNG ĐỘC LẬP -->
-          <div style="display: flex; flex-direction: column; gap: 10px;">
-            <div style="font-weight: 800; font-size: 14px; color: #6B3A5B;">
-              🎛️ ĐIỀU KHIỂN ĐỘC LẬP TỪNG HIỆU ỨNG
-            </div>
-
-            <!-- Shake -->
-            ${this.renderEffectRow('shake', '📳 Rung lắc Parallax (Shake)', [
-              { label: 'Cường độ', id: 'slider-shake-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.shakeIntensity },
-              { label: 'Thời lượng (s)', id: 'slider-shake-duration', min: 0, max: 8, step: 0.5, val: this.state.shakeDuration },
-            ])}
-
-            <!-- Dim -->
-            ${this.renderEffectRow('dim', '🌑 Tối sầm dần (Dim)', [
-              { label: 'Độ tối', id: 'slider-dim-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.dimIntensity },
-            ])}
-
-            <!-- Blackout -->
-            ${this.renderEffectRow('blackout', '💡 Mất điện chớp tắt (Blackout)', [
-              { label: 'Cường độ', id: 'slider-blackout-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.blackoutIntensity },
-            ])}
-
-            <!-- Flicker -->
-            ${this.renderEffectRow('flicker', '⚡ Ánh sáng chập chờn (Flicker)', [
-              { label: 'Tốc độ', id: 'slider-flicker-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.flickerIntensity },
-            ])}
-
-            <!-- Wind -->
-            ${this.renderEffectRow('wind', '🍃 Gió mạnh & lá bụi bay (Wind)', [
-              { label: 'Sức gió', id: 'slider-wind-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.windIntensity },
-            ])}
-
-            <!-- Tint -->
-            ${this.renderEffectRow('tint', '🎨 Đổi tông màu cảnh (Tint)', [
-              { label: 'Độ đậm', id: 'slider-tint-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.tintIntensity },
-            ], `
-              <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
-                <span>Màu:</span>
-                <input type="color" id="input-tint-color" value="${this.state.tintColor}" style="border: 1px solid #6B3A5B; border-radius: 4px; cursor: pointer; width: 28px; height: 22px; padding: 0;">
-                <button class="btn-color-quick" data-color="#9C27B0" style="${this.colorQuickStyle('#9C27B0')}" title="Tím UFO"></button>
-                <button class="btn-color-quick" data-color="#00BCD4" style="${this.colorQuickStyle('#00BCD4')}" title="Aqua Sóng Thần"></button>
-                <button class="btn-color-quick" data-color="#FFB300" style="${this.colorQuickStyle('#FFB300')}" title="Vàng Cụ Chó"></button>
-                <button class="btn-color-quick" data-color="#FF4081" style="${this.colorQuickStyle('#FF4081')}" title="Hồng Claw"></button>
+          <div style="display: flex; flex-direction: column; gap: 3px; max-height: 155px; overflow-y: auto;">
+            ${TOA_A2_LAYER_MANIFEST.map((item) => `
+              <div style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                background: #FFFFFF;
+                border: 1px solid #E6D5C7;
+                border-radius: 5px;
+                padding: 3px 6px;
+                font-size: 11px;
+              ">
+                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: 1;">
+                  <input type="checkbox" class="check-a2-layer" data-layer="${item.id}" checked style="accent-color: #6B3A5B; cursor: pointer;">
+                  <span title="${item.description}">${item.order}. ${item.name}</span>
+                </label>
+                <button class="btn-a2-solo" data-layer="${item.id}" title="Xem riêng lớp này" style="
+                  background: #FFE8A3;
+                  border: 1px solid #6B3A5B;
+                  border-radius: 3px;
+                  font-size: 9px;
+                  font-weight: 700;
+                  padding: 1px 4px;
+                  cursor: pointer;
+                ">Xem</button>
               </div>
-            `)}
-
-            <!-- Light Rays -->
-            ${this.renderEffectRow('lightRays', '☀️ Tia sáng thiên triệu (Light Rays)', [
-              { label: 'Cường độ', id: 'slider-rays-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.raysIntensity },
-            ])}
-
-            <!-- Glow -->
-            ${this.renderEffectRow('glow', '✨ Viền sáng kiến trúc (Glow)', [
-              { label: 'Cường độ', id: 'slider-glow-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.glowIntensity },
-            ])}
-
-            <!-- Water Level -->
-            ${this.renderEffectRow('waterLevel', '🌊 Mực nước dâng ngập (Water Level)', [
-              { label: 'Mực nước', id: 'slider-water-intensity', min: 0.1, max: 1.0, step: 0.05, val: this.state.waterLevelIntensity },
-            ])}
+            `).join('')}
           </div>
+        </div>
 
-          <!-- FOOTER: REDUCED EFFECTS TOGGLE -->
-          <div style="
-            background: #FDF4E3;
-            border-top: 1px dashed #6B3A5B;
-            padding-top: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 13px;
-          ">
-            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-              <input type="checkbox" id="check-lab-reduced" ${isReduced ? 'checked' : ''} style="accent-color: #6B3A5B; width: 16px; height: 16px;">
-              <span>Kiểm thử chế độ <strong>Giảm hiệu ứng (Reduced Effects)</strong></span>
-            </label>
-            <span style="font-size: 11px; opacity: 0.8;">Hotkeys: F6 mở/đóng · F4 đổi cảnh NEU</span>
+        <!-- TRI ÂN PHỤ NỮ 20/10 -->
+        <div style="
+          background: #FFF0F4;
+          border: 1.5px solid #FF7597;
+          border-radius: 8px;
+          padding: 8px;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        ">
+          <div style="font-weight: 800; font-size: 11px; color: #D81B60; text-transform: uppercase;">
+            🌸 Tri Ân Phụ Nữ 20/10
+          </div>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px;">
+            <input type="checkbox" id="check-tribute-banner" ${tributeChecked ? 'checked' : ''} style="accent-color: #D81B60; cursor: pointer;">
+            <span>Băng rôn "Chúc mừng 20/10"</span>
+          </label>
+        </div>
+
+        <!-- NÚT TRÌNH KIỂM TRA PHONG CÁCH (STYLE INSPECTOR) -->
+        <button id="btn-open-style-inspector" style="
+          background: #FFE8A3;
+          border: 2px solid #6B3A5B;
+          border-radius: 8px;
+          padding: 6px;
+          font-family: inherit;
+          font-weight: 800;
+          font-size: 11.5px;
+          color: #4A233E;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          box-shadow: 0 2px 6px rgba(107, 58, 91, 0.15);
+        ">
+          🔍 Kiểm Tra Phong Cách (Props)
+        </button>
+
+        <!-- FOOTER: GIẢM HIỆU ỨNG & PHÍM TẮT -->
+        <div style="
+          border-top: 1px dashed #6B3A5B;
+          padding-top: 6px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          font-size: 11px;
+          opacity: 0.85;
+        ">
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input type="checkbox" id="check-lab-reduced" ${isReduced ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
+            <span>Giảm hiệu ứng (Reduced)</span>
+          </label>
+          <div style="font-size: 10px; color: #6B3A5B;">
+            Phím tắt: <strong>Ctrl+Shift+B</strong> hoặc <strong>F6</strong>
           </div>
         </div>
       </div>
     `;
 
-    document.body.appendChild(modal);
-    this.modalElement = modal;
+    document.body.appendChild(panel);
+    this.panelElement = panel;
 
-    this.bindModalEvents();
+    this.bindEvents();
   }
 
-  private renderEffectRow(
-    effectName: BackdropEffectName,
-    title: string,
-    sliders: { label: string; id: string; min: number; max: number; step: number; val: number }[],
-    extraHtml: string = ''
-  ): string {
+  private btnStyle(bgColor: string, isLight: boolean = false): string {
     return `
-      <div class="lab-effect-row" data-effect="${effectName}" style="
-        background: #FFFFFF;
-        border: 1.5px solid #E6D5C7;
-        border-radius: 10px;
-        padding: 8px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      ">
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-weight: 700; font-size: 13px; color: #4A233E;">${title}</span>
-          <div style="display: flex; gap: 6px;">
-            <button class="btn-lab-trigger" data-trigger="${effectName}" style="${this.actionBtnStyle('#70D6C3', '#1B4D43')}">
-              Bật
-            </button>
-            <button class="btn-lab-stop" data-stop="${effectName}" style="${this.actionBtnStyle('#FFE8A3', '#6B3A5B')}">
-              Tắt
-            </button>
-          </div>
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
-          ${sliders
-            .map(
-              (s) => `
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
-              <span>${s.label}:</span>
-              <input type="range" id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.val}" style="accent-color: #6B3A5B; width: 85px;">
-              <span id="${s.id}-val" style="font-weight: 700; min-width: 28px;">${s.val}</span>
-            </div>
-          `
-            )
-            .join('')}
-          ${extraHtml}
-        </div>
-      </div>
+      background: ${bgColor};
+      color: ${isLight ? '#FFFFFF' : '#FFFFFF'};
+      border: 1.5px solid #6B3A5B;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.1s ease;
     `;
   }
 
-  private bindModalEvents(): void {
-    if (!this.modalElement) return;
+  private effBtnStyle(): string {
+    return `
+      background: #FFFFFF;
+      color: #4A233E;
+      border: 1.5px solid #6B3A5B;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 10.5px;
+      cursor: pointer;
+      text-align: center;
+    `;
+  }
 
-    // Close button & outside click
-    const closeBtn = this.modalElement.querySelector('#btn-lab-close');
-    closeBtn?.addEventListener('click', () => this.close());
+  private bindEvents(): void {
+    if (!this.panelElement) return;
 
-    this.modalElement.addEventListener('click', (e) => {
-      if (e.target === this.modalElement) {
-        this.close();
-      }
-    });
-
-    // Sliders value listeners
-    this.bindSlider('slider-shake-intensity', (val) => (this.state.shakeIntensity = val));
-    this.bindSlider('slider-shake-duration', (val) => (this.state.shakeDuration = val));
-    this.bindSlider('slider-dim-intensity', (val) => (this.state.dimIntensity = val));
-    this.bindSlider('slider-blackout-intensity', (val) => (this.state.blackoutIntensity = val));
-    this.bindSlider('slider-flicker-intensity', (val) => (this.state.flickerIntensity = val));
-    this.bindSlider('slider-wind-intensity', (val) => (this.state.windIntensity = val));
-    this.bindSlider('slider-tint-intensity', (val) => (this.state.tintIntensity = val));
-    this.bindSlider('slider-rays-intensity', (val) => (this.state.raysIntensity = val));
-    this.bindSlider('slider-glow-intensity', (val) => (this.state.glowIntensity = val));
-    this.bindSlider('slider-water-intensity', (val) => (this.state.waterLevelIntensity = val));
-
-    // Color inputs
-    const tintColorInput = this.modalElement.querySelector('#input-tint-color') as HTMLInputElement | null;
-    tintColorInput?.addEventListener('input', () => {
-      this.state.tintColor = tintColorInput.value;
-    });
-
-    const quickColorBtns = this.modalElement.querySelectorAll('.btn-color-quick');
-    quickColorBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const hex = btn.getAttribute('data-color');
-        if (hex) {
-          this.state.tintColor = hex;
-          if (tintColorInput) tintColorInput.value = hex;
-        }
-      });
-    });
-
-    // Triggers
-    const triggerBtns = this.modalElement.querySelectorAll('.btn-lab-trigger');
-    triggerBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const eff = btn.getAttribute('data-trigger') as BackdropEffectName;
-        this.triggerIndividualEffect(eff);
-      });
-    });
-
-    // Stops
-    const stopBtns = this.modalElement.querySelectorAll('.btn-lab-stop');
-    stopBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const eff = btn.getAttribute('data-stop') as BackdropEffectName;
-        backdrop.resetEffect(eff);
-      });
-    });
+    // Đóng / Thu nhỏ
+    this.panelElement.querySelector('#btn-lab-close')?.addEventListener('click', () => this.close());
+    this.panelElement.querySelector('#btn-lab-collapse')?.addEventListener('click', () => this.setCollapsed(true));
 
     // Presets
-    const presetBtns = this.modalElement.querySelectorAll('.btn-lab-preset');
-    presetBtns.forEach((btn) => {
+    const presets = this.panelElement.querySelectorAll('.btn-lab-preset');
+    presets.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const preset = btn.getAttribute('data-preset');
-        this.applyPreset(preset);
+        const p = btn.getAttribute('data-preset');
+        if (p) this.applyPreset(p);
       });
     });
 
     // Reset All
-    const resetAllBtn = this.modalElement.querySelector('#btn-lab-reset-all');
-    resetAllBtn?.addEventListener('click', () => {
+    this.panelElement.querySelector('#btn-lab-reset-all')?.addEventListener('click', () => {
       backdrop.resetAllEffects();
     });
 
-    // Reduced effects toggle
-    const reducedCheck = this.modalElement.querySelector('#check-lab-reduced') as HTMLInputElement | null;
-    reducedCheck?.addEventListener('change', () => {
-      store.updateConfig({ reducedEffects: reducedCheck.checked });
+    // Quick Effects
+    const effBtns = this.panelElement.querySelectorAll('.btn-quick-effect');
+    effBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const eff = btn.getAttribute('data-eff') as BackdropEffectName;
+        if (!eff) return;
+        const active = backdrop.getActiveEffects?.().has(eff);
+        if (active) {
+          backdrop.resetEffect(eff);
+          (btn as HTMLElement).style.background = '#FFFFFF';
+        } else {
+          backdrop.setEffect(eff, { intensity: 0.8, duration: 4 });
+          (btn as HTMLElement).style.background = '#FFE8A3';
+        }
+      });
+    });
+
+    // Checkbox từng layer của Tòa A2
+    const layerChecks = this.panelElement.querySelectorAll('.check-a2-layer');
+    layerChecks.forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        const layerId = chk.getAttribute('data-layer') as ToaA2LayerId;
+        const visible = (e.target as HTMLInputElement).checked;
+        toaA2LayerManager.setLayerVisibility(layerId, visible);
+      });
+    });
+
+    // Nút Solo xem riêng từng layer
+    const soloBtns = this.panelElement.querySelectorAll('.btn-a2-solo');
+    soloBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const layerId = btn.getAttribute('data-layer') as ToaA2LayerId;
+        toaA2LayerManager.isolateLayer(layerId);
+        // Cập nhật lại trạng thái checkbox trong UI
+        layerChecks.forEach((chk) => {
+          const id = chk.getAttribute('data-layer');
+          (chk as HTMLInputElement).checked = id === layerId;
+        });
+      });
+    });
+
+    // Nút Hiện Đủ 7 lớp
+    this.panelElement.querySelector('#btn-a2-show-all')?.addEventListener('click', () => {
+      toaA2LayerManager.showAllLayers();
+      layerChecks.forEach((chk) => {
+        (chk as HTMLInputElement).checked = true;
+      });
+    });
+
+    // Toggle Băng rôn 20/10
+    const tributeCheck = this.panelElement.querySelector('#check-tribute-banner') as HTMLInputElement | null;
+    tributeCheck?.addEventListener('change', (e) => {
+      const checked = (e.target as HTMLInputElement).checked;
+      setTributeBanner(checked);
+    });
+
+    // Toggle Reduced Effects
+    const reducedCheck = this.panelElement.querySelector('#check-lab-reduced') as HTMLInputElement | null;
+    reducedCheck?.addEventListener('change', (e) => {
+      const checked = (e.target as HTMLInputElement).checked;
+      store.updateConfig({ reducedEffects: checked });
+    });
+
+    // Nút mở Style Inspector
+    this.panelElement.querySelector('#btn-open-style-inspector')?.addEventListener('click', () => {
+      this.openStyleInspector();
     });
   }
 
-  private bindSlider(id: string, onChange: (val: number) => void): void {
-    if (!this.modalElement) return;
-    const input = this.modalElement.querySelector(`#${id}`) as HTMLInputElement | null;
-    const label = this.modalElement.querySelector(`#${id}-val`);
-    if (input && label) {
-      input.addEventListener('input', () => {
-        const num = parseFloat(input.value);
-        label.textContent = String(num);
-        onChange(num);
-      });
-    }
-  }
-
-  private triggerIndividualEffect(name: BackdropEffectName): void {
-    switch (name) {
-      case 'shake':
-        backdrop.setEffect('shake', { intensity: this.state.shakeIntensity, duration: this.state.shakeDuration });
-        break;
-      case 'dim':
-        backdrop.setEffect('dim', { intensity: this.state.dimIntensity });
-        break;
-      case 'blackout':
-        backdrop.setEffect('blackout', { intensity: this.state.blackoutIntensity });
-        break;
-      case 'flicker':
-        backdrop.setEffect('flicker', { intensity: this.state.flickerIntensity });
-        break;
-      case 'wind':
-        backdrop.setEffect('wind', { intensity: this.state.windIntensity });
-        break;
-      case 'tint': {
-        const hex = parseInt(this.state.tintColor.replace('#', ''), 16);
-        backdrop.setEffect('tint', { intensity: this.state.tintIntensity, color: hex });
-        break;
-      }
-      case 'lightRays': {
-        const hex = parseInt(this.state.raysColor.replace('#', ''), 16);
-        backdrop.setEffect('lightRays', { intensity: this.state.raysIntensity, color: hex });
-        break;
-      }
-      case 'glow': {
-        const hex = parseInt(this.state.glowColor.replace('#', ''), 16);
-        backdrop.setEffect('glow', { intensity: this.state.glowIntensity, color: hex });
-        break;
-      }
-      case 'waterLevel':
-        backdrop.setEffect('waterLevel', { intensity: this.state.waterLevelIntensity });
-        break;
-    }
-  }
-
-  public applyPreset(presetName: string | null): void {
+  private applyPreset(presetName: string): void {
     backdrop.resetAllEffects();
 
     switch (presetName) {
@@ -494,7 +490,7 @@ export class BackdropDebugModal {
         backdrop.setEffect('dim', { intensity: 0.85 });
         backdrop.setEffect('tint', { intensity: 0.8, color: 0x9c27b0 });
         backdrop.setEffect('lightRays', { intensity: 0.9, color: 0xd1c4e9 });
-        backdrop.setEffect('flicker', { intensity: 0.75 });
+        backdrop.setEffect('flicker', { intensity: 0.7 });
         backdrop.setEffect('shake', { intensity: 0.5, duration: 3.5 });
         break;
 
@@ -519,67 +515,175 @@ export class BackdropDebugModal {
         break;
 
       case 'storm':
-        backdrop.setEffect('dim', { intensity: 0.85 });
+        backdrop.setEffect('dim', { intensity: 0.9 });
         backdrop.setEffect('wind', { intensity: 1.0 });
-        backdrop.setEffect('shake', { intensity: 0.75 });
-        backdrop.setEffect('blackout', { intensity: 0.8, duration: 3.0 });
+        backdrop.setEffect('shake', { intensity: 0.8, duration: 4.0 });
+        backdrop.setEffect('blackout', { intensity: 0.7 });
         break;
     }
   }
 
-  private presetBtnStyle(color: string, isDanger: boolean = false): string {
-    return `
-      background: ${isDanger ? '#FFCDD2' : '#FFFFFF'};
-      color: ${isDanger ? '#B71C1C' : color};
-      border: 2px solid ${isDanger ? '#D32F2F' : '#6B3A5B'};
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
+  /**
+   * MỞ CỬA SỔ KIỂM TRA PHONG CÁCH (STYLE INSPECTOR)
+   * Trưng bày các tài sản cạnh nhau cùng tỷ lệ cute chuẩn StyleKit viền #6B3A5B
+   */
+  public openStyleInspector(): void {
+    if (typeof document === 'undefined') return;
+
+    if (this.styleInspectorModal) {
+      this.styleInspectorModal.style.display = 'flex';
+      return;
+    }
+
+    const modal = document.createElement('div');
+    modal.id = 'style-inspector-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(40, 20, 35, 0.6);
+      backdrop-filter: blur(6px);
+      z-index: 100000;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
-      transition: transform 0.15s ease;
+      padding: 16px;
+      box-sizing: border-box;
+      font-family: 'Baloo 2', cursive, system-ui, sans-serif;
     `;
-  }
 
-  private actionBtnStyle(bg: string, fg: string): string {
-    return `
-      background: ${bg};
-      color: ${fg};
-      border: 1.5px solid #6B3A5B;
-      border-radius: 6px;
-      padding: 3px 10px;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    `;
-  }
+    modal.innerHTML = `
+      <div style="
+        background: #FFFDF9;
+        border: 3px solid #6B3A5B;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 640px;
+        max-height: 85vh;
+        overflow-y: auto;
+        padding: 16px;
+        box-shadow: 0 12px 32px rgba(107, 58, 91, 0.4);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        color: #4A233E;
+      ">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #FFE8A3; padding-bottom: 8px;">
+          <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #6B3A5B;">
+            🔍 KIỂM TRA PHONG CÁCH STYLEKIT (STYLE INSPECTOR)
+          </h3>
+          <button id="btn-close-style-inspector" style="
+            background: #FF7597;
+            border: 2px solid #6B3A5B;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            color: #fff;
+            font-weight: 800;
+            cursor: pointer;
+          ">✕</button>
+        </div>
 
-  private colorQuickStyle(color: string): string {
-    return `
-      background: ${color};
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 1.5px solid #6B3A5B;
-      cursor: pointer;
-      padding: 0;
+        <div style="font-size: 13px; line-height: 1.5;">
+          Toàn bộ tài sản cảnh quan được đồng bộ qua <strong>StyleKit</strong>:
+          <ul style="margin: 6px 0; padding-left: 20px;">
+            <li>Màu viền duy nhất: Mận chín <code>#6B3A5B</code> (0x6B3A5B)</li>
+            <li>Đầu nét và mối nối: <code>join: 'round', cap: 'round'</code></li>
+            <li>Nét ngoài: <code>displayedHeight * 0.03</code> (clamped 2..5px)</li>
+            <li>Nét chi tiết trong: 60% nét ngoài (clamped >= 1px)</li>
+            <li>Tất cả chữ (Ghế đá, Bánh mì que, Xe buýt 207, Stanford Phố Vọng) dùng <strong>Text Auto-Fit</strong></li>
+          </ul>
+        </div>
+
+        <div style="
+          background: #F8F1EB;
+          border: 1.5px solid #6B3A5B;
+          border-radius: 10px;
+          padding: 12px;
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+          gap: 10px;
+          text-align: center;
+          font-size: 12px;
+          font-weight: 700;
+        ">
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">🥖</div>
+            <div>Xe Bánh Mì Que</div>
+            <div style="font-size: 10px; color: #D81B60;">+ Bó hoa hồng 20/10</div>
+          </div>
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">🪑</div>
+            <div>Ghế Đá NEU</div>
+            <div style="font-size: 10px; color: #6B3A5B;">Text Auto-fit</div>
+          </div>
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">🚌</div>
+            <div>Xe Buýt Cute 207</div>
+            <div style="font-size: 10px; color: #6B3A5B;">Tỷ lệ bánh mì</div>
+          </div>
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">🌸</div>
+            <div>Cây Hoa Giấy</div>
+            <div style="font-size: 10px; color: #D81B60;">Hồng phấn tiền cảnh</div>
+          </div>
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">💡</div>
+            <div>Cột Đèn Đường</div>
+            <div style="font-size: 10px; color: #6B3A5B;">Nơ hồng tri ân</div>
+          </div>
+          <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #E6D5C7;">
+            <div style="font-size: 24px;">🏺</div>
+            <div>Chậu Hoa Sứ</div>
+            <div style="font-size: 10px; color: #D81B60;">Hoa nở tươi thắm</div>
+          </div>
+        </div>
+
+        <button id="btn-close-style-inspector-bottom" style="
+          align-self: center;
+          background: #70D6C3;
+          border: 2px solid #6B3A5B;
+          border-radius: 8px;
+          padding: 8px 24px;
+          font-family: inherit;
+          font-weight: 800;
+          font-size: 13px;
+          color: #1B4D43;
+          cursor: pointer;
+        ">Hoàn tất kiểm tra</button>
+      </div>
     `;
+
+    document.body.appendChild(modal);
+    this.styleInspectorModal = modal;
+
+    const closeModal = () => {
+      modal.style.display = 'none';
+    };
+    modal.querySelector('#btn-close-style-inspector')?.addEventListener('click', closeModal);
+    modal.querySelector('#btn-close-style-inspector-bottom')?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
   }
 
   public destroy(): void {
-    if (this.modalElement && this.modalElement.parentNode) {
-      this.modalElement.parentNode.removeChild(this.modalElement);
-      this.modalElement = null;
+    this.close();
+    if (this.panelElement) {
+      this.panelElement.remove();
+      this.panelElement = null;
     }
-    if (this.toggleButton && this.toggleButton.parentNode) {
-      this.toggleButton.parentNode.removeChild(this.toggleButton);
-      this.toggleButton = null;
+    if (this.miniPillElement) {
+      this.miniPillElement.remove();
+      this.miniPillElement = null;
+    }
+    if (this.styleInspectorModal) {
+      this.styleInspectorModal.remove();
+      this.styleInspectorModal = null;
     }
   }
 }
+
+export const backdropDebugModal = new BackdropDebugModal();

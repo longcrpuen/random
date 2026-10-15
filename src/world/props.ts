@@ -1,259 +1,331 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from './types';
+import { StyleKit, STROKE_COLOR, strokeFor } from './style/stylekit';
+import { createAutoFitText } from './scene/backdrop/text-autofit';
 
 /**
- * Tạo cây xanh vector hoạt hình bo tròn cute
+ * PROPS — VẬT THỂ CẢNH QUAN ĐỒNG BỘ STYLEKIT (PHASE 3f)
+ * 
+ * - 100% nét viền mận chín #6B3A5B (StyleKit.STROKE_COLOR)
+ * - Mối nối và đầu nét luôn bo tròn (join: 'round', cap: 'round')
+ * - Auto-fit text chuẩn xác cho mọi nhãn chữ, hỗ trợ tiếng Việt có dấu
+ * - Tông màu ấm áp, dễ thương cùng tỷ lệ với nhân vật và tri ân phụ nữ
+ */
+
+/**
+ * 1. CÂY XANH ĐƯỜNG PHỐ BO TRÒN CUTE
  */
 export function createTree(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 3 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 120 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân cây
-  g.roundRect(-8 * scale, 30 * scale, 16 * scale, 55 * scale, 6 * scale)
+  // Thân cây nâu gỗ ấm
+  g.roundRect(-9 * scale, 28 * scale, 18 * scale, 56 * scale, 7 * scale)
     .fill(0xb07246)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Vài nét vân gỗ
-  g.moveTo(-4 * scale, 50 * scale)
-    .lineTo(4 * scale, 55 * scale)
-    .stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
+  // Vân gỗ chi tiết trong
+  g.moveTo(-4 * scale, 48 * scale)
+    .lineTo(4 * scale, 53 * scale)
+    .stroke(inner);
+  g.moveTo(-3 * scale, 62 * scale)
+    .lineTo(3 * scale, 66 * scale)
+    .stroke(inner);
 
-  // Tán lá tròn bồng bềnh
-  g.circle(-22 * scale, 5 * scale, 26 * scale)
+  // Tán lá tròn bồng bềnh xanh ngọc mint
+  g.circle(-22 * scale, 4 * scale, 26 * scale)
     .fill(WORLD_COLORS.mint)
-    .stroke(stroke);
+    .stroke(outer);
 
-  g.circle(22 * scale, 5 * scale, 24 * scale)
+  g.circle(22 * scale, 4 * scale, 24 * scale)
     .fill(WORLD_COLORS.mint)
-    .stroke(stroke);
+    .stroke(outer);
 
   g.circle(0, -18 * scale, 32 * scale)
     .fill(0xa5eedf)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Trái cây mọng nhỏ màu đào
-  g.circle(-10 * scale, -10 * scale, 5 * scale)
+  // Quả mọng nhỏ màu đào & hồng sen
+  g.circle(-10 * scale, -10 * scale, 5.5 * scale)
     .fill(WORLD_COLORS.accentPink)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
 
-  g.circle(14 * scale, -4 * scale, 5 * scale)
+  g.circle(14 * scale, -4 * scale, 5.5 * scale)
+    .fill(WORLD_COLORS.accentLotus)
+    .stroke(inner);
+
+  g.circle(2 * scale, 8 * scale, 4.5 * scale)
     .fill(WORLD_COLORS.accentPink)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Cột đèn đường hoạt hình
+ * 2. CỘT ĐÈN ĐƯỜNG HOẠT HÌNH
  */
 export function createLampPost(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 135 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Cột đèn
-  g.roundRect(-4 * scale, -90 * scale, 8 * scale, 120 * scale, 3 * scale)
-    .fill(WORLD_COLORS.strokePlum);
+  // Thân cột đèn màu mận sẫm
+  g.roundRect(-4 * scale, -92 * scale, 8 * scale, 122 * scale, 4 * scale)
+    .fill(STROKE_COLOR);
 
-  // Đế cột
-  g.roundRect(-12 * scale, 24 * scale, 24 * scale, 10 * scale, 4 * scale)
-    .fill(WORLD_COLORS.strokePlum);
+  // Đế cột bo tròn
+  g.roundRect(-13 * scale, 22 * scale, 26 * scale, 12 * scale, 5 * scale)
+    .fill(STROKE_COLOR);
+  g.roundRect(-11 * scale, 24 * scale, 22 * scale, 4 * scale, 2 * scale)
+    .fill(0x8a4a75);
 
-  // Chao đèn
-  g.roundRect(-16 * scale, -105 * scale, 32 * scale, 18 * scale, 8 * scale)
+  // Cần uốn cong đỉnh cột đèn
+  g.moveTo(0, -88 * scale)
+    .quadraticCurveTo(0, -106 * scale, 12 * scale, -106 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
+
+  // Chao đèn vòm tròn kem ấm
+  g.roundRect(-4 * scale, -112 * scale, 34 * scale, 16 * scale, 7 * scale)
     .fill(WORLD_COLORS.surfaceCard)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Bóng đèn vàng bơ ấm áp
-  g.circle(0, -96 * scale, 9 * scale)
+  g.circle(13 * scale, -98 * scale, 9.5 * scale)
     .fill(WORLD_COLORS.butter)
-    .stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
+
+  // Quầng sáng ấm áp tỏa nhẹ quanh bóng
+  g.circle(13 * scale, -98 * scale, 15 * scale)
+    .fill({ color: WORLD_COLORS.butter, alpha: 0.22 });
+
+  // Nơ ruy băng hồng nhỏ thắt trên thân cột (Điểm xuyết tri ân 20/10)
+  g.circle(-6 * scale, -40 * scale, 3.5 * scale).fill(WORLD_COLORS.accentPink);
+  g.circle(6 * scale, -40 * scale, 3.5 * scale).fill(WORLD_COLORS.accentPink);
+  g.circle(0, -40 * scale, 2.5 * scale).fill(WORLD_COLORS.accentLotus);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Thùng rác công viên cute
+ * 3. THÙNG RÁC CÔNG VIÊN CUTE
  */
 export function createTrashCan(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 42 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân thùng rác
-  g.roundRect(-14 * scale, -20 * scale, 28 * scale, 36 * scale, 6 * scale)
+  // Thân thùng rác xanh bạc hà mát mắt
+  g.roundRect(-15 * scale, -20 * scale, 30 * scale, 38 * scale, 7 * scale)
     .fill(WORLD_COLORS.mint)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Rãnh trang trí
-  g.roundRect(-10 * scale, -14 * scale, 6 * scale, 24 * scale, 2 * scale)
+  // Rãnh trang trí bên trong
+  g.roundRect(-10 * scale, -13 * scale, 6 * scale, 24 * scale, 2.5 * scale)
     .fill(0x7bcbc0);
-  g.roundRect(4 * scale, -14 * scale, 6 * scale, 24 * scale, 2 * scale)
+  g.roundRect(4 * scale, -13 * scale, 6 * scale, 24 * scale, 2.5 * scale)
     .fill(0x7bcbc0);
 
-  // Nắp thùng
-  g.roundRect(-17 * scale, -26 * scale, 34 * scale, 8 * scale, 4 * scale)
+  // Biểu tượng mầm cây / tái chế xanh trên thân thùng
+  g.circle(0, -2 * scale, 4 * scale).fill(WORLD_COLORS.surfaceCard).stroke(inner);
+
+  // Nắp thùng màu kem viền mận bo tròn
+  g.roundRect(-18 * scale, -27 * scale, 36 * scale, 9 * scale, 4.5 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+    .stroke(outer);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Xe đạp dựng bên đường
+ * 4. XE ĐẠP DỰNG BÊN ĐƯỜNG VỚI GIỎ HOA HỒNG
  */
 export function createBicycle(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 45 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // 2 bánh xe
+  // 2 Bánh xe viền mận, vành kem
   g.circle(-26 * scale, 0, 14 * scale)
-    .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum })
-    .fill(WORLD_COLORS.surfaceCard);
-
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
   g.circle(26 * scale, 0, 14 * scale)
-    .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum })
-    .fill(WORLD_COLORS.surfaceCard);
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
 
-  // Khung xe màu hồng đào
+  // Nan hoa
+  g.moveTo(-26 * scale, -14 * scale).lineTo(-26 * scale, 14 * scale).stroke(inner);
+  g.moveTo(-40 * scale, 0).lineTo(-12 * scale, 0).stroke(inner);
+  g.moveTo(26 * scale, -14 * scale).lineTo(26 * scale, 14 * scale).stroke(inner);
+  g.moveTo(12 * scale, 0).lineTo(40 * scale, 0).stroke(inner);
+
+  // Khung xe màu hồng đào pastel
+  const frameStroke = { ...outer, color: WORLD_COLORS.accentPink, width: outer.width! + 0.8 * scale };
   g.moveTo(-26 * scale, 0)
     .lineTo(0, -6 * scale)
     .lineTo(16 * scale, -18 * scale)
     .lineTo(26 * scale, 0)
-    .stroke({ width: 3.5 * scale, color: WORLD_COLORS.accentPink });
+    .stroke(frameStroke);
 
   g.moveTo(0, -6 * scale)
-    .lineTo(-8 * scale, -20 * scale) // Cọc yên
-    .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum });
+    .lineTo(-8 * scale, -21 * scale)
+    .stroke(outer);
 
-  // Yên xe
-  g.roundRect(-16 * scale, -24 * scale, 16 * scale, 5 * scale, 3 * scale)
-    .fill(WORLD_COLORS.strokePlum);
+  // Yên xe màu mận
+  g.roundRect(-16 * scale, -25 * scale, 16 * scale, 5.5 * scale, 3 * scale)
+    .fill(STROKE_COLOR);
 
-  // Ghi đông & Giỏ xe
-  g.roundRect(14 * scale, -26 * scale, 14 * scale, 12 * scale, 3 * scale)
+  // Ghi đông & Giỏ xe đầy hoa hồng
+  g.roundRect(14 * scale, -26 * scale, 15 * scale, 12 * scale, 3.5 * scale)
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
+    .stroke(outer);
+
+  // Hoa hồng nhỏ xinh trong giỏ xe (Tri ân phụ nữ)
+  g.circle(18 * scale, -28 * scale, 4 * scale).fill(WORLD_COLORS.accentPink).stroke(inner);
+  g.circle(24 * scale, -29 * scale, 3.5 * scale).fill(WORLD_COLORS.dangerSoft).stroke(inner);
+  g.circle(21 * scale, -32 * scale, 3 * scale).fill(WORLD_COLORS.accentLotus);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Biển báo đường phố hình tròn cute
+ * 5. BIỂN BÁO ĐƯỜNG PHỐ HÌNH TRÒN CUTE
  */
 export function createStreetSign(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 80 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Cột
-  g.rect(-3 * scale, -60 * scale, 6 * scale, 80 * scale)
-    .fill(WORLD_COLORS.strokePlum);
+  // Cột biển mận sẫm
+  g.rect(-3.5 * scale, -60 * scale, 7 * scale, 82 * scale).fill(STROKE_COLOR);
 
-  // Biển tròn
-  g.circle(0, -60 * scale, 18 * scale)
+  // Biển tròn kem
+  g.circle(0, -60 * scale, 19 * scale)
     .fill(WORLD_COLORS.surfaceCard)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Họa tiết trái tim hoặc mũi tên cute
-  g.circle(-4 * scale, -63 * scale, 4 * scale).fill(WORLD_COLORS.accentLotus);
-  g.circle(4 * scale, -63 * scale, 4 * scale).fill(WORLD_COLORS.accentLotus);
-  g.moveTo(-8 * scale, -61 * scale)
-    .lineTo(0, -53 * scale)
-    .lineTo(8 * scale, -61 * scale)
+  // Trái tim hồng dễ thương giữa biển
+  g.circle(-4.5 * scale, -64 * scale, 4.5 * scale).fill(WORLD_COLORS.accentLotus);
+  g.circle(4.5 * scale, -64 * scale, 4.5 * scale).fill(WORLD_COLORS.accentLotus);
+  g.moveTo(-9 * scale, -62 * scale)
+    .lineTo(0, -52 * scale)
+    .lineTo(9 * scale, -62 * scale)
     .fill(WORLD_COLORS.accentLotus);
+
+  // Viền trái tim
+  g.circle(-4.5 * scale, -64 * scale, 4.5 * scale).stroke(inner);
+  g.circle(4.5 * scale, -64 * scale, 4.5 * scale).stroke(inner);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Chú mèo nhỏ đang nằm cuộn tròn ngủ
+ * 6. CHÚ MÈO NHỎ NẰM CUỘN TRÒN NGỦ
  */
 export function createSleepingCat(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 25 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân mèo tròn
-  g.circle(0, 0, 14 * scale)
+  // Thân mèo vàng bơ tròn trịa
+  g.circle(0, 0, 15 * scale)
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Tai mèo
-  g.poly([-12 * scale, -10 * scale, -6 * scale, -18 * scale, -2 * scale, -10 * scale])
+  g.poly([-12 * scale, -9 * scale, -6 * scale, -19 * scale, -2 * scale, -9 * scale])
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
-  g.poly([2 * scale, -10 * scale, 6 * scale, -18 * scale, 12 * scale, -10 * scale])
+    .stroke(outer);
+  g.poly([2 * scale, -9 * scale, 6 * scale, -19 * scale, 12 * scale, -9 * scale])
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Đuôi vắt qua mình
+  // Đuôi mèo uốn cong
   g.arc(10 * scale, 2 * scale, 10 * scale, 0, Math.PI, false)
-    .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
 
   // Mắt nhắm tít vui vẻ ^_^
-  g.arc(-5 * scale, -2 * scale, 3 * scale, Math.PI, 0, false)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
-  g.arc(5 * scale, -2 * scale, 3 * scale, Math.PI, 0, false)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+  g.arc(-5 * scale, -2 * scale, 3.2 * scale, Math.PI, 0, false).stroke(inner);
+  g.arc(5 * scale, -2 * scale, 3.2 * scale, Math.PI, 0, false).stroke(inner);
+
+  // Má hồng đào
+  g.circle(-7 * scale, 2 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
+  g.circle(7 * scale, 2 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Chú chó con tai cụp dễ thương
+ * 7. CHÚ CHÓ CON TAI CỤP DỄ THƯƠNG
  */
 export function createCuteDog(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 30 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
   // Thân chó
-  g.roundRect(-16 * scale, -12 * scale, 24 * scale, 18 * scale, 8 * scale)
+  g.roundRect(-16 * scale, -12 * scale, 25 * scale, 19 * scale, 8 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Đầu
-  g.circle(10 * scale, -14 * scale, 11 * scale)
+  // Đầu chó
+  g.circle(10 * scale, -14 * scale, 11.5 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Tai cụp màu caramel
-  g.roundRect(14 * scale, -16 * scale, 7 * scale, 14 * scale, 4 * scale)
+  g.roundRect(14 * scale, -16 * scale, 8 * scale, 15 * scale, 4 * scale)
     .fill(0xb07246)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Mắt đen tròn & mũi
-  g.circle(13 * scale, -15 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
-  g.circle(18 * scale, -12 * scale, 2.5 * scale).fill(WORLD_COLORS.strokePlum);
+  // Mắt và mũi
+  g.circle(13 * scale, -15 * scale, 2 * scale).fill(STROKE_COLOR);
+  g.circle(18 * scale, -12 * scale, 2.5 * scale).fill(STROKE_COLOR);
+
+  // Vòng cổ hồng đào cute
+  g.roundRect(4 * scale, -4 * scale, 12 * scale, 3.5 * scale, 1.5 * scale)
+    .fill(WORLD_COLORS.accentPink)
+    .stroke(inner);
 
   // Chân
-  g.roundRect(-12 * scale, 4 * scale, 6 * scale, 10 * scale, 3 * scale)
+  g.roundRect(-12 * scale, 5 * scale, 6 * scale, 10 * scale, 3 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
-  g.roundRect(0, 4 * scale, 6 * scale, 10 * scale, 3 * scale)
+    .stroke(outer);
+  g.roundRect(0, 5 * scale, 6 * scale, 10 * scale, 3 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Đuôi vểnh
   g.moveTo(-16 * scale, -4 * scale)
-    .lineTo(-24 * scale, -12 * scale)
-    .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum });
+    .lineTo(-24 * scale, -13 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Cửa tiệm đường phố (tiệm bánh, cà phê hoặc tiệm hoa)
+ * 8. CỬA TIỆM ĐƯỜNG PHỐ (TIỆM BÁNH, CÀ PHÊ HOẶC TIỆM HOA)
  */
 export function createShopBuilding(
   theme: 'bakery' | 'cafe' | 'flowers',
@@ -262,7 +334,8 @@ export function createShopBuilding(
 ): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 3, color: WORLD_COLORS.strokePlum };
+  const outer = StyleKit.getOuterStrokeOptions(height);
+  const inner = StyleKit.getInnerStrokeOptions(height);
 
   const wallColor = theme === 'bakery' ? 0xfff0ea : theme === 'cafe' ? 0xffe8d6 : 0xe8f8f5;
   const awningColor =
@@ -272,144 +345,186 @@ export function createShopBuilding(
       ? WORLD_COLORS.butter
       : WORLD_COLORS.mint;
 
-  // Thân nhà
-  g.roundRect(0, 0, width, height, 12).fill(wallColor).stroke(stroke);
+  // Thân nhà bo tròn
+  g.roundRect(0, 0, width, height, 14)
+    .fill(wallColor)
+    .stroke(outer);
 
   // Cửa kính lớn vòm tròn
-  g.roundRect(24, 70, width - 48, height - 70, 8)
+  g.roundRect(24, 70, width - 48, height - 70, 9)
     .fill(0xffffff)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Khung chia cửa kính
-  g.moveTo(width / 2, 70).lineTo(width / 2, height).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+  g.moveTo(width / 2, 70).lineTo(width / 2, height).stroke(inner);
 
-  // Mái hiên lượn sóng sọc hoạt hình
+  // Mái hiên sọc bo cong cute
   const awningH = 38;
-  g.roundRect(-6, 26, width + 12, awningH, 6)
+  g.roundRect(-6, 26, width + 12, awningH, 7)
     .fill(awningColor)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Các dải sọc trắng trên mái hiên
+  // Sọc trắng trên mái hiên
   const stripes = 6;
   const stripeW = (width + 12) / stripes;
   for (let i = 0; i < stripes; i += 2) {
-    g.roundRect(-6 + i * stripeW, 26, stripeW, awningH, 2).fill(0xffffff);
+    g.roundRect(-6 + i * stripeW, 26, stripeW, awningH, 3).fill(0xffffff);
   }
-  // Viền lại mép dưới mái hiên
-  g.roundRect(-6, 26, width + 12, awningH, 6).stroke(stroke);
+  g.roundRect(-6, 26, width + 12, awningH, 7).stroke(outer);
 
   // Biển hiệu tiệm
-  g.roundRect(width / 2 - 40, -14, 80, 28, 8)
-    .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+  const signW = 86;
+  const signH = 28;
+  const signX = width / 2 - signW / 2;
+  const signY = -14;
 
-  // Đèn treo nhỏ
-  g.circle(16, 16, 5).fill(WORLD_COLORS.butter).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-  g.circle(width - 16, 16, 5).fill(WORLD_COLORS.butter).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+  g.roundRect(signX, signY, signW, signH, 8)
+    .fill(WORLD_COLORS.surfaceElevated)
+    .stroke(outer);
+
+  // Đèn treo nhỏ 2 bên
+  g.circle(16, 16, 5.5).fill(WORLD_COLORS.butter).stroke(inner);
+  g.circle(width - 16, 16, 5.5).fill(WORLD_COLORS.butter).stroke(inner);
+
+  // Điểm xuyết hoa ở bậc cửa nếu là tiệm hoa
+  if (theme === 'flowers') {
+    g.circle(16, height - 12, 6).fill(WORLD_COLORS.accentPink).stroke(inner);
+    g.circle(28, height - 10, 5).fill(WORLD_COLORS.accentLotus).stroke(inner);
+    g.circle(width - 20, height - 12, 6).fill(WORLD_COLORS.butter).stroke(inner);
+  }
 
   c.addChild(g);
+
+  // Tên tiệm bằng Auto-Fit Text
+  const signTitle =
+    theme === 'bakery'
+      ? 'TIỆM BÁNH'
+      : theme === 'cafe'
+      ? 'CÀ PHÊ'
+      : 'TIỆM HOA';
+
+  const signText = createAutoFitText(signTitle, {
+    maxWidth: signW - 12,
+    maxHeight: signH - 8,
+    initialFontSize: 11,
+    fill: STROKE_COLOR,
+    fontWeight: '800',
+  });
+  signText.x = width / 2;
+  signText.y = signY + signH / 2;
+  c.addChild(signText);
+
   return c;
 }
 
 /**
- * Đám mây trôi bầu trời
+ * 9. ĐÁM MÂY TRÔI BẦU TRỜI
  */
 export function createCloud(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 50 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
 
-  g.circle(-20 * scale, 0, 18 * scale).fill(0xffffff).stroke(stroke);
-  g.circle(0, -10 * scale, 24 * scale).fill(0xffffff).stroke(stroke);
-  g.circle(24 * scale, -2 * scale, 18 * scale).fill(0xffffff).stroke(stroke);
+  g.circle(-20 * scale, 0, 18 * scale).fill(0xffffff).stroke(outer);
+  g.circle(0, -10 * scale, 24 * scale).fill(0xffffff).stroke(outer);
+  g.circle(24 * scale, -2 * scale, 18 * scale).fill(0xffffff).stroke(outer);
   g.roundRect(-30 * scale, 6 * scale, 64 * scale, 14 * scale, 7 * scale).fill(0xffffff);
-  g.moveTo(-32 * scale, 12 * scale).lineTo(34 * scale, 12 * scale).stroke(stroke);
+  g.moveTo(-32 * scale, 12 * scale).lineTo(34 * scale, 12 * scale).stroke(outer);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Ghế đá sân trường NEU
+ * 10. GHẾ ĐÁ SÂN TRƯỜNG NEU (CÓ TEXT AUTO-FIT)
  */
 export function createStoneBench(scale: number = 1, inscription: string = 'NEU 1956'): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 48 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // 2 Chân ghế đá uốn cong hoạt hình
-  g.roundRect(-24 * scale, 12 * scale, 10 * scale, 16 * scale, 4 * scale)
+  // 2 Chân ghế đá uốn cong bo tròn
+  g.roundRect(-24 * scale, 12 * scale, 11 * scale, 17 * scale, 4.5 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
-  g.roundRect(14 * scale, 12 * scale, 10 * scale, 16 * scale, 4 * scale)
+    .stroke(outer);
+  g.roundRect(13 * scale, 12 * scale, 11 * scale, 17 * scale, 4.5 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Mặt ghế đá bo tròn
-  g.roundRect(-34 * scale, 4 * scale, 68 * scale, 12 * scale, 5 * scale)
+  // Mặt ghế đá bo tròn êm ái
+  g.roundRect(-35 * scale, 4 * scale, 70 * scale, 13 * scale, 5.5 * scale)
     .fill(WORLD_COLORS.surfaceCard)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Tựa lưng ghế đá
-  g.roundRect(-32 * scale, -18 * scale, 64 * scale, 20 * scale, 5 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
-    .stroke(stroke);
+  const backW = 66 * scale;
+  const backH = 21 * scale;
+  const backX = -backW / 2;
+  const backY = -19 * scale;
 
-  // Thanh đỡ tựa lưng
-  g.roundRect(-22 * scale, 0, 8 * scale, 6 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
-  g.roundRect(14 * scale, 0, 8 * scale, 6 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
+  g.roundRect(backX, backY, backW, backH, 5.5 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
+
+  // Khớp đỡ tựa lưng mận sẫm
+  g.roundRect(-23 * scale, 0, 8 * scale, 6 * scale, 2 * scale).fill(STROKE_COLOR).stroke(inner);
+  g.roundRect(15 * scale, 0, 8 * scale, 6 * scale, 2 * scale).fill(STROKE_COLOR).stroke(inner);
 
   c.addChild(g);
 
-  // Chữ khắc trên lưng ghế "NEU 1956"
+  // Chữ khắc trên lưng ghế bằng Text Auto-Fit căn giữa hoàn hảo
   if (inscription) {
-    const text = new Text({
-      text: inscription,
-      style: new TextStyle({
-        fontFamily: 'Baloo 2, cursive, sans-serif',
-        fontSize: 8.5 * scale,
-        fontWeight: '700',
-        fill: WORLD_COLORS.textSubtle,
-        align: 'center',
-      }),
+    const benchText = createAutoFitText(inscription, {
+      maxWidth: backW - 12 * scale,
+      maxHeight: backH - 6 * scale,
+      initialFontSize: 8.5 * scale,
+      minFontSize: 5 * scale,
+      fill: WORLD_COLORS.textSubtle,
+      fontWeight: '700',
     });
-    text.anchor.set(0.5, 0.5);
-    text.y = -8 * scale;
-    c.addChild(text);
+    benchText.x = 0;
+    benchText.y = backY + backH / 2;
+    c.addChild(benchText);
   }
 
   return c;
 }
 
 /**
- * Cây hoa phượng vĩ đỏ rực rỡ sân trường NEU
+ * 11. CÂY HOA PHƯỢNG VĨ ĐỎ RỰC RỠ
  */
 export function createPhoenixTree(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 3 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 130 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân cây phượng cổ thụ nâu ấm
-  g.roundRect(-10 * scale, 25 * scale, 20 * scale, 65 * scale, 7 * scale)
+  // Thân phượng nâu ấm
+  g.roundRect(-10 * scale, 24 * scale, 20 * scale, 66 * scale, 7.5 * scale)
     .fill(0x8c5332)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Nhánh cây vươn sang hai bên
-  g.moveTo(-6 * scale, 45 * scale)
+  // Cành nhánh uốn lượn sang 2 bên
+  g.moveTo(-6 * scale, 44 * scale)
     .quadraticCurveTo(-22 * scale, 30 * scale, -32 * scale, 15 * scale)
-    .stroke({ width: 5 * scale, color: 0x8c5332 });
+    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
   g.moveTo(6 * scale, 40 * scale)
     .quadraticCurveTo(24 * scale, 25 * scale, 34 * scale, 10 * scale)
-    .stroke({ width: 5 * scale, color: 0x8c5332 });
+    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
 
-  // Tán lá xanh tươi mát (lá phượng mịn)
-  g.circle(-28 * scale, 5 * scale, 26 * scale).fill(WORLD_COLORS.mint).stroke(stroke);
-  g.circle(28 * scale, 2 * scale, 28 * scale).fill(WORLD_COLORS.mint).stroke(stroke);
-  g.circle(0, -22 * scale, 35 * scale).fill(0x80dfd0).stroke(stroke);
+  // Tán lá xanh tươi mát
+  g.circle(-28 * scale, 5 * scale, 26 * scale).fill(WORLD_COLORS.mint).stroke(outer);
+  g.circle(28 * scale, 2 * scale, 28 * scale).fill(WORLD_COLORS.mint).stroke(outer);
+  g.circle(0, -22 * scale, 35 * scale).fill(0x80dfd0).stroke(outer);
 
-  // Chùm hoa phượng vĩ đỏ rực rỡ (màu dangerSoft #E63946 và hồng đào)
+  // Chùm hoa phượng vĩ đỏ rực
   const drawFlowerCluster = (x: number, y: number, r: number) => {
-    g.circle(x, y, r).fill(WORLD_COLORS.dangerSoft).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    g.circle(x, y, r).fill(WORLD_COLORS.dangerSoft).stroke(inner);
     g.circle(x - 3 * scale, y - 2 * scale, r * 0.45).fill(WORLD_COLORS.butter);
   };
 
@@ -421,7 +536,7 @@ export function createPhoenixTree(scale: number = 1): Container {
   drawFlowerCluster(-8 * scale, 12 * scale, 7 * scale);
   drawFlowerCluster(12 * scale, 14 * scale, 8 * scale);
 
-  // Cánh hoa phượng rơi lấm tấm dưới gốc cây
+  // Cánh hoa rơi lấm tấm dưới gốc
   g.circle(-14 * scale, 86 * scale, 2.5 * scale).fill(WORLD_COLORS.dangerSoft);
   g.circle(16 * scale, 88 * scale, 3 * scale).fill(WORLD_COLORS.dangerSoft);
   g.circle(26 * scale, 85 * scale, 2 * scale).fill(WORLD_COLORS.dangerSoft);
@@ -431,76 +546,70 @@ export function createPhoenixTree(scale: number = 1): Container {
 }
 
 /**
- * Cây bàng lá tròn tán tầng trường học
+ * 12. CÂY BÀNG LÁ TRÒN TÁN TẦNG
  */
 export function createTerminaliaTree(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 3 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 125 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân bàng thẳng khỏe
-  g.roundRect(-8 * scale, 20 * scale, 16 * scale, 70 * scale, 6 * scale)
+  // Thân bàng khỏe khoắn
+  g.roundRect(-8 * scale, 20 * scale, 16 * scale, 72 * scale, 6.5 * scale)
     .fill(0x7c493a)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Tầng 3 (dưới cùng, rộng nhất)
-  g.ellipse(0, 32 * scale, 48 * scale, 16 * scale)
-    .fill(WORLD_COLORS.mint)
-    .stroke(stroke);
+  // 3 Tầng tán lá bàng
+  g.ellipse(0, 32 * scale, 48 * scale, 16 * scale).fill(WORLD_COLORS.mint).stroke(outer);
+  g.ellipse(0, 2 * scale, 40 * scale, 14 * scale).fill(0x8fe2d5).stroke(outer);
+  g.ellipse(0, -26 * scale, 30 * scale, 12 * scale).fill(0xa5eedf).stroke(outer);
 
-  // Tầng 2 (ở giữa, vừa)
-  g.ellipse(0, 2 * scale, 40 * scale, 14 * scale)
-    .fill(0x8fe2d5)
-    .stroke(stroke);
-
-  // Tầng 1 (trên ngọn, nhỏ xinh)
-  g.ellipse(0, -26 * scale, 30 * scale, 12 * scale)
-    .fill(0xa5eedf)
-    .stroke(stroke);
-
-  // Quả bàng nhỏ màu vàng bơ
-  g.circle(-16 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1 * scale, color: WORLD_COLORS.strokePlum });
-  g.circle(18 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1 * scale, color: WORLD_COLORS.strokePlum });
-  g.circle(12 * scale, 4 * scale, 3 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1 * scale, color: WORLD_COLORS.strokePlum });
+  // Quả bàng nhỏ vàng bơ
+  g.circle(-16 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
+  g.circle(18 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
+  g.circle(12 * scale, 4 * scale, 3 * scale).fill(WORLD_COLORS.butter).stroke(inner);
 
   c.addChild(g);
   return c;
 }
 
 /**
- * Cây cọ bên hồ Tòa A2
+ * 13. CÂY CỌ VEN HỒ TOÀ A2
  */
 export function createPalmTree(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 110 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
   // Thân cọ mảnh mai uốn nhẹ
-  g.moveTo(-4 * scale, 65 * scale)
-    .quadraticCurveTo(-10 * scale, 20 * scale, -2 * scale, -20 * scale)
+  g.moveTo(-4.5 * scale, 66 * scale)
+    .quadraticCurveTo(-11 * scale, 20 * scale, -2 * scale, -20 * scale)
     .lineTo(4 * scale, -20 * scale)
-    .quadraticCurveTo(-2 * scale, 20 * scale, 4 * scale, 65 * scale)
+    .quadraticCurveTo(-2 * scale, 20 * scale, 4.5 * scale, 66 * scale)
     .closePath()
     .fill(0x996644)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // Các nấc sọc trên thân cọ
+  // Nấc sọc thân cọ
   for (let y = 50; y > -15; y -= 12) {
     g.moveTo(-6 * scale, y * scale)
       .lineTo(3 * scale, y * scale)
-      .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+      .stroke(inner);
   }
 
-  // Tán lá cọ xoè tròn rẻ quạt
+  // Tán lá cọ xoè quạt
   const frondAngles = [-130, -95, -60, -25, 10, 45, 80];
   for (const ang of frondAngles) {
     const rad = (ang * Math.PI) / 180;
-    const fx = Math.cos(rad) * 32 * scale;
-    const fy = -20 * scale + Math.sin(rad) * 26 * scale;
+    const fx = Math.cos(rad) * 33 * scale;
+    const fy = -20 * scale + Math.sin(rad) * 27 * scale;
     g.moveTo(0, -20 * scale)
       .quadraticCurveTo(fx * 0.5, fy - 8 * scale, fx, fy)
-      .stroke({ width: 3 * scale, color: WORLD_COLORS.strokePlum });
-    g.circle(fx, fy, 4 * scale).fill(WORLD_COLORS.mint).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+      .stroke({ ...outer, width: strokeFor(h, false) + 0.6 * scale });
+    g.circle(fx, fy, 4.5 * scale).fill(WORLD_COLORS.mint).stroke(inner);
   }
 
   c.addChild(g);
@@ -508,244 +617,285 @@ export function createPalmTree(scale: number = 1): Container {
 }
 
 /**
- * Xe đẩy trà đá / bánh mì que vỉa hè
+ * 14. XE ĐẨY TRÀ ĐÁ / BÁNH MÌ QUE VỚI BÓ HOA HỒNG TRI ÂN 20/10
  */
 export function createTeaStand(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 95 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Bánh xe đẩy
-  g.circle(-18 * scale, 18 * scale, 10 * scale)
-    .stroke(stroke)
-    .fill(WORLD_COLORS.surfaceCard);
-  g.circle(18 * scale, 18 * scale, 10 * scale)
-    .stroke(stroke)
-    .fill(WORLD_COLORS.surfaceCard);
+  // 2 Bánh xe đẩy to tròn
+  g.circle(-18 * scale, 18 * scale, 10.5 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
+  g.circle(18 * scale, 18 * scale, 10.5 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
 
-  // Thùng xe gỗ ấm
-  g.roundRect(-28 * scale, -8 * scale, 56 * scale, 24 * scale, 5 * scale)
+  // Thùng xe gỗ nâu ấm
+  const bodyW = 58 * scale;
+  const bodyH = 25 * scale;
+  const bodyX = -bodyW / 2;
+  const bodyY = -8 * scale;
+
+  g.roundRect(bodyX, bodyY, bodyW, bodyH, 5.5 * scale)
     .fill(0xb07246)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Tủ kính đựng bánh mì que
-  g.roundRect(-24 * scale, -32 * scale, 48 * scale, 24 * scale, 4 * scale)
+  g.roundRect(-24 * scale, -33 * scale, 48 * scale, 25 * scale, 4.5 * scale)
     .fill(0xffffff)
-    .stroke(stroke);
+    .stroke(outer);
 
-  // 3 ổ bánh mì que vàng ươm
-  g.roundRect(-18 * scale, -24 * scale, 10 * scale, 16 * scale, 4 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
-  g.roundRect(-4 * scale, -24 * scale, 10 * scale, 16 * scale, 4 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
-  g.roundRect(10 * scale, -24 * scale, 10 * scale, 16 * scale, 4 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+  // 3 Ổ bánh mì que vàng ươm
+  g.roundRect(-18 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
+    .fill(WORLD_COLORS.butter)
+    .stroke(inner);
+  g.roundRect(-4 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
+    .fill(WORLD_COLORS.butter)
+    .stroke(inner);
+  g.roundRect(10 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
+    .fill(WORLD_COLORS.butter)
+    .stroke(inner);
 
-  // Dù che nắng sọc hồng đào & kem
-  g.roundRect(-2 * scale, -62 * scale, 4 * scale, 30 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
+  // Cán và dù che nắng sọc hồng đào & kem
+  g.roundRect(-2 * scale, -64 * scale, 4 * scale, 32 * scale, 2 * scale).fill(STROKE_COLOR);
   g.poly([
-    -36 * scale, -48 * scale,
-    0, -66 * scale,
-    36 * scale, -48 * scale
-  ]).fill(WORLD_COLORS.accentPink).stroke(stroke);
+    -37 * scale, -48 * scale,
+    0, -68 * scale,
+    37 * scale, -48 * scale
+  ])
+    .fill(WORLD_COLORS.accentPink)
+    .stroke(outer);
 
   // Bình trà đá / phích nước nhỏ trên mặt bàn
-  g.roundRect(16 * scale, -16 * scale, 7 * scale, 10 * scale, 2 * scale)
+  g.roundRect(16 * scale, -17 * scale, 7.5 * scale, 10 * scale, 2.5 * scale)
     .fill(WORLD_COLORS.mint)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
+
+  // --- BÓ HOA HỒNG TƯƠI TRI ÂN 20/10 ĐẶT TRÊN XE ĐẨY ---
+  // Bình/giỏ cắm hoa màu kem bên cạnh tủ bánh
+  g.roundRect(-28 * scale, -20 * scale, 10 * scale, 14 * scale, 3 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(inner);
+  // 3 Bông hoa hồng nở rộ sắc đỏ thắm & hồng phấn
+  g.circle(-26 * scale, -25 * scale, 4.5 * scale).fill(WORLD_COLORS.dangerSoft).stroke(inner);
+  g.circle(-21 * scale, -27 * scale, 4.5 * scale).fill(WORLD_COLORS.accentPink).stroke(inner);
+  g.circle(-23 * scale, -22 * scale, 4 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+  // Nơ thắt nhỏ xinh
+  g.circle(-23 * scale, -16 * scale, 2 * scale).fill(WORLD_COLORS.butter);
 
   c.addChild(g);
 
-  // Biển hiệu chữ "BÁNH MÌ QUE"
-  const sign = new Text({
-    text: 'BÁNH MÌ QUE',
-    style: new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
-      fontSize: 7 * scale,
-      fontWeight: '800',
-      fill: 0xffffff,
-    }),
+  // Biển hiệu "BÁNH MÌ QUE" dùng Auto-Fit Text
+  const signText = createAutoFitText('BÁNH MÌ QUE', {
+    maxWidth: bodyW - 10 * scale,
+    maxHeight: 14 * scale,
+    initialFontSize: 8 * scale,
+    minFontSize: 5 * scale,
+    fill: 0xffffff,
+    fontWeight: '800',
   });
-  sign.anchor.set(0.5, 0.5);
-  sign.y = 4 * scale;
-  c.addChild(sign);
+  signText.x = 0;
+  signText.y = bodyY + bodyH / 2;
+  c.addChild(signText);
 
   return c;
 }
 
 /**
- * Biển trạm xe buýt 207 Giải Phóng
+ * 15. BIỂN TRẠM XE BUÝT "207 GIẢI PHÓNG" (TEXT AUTO-FIT)
  */
 export function createBusStopSign(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 85 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
 
   // Cột biển
-  g.rect(-3 * scale, -65 * scale, 6 * scale, 85 * scale).fill(WORLD_COLORS.strokePlum);
+  g.rect(-3.5 * scale, -66 * scale, 7 * scale, 86 * scale).fill(STROKE_COLOR);
 
-  // Biển chữ nhật vàng bơ
-  g.roundRect(-30 * scale, -72 * scale, 60 * scale, 32 * scale, 6 * scale)
+  // Biển chữ nhật vàng bơ bo tròn
+  const boxW = 64 * scale;
+  const boxH = 34 * scale;
+  const boxX = -boxW / 2;
+  const boxY = -74 * scale;
+
+  g.roundRect(boxX, boxY, boxW, boxH, 6.5 * scale)
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Dải đỏ trang trí phía trên biển
-  g.roundRect(-28 * scale, -70 * scale, 56 * scale, 8 * scale, 3 * scale).fill(WORLD_COLORS.dangerSoft);
+  const redH = 10 * scale;
+  g.roundRect(boxX + 2 * scale, boxY + 2 * scale, boxW - 4 * scale, redH, 4 * scale)
+    .fill(WORLD_COLORS.dangerSoft);
 
   c.addChild(g);
 
-  // Chữ trên biển xe buýt
-  const busLabel = new Text({
-    text: 'XE BUÝT',
-    style: new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
-      fontSize: 6.5 * scale,
-      fontWeight: '800',
-      fill: 0xffffff,
-    }),
+  // Chữ "XE BUÝT" auto-fit trên nền đỏ
+  const busLabel = createAutoFitText('XE BUÝT', {
+    maxWidth: boxW - 12 * scale,
+    maxHeight: redH - 2 * scale,
+    initialFontSize: 7 * scale,
+    minFontSize: 5 * scale,
+    fill: 0xffffff,
+    fontWeight: '800',
   });
-  busLabel.anchor.set(0.5, 0.5);
-  busLabel.y = -66 * scale;
+  busLabel.x = 0;
+  busLabel.y = boxY + 2 * scale + redH / 2;
   c.addChild(busLabel);
 
-  const stopName = new Text({
-    text: '207 GIẢI PHÓNG',
-    style: new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
-      fontSize: 7.5 * scale,
-      fontWeight: '800',
-      fill: WORLD_COLORS.strokePlum,
-    }),
+  // Chữ "207 GIẢI PHÓNG" auto-fit trên nền vàng bơ
+  const stopName = createAutoFitText('207 GIẢI PHÓNG', {
+    maxWidth: boxW - 10 * scale,
+    maxHeight: (boxH - redH) - 6 * scale,
+    initialFontSize: 8 * scale,
+    minFontSize: 5 * scale,
+    fill: STROKE_COLOR,
+    fontWeight: '800',
   });
-  stopName.anchor.set(0.5, 0.5);
-  stopName.y = -50 * scale;
+  stopName.x = 0;
+  stopName.y = boxY + redH + (boxH - redH) / 2;
   c.addChild(stopName);
 
   return c;
 }
 
 /**
- * Biển quán nước Stanford Phố Vọng
+ * 16. BIỂN QUÁN NƯỚC "STANFORD PHỐ VỌNG" (TEXT AUTO-FIT)
  */
 export function createStanfordSign(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.5 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 70 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
   // Cột gỗ
-  g.rect(-3 * scale, -50 * scale, 6 * scale, 65 * scale).fill(0x7c493a).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+  g.rect(-3.5 * scale, -52 * scale, 7 * scale, 68 * scale)
+    .fill(0x7c493a)
+    .stroke(inner);
 
   // Biển hiệu gỗ bo tròn
-  g.roundRect(-42 * scale, -54 * scale, 84 * scale, 26 * scale, 7 * scale)
+  const signW = 90 * scale;
+  const signH = 28 * scale;
+  const signX = -signW / 2;
+  const signY = -56 * scale;
+
+  g.roundRect(signX, signY, signW, signH, 7.5 * scale)
     .fill(WORLD_COLORS.surfaceCard)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Cốc trà đá cute kế bên
-  g.circle(-28 * scale, -41 * scale, 5 * scale).fill(WORLD_COLORS.butter).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+  g.circle(signX + 10 * scale, signY + signH / 2, 5.5 * scale)
+    .fill(WORLD_COLORS.butter)
+    .stroke(inner);
 
   c.addChild(g);
 
-  const text = new Text({
-    text: 'Stanford Phố Vọng',
-    style: new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
-      fontSize: 8.5 * scale,
-      fontWeight: '700',
-      fill: WORLD_COLORS.strokePlum,
-    }),
+  // Chữ "Stanford Phố Vọng" căn chỉnh auto-fit hoàn hảo
+  const signText = createAutoFitText('Stanford Phố Vọng', {
+    maxWidth: signW - 24 * scale,
+    maxHeight: signH - 8 * scale,
+    initialFontSize: 9 * scale,
+    minFontSize: 5 * scale,
+    fill: STROKE_COLOR,
+    fontWeight: '700',
   });
-  text.anchor.set(0.5, 0.5);
-  text.x = 6 * scale;
-  text.y = -41 * scale;
-  c.addChild(text);
+  signText.x = 5 * scale;
+  signText.y = signY + signH / 2;
+  c.addChild(signText);
 
   return c;
 }
 
 /**
- * Xe buýt cute chạy ngang đường Giải Phóng
+ * 17. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (TEXT AUTO-FIT)
  */
 export function createCuteBus(scale: number = 1): Container {
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 3 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 68 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân xe buýt bo tròn dạng bánh mì (dài 130px, cao 62px)
+  // Thân xe buýt bo tròn dạng bánh mì (dài 132px, cao 62px)
   // Phần dưới màu xanh bạc hà (mint)
-  g.roundRect(-65 * scale, -12 * scale, 130 * scale, 34 * scale, 8 * scale)
+  g.roundRect(-66 * scale, -12 * scale, 132 * scale, 34 * scale, 8 * scale)
     .fill(WORLD_COLORS.mint)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Phần trên màu vàng bơ / kem
-  g.roundRect(-65 * scale, -38 * scale, 130 * scale, 28 * scale, 12 * scale)
+  g.roundRect(-66 * scale, -38 * scale, 132 * scale, 28 * scale, 12 * scale)
     .fill(WORLD_COLORS.butter)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Nối liền và che viền giữa
-  g.rect(-63 * scale, -14 * scale, 126 * scale, 6 * scale).fill(WORLD_COLORS.butter);
+  g.rect(-64 * scale, -14 * scale, 128 * scale, 6 * scale).fill(WORLD_COLORS.butter);
 
   // Dải phân cách mận đậm ở giữa
-  g.moveTo(-65 * scale, -10 * scale)
-    .lineTo(65 * scale, -10 * scale)
-    .stroke({ width: 2.5 * scale, color: WORLD_COLORS.strokePlum });
+  g.moveTo(-66 * scale, -10 * scale)
+    .lineTo(66 * scale, -10 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) });
 
-  // Cửa kính xe (4 cửa sổ bo tròn)
+  // 4 Cửa sổ xe bo tròn
   const winW = 20 * scale;
   const winH = 16 * scale;
   const winY = -30 * scale;
   for (let i = 0; i < 4; i++) {
     const wx = (-48 + i * 26) * scale;
-    g.roundRect(wx, winY, winW, winH, 4 * scale)
+    g.roundRect(wx, winY, winW, winH, 4.5 * scale)
       .fill(0xdcf8f4)
-      .stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
+      .stroke(inner);
   }
 
   // Đầu xe: Đèn pha mắt tròn cute
-  g.circle(60 * scale, 4 * scale, 5 * scale).fill(WORLD_COLORS.butter).stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
+  g.circle(61 * scale, 4 * scale, 5.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
   // Đèn hậu đỏ
-  g.roundRect(-65 * scale, 2 * scale, 4 * scale, 7 * scale, 2 * scale).fill(WORLD_COLORS.dangerSoft);
+  g.roundRect(-66 * scale, 2 * scale, 4 * scale, 7 * scale, 2 * scale).fill(WORLD_COLORS.dangerSoft);
 
   // 2 Bánh xe buýt to tròn
   const drawWheel = (wx: number) => {
-    // Lốp mận đậm
-    g.circle(wx, 22 * scale, 11 * scale).fill(WORLD_COLORS.strokePlum);
-    // Vành vàng bơ
+    g.circle(wx, 22 * scale, 11 * scale).fill(STROKE_COLOR);
     g.circle(wx, 22 * scale, 6 * scale).fill(WORLD_COLORS.butter);
-    // Trục giữa
-    g.circle(wx, 22 * scale, 2.5 * scale).fill(WORLD_COLORS.strokePlum);
+    g.circle(wx, 22 * scale, 2.5 * scale).fill(STROKE_COLOR);
   };
   drawWheel(-36 * scale);
   drawWheel(36 * scale);
 
   c.addChild(g);
 
-  // Biển tuyến xe "207 GIẢI PHÓNG" trên nóc trước
+  // Biển tuyến xe "207 NEU" trên nóc trước (Auto-Fit Text)
+  const routeW = 44 * scale;
+  const routeH = 12 * scale;
+  const routeX = 18 * scale;
+  const routeY = -47 * scale;
+
   const routeBox = new Graphics();
   routeBox
-    .roundRect(20 * scale, -46 * scale, 42 * scale, 10 * scale, 3 * scale)
+    .roundRect(routeX, routeY, routeW, routeH, 3.5 * scale)
     .fill(WORLD_COLORS.dangerSoft)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
   c.addChild(routeBox);
 
-  const routeText = new Text({
-    text: '207 NEU',
-    style: new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
-      fontSize: 6 * scale,
-      fontWeight: '800',
-      fill: 0xffffff,
-    }),
+  const routeText = createAutoFitText('207 NEU', {
+    maxWidth: routeW - 6 * scale,
+    maxHeight: routeH - 2 * scale,
+    initialFontSize: 6.5 * scale,
+    fill: 0xffffff,
+    fontWeight: '800',
   });
-  routeText.anchor.set(0.5, 0.5);
-  routeText.x = 41 * scale;
-  routeText.y = -41 * scale;
+  routeText.x = routeX + routeW / 2;
+  routeText.y = routeY + routeH / 2;
   c.addChild(routeText);
 
-  // Hành khách vẫy tay ở cửa sổ số 2
+  // Hành khách nữ sinh viên vẫy tay ở cửa sổ số 2
   const student = new Graphics();
-  // Đầu
-  student.circle(-22 * scale, -24 * scale, 4.5 * scale).fill(WORLD_COLORS.skinWarm).stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
-  // Tóc
-  student.arc(-22 * scale, -25 * scale, 4.5 * scale, Math.PI, 0, false).fill(WORLD_COLORS.hairBlackPlum);
-  // Bàn tay vẫy
-  student.circle(-15 * scale, -22 * scale, 2.5 * scale).fill(WORLD_COLORS.skinWarm).stroke({ width: 1 * scale, color: WORLD_COLORS.strokePlum });
+  student.circle(-22 * scale, -24 * scale, 4.8 * scale).fill(WORLD_COLORS.skinWarm).stroke(inner);
+  student.arc(-22 * scale, -25 * scale, 4.8 * scale, Math.PI, 0, false).fill(WORLD_COLORS.hairBlackPlum);
+  student.circle(-15 * scale, -22 * scale, 2.5 * scale).fill(WORLD_COLORS.skinWarm).stroke(inner);
   c.addChild(student);
 
   return c;
@@ -760,7 +910,7 @@ export interface BackpackStudentOptions {
 }
 
 /**
- * Sinh viên NEU đeo balo làm người qua đường
+ * 18. SINH VIÊN NEU ĐEO BALO ĐI DẠO (ĐỒNG BỘ STYLEKIT)
  */
 export function createBackpackStudent(opts: BackpackStudentOptions = {}): Container {
   const scale = opts.scale ?? 1;
@@ -771,28 +921,29 @@ export function createBackpackStudent(opts: BackpackStudentOptions = {}): Contai
 
   const c = new Container();
   const g = new Graphics();
-  const stroke = { width: 2.2 * scale, color: WORLD_COLORS.strokePlum };
+  const h = 70 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
 
   // Balo sau lưng
   g.roundRect(-16 * scale, -28 * scale, 12 * scale, 20 * scale, 5 * scale)
     .fill(backpackColor)
-    .stroke(stroke);
-  // Túi nhỏ balo
-  g.roundRect(-18 * scale, -20 * scale, 5 * scale, 10 * scale, 2 * scale)
+    .stroke(outer);
+  g.roundRect(-18 * scale, -20 * scale, 5 * scale, 10 * scale, 2.5 * scale)
     .fill(WORLD_COLORS.surfaceCard)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+    .stroke(inner);
 
   // Hai chân
   g.roundRect(-6 * scale, -2 * scale, 5 * scale, 18 * scale, 2.5 * scale)
     .fill(gender === 'nu' ? WORLD_COLORS.skinWarm : 0x562b46)
-    .stroke(stroke);
+    .stroke(outer);
   g.roundRect(2 * scale, -2 * scale, 5 * scale, 18 * scale, 2.5 * scale)
     .fill(gender === 'nu' ? WORLD_COLORS.skinWarm : 0x562b46)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Giày
-  g.roundRect(-8 * scale, 13 * scale, 8 * scale, 5 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
-  g.roundRect(2 * scale, 13 * scale, 8 * scale, 5 * scale, 2 * scale).fill(WORLD_COLORS.strokePlum);
+  g.roundRect(-8 * scale, 13 * scale, 8 * scale, 5 * scale, 2 * scale).fill(STROKE_COLOR);
+  g.roundRect(2 * scale, 13 * scale, 8 * scale, 5 * scale, 2 * scale).fill(STROKE_COLOR);
 
   // Váy (nếu nữ) hoặc quần (nếu nam)
   if (gender === 'nu') {
@@ -801,52 +952,179 @@ export function createBackpackStudent(opts: BackpackStudentOptions = {}): Contai
       8 * scale, -10 * scale,
       12 * scale, 2 * scale,
       -12 * scale, 2 * scale,
-    ]).fill(WORLD_COLORS.surfaceCard).stroke(stroke);
+    ])
+      .fill(WORLD_COLORS.surfaceCard)
+      .stroke(outer);
   }
 
   // Thân áo
   g.roundRect(-8 * scale, -28 * scale, 16 * scale, 20 * scale, 5 * scale)
     .fill(shirtColor)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Đầu
   g.circle(0, -36 * scale, 12 * scale)
     .fill(WORLD_COLORS.skinWarm)
-    .stroke(stroke);
+    .stroke(outer);
 
   // Tóc
   if (gender === 'nu') {
-    // Tóc buộc củ tỏi hoặc đuôi ngựa
     g.circle(0, -42 * scale, 13 * scale).fill(WORLD_COLORS.hairBlackPlum);
-    g.circle(-10 * scale, -44 * scale, 5 * scale).fill(WORLD_COLORS.hairBlackPlum); // búi tóc
+    g.circle(-10 * scale, -44 * scale, 5.5 * scale).fill(WORLD_COLORS.hairBlackPlum); // Búi tóc
   } else {
-    // Tóc ngắn nam
     g.roundRect(-12 * scale, -47 * scale, 24 * scale, 12 * scale, 5 * scale).fill(WORLD_COLORS.hairBrown);
   }
 
-  // Mắt nhắm cười ^_^ hoặc tròn
-  g.circle(3 * scale, -36 * scale, 1.8 * scale).fill(WORLD_COLORS.strokePlum);
-  g.circle(8 * scale, -36 * scale, 1.8 * scale).fill(WORLD_COLORS.strokePlum);
-  // Má hồng
+  // Mắt nhắm cười ^_^
+  g.circle(3 * scale, -36 * scale, 1.8 * scale).fill(STROKE_COLOR);
+  g.circle(8 * scale, -36 * scale, 1.8 * scale).fill(STROKE_COLOR);
+  // Má hồng đào
   g.circle(3 * scale, -32 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
   g.circle(9 * scale, -32 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
 
-  // Tay và đồ vật trên tay
+  // Cốc trà sữa hoặc sách giáo trình
   if (holding === 'milktea') {
-    // Cốc trà sữa
-    g.roundRect(8 * scale, -22 * scale, 8 * scale, 12 * scale, 2 * scale)
+    g.roundRect(8 * scale, -22 * scale, 8 * scale, 12 * scale, 2.5 * scale)
       .fill(WORLD_COLORS.butter)
-      .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
-    // Ống hút
-    g.moveTo(12 * scale, -26 * scale).lineTo(12 * scale, -22 * scale).stroke({ width: 2 * scale, color: WORLD_COLORS.accentLotus });
+      .stroke(inner);
+    g.moveTo(12 * scale, -26 * scale).lineTo(12 * scale, -22 * scale).stroke({ ...inner, color: WORLD_COLORS.accentLotus, width: 2 * scale });
   } else if (holding === 'book') {
-    // Quyển sách giáo trình NEU
-    g.roundRect(6 * scale, -24 * scale, 12 * scale, 14 * scale, 2 * scale)
+    g.roundRect(6 * scale, -24 * scale, 12 * scale, 14 * scale, 2.5 * scale)
       .fill(WORLD_COLORS.mint)
-      .stroke({ width: 1.5 * scale, color: WORLD_COLORS.strokePlum });
+      .stroke(inner);
   }
 
   c.addChild(g);
   return c;
 }
 
+/**
+ * 19. CÂY HOA GIẤY / HOA ANH ĐÀO HỒNG PHẤN (TRI ÂN PHỤ NỮ 20/10)
+ * Đặt ở tiền cảnh hoặc mép vỉa hè, tạo điểm nhấn lãng mạn mà không che diễn viên
+ */
+export function createBougainvilleaTree(scale: number = 1): Container {
+  const c = new Container();
+  const g = new Graphics();
+  const h = 135 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
+
+  // Thân cây gỗ nâu gụ uốn lượn nghệ thuật
+  g.moveTo(-6 * scale, 40 * scale)
+    .quadraticCurveTo(-14 * scale, 10 * scale, -4 * scale, -25 * scale)
+    .lineTo(4 * scale, -25 * scale)
+    .quadraticCurveTo(-4 * scale, 10 * scale, 6 * scale, 40 * scale)
+    .closePath()
+    .fill(0x7c493a)
+    .stroke(outer);
+
+  // Các cành vươn tỏa ra 2 bên
+  g.moveTo(-4 * scale, -10 * scale)
+    .quadraticCurveTo(-26 * scale, -18 * scale, -38 * scale, -32 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
+
+  g.moveTo(2 * scale, -14 * scale)
+    .quadraticCurveTo(24 * scale, -22 * scale, 36 * scale, -38 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
+
+  // Tán lá xanh phấn điểm xuyết
+  g.circle(-20 * scale, -30 * scale, 22 * scale).fill(0xa5eedf).stroke(outer);
+  g.circle(20 * scale, -34 * scale, 24 * scale).fill(0xa5eedf).stroke(outer);
+  g.circle(0, -45 * scale, 28 * scale).fill(WORLD_COLORS.mint).stroke(outer);
+
+  // Cụm hoa hồng phấn & sen rực rỡ (Tri ân phụ nữ)
+  const drawBlossomCluster = (x: number, y: number, r: number) => {
+    // 5 cánh hoa tròn bo quanh
+    for (let a = 0; a < 5; a++) {
+      const angle = (a * Math.PI * 2) / 5;
+      const petX = x + Math.cos(angle) * (r * 0.55);
+      const petY = y + Math.sin(angle) * (r * 0.55);
+      g.circle(petX, petY, r * 0.42).fill(WORLD_COLORS.accentPink).stroke(inner);
+    }
+    // Nhụy hoa vàng bơ
+    g.circle(x, y, r * 0.32).fill(WORLD_COLORS.butter).stroke(inner);
+  };
+
+  drawBlossomCluster(-24 * scale, -28 * scale, 9 * scale);
+  drawBlossomCluster(22 * scale, -32 * scale, 9.5 * scale);
+  drawBlossomCluster(0, -48 * scale, 11 * scale);
+  drawBlossomCluster(-10 * scale, -42 * scale, 8 * scale);
+  drawBlossomCluster(12 * scale, -40 * scale, 8.5 * scale);
+  drawBlossomCluster(-34 * scale, -20 * scale, 7.5 * scale);
+  drawBlossomCluster(32 * scale, -24 * scale, 8 * scale);
+
+  // Những cánh hoa rơi lãng mạn dưới gốc cây
+  g.circle(-18 * scale, 42 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
+  g.circle(-8 * scale, 45 * scale, 2.8 * scale).fill(WORLD_COLORS.accentLotus);
+  g.circle(14 * scale, 43 * scale, 2.6 * scale).fill(WORLD_COLORS.accentPink);
+  g.circle(22 * scale, 46 * scale, 2.4 * scale).fill(WORLD_COLORS.accentLotus);
+
+  c.addChild(g);
+  return c;
+}
+
+/**
+ * 20. CHẬU HOA SỨ CUTE ĐẶT VỈA HÈ
+ */
+export function createFlowerPot(scale: number = 1): Container {
+  const c = new Container();
+  const g = new Graphics();
+  const h = 32 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
+
+  // Chậu sứ màu kem bo tròn
+  g.poly([
+    -10 * scale, -6 * scale,
+    10 * scale, -6 * scale,
+    7 * scale, 12 * scale,
+    -7 * scale, 12 * scale,
+  ])
+    .fill(WORLD_COLORS.surfaceElevated)
+    .stroke(outer);
+
+  // Vành miệng chậu
+  g.roundRect(-12 * scale, -10 * scale, 24 * scale, 5 * scale, 2.5 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(outer);
+
+  // Hoa cúc / hoa hồng nở trong chậu
+  g.circle(-4 * scale, -14 * scale, 4.5 * scale).fill(WORLD_COLORS.accentPink).stroke(inner);
+  g.circle(4 * scale, -14 * scale, 4.5 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+  g.circle(0, -18 * scale, 5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
+
+  c.addChild(g);
+  return c;
+}
+
+/**
+ * 21. BỒN HOA VỈA HÈ DỌC KHUÔN VIÊN
+ */
+export function createFlowerBed(width: number = 80, scale: number = 1): Container {
+  const c = new Container();
+  const g = new Graphics();
+  const h = 25 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
+
+  // Bờ gạch bo tròn
+  g.roundRect(0, 0, width, 14 * scale, 5 * scale)
+    .fill(0xb07246)
+    .stroke(outer);
+
+  // Đất nâu sẫm
+  g.roundRect(2 * scale, 2 * scale, width - 4 * scale, 10 * scale, 3 * scale)
+    .fill(0x562b46);
+
+  // Cụm hoa hồng đào và cúc rực rỡ xen kẽ
+  const numFlowers = Math.floor(width / (16 * scale));
+  for (let i = 0; i < numFlowers; i++) {
+    const fx = 8 * scale + i * 16 * scale;
+    const color = i % 2 === 0 ? WORLD_COLORS.accentPink : WORLD_COLORS.butter;
+    g.circle(fx, -2 * scale, 4.5 * scale).fill(color).stroke(inner);
+    g.circle(fx + 2 * scale, 3 * scale, 2 * scale).fill(WORLD_COLORS.mint);
+  }
+
+  c.addChild(g);
+  return c;
+}

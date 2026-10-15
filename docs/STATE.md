@@ -125,3 +125,54 @@
 3. ✅ **Né chướng ngại vật (Steering AI):** Thêm cơ chế né chướng ngại vật mượt mà dọc trục Y cho người đi bộ khi tiếp cận cột đèn, thùng rác, xe đạp; chấm dứt hiện tượng đi xuyên qua vật thể như ma.
 4. ✅ **Fix tụt đồ sau vòng bốc:** Sửa lỗi reset sai tọa độ Y trong `resetPose()` (`bottoms.position.set(0, 14)`).
 5. ✅ **Làm sạch Lint:** Giải quyết toàn bộ 32 lỗi ESLint và loại bỏ tất cả `any` trong mã nguồn `src/`.
+
+---
+
+## 8. HIỆN TRẠNG PHASE 3e — ĐỢT 1 HOÀN TẤT & ĐÃ MERGE CHUẨN VÀO INTEGRATION
+*Cập nhật: 15/10/2026 — Trạng thái: Đợt 1 hoàn thành 100%, 357/357 unit tests PASS, sẵn sàng bước vào ĐỢT 2*
+
+1. **Core Logic (Agent logic):**
+   - Bổ sung `modeWeights: Record<string, number>` (0-10, bước 0.5): Mode có hệ số = 0 không bao giờ được chọn khi bốc "Bất ngờ" (đã chứng minh bằng 100.000 lượt bốc thử nghiệm). Ném mã `NO_MODE_ENABLED` khi toàn bộ mode bị tắt.
+   - Chuẩn hóa Cổng duy nhất bắt đầu lượt `engine.requestRound()`: Re-entrancy guard chống spam bấm trùng, tự động phát sự kiện `'modal:result:close'` đóng popup kết quả cũ.
+   - Đơn nguồn thời gian duy nhất `choreo.timeScale = 1.0` (chấm dứt triệt để lỗi lượt sau chạy nhanh hơn lượt trước).
+   - Bổ sung theo dõi rò rỉ `engine.metrics` (`activeTickers`, `activeTweens`, `activeListeners`, `registeredActors`, `speechActiveCount`).
+   - Cung cấp API sao lưu và phục hồi dữ liệu qua file JSON (`store.exportToJSON()`, `store.importFromJSON()`).
+
+2. **Character & Creature Art (Agent char):**
+   - Quần nam tách biệt 2 ống chân độc lập, đũng quần rõ nét, chân bước so le tự nhiên khi đi bộ.
+   - Khôi phục tính năng quần sịp chấm bi nhiều màu khi quần dài bị gió giật bay mất, mỗi người một màu ngẫu nhiên từ bảng màu DESIGN.md.
+   - Bảo vệ tuyệt đối nhân vật nữ: 100% váy có quần bảo hộ bên trong, không bao giờ mất váy/lộ quần sịp nam.
+   - Thứ tự phân tầng tay trước (`frontArm` z=70) và tay sau (`backArm` z=20) kẹp giữa thân (`torso` z=60).
+   - Hoàn thiện trọn bộ Pose API: `holdSkirt`, `coverBoxers`, `dangle`, `flail`, `panicRun`, `armsUp`, `walk`.
+   - Cung cấp nhà máy sinh vật thuần vector `buildCreature(kind, variant)` cho 7 loài ('cow', 'chicken', 'duck', 'cat', 'rabbit', 'bear', 'dog') với nhún đi bộ và pose hoảng loạn. Khắc phục triệt để lỗi ô vuông trắng.
+   - Bổ sung phòng trưng bày tư thế nhân vật (`PoseGalleryModal`).
+
+3. **Backdrop & Effects Controller (Agent backdrop):**
+   - Xây dựng `BackdropController` cung cấp API 9 hiệu ứng toàn cảnh: `shake`, `dim`, `blackout`, `flicker`, `wind`, `tint`, `lightRays`, `glow`, `waterLevel`.
+   - Đồ vật và kiến trúc NEU phản ứng chân thực theo hiệu ứng: Dây cờ/băng rôn lay theo gió, biển hiệu nhấp nháy, cửa sổ tòa A2 chớp tắt, xe buýt rung lắc.
+   - Cung cấp Backdrop Lab (`F6`) để kiểm thử độc lập mọi hiệu ứng và cường độ.
+
+4. **World, Actors & Speech Lifecycle (Agent world):**
+   - Triển khai Actor Registry `world.actors` singleton định chuẩn interface `Actor` cho toàn bộ 4 phân loại (`person`, `npc`, `creature`, `prop`).
+   - Toàn bộ diễn viên trong cảnh phản ứng đồng bộ với 7 hiệu ứng chuẩn (`lift`, `wind`, `float`, `panic`, `freeze`, `highlight`, `shake`).
+   - Triển khai `SpeechManager` (`speech.say`) có TTL tự hủy, gắn với owner của mode đang diễn hoạt, tự xóa khi round kết thúc, và tôn trọng tuyệt đối cổng kiểm soát `captionsEnabled()`.
+   - Bổ sung phòng trưng bày diễn viên (`ActorGalleryModal` - `F7`).
+
+5. **UI & DOM Controls (Agent ui):**
+   - Chuyển đổi toàn bộ cài đặt sang dạng lựa chọn DỌC (Vertical Radio Cards), không dùng thẻ `<select>` gây lỗi tràn màn hình.
+   - Giao diện điều chỉnh Mode Weights với thanh trượt 0-10, huy hiệu "Tắt" và cảnh báo khi tắt toàn bộ.
+   - Điều hướng toàn bộ nút bấm kích hoạt lượt (phím Space, nút Bốc thanh dưới, nút Bốc tiếp trong Popup) qua `engine.requestRound()`.
+   - Thêm chỉ báo tốc độ 1x và nút Reset tốc độ trong menu gỡ lỗi.
+   - Thêm nút Xuất / Nhập sao lưu JSON trong bảng Cài đặt.
+
+6. **Bảo đảm chất lượng & Bộ test chéo:**
+   - Đã tạo `test/phase3e-cross-test.test.ts` kiểm thử toàn diện 5 mục của BỘ TEST CHÉO:
+     * Ma trận Từng Mode x N (1, 2, 5, 15) x (Nam/Nữ/Khác/Thú Preset).
+     * Chạy tự động 30 lượt liên tiếp qua mọi mode: thời lượng ổn định (sai số < 10%), không tăng tốc, metrics không rò rỉ.
+     * Đơn cổng `engine.requestRound()` đóng popup cũ và chặn re-entrancy.
+     * Actor Registry phản ứng với mọi hiệu ứng.
+     * Công tắc câu thoại và modeWeights có mode bằng 0.
+   - `npx tsc --noEmit`: **0 lỗi**.
+   - `npm run lint`: **0 lỗi**.
+   - `npm run build`: **PASS** (3.58s).
+   - `npx vitest run`: **357/357 tests PASS qua toàn bộ 20 test suites**.

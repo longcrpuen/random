@@ -527,6 +527,7 @@ export function buildCreature(kind: CreatureKind, variant: number = 0): Creature
   let flailPhase = 0;
 
   const setActorPose = (pose: PoseType, _opts?: PoseOptions): void => {
+    void _opts;
     actor.currentPose = pose;
     if (pose === 'walk') {
       parts.bodyContainer.rotation = 0;

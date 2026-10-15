@@ -36,11 +36,14 @@ export class SpeechManager {
     };
   }
 
+  private extraBubbles = new Map<string, NameBubble>();
+
   /**
-   * Phát ngôn một câu thoại có vòng đời cho nhân vật
+   * Phát ngôn một câu thoại có vòng đời cho nhân vật hoặc bất kỳ diễn viên nào (người, NPC, thú cưng, props)
    * - BẮT BUỘC kiểm tra captionsEnabled()
+   * - Hỗ trợ mọi actorId trong cảnh (kể cả thú cưng 'creature-dog' hay pilot)
    * - Tự xóa khi hết ttl (mặc định 3000ms)
-   * - Tự phục hồi về tên chuẩn (hoặc ẩn nếu là người qua đường)
+   * - Tự phục hồi về tên chuẩn (hoặc ẩn nếu là người qua đường / thú cưng)
    */
   public say(personId: string, text: string, options: SpeechOptions): void {
     if (!personId || !text || text.trim() === '') return;
@@ -65,26 +68,47 @@ export class SpeechManager {
       clearTimeout(current.timerId);
     }
 
-    // 3. Tìm sprite diễn viên
+    // 3. Tìm sprite nhân vật hoặc diễn viên trong Actor Registry
     const sprite = this.findPersonSprite(personId);
-    if (!sprite) {
-      return;
-    }
+    let bubbleTarget: NameBubble | null = null;
 
-    // 4. Hiển thị thoại lên bubble
-    if (!sprite.bubble) {
-      if (sprite.isFiller) {
+    if (sprite) {
+      // 4a. Nhân vật người (có tên hoặc filler)
+      if (!sprite.bubble && sprite.isFiller) {
         sprite.bubble = new NameBubble('');
         if (this.crowdManagerRef) {
           this.crowdManagerRef.bubblesContainer.addChild(sprite.bubble.root);
         }
       }
+      bubbleTarget = sprite.bubble;
+    } else {
+      // 4b. Diễn viên phi-người (thú cưng, props, creature, v.v.)
+      const actor = actors.get(personId);
+      if (actor) {
+        let b = this.extraBubbles.get(personId);
+        if (!b) {
+          const defaultLabel = actor.kind === 'creature' ? '' : (actor as unknown as { name?: string }).name ?? '';
+          b = new NameBubble(defaultLabel);
+          this.extraBubbles.set(personId, b);
+          if (this.crowdManagerRef?.bubblesContainer) {
+            this.crowdManagerRef.bubblesContainer.addChild(b.root);
+          } else if (actor.root.parent) {
+            actor.root.parent.addChild(b.root);
+          }
+        }
+        const headOffset = actor.kind === 'creature' ? -38 : -52;
+        const scale = (actor.root.scale?.y ? Math.abs(actor.root.scale.y) : 1) * 0.9;
+        b.updatePosition(actor.root.x, actor.root.y, -15, scale, headOffset);
+        bubbleTarget = b;
+      }
     }
 
-    if (sprite.bubble) {
-      sprite.bubble.setPanicText(text, true);
-      sprite.bubble.setVisible(true);
+    if (!bubbleTarget) {
+      return;
     }
+
+    bubbleTarget.setPanicText(text, true);
+    bubbleTarget.setVisible(true);
 
     // Cấp token phát ngôn cho crowdManager để Scene Invariants không bắt nhầm
     if (this.crowdManagerRef) {
@@ -108,7 +132,7 @@ export class SpeechManager {
   }
 
   /**
-   * Hoàn thành câu thoại của một nhân vật và phục hồi bong bóng
+   * Hoàn thành câu thoại của một nhân vật / diễn viên và phục hồi bong bóng
    */
   private finishSpeech(personId: string): void {
     const item = this.activeSpeeches.get(personId);
@@ -133,6 +157,19 @@ export class SpeechManager {
           sprite.bubble.setVisible(sprite.alive);
         }
       }
+    }
+
+    // Dọn dẹp bong bóng phụ của diễn viên phi-người (thú cưng, props)
+    const extraBubble = this.extraBubbles.get(personId);
+    if (extraBubble) {
+      extraBubble.setVisible(false);
+      extraBubble.root.visible = false;
+      extraBubble.restoreName();
+      if (extraBubble.root.parent) {
+        extraBubble.root.parent.removeChild(extraBubble.root);
+      }
+      extraBubble.destroy();
+      this.extraBubbles.delete(personId);
     }
 
     if (this.crowdManagerRef) {
@@ -209,8 +246,28 @@ export class SpeechManager {
     return null;
   }
 
+  /**
+   * Cập nhật vị trí bóng thoại của các diễn viên phi-người đang di chuyển
+   */
+  public update(_delta?: number): void {
+    void _delta;
+    if (this.extraBubbles.size === 0) return;
+    for (const [id, bubble] of this.extraBubbles.entries()) {
+      const actor = actors.get(id);
+      if (actor && actor.root) {
+        const headOffset = actor.kind === 'creature' ? -38 : -52;
+        const scale = (actor.root.scale?.y ? Math.abs(actor.root.scale.y) : 1) * 0.9;
+        bubble.updatePosition(actor.root.x, actor.root.y, -15, scale, headOffset);
+      }
+    }
+  }
+
   public destroy(): void {
     this.clearAll();
+    for (const bubble of this.extraBubbles.values()) {
+      bubble.destroy();
+    }
+    this.extraBubbles.clear();
     if (this.unregisterEvents) {
       this.unregisterEvents();
       this.unregisterEvents = null;

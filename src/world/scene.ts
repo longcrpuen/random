@@ -22,7 +22,12 @@ import {
 } from './scene/backdrop';
 export { backdrop };
 export type { BackdropController, BackdropEffectName, BackdropEffectOptions };
-import { CrowdManager, type SceneInvariantViolation } from './crowd';
+import {
+  CrowdManager,
+  type SceneInvariantViolation,
+  assertOnlySpawnedHumans,
+  type ActorScaleSetting,
+} from './crowd';
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
 import { globalEventBus } from '../core/event-bus';
@@ -39,8 +44,8 @@ import { speech, type SpeechOptions } from './speech';
 import { buildCreature, type CreatureActor } from './character/creature';
 import { registerMetricsProvider } from '../core/engine';
 
-export { actors, speech, actorGallery };
-export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions };
+export { actors, speech, actorGallery, assertOnlySpawnedHumans };
+export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions, ActorScaleSetting };
 
 export type BackdropTheme = 'neu' | 'street';
 
@@ -228,6 +233,14 @@ export class WorldScene {
           this.app.renderer.resolution = nextRes;
           this.app.renderer.resize(this.app.screen.width, this.app.screen.height);
         }
+      }
+
+      // Phản hồi tức thì thay đổi fillerCount và actorScale
+      if (payload.config.fillerCount !== undefined && payload.config.fillerCount !== this.crowdManager.currentFillerCount) {
+        this.crowdManager.setFillerCount(payload.config.fillerCount);
+      }
+      if ((payload.config as unknown as { actorScale?: ActorScaleSetting }).actorScale) {
+        this.crowdManager.setActorScale((payload.config as unknown as { actorScale: ActorScaleSetting }).actorScale);
       }
     });
 
@@ -421,36 +434,43 @@ export class WorldScene {
         this.actors.register(busActor);
       }
 
+      // XÓA TRIỆT ĐỂ NPC MỒ CÔI: Loại bỏ hoàn toàn thực thể người đứng lẻ loi trong props
+      const cleanedProps: Container[] = [];
+      let propCounter = 0;
       for (let idx = 0; idx < neuResult.props.length; idx++) {
         const p = neuResult.props[idx]!;
-        if (p === this.dogProp) continue;
+        if (p === this.dogProp) {
+          cleanedProps.push(p);
+          continue;
+        }
 
-        const ent = p as unknown as GroundEntityContainer;
-        const footYFn = ent.getFootY ? () => ent.getFootY!() : undefined;
         const isStudent = (neuResult.controller.studentSprites || []).some(
           (st) => st.container === p
         );
 
         if (isStudent) {
-          const studentActor = new PropActor({
-            id: `npc-student-${idx}`,
-            name: `Sinh viên NEU ${idx + 1}`,
-            root: p,
-            getFootY: footYFn,
-          });
-          studentActor.kind = 'npc';
-          this.actors.register(studentActor);
-        } else {
-          const propName = idx === 0 ? 'Ghế đá NEU 1' : idx === 1 ? 'Ghế đá NEU 2' : 'Xe đẩy bánh mì que';
-          const propActor = new PropActor({
-            id: `prop-neu-${idx}`,
-            name: propName,
-            root: p,
-            getFootY: footYFn,
-          });
-          this.actors.register(propActor);
+          // Tiêu hủy thực thể người lẻ loi, không đăng ký vào Actor Registry và không thêm vào cảnh
+          p.destroy();
+          continue;
         }
+
+        cleanedProps.push(p);
+        const ent = p as unknown as GroundEntityContainer;
+        const footYFn = ent.getFootY ? () => ent.getFootY!() : undefined;
+        const propName = propCounter === 0 ? 'Ghế đá NEU 1' : propCounter === 1 ? 'Ghế đá NEU 2' : 'Xe đẩy bánh mì que';
+        const propActor = new PropActor({
+          id: `prop-neu-${propCounter}`,
+          name: propName,
+          root: p,
+          getFootY: footYFn,
+        });
+        this.actors.register(propActor);
+        propCounter++;
       }
+
+      this.propsList = cleanedProps;
+      // Dọn dẹp mảng studentSprites trong controller để không update ngầm
+      neuResult.controller.studentSprites = [];
     } else {
       // --- BỐI CẢNH 2: PHỐ CHUNG (CLASSIC GENERAL STREET) ---
       const farG = new Graphics();
@@ -598,6 +618,7 @@ export class WorldScene {
 
     // Cập nhật tọa độ khu đi bộ cho CrowdManager (truyền cả height)
     this.crowdManager.resize(groundY, width, height);
+    assertOnlySpawnedHumans(this.crowdManager);
   }
 
   /**
@@ -699,12 +720,15 @@ export class WorldScene {
       }
     }
 
-    // 7. Cập nhật hoạt cảnh NEU (xe buýt, gợn sóng hồ A2, sinh viên) nếu đang ở bối cảnh NEU
+    // 7. Cập nhật hoạt cảnh NEU (xe buýt, gợn sóng hồ A2) nếu đang ở bối cảnh NEU
     if (this.backdropTheme === 'neu' && this.neuController) {
       this.neuController.update(delta, width);
     }
 
-    // 8. Cập nhật hiệu ứng nền toàn cảnh (Backdrop effects: shake, dim, blackout, flicker, wind, tint, lightRays, glow, waterLevel)
+    // 8. Cập nhật vị trí bóng thoại SpeechManager cho mọi diễn viên (người, thú cưng, props)
+    this.speech.update(delta);
+
+    // 9. Cập nhật hiệu ứng nền toàn cảnh (Backdrop effects: shake, dim, blackout, flicker, wind, tint, lightRays, glow, waterLevel)
     (backdrop as BackdropControllerImpl).update(delta, width, height);
   }
 
@@ -852,6 +876,7 @@ export class WorldScene {
     const groundY = plazaTopY + 80;
     const effectiveConfig = config ?? store.getState()?.config;
     this.crowdManager.setupCrowd(persons, fillerCount, width, groundY, height, effectiveConfig);
+    assertOnlySpawnedHumans(this.crowdManager);
   }
 
   /**

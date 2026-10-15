@@ -17,7 +17,7 @@ import { poseGallery, PoseGalleryModal } from '../src/world/character/pose-galle
 import { NameBubble, formatPersonName, getBubbleNameConfig } from '../src/world/name-bubble';
 import { setCaptionsProvider } from '../src/core/quips';
 import type { Person, Config, PickModeContext } from '../src/core/types';
-import { CrowdManager } from '../src/world/crowd';
+import { CrowdManager, assertOnlySpawnedHumans } from '../src/world/crowd';
 import { worldScene } from '../src/world/scene';
 import { store } from '../src/core/store';
 import { DEFAULT_CONFIG } from '../src/core/config';
@@ -1217,6 +1217,212 @@ describe('Phase 3e Tái hiện tự động 30 lượt liên tiếp (All 5 Modes
         }
       }
     }
+  });
+});
+
+describe('Phase 3f Zero Orphan NPCs & Strict Human Invariants', () => {
+  it('buildWorld() loại bỏ 100% sinh viên mồ côi (chỉ giữ ghế đá, xe đẩy, xe buýt, chó)', () => {
+    worldScene.actors.clear();
+    worldScene.setBackdropTheme('neu');
+    worldScene.buildWorld();
+
+    // Không có bất kỳ diễn viên nào có id npc-student-*
+    const npcs = worldScene.actors.getByKind('npc');
+    const studentNpcs = npcs.filter((a) => a.id.startsWith('npc-student-'));
+    expect(studentNpcs).toHaveLength(0);
+
+    // Props chỉ là các vật thể vô tri hợp lệ và xe buýt
+    const props = worldScene.actors.getByKind('prop');
+    expect(props.length).toBeGreaterThanOrEqual(3);
+    for (const p of props) {
+      expect(p.id).not.toContain('student');
+    }
+
+    // Chó nhỏ giữ nguyên
+    const creatures = worldScene.actors.getByKind('creature');
+    expect(creatures.some((c) => c.id === 'creature-dog')).toBe(true);
+
+    // neuController không còn quản lý studentSprites
+    expect(worldScene.neuController?.studentSprites).toHaveLength(0);
+  });
+
+  it('populateCrowd và assertOnlySpawnedHumans kiểm soát nghiêm ngặt: số người = tên + qua đường', () => {
+    worldScene.actors.clear();
+    const namedPersons: Person[] = [
+      { id: 'p3f-1', name: 'Ngọc Trâm', gender: 'nu', weight: 1, alive: true },
+      { id: 'p3f-2', name: 'Bảo Long', gender: 'nam', weight: 1, alive: true },
+      { id: 'p3f-3', name: 'Hoàng Yến', gender: 'nu', weight: 1, alive: true },
+    ];
+
+    worldScene.populateCrowd(namedPersons, 6);
+
+    const audit = assertOnlySpawnedHumans(worldScene.crowdManager);
+    expect(audit.valid).toBe(true);
+    expect(audit.namedHumansCount).toBe(3);
+    expect(audit.fillerHumansCount).toBe(6);
+    expect(audit.totalHumansCount).toBe(9);
+    expect(audit.orphanActors).toHaveLength(0);
+    expect(audit.orphanEntities).toHaveLength(0);
+
+    // Khi fillerCount = 0: chỉ có đúng 3 người chơi có tên trong cảnh
+    worldScene.populateCrowd(namedPersons, 0);
+    const zeroFillerAudit = assertOnlySpawnedHumans(worldScene.crowdManager);
+    expect(zeroFillerAudit.namedHumansCount).toBe(3);
+    expect(zeroFillerAudit.fillerHumansCount).toBe(0);
+    expect(zeroFillerAudit.totalHumansCount).toBe(3);
+  });
+
+  it('assertOnlySpawnedHumans phát hiện và ném lỗi ngay khi có NPC mồ côi hoặc sinh viên lạ', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'test-p1', name: 'Thu Thảo', gender: 'nu', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 2, 1200, 460, 800);
+
+    // Bình thường: Hợp lệ
+    expect(() => assertOnlySpawnedHumans(crowd)).not.toThrow();
+
+    // Giả lập tiêm một NPC mồ côi (npc-student-99) vào Actor Registry
+    const fakeStudent = new PropActor({
+      id: 'npc-student-99',
+      name: 'Sinh viên lạ',
+      root: new Container(),
+    });
+    fakeStudent.kind = 'npc';
+    actors.register(fakeStudent);
+
+    // Bắt buộc phải phát hiện vi phạm
+    expect(() => assertOnlySpawnedHumans(crowd)).toThrow(/VI PHẠM BẤT BIẾN/);
+
+    // Dọn sạch diễn viên giả
+    actors.unregister('npc-student-99');
+    expect(() => assertOnlySpawnedHumans(crowd)).not.toThrow();
+  });
+});
+
+describe('Phase 3f Stage Bounds & Actor Scale Distribution', () => {
+  it('toàn bộ nhân vật được spawn và tuần tra nghiêm ngặt trong stage.bounds và stage.clamp', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'sb-1', name: 'Hương Giang', gender: 'nu', weight: 1, alive: true },
+      { id: 'sb-2', name: 'Tuấn Anh', gender: 'nam', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 4, 1920, 600, 1080);
+
+    const bounds = crowd.getStageBounds();
+
+    // 1. Kiểm tra vị trí spawn ban đầu
+    for (const sprite of crowd.sprites) {
+      expect(sprite.x).toBeGreaterThanOrEqual(bounds.xMin);
+      expect(sprite.x).toBeLessThanOrEqual(bounds.xMax);
+      expect(sprite.y).toBeGreaterThanOrEqual(bounds.yMin - 35);
+      expect(sprite.y).toBeLessThanOrEqual(bounds.yMax + 45);
+    }
+
+    // 2. Cho di chuyển tuần tra 60 frame (1 giây ở 60fps)
+    for (let f = 0; f < 60; f++) {
+      crowd.update(1.0, 1920);
+    }
+
+    // Mọi nhân vật vẫn phải nằm hoàn toàn trong stage.bounds
+    for (const sprite of crowd.sprites) {
+      expect(sprite.x).toBeGreaterThanOrEqual(bounds.xMin);
+      expect(sprite.x).toBeLessThanOrEqual(bounds.xMax);
+      expect(sprite.root.x).toBeGreaterThanOrEqual(bounds.xMin);
+      expect(sprite.root.x).toBeLessThanOrEqual(bounds.xMax);
+    }
+  });
+
+  it('setActorScale điều chỉnh tỉ lệ phóng to, khoảng cách né tránh và lưới bong bóng', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'scale-p', name: 'Kim Ngân', gender: 'nu', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 2, 1200, 460, 800);
+
+    // Mặc định 'lon' = 1.35
+    expect(crowd.actorScaleMultiplier).toBe(1.35);
+
+    // Chuyển sang 'vua' (1.0)
+    crowd.setActorScale('vua');
+    expect(crowd.actorScaleMultiplier).toBe(1.0);
+    const sprite = crowd.sprites[0]!;
+    expect(sprite.baseScale).toBeLessThanOrEqual(1.15);
+
+    // Chuyển sang 'rat_lon' (1.7)
+    crowd.setActorScale('rat_lon');
+    expect(crowd.actorScaleMultiplier).toBe(1.7);
+    expect(sprite.baseScale).toBeGreaterThanOrEqual(1.25);
+  });
+
+  it('setFillerCount phản hồi tức thì mà không làm xáo trộn người chơi có tên', () => {
+    const crowd = new CrowdManager();
+    const persons: Person[] = [
+      { id: 'react-1', name: 'Thanh Thảo', gender: 'nu', weight: 1, alive: true },
+      { id: 'react-2', name: 'Minh Quân', gender: 'nam', weight: 1, alive: true },
+    ];
+    crowd.setupCrowd(persons, 3, 1200, 460, 800);
+
+    expect(crowd.sprites).toHaveLength(5); // 2 tên + 3 filler
+
+    // Tăng tức thì lên 7 filler
+    crowd.setFillerCount(7);
+    expect(crowd.sprites).toHaveLength(9); // 2 tên + 7 filler
+    expect(crowd.sprites.filter((s) => !s.isFiller)).toHaveLength(2);
+
+    // Giảm tức thì về 1 filler
+    crowd.setFillerCount(1);
+    expect(crowd.sprites).toHaveLength(3); // 2 tên + 1 filler
+    expect(crowd.sprites.filter((s) => !s.isFiller)).toHaveLength(2);
+  });
+});
+
+describe('Phase 3f Expanded Speech API for Any Actor & Pets', () => {
+  it('speech.say hỗ trợ phát ngôn cho thú cưng (creature-dog) và tự động dọn dẹp', async () => {
+    setCaptionsProvider(() => true);
+
+    const dog = buildCreature('dog', 0);
+    dog.id = 'creature-dog-test';
+    dog.root.x = 450;
+    dog.root.y = 520;
+    actors.register(dog);
+
+    // Bắn câu thoại vào thú cưng
+    speech.say('creature-dog-test', 'Gâu gâu! Em là cún con!', { owner: 'aura-dog', ttl: 150 });
+    expect(speech.isSpeaking('creature-dog-test')).toBe(true);
+
+    // Cập nhật tọa độ bám theo thú cưng
+    dog.root.x = 480;
+    speech.update(1.0);
+
+    // Đợi hết TTL (150ms)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    // Thoại tự thu hồi sạch sẽ
+    expect(speech.isSpeaking('creature-dog-test')).toBe(false);
+    expect(speech.getActiveCount()).toBe(0);
+
+    actors.unregister('creature-dog-test');
+  });
+
+  it('speech.say hỗ trợ phát ngôn cho PropActor và dọn sạch khi gọi clearAll()', () => {
+    setCaptionsProvider(() => true);
+
+    const busRoot = new Container();
+    busRoot.x = 200;
+    busRoot.y = 300;
+    const bus = new PropActor({ id: 'prop-bus-test', name: 'Xe buýt NEU', root: busRoot });
+    actors.register(bus);
+
+    speech.say('prop-bus-test', 'Bíp bíp! Xe buýt tới bến!', { owner: 'ufo', ttl: 5000 });
+    expect(speech.isSpeaking('prop-bus-test')).toBe(true);
+
+    // Gọi clearAll()
+    speech.clearAll();
+    expect(speech.isSpeaking('prop-bus-test')).toBe(false);
+    expect(speech.getActiveCount()).toBe(0);
+
+    actors.unregister('prop-bus-test');
   });
 });
 

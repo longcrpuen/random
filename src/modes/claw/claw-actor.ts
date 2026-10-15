@@ -28,7 +28,12 @@ export class ClawActor extends Container {
   public attachedVictim: PersonSprite | null = null;
   public victimOffsetY: number = 52; // Khoảng cách từ tâm càng xuống nhân vật
 
+  // Độ cao mặt đất và tia sáng rọi xuống
+  public groundY: number = 460;
+  public showLightRay: boolean = true;
+
   // Các thành phần đồ họa
+  private lightRayG = new Graphics();
   private carriageG = new Graphics();
   private cableG = new Graphics();
   private clawHeadContainer = new Container();
@@ -36,18 +41,31 @@ export class ClawActor extends Container {
   private rightFingerG = new Graphics();
   private centerFingerG = new Graphics();
   private coreG = new Graphics();
+  private dustG = new Graphics();
   private ledBlinkTimer: number = 0;
+  private dustParticles: Array<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    radius: number;
+    alpha: number;
+  }> = [];
 
   constructor() {
     super();
 
     // Sắp xếp thứ tự lớp hiển thị:
-    // 1. Dây cáp
+    // 1. Chùm tia sáng rọi xuống mặt đất từ càng
+    this.addChild(this.lightRayG);
+    // 2. Dây cáp
     this.addChild(this.cableG);
-    // 2. Xe đẩy trên ray
+    // 3. Xe đẩy trên ray
     this.addChild(this.carriageG);
-    // 3. Đầu càng gắp
+    // 4. Đầu càng gắp
     this.addChild(this.clawHeadContainer);
+    // 5. Hạt bụi bay khi càng đập chạm đất
+    this.addChild(this.dustG);
 
     this.clawHeadContainer.addChild(this.centerFingerG);
     this.clawHeadContainer.addChild(this.leftFingerG);
@@ -175,11 +193,97 @@ export class ClawActor extends Container {
     // 4. Vẽ 3 chấu càng gắp theo tỷ lệ mở openRatio (0.0 -> 1.0)
     this.drawFingers();
 
-    // 5. Nếu có nhân vật đang kẹp dính, cập nhật vị trí nhân vật theo càng
+    // 5. Vẽ chùm tia sáng rọi xuống mặt đất từ càng
+    this.renderLightRay();
+
+    // 6. Nếu có nhân vật đang kẹp dính, cập nhật vị trí nhân vật theo càng
     if (this.attachedVictim) {
       this.attachedVictim.x = this.clawX;
       this.attachedVictim.y = this.clawY + this.victimOffsetY;
       this.attachedVictim.floatRotation = this.swingAngle * 0.75;
+    }
+  }
+
+  /**
+   * Vẽ chùm tia sáng (Light Ray / Spotlight) từ đầu càng rọi xuống đất
+   */
+  private renderLightRay(): void {
+    this.lightRayG.clear();
+    if (!this.showLightRay) return;
+
+    const topY = this.clawY + 12;
+    const botY = Math.max(topY + 30, this.groundY);
+    const topHalfW = 14;
+    const botHalfW = 55;
+
+    // Vùng sáng mờ bao quanh
+    this.lightRayG
+      .moveTo(this.clawX - topHalfW, topY)
+      .lineTo(this.clawX + topHalfW, topY)
+      .lineTo(this.clawX + botHalfW, botY)
+      .lineTo(this.clawX - botHalfW, botY)
+      .closePath()
+      .fill({ color: 0xfff0ea, alpha: 0.12 });
+
+    // Lõi sáng vàng bơ ấm áp ở trung tâm
+    this.lightRayG
+      .moveTo(this.clawX - topHalfW * 0.5, topY)
+      .lineTo(this.clawX + topHalfW * 0.5, topY)
+      .lineTo(this.clawX + botHalfW * 0.5, botY)
+      .lineTo(this.clawX - botHalfW * 0.5, botY)
+      .closePath()
+      .fill({ color: 0xffe082, alpha: 0.09 });
+  }
+
+  /**
+   * Kích hoạt hạt bụi hoạt hình tung lên khi càng đập chạm đất
+   */
+  public spawnDust(targetGroundY?: number): void {
+    const gy = targetGroundY !== undefined ? targetGroundY : this.groundY;
+    const baseX = this.clawX;
+    const baseY = gy + 8;
+
+    for (let i = 0; i < 6; i++) {
+      const dir = i % 2 === 0 ? -1 : 1;
+      this.dustParticles.push({
+        x: baseX + dir * (4 + Math.random() * 8),
+        y: baseY - Math.random() * 4,
+        vx: dir * (1.6 + Math.random() * 2.0),
+        vy: -0.5 - Math.random() * 0.8,
+        radius: 4 + Math.random() * 4.5,
+        alpha: 0.85,
+      });
+    }
+  }
+
+  /**
+   * Cập nhật chuyển động và làm tan dần các hạt bụi
+   */
+  public updateDust(dt: number): void {
+    if (this.dustParticles.length === 0) {
+      this.dustG.clear();
+      return;
+    }
+
+    this.dustG.clear();
+    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+
+    for (let i = this.dustParticles.length - 1; i >= 0; i--) {
+      const p = this.dustParticles[i]!;
+      p.x += p.vx * dt * 60;
+      p.y += p.vy * dt * 60;
+      p.radius += 0.12 * dt * 60;
+      p.alpha -= 0.045 * dt * 60;
+
+      if (p.alpha <= 0) {
+        this.dustParticles.splice(i, 1);
+        continue;
+      }
+
+      this.dustG
+        .circle(p.x, p.y, p.radius)
+        .fill({ color: WORLD_COLORS.bgCream, alpha: p.alpha })
+        .stroke({ ...strokeThin, alpha: p.alpha });
     }
   }
 
@@ -236,7 +340,7 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Cập nhật chuyển động lắc con lắc & nhấp nháy đèn LED
+   * Cập nhật chuyển động lắc con lắc, nhấp nháy đèn LED & diễn hoạt hạt bụi
    */
   public updatePhysics(dt: number): void {
     // Phương trình dao động con lắc tắt dần: θ'' = - (g/L) * θ - c * θ'
@@ -252,6 +356,9 @@ export class ClawActor extends Container {
     if (this.ledBlinkTimer > 1) {
       this.ledBlinkTimer = 0;
     }
+
+    // Cập nhật các hạt bụi bay
+    this.updateDust(dt);
   }
 
   /**
@@ -262,11 +369,13 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Kẹp nhân vật vào càng
+   * Kẹp nhân vật vào càng - Kích hoạt tư thế Pose 'dangle' theo CONTRACTS.md
    */
   public attach(person: PersonSprite): void {
     this.attachedVictim = person;
     this.openRatio = 0.05; // Khép càng kẹp chặt
+    person.isControlled = true;
+    person.setPose?.('dangle');
     this.updateClawPose();
   }
 
@@ -275,9 +384,17 @@ export class ClawActor extends Container {
    */
   public release(): PersonSprite | null {
     const victim = this.attachedVictim;
+    if (victim) {
+      victim.isControlled = false;
+    }
     this.attachedVictim = null;
     this.openRatio = 0.85; // Mở càng bung ra
     this.updateClawPose();
     return victim;
+  }
+
+  public override destroy(options?: unknown): void {
+    this.dustParticles = [];
+    super.destroy(options as boolean | undefined);
   }
 }

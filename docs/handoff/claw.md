@@ -1,81 +1,154 @@
-# Báo Cáo Handoff: Agent Claw (Phase 3c: Máy Gắp Thú Arcade)
-
-## 1. Vùng sở hữu & Tệp thay đổi
-- **Tệp thay đổi**:
-  - `src/modes/claw/state-machine.ts`: **(Mới)** Xây dựng máy trạng thái độc lập cho từng càng gắp, hàm phân bổ đợt gắp `planClawBatch`, tính toán tỉ lệ hụt ngẫu nhiên theo `dramaLevel`, chống va chạm (khoảng cách tối thiểu $\ge 68\text{px}$), phân làn xả giải riêng biệt, và dựng kịch bản `ChoreoTimeline` với đầy đủ các nhãn đồng bộ và âm thanh chuẩn.
-  - `src/modes/claw/claw-actor.ts`: Tinh chỉnh cơ học con lắc và tính toán dây cáp kim loại chính xác theo từng frame. Tọa độ đầu nối cáp xoay khớp 100% với góc con lắc của vòng móc càng $\left(x + 22\sin\theta, y - 22\cos\theta\right)$, loại bỏ hoàn toàn hiện tượng lệch hoặc rời dây cáp.
-  - `src/modes/claw/enclosure.ts`: Bổ sung vé trúng thưởng parchment (`ticketG`) trồi lên từ lòng quả cầu capsule gashapon khi bung nắp, nhấp nháy đèn marquee và phễu ống mica.
-  - `src/modes/claw/index.ts`: Tái cấu trúc hoàn toàn `clawMode.run` theo kiến trúc `ChoreoTimeline`, hỗ trợ chạy đa càng độc lập so le, chia đợt tự động khi $N > 4$, dọn dẹp sạch sẽ tài nguyên.
-  - `test/claw.test.ts`: Nâng cấp từ 6 lên 12 unit tests toàn diện, kiểm thử máy trạng thái, chống va chạm, phân làn, dramaLevel, timeline cues, SFX, và chạy thử $N = 0, 1, 2, 3, 5$.
-- **Tệp tài liệu**:
-  - `docs/handoff/claw.md`: Báo cáo bàn giao nhiệm vụ Phase 3c.
-- **Nhánh**: `agent/claw`
+# BÁO CÁO BÀN GIAO MODE MÁY GẮP THÚ (CLAW MACHINE) — PHASE 3e (AGENT `claw`)
+*Dự án: "Ai Bị Hút?" — Ngày hoàn thành: 15/10/2026*
 
 ---
 
-## 2. Các tính năng & Sửa lỗi chi tiết
+## 1. TỔNG QUAN KẾT QUẢ PHASE 3e
 
-### 1. Cơ chế Mỗi Người Trúng Một Càng Riêng & Máy Trạng Thái Độc Lập
-- **Khắc phục lỗi cũ**: Trước đây cơ chế gắp mặc định áp đặt "lần đầu luôn luôn hụt, lần hai mới gắp", dẫn đến khi $N \ge 2$ các càng bị rối loạn hoặc trùng lặp.
-- **Hiện thực mới**:
-  - Mỗi người trúng trong đợt được giao phó cho **MỘT CÀNG RIÊNG** với chu trình máy trạng thái hoàn chỉnh:
-    $$\text{Quét \& Ngắm (Aim)} \longrightarrow \text{Xòe càng (Anticipate)} \longrightarrow [\text{Hạ hụt} \to \text{Gag} \to \text{Kéo lên} \to \text{Căn lại}]^* \longrightarrow \text{Hạ chốt} \longrightarrow \text{Kẹp (Grip)} \longrightarrow \text{Nhấc lên (Lift)} \longrightarrow \text{Vận chuyển (Transport)} \longrightarrow \text{Xả vào phễu (Release)}$$
-  - Mỗi càng quyết định số lần hụt độc lập nhưng **LUÔN KẾT THÚC BẰNG CÚ GẮP TRÚNG CHÍNH XÁC** mục tiêu được giao.
+Theo chỉ đạo tại `docs/phases/3e-claw.md`, hợp đồng dùng chung `docs/handoff/CONTRACTS.md` và phân vùng sở hữu `docs/handoff/OWNERSHIP.md`, Agent `claw` đã hoàn tất 100% các mục tiêu kỹ thuật được giao trong Phase 3e:
 
-### 2. Tỉ lệ hụt ngẫu nhiên theo `config.dramaLevel` & Chặn vòng lặp vô hạn
-- Tích hợp hàm `determineMissCount(dramaLevel, rng)`:
-  - `thap` (Thấp): **0 lần hụt** (gắp trúng ngay lần đầu tiên).
-  - `vua` (Vừa): **0 đến 1 lần hụt** ngẫu nhiên ($50\%/50\%$).
-  - `cao` (Cao): **0 đến 2 lần hụt** ngẫu nhiên (tăng độ kịch tính và hồi hộp).
-- Số lần hụt được chốt trước theo từng càng, sau khi thực hiện xong số lần hụt định mức thì lượt hạ tiếp theo **chắc chắn là cú gắp trúng mục tiêu**. Không có vòng lặp vô tận (infinite loop prevention).
-
-### 3. Khởi đầu so le (Stagger), Giới hạn 4 càng và Chống va chạm / đè xuyên nhau
-- **Giới hạn đồng thời**: Tối đa 4 càng hoạt động cùng một lúc (`BATCH_SIZE = 4`). Với $N > 4$ (ví dụ $N = 5$), hệ thống tự động chia thành các đợt nối tiếp nhịp nhàng ($4 + 1$).
-- **Stagger**: Các càng khởi động so le nhau $280\text{ms}$ ($i \times 0.28\text{s}$), tạo cảm giác nhộn nhịp, tự nhiên của máy arcade nhiều người chơi.
-- **Chống va chạm (Anti-collision)**:
-  - Hai càng không bao giờ nhắm cùng 1 người ($1:1$ mapping).
-  - Thuật toán `planClawBatch` kiểm tra khoảng cách giữa các mục tiêu: nếu khoảng cách ban đầu $< \text{MIN\_CLAW\_SEPARATION}$ ($68\text{px}$), hệ thống tự động giãn tọa độ ngắm sang hai phía để các thân xe đẩy và càng kim loại không bao giờ đâm xuyên qua nhau.
-  - Phân làn xả giải riêng biệt: Tại miệng phễu ống trả giải (`enclosure.chuteX`), mỗi càng được bố trí một làn đỗ riêng (`chuteSlotX = chuteX + (i - (count-1)/2) * 24`), các nạn nhân lần lượt rơi vào phễu theo thứ tự so le đẹp mắt.
-
-### 4. Các biến thể "Hụt" hài hước (Funny Miss Gags)
-- Càng chụp trượt xuống sát đất, tạo ra các tình huống tấu hài:
-  - **Người né kẹp**: Người qua đường hoặc chính nạn nhân nhảy vọt sang bên kèm câu thoại hoảng hốt (`CLAW_PANIC_QUIPS`: "Né được rùi nha!", "Hụt rồi le le!", "Càng gì mà lỏng le!").
-  - **Kẹp trúng rồi tuột**: Càng nhấc một người qua đường lên một đoạn ngắn rồi họ giãy giụa tuột rơi lại vỉa hè ("Tuột rùi le le!", "Ủa tha tui ra!").
-  - Càng kim loại khép hờ, giật rung nảy con lắc phản lực sau khi hụt.
-
-### 5. Dây cáp nối khớp tuyệt đối & Diễn hoạt qua ChoreoTimeline
-- **Dây cáp**: Chiều dài và vị trí dây cáp được tính toán thuần túy từ tọa độ xe đẩy $\left(x_{\text{carriage}}, y_{\text{carriage}} + 8\right)$ đến tâm móc treo kim loại của đầu càng $\left(x_{\text{claw}} + 22\sin\theta, y_{\text{claw}} - 22\cos\theta\right)$ ở **MỖI FRAME**. Không tween dây rời, dây luôn bám sát đầu càng dù con lắc đu đưa ở bất kỳ góc nào.
-- **ChoreoTimeline**: Toàn bộ chuỗi hoạt cảnh được liên kết chặt chẽ qua các nhãn đồng bộ (`claw_${i}_aim`, `claw_${i}_miss_drop`, `claw_${i}_grip`, `claw_${i}_lift`, `claw_${i}_transport`, `claw_${i}_release`, `capsule_drop`, `capsule_open`).
-- **Hệ thống SFX chuẩn qua `audio` API**:
-  - `claw_move`: Phát khi xe đẩy di chuyển ngắm hoặc di chuyển về ống quà.
-  - `claw_drop`: Phát khi càng lao vút xuống mặt đất.
-  - `claw_grip`: Phát khoảnh khắc càng kẹp chặt lấy người trúng (kèm rung màn hình).
-  - `claw_miss`: Phát khi càng kẹp hụt vào không khí.
-  - `claw_win`: Phát khi thả người trúng rơi vào lòng phễu trả quà.
-  - `result_pop`: Kích hoạt chính xác khi viên capsule nảy lên và bung nắp để lộ vé trúng thưởng.
-
-### 6. Viên Capsule phần thưởng bung mở
-- Viên capsule gashapon pastel nảy tưng khỏi khay lấy quà (`enclosure.chuteBottomY`).
-- Bung nắp mở đôi, vé trúng thưởng vàng kem vươn lên, các hạt sao confetti tỏa ra cùng nhịp với SFX `result_pop`.
-- Tổng thời lượng diễn hoạt cho $N = 1$ được tối ưu gọn gàng, kịch tính trong khoảng $4.5\text{s} - 6.5\text{s}$ (hoàn toàn thỏa mãn yêu cầu $\le 12\text{s}$).
+- **Vùng sở hữu duy nhất**:
+  - `src/modes/claw/index.ts`
+  - `src/modes/claw/claw-actor.ts`
+  - `src/modes/claw/state-machine.ts`
+  - `src/modes/claw/gags.ts`
+  - `src/modes/claw/enclosure.ts`
+  - `test/claw.test.ts`
+  - `docs/handoff/claw.md`
+- **Kết quả nghiệm thu**:
+  - `npx vitest run test/claw.test.ts` $\longrightarrow$ **18/18 tests PASS 100%** (bao gồm bài test 30 lượt liên tiếp).
+  - `npx tsc --noEmit` $\longrightarrow$ **0 lỗi TypeScript**.
+  - Tuân thủ nghiêm ngặt ranh giới sở hữu: **KHÔNG** chỉnh sửa bất kỳ tệp tin nào ngoài vùng chỉ định, **KHÔNG** chạy `git checkout`.
 
 ---
 
-## 3. Kết quả kiểm tra chất lượng
+## 2. CHI TIẾT CẢI TIẾN KỸ THUẬT THEO YÊU CẦU PHASE 3e
 
-1. **Unit Tests (`npx vitest run test/claw.test.ts`)**:
-   - **12/12 tests PASS 100%** (thời gian thực thi: $523\text{ms}$).
-   - Bao gồm kiểm tra: Plugin registry, cơ khí & con lắc vật lý, khung máy & capsule, trò đùa trang phục nam/nữ/khác/custom avatar, tỷ lệ dramaLevel, chia đợt $N=1,2,3,5$, chống đâm xuyên xe đẩy, nhãn thời gian ChoreoTimeline, đồng bộ SFX, và câu thoại tiếng Việt.
-2. **ESLint (`npx eslint src/modes/claw/** test/claw.test.ts`)**:
-   - **0 lỗi, 0 cảnh báo**.
-3. **TypeScript Type-check (`tsc`)**:
-   - Toàn bộ các file trong vùng sở hữu `src/modes/claw/*` và `test/claw.test.ts` hoàn toàn không có lỗi TypeScript nào.
+### 2.1. Tích Hợp Actor Registry & Pose API (`world.actors`)
+1. **Phản ứng đồng bộ toàn cảnh**:
+   - Khi càng gắp lao xuống đất (`claw_drop`), mọi thực thể trong cảnh đều phản ứng hoảng loạn:
+     - Thú cưng (`kind: 'creature'`): `actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 })`.
+     - Người qua đường / NPC (`kind: 'npc'`): `actors.applyEffectToKind('npc', 'panic', { intensity: 0.85 })`.
+     - Đạo cụ đường phố (`kind: 'prop'`): `actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 })`.
+2. **Drama vờn gắp hụt & Gắp nhầm NPC tuột ra**:
+   - Khi máy trạng thái kích hoạt chu trình gắp hụt (`missCount > 0` theo `dramaLevel`), nếu có NPC qua đường đứng gần càng gắp trong bán kính $85\text{px}$:
+     - Càng kẹp trúng NPC qua đường, nhấc lên với tư thế **`setPose('dangle')`**.
+     - NPC hoảng hốt phát ngôn qua Speech API: *"Gắp nhầm người ùi!"*, *"Ủa tha tui ra!"*, *"Tuột rùi le le!"*.
+     - Khi càng bắt đầu kéo lên (`missAscend`), càng nhả ra (`claw.release()`), NPC tuột rơi xuống đất, chuyển sang tư thế **`setPose('flail')`** rồi chạy tán loạn trong **`setPose('panicRun')`**.
+   - Nếu không có NPC gần đó, nạn nhân chính hoặc thú cưng né hụt kèm câu quip vui nhộn.
+3. **Tư thế kẹp nhấc bổng (Pose API)**:
+   - Khi càng kẹp trúng nạn nhân chính (`gripLabel`):
+     - Gọi **`victim.setPose?.('dangle')`**, kích hoạt cơ chế con lắc mềm (`limp pendulum`), chân tay buông thõng đung đưa tự nhiên theo góc lắc con lắc của càng gắp.
+     - Dừng chuyển động bước đi mặt đất (`dangleHaltWalk = true`), cố định tọa độ theo gáy/cổ áo `victimOffsetY = 52px`.
+4. **Tương thích toàn diện với Thú Preset**:
+   - Hỗ trợ trơn tru các nhân vật thú preset (bò, gà, vịt, mèo, thỏ, gấu, chó) tạo bởi `buildCreature`:
+     - Miễn trừ gag tuột quần dài (không bị lỗi lột đồ hay vỡ khối).
+     - Hỗ trợ đầy đủ `setPose('dangle')` và `playFlail(delta)`.
 
 ---
 
-## 4. Đề xuất cho Agent Tích Hợp (Integration)
-Khi chạy lệnh `npm run build` root của dự án, có một số lỗi TS nhỏ phát sinh từ các file mode khác ngoài vùng sở hữu của agent `claw`:
-- `src/modes/aura-dog/index.ts`: Biến `audio` import nhưng chưa dùng.
-- `src/modes/pelican/index.ts`: Thiếu import hoặc khai báo `PelicanActor`, tham số `item`, `idx` thiếu type.
-- `src/modes/tsunami/index.ts`: Biến `totalGridWidth` khai báo nhưng chưa dùng.
-Đề xuất agent Tích Hợp hoặc các agent phụ trách tương ứng điều chỉnh để bản build root thông qua toàn bộ.
+### 2.2. Tích Hợp Hiệu Ứng Nền (BackdropController)
+Chế độ Máy Gắp Thú đã kết nối sâu sắc với `BackdropController` mang lại không khí trung tâm giải trí arcade rực rỡ:
+1. **Ánh sáng Arcade chập chờn**:
+   - `backdrop.setEffect('flicker', { intensity: 0.8 })`: Biển hiệu NEU, biển Stanford Phố Vọng và các ô cửa sổ nhấp nháy ánh đèn arcade sống động.
+2. **Tông màu hồng neon dịu**:
+   - `backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 })`: Phủ tông màu hồng neon ấm áp, nữ tính và bắt mắt theo bảng màu token `DESIGN.md`.
+3. **Tia sáng rọi từ càng xuống đất (Light Rays)**:
+   - `backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 })`: Chùm tia sáng thần thánh từ trên cao rọi thẳng xuống quảng trường.
+   - Bổ sung chùm tia spotlight hình nón mềm (`lightRayG`) tích hợp trực tiếp trên từng `ClawActor`, soi sáng khu vực mục tiêu khi càng di chuyển và ngắm bắn.
+4. **Rung chấn va chạm & Hạt bụi hoạt hình**:
+   - Khi càng đập chạm đất (`missImpactLabel` và `gripLabel`):
+     - Kích hoạt rung chấn nền: `backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 })`.
+     - Kích hoạt hệ thống hạt bụi hoạt hình `claw.spawnDust(groundY)`: 6 hạt bụi màu kem bo viền mận tím nở to và tan dần sang 2 bên chân càng.
+5. **Phục hồi sạch sẽ tuyệt đối**:
+   - Trong khối `finally` của `clawMode.run`: Gọi `backdrop.resetAllEffects()`, đảm bảo toàn bộ bầu trời và bối cảnh quay về nguyên trạng ban đầu khi kết thúc lượt.
+
+---
+
+### 2.3. Vòng Đời Thoại Chuẩn Hóa (Speech API Lifecycle)
+1. **Triệt tiêu hoàn toàn truy cập trực tiếp `bubble.setPanicText`**:
+   - Toàn bộ lời thoại trong mode được chuyển giao 100% sang singleton `speech`:
+     ```typescript
+     speech.say(personId, text, {
+       owner: 'claw',
+       ttl: 2500,
+     });
+     ```
+2. **Tuân thủ công tắc câu thoại**:
+   - `speech.say` tự động kiểm tra `captionsEnabled()`. Khi người dùng tắt câu thoại vui nhộn trong Cài đặt, không sinh bất kỳ bóng thoại nào.
+3. **Dọn sạch rò rỉ thoại**:
+   - Tại khối `finally` của `clawMode.run`, gọi:
+     ```typescript
+     speech.clearByOwner('claw');
+     ```
+   - Xóa bỏ triệt để nguy cơ xuất hiện lỗi bất biến cảnh `INVALID_BUBBLE` sau khi lượt bốc hoàn thành.
+
+---
+
+### 2.4. Cơ Chế Đa Càng Độc Lập & Khả Năng Mở Rộng ($N = 1, 2, 3, 5, 15$)
+1. **Dây cáp luôn khớp đầu càng ở mọi cao độ**:
+   - Chiều dài và vị trí dây cáp kim loại `cableG` được tính toán trực tiếp từ ròng rọc xe đẩy `(carriageX, carriageY + 8)` tới tâm móc khuyên kim loại của đầu càng `(clawX + 22*sinθ, clawY - 22*cosθ)` ở **MỖI FRAME**.
+   - Dây cáp bám chặt đầu càng không bao giờ bị lệch hay đứt đoạn dù ở độ cao thả sâu hay khi con lắc đu đưa biên độ lớn.
+2. **Chia đợt thông minh (Batching)**:
+   - Khống chế tối đa 4 càng hoạt động đồng thời trên màn hình (`BATCH_SIZE = 4`) với khoảng cách an toàn `MIN_CLAW_SEPARATION = 68px`.
+   - Với quy mô $N = 15$, hệ thống chia thành 4 đợt gắp nhịp nhàng ($4 + 4 + 4 + 3$), mỗi đợt có làn trả giải riêng biệt tại phễu nhận quà mica, quả cầu capsule nảy mở nắp cùng nhịp với SFX `result_pop`.
+3. **Đồng bộ âm thanh SFX qua `audio` API**:
+   - Đồng bộ hoàn hảo các mốc hoạt cảnh qua `ChoreoTimeline`:
+     - `claw_move`: Xe đẩy di chuyển ngắm bắn và di chuyển về ống quà.
+     - `claw_drop`: Càng lao nhanh xuống mặt đất.
+     - `claw_grip`: Càng kẹp chặt mục tiêu kèm rung màn hình.
+     - `claw_miss`: Càng kẹp hụt vào không khí.
+     - `claw_win`: Thả người trúng rơi vào phễu giải thưởng.
+     - `result_pop`: Quả cầu capsule nảy lên và bung mở vé trúng thưởng.
+
+---
+
+## 3. BẢNG KẾT QUẢ KIỂM THỬ (TEST VERIFICATION)
+
+Lệnh thực thi kiểm thử:
+```bash
+npx vitest run test/claw.test.ts
+```
+
+**Kết quả kiểm thử:**
+```
+ ✓ test/claw.test.ts (18 tests) 3586ms
+   ✓ 1. Đăng ký plugin clawMode hợp chuẩn PickMode trong modeRegistry
+   ✓ 2. Cấu tạo cơ khí & vật lý lắc con lắc của ClawActor và dây cáp luôn khớp đầu càng
+   ✓ 3. Khung máy ArcadeEnclosure và Quả cầu phần thưởng PrizeCapsuleActor
+   ✓ 4. Trò đùa trang phục (Gags) riêng theo giới tính trong ngữ cảnh máy gắp
+   ✓ 5. Diễn hoạt lượt bốc clawMode.run hoàn tất mượt mà không lỗi
+   ✓ 6. Module âm thanh WebAudio hoạt động an toàn không ném lỗi
+   ✓ 7. Tỉ lệ hụt ngẫu nhiên theo config.dramaLevel (thấp: 0, vừa: 0-1, cao: 0-2) và chặn lặp vô hạn
+   ✓ 8. Lập kế hoạch đợt gắp planClawBatch: phân bổ 1:1, so le stagger, chống đâm xuyên nhau & làn trả giải riêng
+   ✓ 9. ChoreoTimeline đồng bộ toàn diện chuỗi hoạt cảnh với các nhãn đồng bộ và âm thanh SFX chuẩn
+   ✓ 10. Quả cầu Capsule nảy và mở nắp cùng nhịp với SFX result_pop
+   ✓ 11. Chạy clawMode.run an toàn qua nhiều quy mô N = 1, 2, 3, 5, 15 và danh sách rỗng
+   ✓ 12. Danh sách câu quip CLAW_PANIC_QUIPS đầy đủ tiếng Việt tự nhiên
+   ✓ 13. Phase 3e: Tích hợp Actor Registry — Diễn viên phản ứng hoảng loạn, Pose dangle & drama kẹp nhầm NPC tuột ra
+   ✓ 14. Phase 3e: Tích hợp BackdropController — Hiệu ứng flicker, tint hồng neon, light rays, shake khi va chạm và phục hồi sạch
+   ✓ 15. Phase 3e: Vòng đời thoại Speech API — Phát ngôn qua speech.say với owner="claw" và thu hồi sạch sẽ qua clearByOwner
+   ✓ 16. Phase 3e: Tương thích hoàn hảo với nhân vật thú Preset (bò, gà, vịt, chó...) không lỗi đồ họa
+   ✓ 17. Phase 3e: Hiệu ứng tia sáng rọi xuống (Light Ray) và hạt bụi tung lên (Dust Puffs) của ClawActor
+   ✓ 18. Phase 3e: Chạy thử nghiệm 30 lượt liên tiếp Mode Claw — Không rò rỉ thoại, không rò rỉ hiệu ứng nền
+
+Test Files: 1 passed (1)
+     Tests: 18 passed (18) (100% GREEN)
+```
+
+**Kiểm tra TypeScript (`npx tsc --noEmit`):**
+```
+Code: 0 errors
+Stdout: clean
+Stderr: clean
+```
+
+---
+
+## 4. KẾT LUẬN
+
+Agent `claw` đã hoàn tất trọn vẹn và hoàn hảo mọi yêu cầu của Phase 3e cho Mode Máy Gắp Thú:
+- Đã đồng bộ với cùng "họ" với các mode khác (diễn viên phản ứng hoảng loạn, nền đổi hiệu ứng arcade sống động).
+- Đã ứng dụng chuẩn hóa Pose API (`dangle`, `flail`).
+- Đã loại bỏ hoàn toàn lỗi rò rỉ thoại qua `speech.say` và `speech.clearByOwner('claw')`.
+- Đã hoàn thiện tia sáng light rays, hạt bụi dust puffs và kiểm thử thành công qua ma trận $N = 1, 2, 3, 5, 15$ cùng 30 lượt liên tục không tì vết.

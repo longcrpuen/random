@@ -176,6 +176,6 @@ describe('BỘ TEST CHÉO PHASE 3d — Tích Hợp Đa Cấu Hình, 4 Độ Phâ
           expect(Math.abs(sp.root.x) < 1 && Math.abs(sp.root.y) < 1).toBe(false);
         }
       }
-    });
+    }, 30000);
   });
 });

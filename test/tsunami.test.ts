@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { modeRegistry } from '../src/modes/registry';
 import { tsunamiMode, computeBubbleLayout } from '../src/modes/tsunami';
-import { TsunamiWaveActor, TSUNAMI_COLORS } from '../src/modes/tsunami/wave-actor';
+import { RisingWaterActor, TsunamiWaveActor, TSUNAMI_COLORS } from '../src/modes/tsunami/wave-actor';
 import { UnderwaterEnvironment } from '../src/modes/tsunami/underwater';
 import { AirBubbleActor } from '../src/modes/tsunami/bubble-actor';
 import { soundEffects } from '../src/audio/sound-effects';
@@ -10,10 +10,17 @@ import { PersonSprite } from '../src/world/person-sprite';
 import type { Person, PickModeContext, Config } from '../src/core/types';
 import { assertTargetIsChosen } from '../src/core/engine';
 import { captionsEnabled, getPanicLine } from '../src/core/quips';
+import { backdrop } from '../src/world/scene/backdrop';
+import { actors } from '../src/world/actors';
+import { speech } from '../src/world/speech';
+import { buildCreature } from '../src/world/character/creature';
 
-describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode)', () => {
+describe('PHASE 3e — Mode Sóng Thần Làm Lại Từ Đầu (Rising Water Concept)', () => {
   beforeEach(() => {
     modeRegistry.register(tsunamiMode);
+    backdrop.resetAllEffects();
+    speech.clearAll();
+    actors.resetAll();
   });
 
   it('1. Đăng ký plugin tsunamiMode hợp chuẩn PickMode trong modeRegistry', () => {
@@ -28,61 +35,80 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     expect(all.some((m) => m.id === 'tsunami')).toBe(true);
   });
 
-  it('2. Hoạt cảnh sóng vector 6 tầng cuộn cong của TsunamiWaveActor', () => {
-    const wave = new TsunamiWaveActor('woodblock');
+  it('2. Diễn viên Nước Trào Từ Dưới Lên (RisingWaterActor) với 4 tầng sin, bọt kem, hạt bắn và caustics', () => {
+    const water = new RisingWaterActor('rising');
 
-    // Khởi đầu sóng ở ngoài mép phải
-    wave.updateWave(0.0, 1000, 700, 420);
-    expect(wave.waveFrontX).toBeGreaterThan(1000);
+    // Mực nước ban đầu ở đáy
+    water.updateWaterLevel(0.0, 1200, 800);
+    expect(water.waterLevel).toBe(0);
+    expect(water.currentHeight).toBe(0);
 
-    // Giữa chừng: sóng dâng cao và tràn vào giữa phố
-    wave.updateWave(0.5, 1000, 700, 420);
-    expect(wave.waveFrontX).toBeLessThan(1000);
-    expect(wave.currentHeight).toBeGreaterThan(0);
+    // Báo hiệu ban đầu: Vũng nước rỉ cống và chim bay tán loạn
+    expect(() => water.updateWarning(0.5, 1200, 800, 480)).not.toThrow();
 
-    // Kiểm tra các bảng màu pastel hài hòa
-    expect(TSUNAMI_COLORS.mainAqua).toBeDefined();
-    expect(TSUNAMI_COLORS.foamCream).toBeDefined();
-    expect(TSUNAMI_COLORS.deepOcean).toBeDefined();
+    // Nước dâng lên 50%
+    water.updateWaterLevel(0.5, 1200, 800);
+    expect(water.waterLevel).toBe(0.5);
+    expect(water.currentHeight).toBeGreaterThan(0);
+
+    // Kiểm tra bảng màu pastel hài hòa với nền hồng phấn
+    expect(TSUNAMI_COLORS.deepOcean).toBe(0x3d8b85);
+    expect(TSUNAMI_COLORS.midTeal).toBe(0x56b3a8);
+    expect(TSUNAMI_COLORS.mainAqua).toBe(0x78d6ca);
+    expect(TSUNAMI_COLORS.lightAqua).toBe(0xabeee5);
+    expect(TSUNAMI_COLORS.foamCream).toBe(0xfffbf5);
+    expect(TSUNAMI_COLORS.causticYellow).toBe(0xffe082);
 
     // Nước rút dần phẳng lặng
-    expect(() => wave.updateWithdraw(0.5, 1000, 700)).not.toThrow();
-    expect(() => wave.updateWithdraw(1.0, 1000, 700)).not.toThrow();
+    expect(() => water.updateWithdraw(0.5, 1200, 800)).not.toThrow();
+    expect(() => water.updateWithdraw(1.0, 1200, 800)).not.toThrow();
 
-    wave.destroy();
+    // Kiểm tra bí danh TsunamiWaveActor tương thích ngược
+    const waveCompat = new TsunamiWaveActor('rising');
+    expect(() => waveCompat.updateWave(0.6, 1200, 800, 480)).not.toThrow();
+    waveCompat.destroy();
+
+    water.destroy();
   });
 
-  it('3. Môi trường dưới nước UnderwaterEnvironment với caustics, cá, bọt khí và đồ vật trôi', () => {
+  it('3. Môi trường dưới nước UnderwaterEnvironment: NỀN TOÀN CÁ (Boids), Sứa, Rùa, Cá Mập con hiền lành', () => {
     const env = new UnderwaterEnvironment();
     env.resize(1024, 768);
 
-    // Diễn hoạt cập nhật môi trường nhiều khung hình không lỗi
+    // Kiểm tra đàn cá boids
+    expect(env.fishList.length).toBe(24);
+    expect(env.jellyfish.length).toBe(2);
+    expect(env.turtle).toBeDefined();
+    expect(env.babyShark).toBeDefined();
+    expect(env.bubbles.length).toBe(50);
+    expect(env.floatingProps.length).toBe(5);
+
+    // Vòng lặp cập nhật vật lý không lỗi
     expect(() => env.update(1.0, 1024, 768)).not.toThrow();
     expect(() => env.update(0.5, 1024, 768)).not.toThrow();
 
-    // Chế độ reducedEffects
+    // Chế độ reducedEffects (tối ưu hóa FPS)
     env.reducedEffects = true;
     expect(() => env.update(0.5, 1024, 768)).not.toThrow();
 
     env.destroy();
   });
 
-  it('4. Quả bong bóng khí khổng lồ AirBubbleActor bọc người: người là con trực tiếp, highlight đè lên', () => {
-    const bubble = new AirBubbleActor('Ngọc Mai', 70);
-    expect(bubble.personName).toBe('Ngọc Mai');
+  it('4. Quả bong bóng khí AirBubbleActor: Phân lớp nghiêm ngặt, người là con trực tiếp, viền sáng hào quang', () => {
+    const bubble = new AirBubbleActor('Phương Thảo', 70);
+    expect(bubble.personName).toBe('Phương Thảo');
     expect(bubble.bubbleRadius).toBe(70);
     expect(bubble.isPopped).toBe(false);
 
-    // Gắn nhân vật chuẩn vào trong bóng
-    const person: Person = { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', alive: true, weight: 1 };
+    // Gắn nhân vật vào trong bóng
+    const person: Person = { id: 'p-1', name: 'Phương Thảo', gender: 'nu', alive: true, weight: 1 };
     const sprite = new PersonSprite(person, false, 0, 1000);
 
     bubble.attachPerson(sprite);
     expect(bubble.attachedSprite).toBe(sprite);
-    // Sprite phải là con trực tiếp của personHolder
     expect(bubble.personHolder.children.includes(sprite.root)).toBe(true);
 
-    // Kiểm tra cấu trúc phân lớp: personHolder nằm TRƯỚC frontG và highlightG
+    // Cấu trúc phân lớp: personHolder nằm trước frontGraphic và highlightGraphic
     const children = bubble.children;
     const personIndex = children.indexOf(bubble.personHolder);
     const frontIndex = children.indexOf(bubble.frontGraphic);
@@ -92,7 +118,7 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     expect(frontIndex).toBeGreaterThan(personIndex);
     expect(highlightIndex).toBeGreaterThan(personIndex);
 
-    // Dao động dập dềnh
+    // Di chuyển bồng bềnh
     bubble.targetX = 500;
     bubble.targetY = 300;
     bubble.updatePhysics(1.0);
@@ -105,8 +131,9 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     bubble.destroy();
   });
 
-  it('5. AirBubbleActor hỗ trợ vừa vặn cả nhân vật Custom Avatar (Bò)', () => {
-    const bubble = new AirBubbleActor('Bé Bò', 65);
+  it('5. AirBubbleActor hỗ trợ vừa vặn cả Custom Avatar (Bò) và Preset Creature Mascot', () => {
+    // 5.1. Custom Avatar Bò
+    const bubbleCow = new AirBubbleActor('Bé Bò', 65);
     const cowPerson: Person = {
       id: 'cow-1',
       name: 'Bé Bò',
@@ -117,15 +144,18 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     };
     const cowSprite = new PersonSprite(cowPerson, false, 1, 1000);
 
-    bubble.attachPerson(cowSprite);
-    expect(bubble.attachedSprite).toBe(cowSprite);
-    expect(bubble.personHolder.children.includes(cowSprite.root)).toBe(true);
+    bubbleCow.attachPerson(cowSprite);
+    expect(bubbleCow.attachedSprite).toBe(cowSprite);
+    expect(bubbleCow.personHolder.children.includes(cowSprite.root)).toBe(true);
 
-    // Update physics duy trì vị trí chuẩn
-    bubble.updatePhysics(1.0);
+    bubbleCow.updatePhysics(1.0);
     expect(cowSprite.root.position.x).toBe(0);
+    bubbleCow.destroy();
 
-    bubble.destroy();
+    // 5.2. Preset Creature từ buildCreature
+    const creature = buildCreature('dog', 0);
+    expect(typeof creature.playFlail).toBe('function');
+    expect(() => creature.playFlail(1.0)).not.toThrow();
   });
 
   it('6. Thuật toán computeBubbleLayout sắp xếp không đè nhau cho N = 1, 2, 5, 15, 20', () => {
@@ -138,18 +168,18 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
       const slots = computeBubbleLayout(N, screenWidth, screenHeight, groundY);
       expect(slots.length).toBe(N);
 
-      // Kiểm tra mọi cặp quả bóng không bao giờ giao nhau (khoảng cách tâm >= 2 * bán kính)
+      // Kiểm tra mọi cặp quả bóng không bao giờ giao nhau (khoảng cách tâm >= minAllowedDist)
       for (let i = 0; i < N; i++) {
         for (let j = i + 1; j < N; j++) {
           const b1 = slots[i]!;
           const b2 = slots[j]!;
           const dist = Math.hypot(b1.targetX - b2.targetX, b1.targetY - b2.targetY);
-          const minAllowedDist = (b1.radius + b2.radius) * 0.95; // Cho phép sai số tối đa 5% viền
+          const minAllowedDist = (b1.radius + b2.radius) * 0.95;
           expect(dist).toBeGreaterThanOrEqual(minAllowedDist);
         }
       }
 
-      // Kiểm tra tất cả bóng nằm trong giới hạn màn hình
+      // Kiểm tra tất cả bóng nằm trong giới hạn an toàn của màn hình
       for (const slot of slots) {
         expect(slot.targetX - slot.radius).toBeGreaterThanOrEqual(0);
         expect(slot.targetX + slot.radius).toBeLessThanOrEqual(screenWidth);
@@ -181,13 +211,17 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     };
 
     const chosen: Person[] = [
-      { id: 'p1', name: 'Bạn Một', gender: 'nu', alive: true, weight: 1 },
-      { id: 'p2', name: 'Bạn Hai', gender: 'nam', alive: true, weight: 1 },
+      { id: 'p1', name: 'Ngọc Anh', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p2', name: 'Hải Nam', gender: 'nam', alive: true, weight: 1 },
     ];
 
     await expect(tsunamiMode.run(mockCtx, chosen)).resolves.not.toThrow();
     expect(progressReports).toContain('bao_hieu');
     expect(progressReports).toContain('song_up');
+    expect(progressReports).toContain('duoi_nuoc');
+    expect(progressReports).toContain('pop_0');
+    expect(progressReports).toContain('pop_1');
+    expect(progressReports).toContain('nuoc_rut');
     expect(progressReports).toContain('hoan_tat');
   });
 
@@ -199,9 +233,6 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     audio.play('wave_warning');
     expect(spyPlay).toHaveBeenCalledWith('wave_warning');
 
-    audio.play('wave_crash');
-    expect(spyPlay).toHaveBeenCalledWith('wave_crash');
-
     audio.loop('underwater_loop');
     expect(spyLoop).toHaveBeenCalledWith('underwater_loop');
 
@@ -211,9 +242,7 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     audio.stop('underwater_loop');
     expect(spyStop).toHaveBeenCalledWith('underwater_loop');
 
-    // Các hàm soundEffects nguyên bản vẫn hoạt động an toàn
     expect(() => soundEffects.playCuteSiren()).not.toThrow();
-    expect(() => soundEffects.playWaveRush()).not.toThrow();
     expect(() => soundEffects.playUnderwaterBubbles()).not.toThrow();
     expect(() => soundEffects.playBubblePop()).not.toThrow();
   });
@@ -224,7 +253,6 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
       { id: 'p-chosen-2', name: 'Hải Đăng', gender: 'nam', alive: true, weight: 1 },
     ];
 
-    // Kiểm tra trực tiếp hàm assertTargetIsChosen
     expect(() => assertTargetIsChosen('p-chosen-1', chosen)).not.toThrow();
     expect(() => assertTargetIsChosen('p-imposter', chosen)).toThrow();
 
@@ -307,27 +335,59 @@ describe('PHASE 3d — Mode Sóng Thần Nâng Cấp Hoàn Thiện (Tsunami Mode
     bubble.destroy();
   });
 
-  it('12. Hỗ trợ cả 2 phong cách sóng Woodblock và Rising Water, cùng chế độ reducedEffects', () => {
-    const wave = new TsunamiWaveActor('woodblock');
-    expect(wave.waveStyle).toBe('woodblock');
+  it('12. Tích hợp Hợp Đồng Hiệu Ứng Nền (Backdrop Effects API) và Actor Registry', () => {
+    const spyBackdrop = vi.spyOn(backdrop, 'setEffect');
+    const spyBackdropReset = vi.spyOn(backdrop, 'resetAllEffects');
+    const spyActorFloat = vi.spyOn(actors, 'applyEffectToAll');
+    const spyActorPanic = vi.spyOn(actors, 'applyEffectToKind');
+    const spyActorReset = vi.spyOn(actors, 'resetAll');
 
-    // Chạy thử phong cách sóng cuộn khắc gỗ
-    expect(() => wave.updateWave(0.4, 1200, 800, 480)).not.toThrow();
+    // 1. Kích hoạt hiệu ứng nền
+    backdrop.setEffect('shake', { intensity: 0.5, duration: 1.5 });
+    expect(spyBackdrop).toHaveBeenCalledWith('shake', { intensity: 0.5, duration: 1.5 });
 
-    // Chuyển sang phong cách nước dâng đa tầng
-    wave.waveStyle = 'rising';
-    expect(wave.waveStyle).toBe('rising');
-    expect(() => wave.updateWave(0.6, 1200, 800, 480)).not.toThrow();
+    backdrop.setEffect('waterLevel', { intensity: 0.85 });
+    expect(spyBackdrop).toHaveBeenCalledWith('waterLevel', { intensity: 0.85 });
 
-    // Chế độ giảm hiệu ứng reducedEffects
-    wave.reducedEffects = true;
-    expect(() => wave.updateWave(0.8, 1200, 800, 480)).not.toThrow();
-    expect(() => wave.updateWithdraw(0.5, 1200, 800)).not.toThrow();
+    backdrop.setEffect('tint', { color: 0x4dd0e1, intensity: 0.7 });
+    expect(spyBackdrop).toHaveBeenCalledWith('tint', { color: 0x4dd0e1, intensity: 0.7 });
 
-    wave.destroy();
+    backdrop.setEffect('lightRays', { color: 0x80deea, intensity: 0.55 });
+    expect(spyBackdrop).toHaveBeenCalledWith('lightRays', { color: 0x80deea, intensity: 0.55 });
+
+    // 2. Kích hoạt diễn viên hoảng hốt và lực nổi
+    actors.applyEffectToKind('person', 'panic', { intensity: 0.8 });
+    expect(spyActorPanic).toHaveBeenCalledWith('person', 'panic', { intensity: 0.8 });
+
+    actors.applyEffectToAll('float', { intensity: 1.0, phase: 0.5 });
+    expect(spyActorFloat).toHaveBeenCalledWith('float', { intensity: 1.0, phase: 0.5 });
+
+    // 3. Khôi phục sạch sẽ
+    backdrop.resetAllEffects();
+    expect(spyBackdropReset).toHaveBeenCalled();
+
+    actors.resetAll();
+    expect(spyActorReset).toHaveBeenCalled();
   });
 
-  it('13. Captions API tuân thủ cấu hình bật/tắt câu thoại hài hước', () => {
+  it('13. Tích hợp Hợp Đồng Vòng Đời Thoại (Speech API) có owner và dọn dẹp sạch sẽ', () => {
+    const spySay = vi.spyOn(speech, 'say');
+    const spyClear = vi.spyOn(speech, 'clearByOwner');
+
+    speech.say('p-speaker', 'Nước dâng tới chân rồi má ơiii!', {
+      owner: 'tsunami',
+      ttl: 2500,
+    });
+    expect(spySay).toHaveBeenCalledWith('p-speaker', 'Nước dâng tới chân rồi má ơiii!', {
+      owner: 'tsunami',
+      ttl: 2500,
+    });
+
+    speech.clearByOwner('tsunami');
+    expect(spyClear).toHaveBeenCalledWith('tsunami');
+  });
+
+  it('14. Captions API tuân thủ cấu hình bật/tắt câu thoại hài hước', () => {
     // Khi bật thoại
     const configOn = { showFunnyCaptions: true } as unknown as Config;
     expect(captionsEnabled(configOn)).toBe(true);

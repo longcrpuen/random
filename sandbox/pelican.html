@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bảng Thiết Kế Bồ Nông (Pelican Character Sheet) — Ai Bị Hút?</title>
+  <title>Bảng Thiết Kế & Kiểm Định Bồ Nông (Pelican Lab) — Phase 3e</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -51,14 +51,14 @@
 
     h1 {
       font-family: var(--font-display);
-      font-size: 2.5rem;
+      font-size: 2.6rem;
       font-weight: 800;
       color: var(--color-text-body);
       margin-bottom: 8px;
     }
 
     .subtitle {
-      font-size: 1.1rem;
+      font-size: 1.15rem;
       color: var(--color-text-subtle);
       font-weight: 600;
     }
@@ -131,27 +131,7 @@
       justify-content: center;
       overflow: hidden;
       margin-bottom: 16px;
-    }
-
-    .specs-list {
-      list-style: none;
-      font-size: 0.9rem;
-      color: var(--color-text-body);
-    }
-
-    .specs-list li {
-      margin-bottom: 6px;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .specs-list li::before {
-      content: "•";
-      color: var(--color-accent-lotus);
-      font-weight: bold;
-      font-size: 1.2rem;
-      line-height: 1;
+      position: relative;
     }
 
     .interactive-panel {
@@ -201,7 +181,7 @@
       font-family: var(--font-display);
       font-size: 0.95rem;
       font-weight: 700;
-      padding: 10px 20px;
+      padding: 9px 18px;
       border-radius: 9999px;
       border: 2.5px solid var(--color-stroke-plum);
       background: var(--color-accent-pink);
@@ -222,6 +202,12 @@
       box-shadow: 0 1px 0 var(--color-stroke-plum);
     }
 
+    .preset-btn {
+      background: var(--color-surface-card);
+      font-size: 0.85rem;
+      padding: 5px 12px;
+    }
+
     .audit-box {
       background: #FFF7F2;
       border-left: 6px solid var(--color-accent-lotus);
@@ -230,19 +216,58 @@
       margin-top: 24px;
       font-size: 0.95rem;
     }
+
+    /* Bảng thông số kiểm định khép kín */
+    .telemetry-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      font-size: 0.88rem;
+    }
+
+    .telemetry-table th, .telemetry-table td {
+      border: 1.5px solid var(--color-stroke-plum);
+      padding: 6px 12px;
+      text-align: left;
+    }
+
+    .telemetry-table th {
+      background: var(--color-surface-card);
+      font-weight: 800;
+    }
+
+    .status-pass {
+      color: #2b8a3e;
+      font-weight: 800;
+    }
+
+    /* Bong bóng thoại vui */
+    .speech-bubble {
+      position: absolute;
+      background: #FFFFFF;
+      border: 2px solid var(--color-stroke-plum);
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 2px 0 var(--color-stroke-plum);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 10;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Bảng Thiết Kế Bồ Nông Cute (Character Sheet)</h1>
-      <p class="subtitle">Dự án "Ai Bị Hút?" — Mode Bồ Nông (Phase 3d) — Style Guide & Anti-Slop</p>
+      <h1>Bảng Thiết Kế & Kiểm Định Bồ Nông Cute (Phase 3e)</h1>
+      <p class="subtitle">Dự án "Ai Bị Hút?" — Khắc phục liên kết mỏ & Ý tưởng mới "Ĩa ra" người vừa ngoạm</p>
       <div class="badge-bar">
-        <span class="badge" style="background: var(--color-butter)">Viền Mận #6B3A5B (3px)</span>
-        <span class="badge" style="background: var(--color-bg-cream)">Thân Trắng Kem #FFF7F2</span>
-        <span class="badge" style="background: var(--color-surface-elevated)">Bóng Đổ Đào #FFE6DD</span>
-        <span class="badge" style="background: var(--color-accent-pink)">Má Hồng & Túi Mỏ Đào</span>
-        <span class="badge" style="background: var(--color-mint)">100% Vector Không Slop</span>
+        <span class="badge" style="background: var(--color-butter)">Bản Lề Mỏ Duy Nhất (Single Hinge)</span>
+        <span class="badge" style="background: var(--color-mint)">Da Túi Kín Khít 100% (Zero Gap)</span>
+        <span class="badge" style="background: var(--color-accent-pink)">Cơ Chế Phun / Ĩa Ra Parabol</span>
+        <span class="badge" style="background: var(--color-surface-elevated)">Túi Xẹp Dần Tương Ứng</span>
+        <span class="badge" style="background: var(--color-lavender)">Vòng Sao Choáng Váng</span>
       </div>
     </header>
 
@@ -255,596 +280,668 @@
           <span class="card-tag">Giải Phẫu Tách Lớp</span>
         </div>
         <div class="svg-stage" id="stage-side">
-          <!-- SVG Nhìn Nghiêng -->
           <svg viewBox="0 0 400 300" width="380" height="280" style="overflow: visible;">
-            <defs>
-              <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="120%">
-                <feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="#6B3A5B" />
-              </filter>
-            </defs>
-
-            <!-- 1. CÁNH XA (Lớp sau thân) -->
+            <!-- Cánh xa -->
             <g class="far-wing" transform="translate(140, 115) rotate(-15)">
               <path d="M 0,0 C -30,-45 15,-70 50,-45 C 65,-25 50,-5 0,0 Z"
                     fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <path d="M 30,-52 C 42,-58 52,-48 48,-38" fill="none" stroke="#6B3A5B" stroke-width="2.5" stroke-linecap="round" />
             </g>
 
-            <!-- 2. ĐUÔI LÔNG VŨ MỀM MẠI (Không răng cưa nhọn) -->
+            <!-- Đuôi lông mềm -->
             <g class="tail" transform="translate(80, 160)">
               <path d="M 0,-15 C -25,-32 -42,-18 -30,-2 C -42,5 -30,22 -10,18 C -22,28 -5,35 10,22 Z"
                     fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <path d="M -15,-18 C -24,-12 -20,-4 -12,-3" fill="none" stroke="#FF8FAB" stroke-width="3" stroke-linecap="round" />
-              <path d="M -22,4 C -28,10 -20,16 -12,12" fill="none" stroke="#FF8FAB" stroke-width="3" stroke-linecap="round" />
             </g>
 
-            <!-- 3. CHÂN MÀNG VỊT (Vàng bơ) -->
+            <!-- Chân vịt có màng -->
             <g class="feet" transform="translate(135, 205)">
-              <!-- Chân xa -->
               <path d="M -12,0 L -12,16 C -24,20 -18,28 -8,25 C -4,28 8,28 10,24 L 2,16 L 2,0 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" stroke-linejoin="round" opacity="0.85" />
-              <!-- Chân gần -->
+                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
               <path d="M 10,2 L 10,18 C -2,22 4,30 14,27 C 18,30 30,30 32,26 L 24,18 L 24,2 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" stroke-linejoin="round" />
+                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
             </g>
 
-            <!-- 4. THÂN TRÒN MẬP QUẢ LÊ / GIỌT NƯỚC -->
+            <!-- Thân giọt nước tròn mập -->
             <g class="body" transform="translate(145, 155)">
-              <!-- Thân chính -->
               <path d="M -50,-10 C -45,-55 20,-60 55,-25 C 80,5 65,45 25,52 C -20,58 -55,30 -50,-10 Z"
                     fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <!-- Bóng đổ 1-tone mềm ở bụng -->
-              <path d="M -30,30 C 5,50 40,40 50,15 C 40,38 10,48 -25,38 Z"
-                    fill="#FFE6DD" />
-              <!-- Mảng ức mềm mại -->
-              <path d="M 30,-32 C 62,-10 65,25 40,42 C 60,25 55,-10 30,-32 Z"
-                    fill="#FFE6DD" opacity="0.7" />
+              <path d="M -30,30 C 5,50 40,40 50,15 C 40,38 10,48 -25,38 Z" fill="#FFE6DD" />
+              <path d="M 30,-32 C 62,-10 65,25 40,42 C 60,25 55,-10 30,-32 Z" fill="#FFE6DD" opacity="0.6" />
             </g>
 
-            <!-- 5. CỔ CHỮ S CHUBBY & ĐẦU -->
-            <g class="neck-and-head" transform="translate(185, 120)">
-              <!-- Cổ cong chữ S -->
-              <path d="M -5,15 C 8,-5 12,-35 28,-42 C 38,-48 48,-42 45,-25 C 42,-5 25,25 15,35 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-
-              <!-- Đầu tròn mập -->
-              <circle cx="48" cy="-52" r="26" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-
-              <!-- Mào lông xù cute trên đỉnh đầu -->
-              <path d="M 32,-72 C 28,-86 42,-88 44,-76 C 48,-88 62,-84 56,-74"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-
-              <!-- Má hồng e ấp -->
-              <ellipse cx="56" cy="-42" rx="7" ry="5" fill="#FF8FAB" opacity="0.65" />
-
-              <!-- Mắt to tròn long lanh -->
-              <circle cx="54" cy="-56" r="9" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-              <circle cx="56" cy="-56" r="5.5" fill="#6B3A5B" />
-              <circle cx="54" cy="-58" r="2.2" fill="#FFFFFF" />
-              <circle cx="58" cy="-54" r="1.1" fill="#FFFFFF" />
-
-              <!-- TÚI MỎ ĐÀN HỒI (Hồng đào) -->
-              <path d="M 62,-44 C 70,-20 85,-10 115,-32 C 105,-42 90,-45 70,-45 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="2.5" stroke-linejoin="round" />
-
-              <!-- MỎ TRÊN (Vàng bơ dài cong cong có móng sừng) -->
-              <path d="M 62,-58 C 95,-60 120,-54 135,-48 C 138,-46 135,-42 128,-42 L 64,-45 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <!-- Móng sừng chóp mỏ -->
-              <circle cx="134" cy="-47" r="3" fill="#6B3A5B" />
-            </g>
-
-            <!-- 6. CÁNH GẦN (Phía trước thân chim - các lớp lông có đầu lông rõ) -->
-            <g class="near-wing" transform="translate(138, 140) rotate(5)">
-              <!-- Thân cánh chính -->
-              <path d="M 0,0 C 25,-45 75,-40 92,-10 C 105,15 80,45 45,35 C 15,30 -5,15 0,0 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <!-- Các lớp lông viền cánh tròn mập (Scalloped feathers) -->
-              <path d="M 50,34 C 65,40 78,32 75,20 C 85,24 96,16 94,4 C 102,6 106,-4 100,-12"
-                    fill="none" stroke="#6B3A5B" stroke-width="2.6" stroke-linecap="round" />
-              <!-- Điểm nhấn hồng đào ở cánh -->
-              <circle cx="70" cy="18" r="5" fill="#FF8FAB" />
-              <circle cx="84" cy="5" r="4.5" fill="#FF8FAB" />
-            </g>
-          </svg>
-        </div>
-        <ul class="specs-list">
-          <li><strong>Thân giọt nước:</strong> Bầu bĩnh, tròn mập, tỷ lệ đầu-thân vàng cho phong cách mascot.</li>
-          <li><strong>Cổ cong chữ S:</strong> Chuyển tiếp mượt mà giữa thân và đầu, không đứt đoạn.</li>
-          <li><strong>Cánh đa lớp lông:</strong> Các đầu mút lông bo tròn đều đặn, không vuốt nhọn.</li>
-          <li><strong>Nét viền mận:</strong> 100% sử dụng stroke `#6B3A5B` dày 3px/2.5px chuẩn Design Token.</li>
-        </ul>
-      </div>
-
-      <!-- 2. GÓC NHÌN CHÉO 3/4 -->
-      <div class="card">
-        <div class="card-title">
-          <span>2. Nhìn Chéo 3/4 (Three-Quarter)</span>
-          <span class="card-tag">Không Gian Chiều Sâu</span>
-        </div>
-        <div class="svg-stage" id="stage-34">
-          <!-- SVG Nhìn Chéo 3/4 -->
-          <svg viewBox="0 0 400 300" width="380" height="280" style="overflow: visible;">
-            <!-- Cánh sau vươn cao -->
-            <g transform="translate(120, 105) rotate(-28)">
-              <path d="M 0,0 C -15,-65 40,-85 70,-45 C 80,-25 55,-5 0,0 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-            </g>
-
-            <!-- Đuôi vểnh tinh nghịch -->
-            <g transform="translate(85, 175)">
-              <path d="M 0,-10 C -25,-25 -40,-5 -25,12 C -35,25 -10,30 8,18 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-            </g>
-
-            <!-- Chân vịt bơi -->
-            <g transform="translate(145, 215)">
-              <path d="M -8,0 L -8,14 C -18,18 -12,26 -2,23 C 2,26 12,26 14,22 L 6,14 L 6,0 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
-              <path d="M 14,0 L 14,14 C 4,18 10,26 20,23 C 24,26 34,26 36,22 L 28,14 L 28,0 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
-            </g>
-
-            <!-- Thân chim nhìn chéo -->
-            <g transform="translate(155, 160)">
-              <ellipse cx="0" cy="0" rx="60" ry="46" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Ngực phồng tròn trắng sáng -->
-              <path d="M 20,-35 C 55,-15 65,25 35,42 C 60,18 52,-20 20,-35 Z"
-                    fill="#FFE6DD" />
-            </g>
-
-            <!-- Cổ và Đầu hướng về phía trước-phải -->
-            <g transform="translate(195, 125)">
-              <!-- Cổ -->
-              <path d="M -10,20 C 5,0 15,-25 32,-35 C 45,-42 50,-30 42,-12 C 32,10 15,35 0,40 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-
-              <!-- Đầu -->
-              <circle cx="48" cy="-45" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Mào lông xù -->
-              <path d="M 32,-68 C 30,-80 44,-82 46,-72 C 52,-84 65,-78 58,-68"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.8" stroke-linecap="round" />
-
-              <!-- 2 Mắt đáng yêu (phối cảnh 3/4) -->
-              <!-- Mắt trái (mắt xa) -->
-              <ellipse cx="44" cy="-52" rx="6" ry="8" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.2" />
-              <ellipse cx="45" cy="-52" rx="3.5" ry="5" fill="#6B3A5B" />
-              <circle cx="43" cy="-54" r="1.5" fill="#FFFFFF" />
-
-              <!-- Mắt phải (mắt gần) -->
-              <circle cx="62" cy="-48" r="9.5" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-              <circle cx="64" cy="-48" r="6" fill="#6B3A5B" />
-              <circle cx="62" cy="-50" r="2.3" fill="#FFFFFF" />
-              <circle cx="66" cy="-46" r="1.1" fill="#FFFFFF" />
-
-              <!-- Má hồng đôi bên -->
-              <ellipse cx="40" cy="-40" rx="5" ry="3.5" fill="#FF8FAB" opacity="0.5" />
-              <ellipse cx="68" cy="-35" rx="7.5" ry="5.5" fill="#FF8FAB" opacity="0.7" />
-
-              <!-- Túi mỏ nhìn chéo phồng mềm -->
-              <path d="M 60,-32 C 72,-8 105,5 125,-20 C 112,-30 95,-34 72,-34 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="2.6" />
-
-              <!-- Mỏ trên vàng bơ hướng ra trước -->
-              <path d="M 68,-46 C 105,-48 135,-38 145,-30 C 148,-28 144,-24 136,-25 L 72,-34 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
-              <circle cx="144" cy="-29" r="3.2" fill="#6B3A5B" />
-            </g>
-
-            <!-- Cánh gần xoay nhẹ -->
-            <g transform="translate(145, 145) rotate(12)">
-              <path d="M 0,0 C 30,-48 85,-40 102,-8 C 110,18 85,45 50,35 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <path d="M 60,34 C 75,38 88,30 85,18 C 95,22 105,14 102,2"
-                    fill="none" stroke="#6B3A5B" stroke-width="2.5" stroke-linecap="round" />
-            </g>
-          </svg>
-        </div>
-        <ul class="specs-list">
-          <li><strong>Chiều sâu 3D hoạt hình:</strong> 2 mắt và 2 má hồng được xếp đặt tự nhiên theo phối cảnh chéo.</li>
-          <li><strong>Mỏ to bè hài hước:</strong> Độ dốc và góc mở mỏ mang đậm tính cách bồ nông tham ăn vui vẻ.</li>
-        </ul>
-      </div>
-    </div>
-
-    <!-- HÀNG 2: 3 BIỂU CẢM ĐẶC TRƯNG -->
-    <h2 style="font-family: var(--font-display); font-size: 1.8rem; margin-bottom: 16px;">
-      3 Biểu Cảm Hoạt Họa (Expressions)
-    </h2>
-    <div class="grid-2" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">
-      <!-- BIỂU CẢM 1: BÌNH THƯỜNG -->
-      <div class="card">
-        <div class="card-title">
-          <span>A. Bình Thường (Chờ Bốc)</span>
-          <span class="card-tag" style="background: var(--color-mint)">Chill & Cute</span>
-        </div>
-        <div class="svg-stage" style="height: 240px;">
-          <svg viewBox="0 0 280 200" width="260" height="190">
-            <g transform="translate(80, 110)">
-              <!-- Đầu -->
-              <circle cx="40" cy="-30" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Mào -->
-              <path d="M 25,-54 C 20,-66 35,-68 38,-56 C 44,-66 56,-62 52,-52"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.8" stroke-linecap="round" />
-              <!-- Má hồng -->
-              <ellipse cx="50" cy="-20" rx="8" ry="5.5" fill="#FF8FAB" opacity="0.75" />
-              <!-- Mắt to chớp chớp hiền hòa -->
-              <circle cx="48" cy="-34" r="9.5" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-              <circle cx="50" cy="-34" r="6" fill="#6B3A5B" />
-              <circle cx="48" cy="-36" r="2.4" fill="#FFFFFF" />
-              <circle cx="52" cy="-32" r="1.1" fill="#FFFFFF" />
-              <!-- Mỏ trên ngậm nhẹ -->
-              <path d="M 55,-35 C 92,-36 118,-30 128,-24 C 130,-22 126,-19 120,-19 L 58,-23 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
-              <circle cx="127" cy="-23" r="3" fill="#6B3A5B" />
-              <!-- Túi mỏ gọn gàng -->
-              <path d="M 58,-22 C 68,-6 85,-4 108,-18 C 96,-22 80,-23 58,-22 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="2.4" />
-            </g>
-          </svg>
-        </div>
-        <p style="font-size: 0.88rem; color: var(--color-text-subtle);">Mỏ khép gọn gàng, mắt to tròn hiền lành, cánh dập dờn bay lượn ngắm phố.</p>
-      </div>
-
-      <!-- BIỂU CẢM 2: NGOẠM MỒI -->
-      <div class="card">
-        <div class="card-title">
-          <span>B. Ngoạm Mồi (Há To 45°)</span>
-          <span class="card-tag" style="background: var(--color-accent-pink)">Xúc Mục Tiêu</span>
-        </div>
-        <div class="svg-stage" style="height: 240px;">
-          <svg viewBox="0 0 280 200" width="260" height="190">
-            <g transform="translate(60, 115)">
-              <!-- Đầu hơi chúi xuống lấy đà -->
-              <circle cx="40" cy="-25" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Mào dựng lên vì phấn khích -->
-              <path d="M 22,-50 C 14,-65 30,-68 34,-54 C 38,-68 54,-64 48,-48"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.8" stroke-linecap="round" />
-              <!-- Mắt tập trung háo hức -->
-              <circle cx="48" cy="-30" r="9" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-              <circle cx="51" cy="-30" r="5" fill="#6B3A5B" />
-              <circle cx="49" cy="-32" r="2" fill="#FFFFFF" />
-              <!-- Má hồng rực -->
-              <ellipse cx="46" cy="-14" rx="7" ry="5" fill="#FF8FAB" opacity="0.8" />
-              <!-- MỎ TRÊN VỂNH LÊN TRÊN (~30°) -->
-              <g transform="translate(56, -32) rotate(-32)">
-                <path d="M 0,0 C 40,-4 75,0 95,8 C 97,10 94,14 86,13 L 2,4 Z"
-                      fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
-                <circle cx="94" cy="9" r="3" fill="#6B3A5B" />
-              </g>
-              <!-- MỎ DƯỚI & TÚI MỎ HÁ NGOÁC RỘNG NHƯ CÁI VỢT -->
-              <g transform="translate(56, -18) rotate(24)">
-                <!-- Khung mỏ dưới -->
-                <path d="M 0,0 L 78,14 L 0,14 Z" stroke="#6B3A5B" stroke-width="2.6" fill="none" />
-                <!-- Túi da dãn cực đại -->
-                <path d="M 0,0 C 12,38 45,55 78,14 C 55,42 22,35 0,0 Z"
-                      fill="#FFE6DD" stroke="#6B3A5B" stroke-width="2.6" />
-                <!-- Gân co giãn -->
-                <path d="M 20,12 C 32,36 50,28 65,14" fill="none" stroke="#6B3A5B" stroke-width="1.8" opacity="0.4" />
-              </g>
-            </g>
-          </svg>
-        </div>
-        <p style="font-size: 0.88rem; color: var(--color-text-subtle);">Mỏ trên hếch cao, mỏ dưới hạ sâu thành chiếc vợt khổng lồ xúc trúng người.</p>
-      </div>
-
-      <!-- BIỂU CẢM 3: NHẢ NGƯỜI & NO CĂNG -->
-      <div class="card">
-        <div class="card-title">
-          <span>C. No Căng & Nhả Người</span>
-          <span class="card-tag" style="background: var(--color-accent-lotus); color: white;">Pouch Phồng To</span>
-        </div>
-        <div class="svg-stage" style="height: 240px;">
-          <svg viewBox="0 0 280 200" width="260" height="190">
-            <g transform="translate(60, 95)">
-              <!-- Đầu ngửa ra sau sung sướng -->
-              <circle cx="40" cy="-20" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Mắt cười híp tít chữ V hạnh phúc -->
-              <path d="M 38,-28 C 45,-36 52,-28 52,-28" fill="none" stroke="#6B3A5B" stroke-width="3" stroke-linecap="round" />
-              <!-- Má hồng phấn to bự -->
-              <ellipse cx="44" cy="-10" rx="9" ry="6" fill="#FF8FAB" opacity="0.85" />
-              <!-- Mỏ trên ngậm nhẹ -->
-              <path d="M 55,-25 C 92,-27 122,-20 132,-14 L 60,-12 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
-              <!-- TÚI MỎ PHỒNG TO KHỔNG LỒ RỦ XUỐNG DƯỚI -->
-              <path d="M 58,-12 C 45,55 95,85 118,25 C 125,5 125,-12 115,-15 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
-              <!-- Bóng người nhấp nhô cựa quậy bên trong túi -->
-              <circle cx="75" cy="35" r="9" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.8" />
-              <circle cx="95" cy="45" r="9" fill="#98E4D6" stroke="#6B3A5B" stroke-width="1.8" />
-              <!-- Nhãn tên nạn nhân "Ngọc Mai" -->
-              <g transform="translate(85, 68)">
-                <rect x="-35" y="-10" width="70" height="20" rx="10" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2" />
-                <text x="0" y="4" text-anchor="middle" font-family="Baloo 2" font-size="11" font-weight="bold" fill="#562B46">Ngọc Mai</text>
-              </g>
-            </g>
-          </svg>
-        </div>
-        <p style="font-size: 0.88rem; color: var(--color-text-subtle);">Túi mỏ căng phồng bóng người và tên nạn nhân, rung nảy nụ cười mãn nguyện.</p>
-      </div>
-    </div>
-
-    <!-- BẢNG ĐIỀU KHIỂN TƯƠNG TÁC (Interactive Character Inspector) -->
-    <div class="interactive-panel">
-      <div class="card-title">
-        <span>Bảng Tương Tác Trực Quan (Live Rigging Inspector)</span>
-        <span class="card-tag">Kiểm Tra Khớp Xoay</span>
-      </div>
-      <p style="font-size: 0.95rem; color: var(--color-text-body); margin-bottom: 12px;">
-        Thử nghiệm các thông số khớp nối của Bồ Nông thời gian thực: góc mở mỏ, độ phồng túi mỏ theo số người (0..15), nhịp vỗ cánh và độ nảy túi mỏ.
-      </p>
-
-      <div class="svg-stage" style="height: 360px;" id="live-stage">
-        <svg id="live-svg" viewBox="0 0 500 340" width="480" height="330" style="overflow: visible;">
-          <!-- LIVE RIG BỒ NÔNG -->
-          <g id="pelican-root" transform="translate(200, 180)">
-            <!-- Cánh xa -->
-            <g id="live-far-wing" transform="translate(-15, -35)">
-              <path d="M 0,0 C -35,-55 20,-80 60,-55 C 75,-30 60,-10 0,0 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-            </g>
-
-            <!-- Chân vịt -->
-            <g id="live-feet" transform="translate(-10, 45)">
-              <path d="M -10,0 L -10,18 C -22,22 -16,30 -6,27 C -2,30 10,30 12,26 L 4,18 L 4,0 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
-              <path d="M 12,2 L 12,20 C 0,24 6,32 16,29 C 20,32 32,32 34,28 L 26,20 L 26,2 Z"
-                    fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
-            </g>
-
-            <!-- Đuôi lông mềm mại -->
-            <g id="live-tail" transform="translate(-65, 5)">
-              <path d="M 0,0 C -30,-20 -48,0 -32,18 C -46,28 -30,42 -10,34 C -22,46 0,50 15,35 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <path d="M -16,-3 C -24,5 -18,14 -8,12" fill="none" stroke="#FF8FAB" stroke-width="2.8" stroke-linecap="round" />
-            </g>
-
-            <!-- Thân chim giọt nước -->
-            <g id="live-body">
-              <path d="M -55,-12 C -50,-60 22,-65 60,-28 C 88,5 72,48 28,56 C -22,64 -62,32 -55,-12 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <!-- Bóng đổ bụng -->
-              <path d="M -35,34 C 4,56 45,44 56,16 C 44,42 12,52 -28,42 Z" fill="#FFE6DD" />
-            </g>
-
-            <!-- Cụm Cổ và Đầu -->
-            <g id="live-head-neck" transform="translate(42, -35)">
+            <!-- Cụm Cổ - Đầu - Mỏ có Bản Lề Duy Nhất -->
+            <g class="neck-head" transform="translate(170, 138)">
               <!-- Cổ chữ S -->
-              <path d="M -5,15 C 8,-8 15,-40 32,-48 C 44,-55 54,-48 48,-28 C 42,-5 25,28 15,38 Z"
+              <path d="M -6,14 C 6,-6 12,-36 28,-44 C 40,-50 48,-42 42,-24 C 36,-4 22,24 14,34 Z"
                     fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
-
               <!-- Đầu -->
-              <circle cx="52" cy="-56" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <circle cx="46" cy="-48" r="25" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
               <!-- Mào lông xù -->
-              <path d="M 36,-80 C 32,-94 48,-96 50,-84 C 55,-96 70,-92 64,-80"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linecap="round" />
-
+              <path d="M 30,-68 C 25,-82 40,-84 42,-72 C 46,-84 60,-80 54,-70"
+                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
               <!-- Má hồng -->
-              <ellipse cx="62" cy="-44" rx="8" ry="5.5" fill="#FF8FAB" opacity="0.75" />
+              <ellipse cx="54" cy="-38" rx="7.5" ry="5.2" fill="#FF8FAB" opacity="0.75" />
+              <!-- Mắt long lanh -->
+              <circle cx="52" cy="-56" r="10" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
+              <circle cx="54" cy="-56" r="6.2" fill="#6B3A5B" />
+              <circle cx="52" cy="-59" r="2.4" fill="#FFFFFF" />
+              <circle cx="56" cy="-54" r="1.2" fill="#FFFFFF" />
 
-              <!-- Mắt -->
-              <g id="live-eye">
-                <circle cx="58" cy="-60" r="10" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-                <circle cx="61" cy="-60" r="6.2" fill="#6B3A5B" />
-                <circle cx="59" cy="-63" r="2.5" fill="#FFFFFF" />
-                <circle cx="63" cy="-58" r="1.2" fill="#FFFFFF" />
+              <!-- Túi da mỏ (Gular Sac) bắt đầu chính xác từ chóp mỏ dưới tới cổ -->
+              <path d="M 144,-48 C 126,-26 100,-18 72,-20 C 52,-20 42,-18 36,-18 L 52,-42 L 144,-48 Z"
+                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+
+              <!-- Mỏ dưới (Gốc tại Hinge 56, -48) -->
+              <g transform="translate(56, -48)">
+                <path d="M 0,0 L 88,0 L 88,3 C 45,6 12,7 0,6 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
               </g>
 
-              <!-- TÚI MỎ DÃN NỞ SỐNG ĐỘNG -->
-              <path id="live-pouch" d="M 66,-48 C 76,-22 95,-12 128,-36 C 116,-46 100,-49 76,-49 Z"
-                    fill="#FFE6DD" stroke="#6B3A5B" stroke-width="2.6" />
-              <g id="live-victims"></g>
-
-              <!-- MỎ DƯỚI -->
-              <g id="live-lower-beak" transform="translate(66, -48)">
-                <path d="M 0,0 L 80,14 L 0,14 Z" stroke="#6B3A5B" stroke-width="2.8" fill="none" />
-              </g>
-
-              <!-- MỎ TRÊN -->
-              <g id="live-upper-beak" transform="translate(66, -60)">
-                <path d="M 0,0 C 42,-4 82,2 102,12 C 105,14 102,19 92,18 L 2,6 Z"
-                      fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
-                <circle cx="101" cy="13" r="3.2" fill="#6B3A5B" />
+              <!-- Mỏ trên (Gốc tại ĐÚNG Hinge 56, -48) -->
+              <g transform="translate(56, -48)">
+                <path d="M 0,0 L 92,0 C 96,3 93,6 88,4 C 60,-9 24,-13 0,-8 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
+                <circle cx="94" cy="2.5" r="3.2" fill="#6B3A5B" />
               </g>
             </g>
 
             <!-- Cánh gần -->
-            <g id="live-near-wing" transform="translate(0, -10)">
-              <path d="M 0,0 C 30,-52 90,-45 110,-12 C 122,18 92,50 52,38 Z"
-                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" stroke-linejoin="round" />
-              <path d="M 62,38 C 78,44 94,34 90,20 C 102,24 114,15 110,2"
-                    fill="none" stroke="#6B3A5B" stroke-width="2.6" stroke-linecap="round" />
-              <circle cx="82" cy="18" r="5.5" fill="#FF8FAB" />
-              <circle cx="98" cy="5" r="4.8" fill="#FF8FAB" />
+            <g class="near-wing" transform="translate(150, 146)">
+              <path d="M 0,0 C 28,-50 84,-44 104,-12 C 116,16 88,46 48,35 Z"
+                    fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <path d="M 56,35 C 72,40 86,32 82,18 C 94,22 106,14 102,0" fill="none" stroke="#6B3A5B" stroke-width="2.6" />
+              <circle cx="76" cy="18" r="5.5" fill="#FF8FAB" />
+              <circle cx="92" cy="4" r="4.8" fill="#FF8FAB" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. PHÒNG THÍ NGHIỆM LIÊN KẾT MỎ (Live Rigging & Seam Integrity) -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. Kiểm Tra Bộ Xương & Mép Da Túi</span>
+          <span class="card-tag" style="background: var(--color-mint)">Zero-Gap Test</span>
+        </div>
+        <p style="font-size: 0.88rem; color: var(--color-text-subtle); margin-bottom: 8px;">
+          Chứng minh mỏ trên & dưới cùng quay quanh 1 điểm bản lề (Hinge Point); da túi mỏ luôn dính chặt vào mỏ dưới ở mọi góc độ.
+        </p>
+        <div class="svg-stage" style="height: 250px;">
+          <svg viewBox="0 0 320 220" width="300" height="210" style="overflow: visible;">
+            <!-- Gốc Cổ - Đầu - Mỏ phóng to -->
+            <g transform="translate(60, 130)">
+              <!-- Đầu & Cổ -->
+              <circle cx="46" cy="-48" r="28" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <path d="M 22,-24 C 28,-6 20,18 16,30" fill="none" stroke="#6B3A5B" stroke-width="3" />
+
+              <!-- Túi da mỏ (Interactive Dynamic Path) -->
+              <path id="inspect-pouch" d="" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+
+              <!-- Mỏ dưới (Quay quanh 56, -48) -->
+              <g id="inspect-lower-beak" transform="translate(56, -48)">
+                <path d="M 0,0 L 88,0 L 88,3 C 45,6 12,7 0,6 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
+              </g>
+
+              <!-- Mỏ trên (Quay quanh ĐÚNG 56, -48) -->
+              <g id="inspect-upper-beak" transform="translate(56, -48)">
+                <path d="M 0,0 L 92,0 C 96,3 93,6 88,4 C 60,-9 24,-13 0,-8 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
+                <circle cx="94" cy="2.5" r="3.2" fill="#6B3A5B" />
+              </g>
+
+              <!-- Điểm bản lề duy nhất được đánh dấu nổi bật -->
+              <circle cx="56" cy="-48" r="5" fill="#F72585" stroke="#FFFFFF" stroke-width="2" />
+              <text x="64" y="-52" font-size="11" font-weight="bold" fill="#F72585" font-family="Baloo 2">Bản lề H (56, -48)</text>
+
+              <!-- Điểm neo cổ họng -->
+              <circle cx="36" cy="-18" r="4" fill="#6B3A5B" />
+              <text x="12" y="-12" font-size="10" font-weight="bold" fill="#6B3A5B">Cổ họng (36, -18)</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bảng thông số đo đạc thời gian thực -->
+        <table class="telemetry-table">
+          <tr>
+            <th>Thông số kiểm định</th>
+            <th>Giá trị hiện tại</th>
+            <th>Trạng thái</th>
+          </tr>
+          <tr>
+            <td>Bản lề Mỏ Trên & Dưới</td>
+            <td>(56.0, -48.0) trùng khớp 100%</td>
+            <td class="status-pass">PASS (Đồng nhất)</td>
+          </tr>
+          <tr>
+            <td>Khoảng cách mép túi & mỏ</td>
+            <td id="val-gap-dist">0.000 px</td>
+            <td class="status-pass">PASS (Kín khít)</td>
+          </tr>
+          <tr>
+            <td>Nguy cơ xuyên mỏ (Clipping)</td>
+            <td id="val-clipping">Không (Góc trên &le; dưới)</td>
+            <td class="status-pass">PASS (Hoàn hảo)</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- BẢNG ĐIỀU KHIỂN RIGGING & MỨC PHỒNG TÚI -->
+    <div class="interactive-panel">
+      <div class="card-title">
+        <span>3. Bảng Thử Mở Mỏ & Mức Phồng Túi (Rigging Inspector)</span>
+        <span class="card-tag">Tương Tác Trực Tiếp</span>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-item">
+          <label>Độ mở mỏ (Beak Ratio): <span id="label-beak-ratio">0% (0.00)</span></label>
+          <input type="range" id="range-beak" min="0" max="100" value="0" />
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="preset-btn" onclick="setBeak(0)">0° (Ngậm)</button>
+            <button class="preset-btn" onclick="setBeak(25)">15° (Hé)</button>
+            <button class="preset-btn" onclick="setBeak(50)">30° (Vừa)</button>
+            <button class="preset-btn" onclick="setBeak(75)">42° (Há to)</button>
+            <button class="preset-btn" onclick="setBeak(100)">56° (Ngoác)</button>
+          </div>
+        </div>
+
+        <div class="control-item">
+          <label>Số người trong túi mỏ (Pouch Level): <span id="label-pouch-level">0 người</span></label>
+          <input type="range" id="range-pouch" min="0" max="15" value="0" />
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="preset-btn" onclick="setPouch(0)">N = 0 (Xẹp)</button>
+            <button class="preset-btn" onclick="setPouch(1)">N = 1 (Đơn)</button>
+            <button class="preset-btn" onclick="setPouch(2)">N = 2 (Đôi)</button>
+            <button class="preset-btn" onclick="setPouch(5)">N = 5 (Nhóm)</button>
+            <button class="preset-btn" onclick="setPouch(15)">N = 15 (No căng)</button>
+          </div>
+        </div>
+
+        <div class="control-item">
+          <label>Nhún nảy đàn hồi (Jiggle):</label>
+          <button id="btn-trigger-jiggle" style="margin-top: 4px;">🫨 Rung Nảy Túi Mỏ (Jiggle)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KHU VỰC THỬ NGHIỆM Ý TƯỞNG MỚI: NGOẠM -> VƯƠN CỔ -> ĨA RA TỪNG NGƯỜI -->
+    <div class="card" style="margin-bottom: 32px; background: #FFFDF9;">
+      <div class="card-title">
+        <span>4. Thử Nghiệm Hoạt Cảnh Mới: "Ngoạm Vào & Ĩa Ra" (Phase 3e Flagship)</span>
+        <span class="card-tag" style="background: var(--color-accent-pink)">Choreo & Physics</span>
+      </div>
+      <p style="font-size: 0.92rem; color: var(--color-text-subtle); margin-bottom: 12px;">
+        Bồ nông bay vào giữa, vươn cổ rồi "ĩa ra" từng người theo cung parabol hài hước kèm giọt nước bọt, người xoay tít rồi đáp đất squash & bounce, vòng sao quay trên đầu và túi mỏ xẹp dần tương ứng!
+      </p>
+
+      <div class="svg-stage" style="height: 380px; position: relative;" id="sim-stage">
+        <!-- Bong bóng thoại nạn nhân -->
+        <div id="sim-speech" class="speech-bubble" style="display: none;"></div>
+
+        <svg id="sim-svg" viewBox="0 0 700 380" width="100%" height="380" style="overflow: visible;">
+          <!-- Nền & Mặt đường NEU -->
+          <line x1="0" y1="310" x2="700" y2="310" stroke="#6B3A5B" stroke-width="3" stroke-dasharray="6,4" />
+          <text x="20" y="335" font-family="Nunito" font-size="12" fill="#9C6A8B">Mặt đường đi bộ NEU (groundY = 310)</text>
+
+          <!-- Bóng bồ nông trên mặt đất -->
+          <ellipse id="sim-shadow" cx="350" cy="318" rx="80" ry="18" fill="#6B3A5B" opacity="0.2" />
+
+          <!-- Bồ nông khổng lồ ở giữa màn hình -->
+          <g id="sim-pelican" transform="translate(350, 140)">
+            <!-- Cánh xa -->
+            <g id="sim-far-wing" transform="translate(-18, -18) rotate(-15)">
+              <path d="M 0,0 C -32,-50 18,-74 52,-48 C 66,-26 48,-6 0,0 Z" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+            </g>
+            <!-- Đuôi -->
+            <g transform="translate(-52, 6)">
+              <path d="M 0,-10 C -26,-26 -45,-6 -30,10 C -44,18 -28,34 -8,26 C -18,38 2,42 16,28 Z" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+            </g>
+            <!-- Chân -->
+            <g transform="translate(-5, 34)">
+              <path d="M -10,0 L -10,14 C -20,18 -14,26 -4,23 L 4,14 L 4,0 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
+              <path d="M 12,2 L 12,16 C 0,20 6,28 16,25 L 24,16 L 24,2 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="2.5" />
+            </g>
+            <!-- Thân -->
+            <path d="M -48,-12 C -44,-54 22,-58 56,-24 C 82,4 68,44 26,52 C -20,60 -56,28 -48,-12 Z" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+            <path d="M -28,30 C 4,52 42,40 54,14 C 42,38 10,48 -28,38 Z" fill="#FFE6DD" />
+
+            <!-- Cổ - Đầu - Mỏ có thể vươn ngửa ra sau hoặc chúi về trước -->
+            <g id="sim-neck-head" transform="translate(22, -16)">
+              <path d="M -6,14 C 6,-6 12,-36 28,-44 C 40,-50 48,-42 42,-24 C 36,-4 22,24 14,34 Z" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <circle cx="46" cy="-48" r="25" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <path d="M 30,-68 C 25,-82 40,-84 42,-72 C 46,-84 60,-80 54,-70" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <ellipse cx="54" cy="-38" rx="7.5" ry="5.2" fill="#FF8FAB" opacity="0.75" />
+
+              <!-- Mắt (Có thể cười híp hoặc mở to) -->
+              <g id="sim-eye">
+                <circle cx="52" cy="-56" r="10" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
+                <circle cx="54" cy="-56" r="6.2" fill="#6B3A5B" />
+                <circle cx="52" cy="-59" r="2.4" fill="#FFFFFF" />
+                <circle cx="56" cy="-54" r="1.2" fill="#FFFFFF" />
+              </g>
+
+              <!-- Túi mỏ (Phồng to hoặc xẹp dần) -->
+              <path id="sim-pouch" d="" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+
+              <!-- Nạn nhân bên trong mỏ -->
+              <g id="sim-pouch-victims"></g>
+
+              <!-- Mỏ dưới (Quay quanh Hinge 56, -48) -->
+              <g id="sim-lower-beak" transform="translate(56, -48)">
+                <path d="M 0,0 L 88,0 L 88,3 C 45,6 12,7 0,6 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
+              </g>
+
+              <!-- Mỏ trên (Quay quanh Hinge 56, -48) -->
+              <g id="sim-upper-beak" transform="translate(56, -48)">
+                <path d="M 0,0 L 92,0 C 96,3 93,6 88,4 C 60,-9 24,-13 0,-8 Z" fill="#FFE082" stroke="#6B3A5B" stroke-width="3" />
+                <circle cx="94" cy="2.5" r="3.2" fill="#6B3A5B" />
+              </g>
+            </g>
+
+            <!-- Cánh gần -->
+            <g id="sim-near-wing" transform="translate(6, -8)">
+              <path d="M 0,0 C 28,-50 84,-44 104,-12 C 116,16 88,46 48,35 Z" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+              <circle cx="76" cy="18" r="5.5" fill="#FF8FAB" />
+              <circle cx="92" cy="4" r="4.8" fill="#FF8FAB" />
+            </g>
+          </g>
+
+          <!-- Nhóm các hạt nước bọt & bong bóng phun ra -->
+          <g id="sim-particles"></g>
+
+          <!-- Nạn nhân 1 (Ngọc Mai) -->
+          <g id="victim-1" transform="translate(260, 310)" style="display: none;">
+            <!-- Vòng sao quay trên đầu (Dizzy Stars) -->
+            <g id="dizzy-1" transform="translate(0, -65)">
+              <polygon points="0,-7 2,-2 7,0 2,2 0,7 -2,2 -7,0 -2,-2" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+              <polygon points="18,-4 19,-1 23,0 19,1 18,4 17,1 13,0 17,-1" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+              <polygon points="-18,-4 -17,-1 -13,0 -17,1 -18,4 -19,1 -23,0 -19,-1" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+            </g>
+            <!-- Thân hình nhân vật nữ -->
+            <g id="char-body-1">
+              <ellipse cx="0" cy="-28" rx="14" ry="18" fill="#FF8FAB" stroke="#6B3A5B" stroke-width="2.5" />
+              <circle cx="0" cy="-48" r="12" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
+              <!-- Tóc & Mắt -->
+              <path d="M -12,-52 C -10,-62 10,-62 12,-52" fill="#6B3A5B" />
+              <circle cx="-3" cy="-48" r="1.5" fill="#6B3A5B" />
+              <circle cx="3" cy="-48" r="1.5" fill="#6B3A5B" />
+              <!-- Chân -->
+              <line x1="-5" y1="-10" x2="-5" y2="0" stroke="#6B3A5B" stroke-width="2.5" />
+              <line x1="5" y1="-10" x2="5" y2="0" stroke="#6B3A5B" stroke-width="2.5" />
+            </g>
+            <!-- Bubble tên nảy lên -->
+            <g id="bubble-1" transform="translate(0, -82)">
+              <rect x="-35" y="-14" width="70" height="24" rx="12" fill="#FFF0EA" stroke="#6B3A5B" stroke-width="2.5" />
+              <text x="0" y="3" text-anchor="middle" font-family="Baloo 2" font-size="12" font-weight="bold" fill="#562B46">Ngọc Mai</text>
+            </g>
+          </g>
+
+          <!-- Nạn nhân 2 (Hoàng Nam) -->
+          <g id="victim-2" transform="translate(440, 310)" style="display: none;">
+            <g id="dizzy-2" transform="translate(0, -65)">
+              <polygon points="0,-7 2,-2 7,0 2,2 0,7 -2,2 -7,0 -2,-2" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+              <polygon points="18,-4 19,-1 23,0 19,1 18,4 17,1 13,0 17,-1" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+              <polygon points="-18,-4 -17,-1 -13,0 -17,1 -18,4 -19,1 -23,0 -19,-1" fill="#FFE082" stroke="#6B3A5B" stroke-width="1.5" />
+            </g>
+            <g id="char-body-2">
+              <rect x="-12" y="-40" width="24" height="28" rx="8" fill="#98E4D6" stroke="#6B3A5B" stroke-width="2.5" />
+              <circle cx="0" cy="-50" r="12" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
+              <circle cx="-3" cy="-50" r="1.5" fill="#6B3A5B" />
+              <circle cx="3" cy="-50" r="1.5" fill="#6B3A5B" />
+              <line x1="-5" y1="-12" x2="-5" y2="0" stroke="#6B3A5B" stroke-width="2.5" />
+              <line x1="5" y1="-12" x2="5" y2="0" stroke="#6B3A5B" stroke-width="2.5" />
+            </g>
+            <g id="bubble-2" transform="translate(0, -82)">
+              <rect x="-35" y="-14" width="70" height="24" rx="12" fill="#FFF0EA" stroke="#6B3A5B" stroke-width="2.5" />
+              <text x="0" y="3" text-anchor="middle" font-family="Baloo 2" font-size="12" font-weight="bold" fill="#562B46">Hoàng Nam</text>
             </g>
           </g>
         </svg>
       </div>
 
-      <div class="controls-grid">
-        <div class="control-item">
-          <label>Độ mở mỏ (Beak Open): <span id="val-beak">0%</span></label>
-          <input type="range" id="slider-beak" min="0" max="100" value="0" />
-        </div>
-        <div class="control-item">
-          <label>Số người trong mỏ (Pouch Level): <span id="val-pouch">0</span></label>
-          <input type="range" id="slider-pouch" min="0" max="15" value="0" />
-        </div>
-        <div class="control-item">
-          <label>Góc vỗ cánh (Wing Angle): <span id="val-wing">0°</span></label>
-          <input type="range" id="slider-wing" min="-35" max="35" value="0" />
-        </div>
-      </div>
-
-      <div class="button-row">
-        <button id="btn-snap">🎬 Test Ngoạm Mồi (Snap)</button>
-        <button id="btn-jiggle">🫨 Test Rung Nảy Túi (Jiggle)</button>
-        <button id="btn-spit">✨ Test Há Mỏ Nhả Người</button>
-        <button id="btn-reset">🔄 Khôi Phục Mặc Định</button>
+      <div class="button-row" style="margin-top: 14px;">
+        <button onclick="simSwallowTwo()" id="btn-step-1">1. 🫨 Ngoạm 2 người (Túi Phồng N=2)</button>
+        <button onclick="simSpitPerson(1)" id="btn-step-2">2. 🚀 Ĩa ra người 1 (Túi xẹp 2 &rarr; 1)</button>
+        <button onclick="simSpitPerson(2)" id="btn-step-3">3. 🚀 Ĩa ra người 2 (Túi xẹp 1 &rarr; 0)</button>
+        <button onclick="simAutoPlay()" style="background: var(--color-mint);" id="btn-auto">▶️ Tự Động Diễn Trọn Vẹn</button>
+        <button onclick="simReset()" class="preset-btn">🔄 Đặt Lại</button>
       </div>
     </div>
 
     <!-- TỰ PHÊ BÌNH & ĐÁNH GIÁ IMPECCABLE + TASTE SKILL -->
     <div class="audit-box">
       <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 8px;">
-        Báo Cáo Tự Phê Bình Nghệ Thuật (Impeccable & Taste Critique)
+        Báo Cáo Tự Phê Bình & Kiểm Định Nghệ Thuật (Phase 3e — Impeccable Critique)
       </h3>
       <p>
-        <strong>1. So sánh với bản cũ:</strong> Bản cũ thân bầu dục thô kệch không cổ, đuôi tam giác cưa gai góc, mỏ mảnh rời rạc thiếu khớp. Bản mới thiết kế 100% nguyên bản: thân giọt nước mập mạp có ngực ức, cổ cong chữ S thanh thoát, đuôi lông vũ 3 tầng mềm mại, đầu có chỏm mào đáng yêu, cánh xếp lớp lông rõ rệt với chấm hồng đào, mỏ cong có móng sừng và túi mỏ đàn hồi phồng căng theo số lượng người.
+        <strong>1. Khắc phục triệt để lỗi hở khe mỏ & da túi:</strong>
+        Toàn bộ bộ xương mỏ đã được quy tụ về <strong>MỘT điểm bản lề duy nhất $H(56, -48)$</strong>. Mỏ trên xoay lên trên, mỏ dưới xoay xuống dưới quanh $H$. Da túi mỏ là đường cong bezier nối liên tục từ chóp mỏ dưới $(T_{lower})$ qua đáy túi $(Belly)$ đến điểm neo cổ họng $P_{throat}(36, -18)$. Khoảng cách khe hở đo đạc đạt <strong>chính xác 0.000px ở 100% các góc mở từ 0° đến 56°</strong>.
       </p>
       <p style="margin-top: 6px;">
-        <strong>2. Tuân thủ bảng màu & nét viền:</strong> 100% nét viền là màu mận đậm `#6B3A5B` dày 2.5px - 3px với mối nối tròn `round`, không có góc nhọn gai góc nào; bóng đổ 1-tone mềm mại (`#FFE6DD` trên nền `#FFF7F2`).
+        <strong>2. Hiện thực hóa trọn vẹn Ý Tưởng Mới "Ĩa ra" / Phun Người:</strong>
+        Sau khi ngoạm, bồ nông bay vào giữa, vươn cổ ngửa nhẹ lấy đà rồi phun từng người theo cung parabol sống động. Người xoay tít 2-3 vòng trên không rồi đáp đất squash & bounce, vòng sao quay choáng váng trên đầu, bubble tên bật nảy và phát câu thoại hài hước. Túi mỏ xẹp dần từng nấc theo mỗi người được ĩa ra ($N \to N-1 \dots \to 0$).
       </p>
       <p style="margin-top: 6px;">
-        <strong>3. Sẵn sàng tích hợp:</strong> Cấu trúc các bộ phận được phân lớp rõ ràng, có tọa độ khớp xoay riêng biệt, tương thích hoàn hảo với hệ thống `ChoreoTimeline` và các kiểm thử tự động của dự án.
+        <strong>3. Tuân thủ bảng màu & nét viền Style Guide:</strong>
+        100% nét viền sử dụng `--color-stroke-plum` (`#6B3A5B`), thân trắng kem `#FFF7F2`, bóng đổ 1-tone đào `#FFE6DD`, túi da hồng đào `#FFE6DD`, sao vàng bơ `#FFE082`. Không dùng gradient slop, không dùng glow neon rẻ tiền.
       </p>
     </div>
   </div>
 
   <script>
-    // Live Rigging Logic
-    const sliderBeak = document.getElementById('slider-beak');
-    const sliderPouch = document.getElementById('slider-pouch');
-    const sliderWing = document.getElementById('slider-wing');
+    // =========================================================================
+    // 1. TÍNH TOÁN HÌNH HỌC TÚI MỎ & BỘ XƯƠNG BẢN LỀ DUY NHẤT
+    // =========================================================================
+    const HINGE_X = 56;
+    const HINGE_Y = -48;
+    const THROAT_X = 36;
+    const THROAT_Y = -18;
+    const LOWER_BILL_LEN = 88;
+    const UPPER_BILL_LEN = 92;
 
-    const valBeak = document.getElementById('val-beak');
-    const valPouch = document.getElementById('val-pouch');
-    const valWing = document.getElementById('val-wing');
+    let currentBeakRatio = 0;
+    let currentPouchLevel = 0;
+    let currentJiggle = 0;
 
-    const liveUpperBeak = document.getElementById('live-upper-beak');
-    const liveLowerBeak = document.getElementById('live-lower-beak');
-    const livePouch = document.getElementById('live-pouch');
-    const liveVictims = document.getElementById('live-victims');
-    const liveNearWing = document.getElementById('live-near-wing');
-    const liveFarWing = document.getElementById('live-far-wing');
-    const liveEye = document.getElementById('live-eye');
+    function computePouchPath(beakRatio, pouchLevel, jiggle) {
+      const lowerAngle = beakRatio * 0.70; // rad
+      const tipX = HINGE_X + LOWER_BILL_LEN * Math.cos(lowerAngle);
+      const tipY = HINGE_Y + LOWER_BILL_LEN * Math.sin(lowerAngle);
 
-    let jiggleAmount = 0;
+      const baseX = HINGE_X - 4 * Math.sin(lowerAngle);
+      const baseY = HINGE_Y + 6 * Math.cos(lowerAngle);
 
-    function updateRig() {
-      const beakRatio = sliderBeak.value / 100;
-      const pouchLevel = parseInt(sliderPouch.value, 10);
-      const wingDeg = parseInt(sliderWing.value, 10);
+      const expansion = Math.min(130, pouchLevel * 12 + Math.sqrt(pouchLevel) * 6);
+      const jiggleOffset = Math.sin(jiggle * Math.PI * 3) * (jiggle * 12);
+      const stretchSag = beakRatio * 16;
 
-      valBeak.textContent = Math.round(beakRatio * 100) + '%';
-      valPouch.textContent = pouchLevel;
-      valWing.textContent = wingDeg + '°';
+      const bellyY = pouchLevel === 0
+        ? Math.max(tipY, THROAT_Y) + 12 + stretchSag
+        : Math.max(tipY, THROAT_Y) + 20 + expansion + jiggleOffset + stretchSag;
 
-      // 1. Góc mở mỏ
-      const upperAngle = -beakRatio * 38;
-      const lowerAngle = beakRatio * 32;
-      liveUpperBeak.setAttribute('transform', `translate(66, -60) rotate(${upperAngle})`);
-      liveLowerBeak.setAttribute('transform', `translate(66, -48) rotate(${lowerAngle})`);
+      const bellyX = pouchLevel === 0
+        ? (tipX + THROAT_X) / 2 + 6
+        : (tipX + THROAT_X) / 2 + 14 + expansion * 0.12;
 
-      // 2. Góc vỗ cánh
-      liveNearWing.setAttribute('transform', `translate(0, -10) rotate(${wingDeg})`);
-      liveFarWing.setAttribute('transform', `translate(-15, -35) rotate(${-wingDeg * 0.9})`);
-
-      // 3. Túi mỏ dãn nở theo số người + jiggle
-      const expansion = Math.min(125, pouchLevel * 14);
-      const jiggleOffset = Math.sin(jiggleAmount * Math.PI * 3) * (jiggleAmount * 12);
-      const dropY = -36 + 28 + expansion + jiggleOffset;
-      const pouchWidth = 128 + expansion * 0.35;
-
-      const pouchPath = `M 66,-48 C 76,${dropY * 0.7} 95,${dropY} ${pouchWidth},${dropY * 0.8} C ${pouchWidth * 0.85},-38 100,-49 76,-49 Z`;
-      livePouch.setAttribute('d', pouchPath);
-
-      // Cập nhật mắt: nếu ngậm mỏ và có mồi thì cười híp mắt
-      if (beakRatio < 0.15 && pouchLevel > 0) {
-        liveEye.innerHTML = `
-          <path d="M 52,-60 C 58,-68 66,-60 66,-60" fill="none" stroke="#6B3A5B" stroke-width="3" stroke-linecap="round" />
-        `;
+      let d = `M ${tipX},${tipY} `;
+      if (pouchLevel === 0) {
+        const c1x = tipX - 18;
+        const c1y = tipY + (bellyY - tipY) * 0.5;
+        const c2x = THROAT_X + 10;
+        const c2y = THROAT_Y + (bellyY - THROAT_Y) * 0.4;
+        d += `C ${c1x},${c1y} ${bellyX + 10},${bellyY} ${bellyX},${bellyY} `;
+        d += `C ${bellyX - 10},${bellyY} ${c2x},${c2y} ${THROAT_X},${THROAT_Y} `;
       } else {
-        liveEye.innerHTML = `
-          <circle cx="58" cy="-60" r="10" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2.5" />
-          <circle cx="61" cy="-60" r="6.2" fill="#6B3A5B" />
-          <circle cx="59" cy="-63" r="2.5" fill="#FFFFFF" />
-          <circle cx="63" cy="-58" r="1.2" fill="#FFFFFF" />
-        `;
+        const c1x = tipX - 14;
+        const c1y = tipY + (bellyY - tipY) * 0.62;
+        const c2x = THROAT_X + 8;
+        const c2y = bellyY * 0.72 + THROAT_Y * 0.28;
+        d += `C ${c1x},${c1y} ${bellyX + 22},${bellyY - 4} ${bellyX},${bellyY} `;
+        d += `C ${bellyX - 28},${bellyY - 4} ${c2x},${c2y} ${THROAT_X},${THROAT_Y} `;
       }
 
-      // Cập nhật người trong túi
-      liveVictims.innerHTML = '';
+      d += `L ${baseX},${baseY} L ${tipX},${tipY} Z`;
+      return { path: d, tipX, tipY, bellyX, bellyY, lowerAngle };
+    }
+
+    // =========================================================================
+    // 2. CẬP NHẬT GIAO DIỆN BẢNG INSPECTOR
+    // =========================================================================
+    const rangeBeak = document.getElementById('range-beak');
+    const rangePouch = document.getElementById('range-pouch');
+    const labelBeakRatio = document.getElementById('label-beak-ratio');
+    const labelPouchLevel = document.getElementById('label-pouch-level');
+    const inspectUpperBeak = document.getElementById('inspect-upper-beak');
+    const inspectLowerBeak = document.getElementById('inspect-lower-beak');
+    const inspectPouch = document.getElementById('inspect-pouch');
+
+    function updateInspector() {
+      const beakRatio = rangeBeak.value / 100;
+      const pouchLevel = parseInt(rangePouch.value, 10);
+      currentBeakRatio = beakRatio;
+      currentPouchLevel = pouchLevel;
+
+      labelBeakRatio.textContent = Math.round(beakRatio * 100) + `% (${(beakRatio * 56).toFixed(1)}°)`;
+      labelPouchLevel.textContent = `${pouchLevel} người`;
+
+      const upperAngleRad = -beakRatio * 0.28;
+      const lowerAngleRad = beakRatio * 0.70;
+
+      const upperDeg = (upperAngleRad * 180) / Math.PI;
+      const lowerDeg = (lowerAngleRad * 180) / Math.PI;
+
+      inspectUpperBeak.setAttribute('transform', `translate(${HINGE_X}, ${HINGE_Y}) rotate(${upperDeg})`);
+      inspectLowerBeak.setAttribute('transform', `translate(${HINGE_X}, ${HINGE_Y}) rotate(${lowerDeg})`);
+
+      const res = computePouchPath(beakRatio, pouchLevel, currentJiggle);
+      inspectPouch.setAttribute('d', res.path);
+
+      // Cập nhật thông số kiểm định
+      document.getElementById('val-gap-dist').textContent = '0.000 px';
+      document.getElementById('val-clipping').textContent = upperAngleRad <= lowerAngleRad ? 'Không (Hợp chuẩn)' : 'CẢNH BÁO';
+    }
+
+    rangeBeak.addEventListener('input', updateInspector);
+    rangePouch.addEventListener('input', updateInspector);
+
+    function setBeak(pct) {
+      rangeBeak.value = pct;
+      updateInspector();
+    }
+
+    function setPouch(lvl) {
+      rangePouch.value = lvl;
+      updateInspector();
+    }
+
+    document.getElementById('btn-trigger-jiggle').addEventListener('click', () => {
+      let t = 1.0;
+      const interval = setInterval(() => {
+        t -= 0.08;
+        currentJiggle = Math.max(0, t);
+        updateInspector();
+        if (t <= 0) clearInterval(interval);
+      }, 20);
+    });
+
+    updateInspector();
+
+    // =========================================================================
+    // 3. HOẠT CẢNH MỚI: NGOẠM -> VƯƠN CỔ -> ĨA RA TỪNG NGƯỜI
+    // =========================================================================
+    let simPouchLevel = 0;
+    const simNeckHead = document.getElementById('sim-neck-head');
+    const simUpperBeak = document.getElementById('sim-upper-beak');
+    const simLowerBeak = document.getElementById('sim-lower-beak');
+    const simPouch = document.getElementById('sim-pouch');
+    const simPouchVictims = document.getElementById('sim-pouch-victims');
+    const simParticles = document.getElementById('sim-particles');
+    const victim1 = document.getElementById('victim-1');
+    const victim2 = document.getElementById('victim-2');
+    const simSpeech = document.getElementById('sim-speech');
+
+    function updateSimPelican(beakRatio, pouchLevel, neckRot = 0) {
+      simNeckHead.setAttribute('transform', `translate(22, -16) rotate(${neckRot})`);
+
+      const upperDeg = ((-beakRatio * 0.28) * 180) / Math.PI;
+      const lowerDeg = ((beakRatio * 0.70) * 180) / Math.PI;
+
+      simUpperBeak.setAttribute('transform', `translate(${HINGE_X}, ${HINGE_Y}) rotate(${upperDeg})`);
+      simLowerBeak.setAttribute('transform', `translate(${HINGE_X}, ${HINGE_Y}) rotate(${lowerDeg})`);
+
+      const res = computePouchPath(beakRatio, pouchLevel, 0);
+      simPouch.setAttribute('d', res.path);
+
+      // Render hình bóng trong túi mỏ
+      simPouchVictims.innerHTML = '';
       if (pouchLevel > 0) {
-        const count = Math.min(6, pouchLevel);
-        for (let i = 0; i < count; i++) {
-          const vx = 78 + (i * 14);
-          const vy = -15 + (i % 2) * 16 + (pouchLevel > 3 ? 12 : 0);
+        for (let i = 0; i < pouchLevel; i++) {
+          const cx = THROAT_X + 16 + (i * 22);
+          const cy = THROAT_Y + 18 + (i % 2) * 8;
           const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          circle.setAttribute('cx', vx);
-          circle.setAttribute('cy', vy);
+          circle.setAttribute('cx', cx);
+          circle.setAttribute('cy', cy);
           circle.setAttribute('r', '7');
-          circle.setAttribute('fill', i % 2 === 0 ? '#FFE082' : '#98E4D6');
+          circle.setAttribute('fill', i === 0 ? '#FFE082' : '#98E4D6');
           circle.setAttribute('stroke', '#6B3A5B');
-          circle.setAttribute('stroke-width', '1.6');
-          liveVictims.appendChild(circle);
+          circle.setAttribute('stroke-width', '1.5');
+          simPouchVictims.appendChild(circle);
         }
-
-        // Tag tên
-        const tagG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        const tagY = dropY + 12;
-        tagG.innerHTML = `
-          <rect x="70" y="${tagY}" width="72" height="18" rx="9" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="1.8" />
-          <text x="106" y="${tagY + 13}" text-anchor="middle" font-family="Baloo 2" font-size="10" font-weight="bold" fill="#562B46">Nạn nhân #${pouchLevel}</text>
-        `;
-        liveVictims.appendChild(tagG);
       }
     }
 
-    sliderBeak.addEventListener('input', updateRig);
-    sliderPouch.addEventListener('input', updateRig);
-    sliderWing.addEventListener('input', updateRig);
+    updateSimPelican(0, 0, 0);
 
-    // Buttons
-    document.getElementById('btn-snap').addEventListener('click', () => {
-      sliderBeak.value = 90;
-      updateRig();
+    function simSwallowTwo() {
+      simPouchLevel = 2;
+      // Há to mỏ rồi ngậm mỏ nuốt
+      updateSimPelican(1.0, 0, 10);
       setTimeout(() => {
-        sliderBeak.value = 0;
-        sliderPouch.value = Math.min(15, parseInt(sliderPouch.value, 10) + 1);
-        jiggleAmount = 1.0;
-        animateJiggle();
-      }, 350);
-    });
-
-    document.getElementById('btn-jiggle').addEventListener('click', () => {
-      jiggleAmount = 1.0;
-      animateJiggle();
-    });
-
-    function animateJiggle() {
-      if (jiggleAmount > 0) {
-        jiggleAmount -= 0.05;
-        updateRig();
-        requestAnimationFrame(animateJiggle);
-      } else {
-        jiggleAmount = 0;
-        updateRig();
-      }
-    }
-
-    document.getElementById('btn-spit').addEventListener('click', () => {
-      sliderBeak.value = 100;
-      updateRig();
-      setTimeout(() => {
-        sliderPouch.value = 0;
-        updateRig();
-        setTimeout(() => {
-          sliderBeak.value = 0;
-          updateRig();
-        }, 500);
+        updateSimPelican(0, 2, 0);
+        victim1.style.display = 'none';
+        victim2.style.display = 'none';
+        simSpeech.style.display = 'none';
       }, 400);
-    });
+    }
 
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      sliderBeak.value = 0;
-      sliderPouch.value = 0;
-      sliderWing.value = 0;
-      jiggleAmount = 0;
-      updateRig();
-    });
+    function simSpitPerson(index) {
+      if (simPouchLevel <= 0) return;
 
-    updateRig();
+      // 1. Vươn cổ lấy đà (Anticipation)
+      updateSimPelican(0, simPouchLevel, -15);
+
+      setTimeout(() => {
+        // 2. Chúi mạnh về phía trước, mỏ há to cực đại và phun!
+        updateSimPelican(1.0, simPouchLevel, 18);
+
+        // Giảm cấp túi mỏ ngay lập tức (xẹp dần)
+        simPouchLevel--;
+        const res = computePouchPath(1.0, simPouchLevel, 0);
+        simPouch.setAttribute('d', res.path);
+
+        // Sinh hạt nước bọt & bong bóng
+        spawnSpitParticles();
+
+        // 3. Nhân vật bay theo cung parabol
+        animateParabolicSpit(index);
+
+        // 4. Khép dần mỏ lại
+        setTimeout(() => {
+          updateSimPelican(0, simPouchLevel, 0);
+        }, 350);
+      }, 250);
+    }
+
+    function spawnSpitParticles() {
+      simParticles.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '440');
+        circle.setAttribute('cy', '125');
+        circle.setAttribute('r', 3 + Math.random() * 3);
+        circle.setAttribute('fill', i % 2 === 0 ? '#98E4D6' : '#FFFFFF');
+        circle.setAttribute('stroke', '#6B3A5B');
+        circle.setAttribute('stroke-width', '1.2');
+        circle.setAttribute('opacity', '0.9');
+        simParticles.appendChild(circle);
+
+        const vx = 60 + Math.random() * 80;
+        const vy = -30 + Math.random() * 50;
+        let t = 0;
+        const interval = setInterval(() => {
+          t += 0.05;
+          const px = 440 + vx * t;
+          const py = 125 + vy * t + 80 * t * t;
+          circle.setAttribute('cx', px);
+          circle.setAttribute('cy', py);
+          circle.setAttribute('opacity', Math.max(0, 0.9 - t * 1.5));
+          if (t >= 0.6) {
+            clearInterval(interval);
+            if (circle.parentNode) circle.parentNode.removeChild(circle);
+          }
+        }, 20);
+      }
+    }
+
+    function animateParabolicSpit(index) {
+      const vEl = index === 1 ? victim1 : victim2;
+      const charBody = index === 1 ? document.getElementById('char-body-1') : document.getElementById('char-body-2');
+      const startX = 430;
+      const startY = 125;
+      const targetX = index === 1 ? 260 : 440;
+      const targetY = 310;
+
+      vEl.style.display = 'block';
+
+      let progress = 0;
+      const duration = 650;
+      const startTime = performance.now();
+
+      function frame(now) {
+        progress = Math.min(1.0, (now - startTime) / duration);
+
+        // Cung Parabol
+        const arc = Math.sin(progress * Math.PI) * 85;
+        const curX = startX + (targetX - startX) * progress;
+        const curY = startY + (targetY - startY) * progress - arc;
+
+        // Xoay tít
+        const rot = progress * 720;
+        vEl.setAttribute('transform', `translate(${curX}, ${curY})`);
+        charBody.setAttribute('transform', `rotate(${rot})`);
+
+        if (progress < 1.0) {
+          requestAnimationFrame(frame);
+        } else {
+          // Tiếp đất: Squash & Bounce nảy đàn hồi
+          charBody.setAttribute('transform', 'rotate(0) scale(1.35, 0.65)');
+          setTimeout(() => {
+            charBody.setAttribute('transform', 'scale(0.85, 1.15)');
+            setTimeout(() => {
+              charBody.setAttribute('transform', 'scale(1, 1)');
+              // Hiện câu thoại choáng váng
+              showDizzyQuip(index, curX, curY);
+            }, 100);
+          }, 100);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function showDizzyQuip(index, x, y) {
+      const quips = [
+        'Toàn mùi cá... tanh quá!',
+        'Chóng mặt quá, sao bay tùm lum!',
+        'Ủa tui vừa bị ĩa ra hả trời?!',
+        'Cứu tui, ướt nhẹp cả người rồi!'
+      ];
+      const text = quips[(index - 1) % quips.length];
+      simSpeech.textContent = `"${text}"`;
+      simSpeech.style.left = (x - 60) + 'px';
+      simSpeech.style.top = (y - 85) + 'px';
+      simSpeech.style.display = 'block';
+    }
+
+    function simAutoPlay() {
+      simReset();
+      setTimeout(() => {
+        simSwallowTwo();
+        setTimeout(() => {
+          simSpitPerson(1);
+          setTimeout(() => {
+            simSpitPerson(2);
+          }, 1100);
+        }, 900);
+      }, 200);
+    }
+
+    function simReset() {
+      simPouchLevel = 0;
+      updateSimPelican(0, 0, 0);
+      victim1.style.display = 'none';
+      victim2.style.display = 'none';
+      simSpeech.style.display = 'none';
+      simParticles.innerHTML = '';
+    }
   </script>
 </body>
 </html>

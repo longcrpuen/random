@@ -16,6 +16,10 @@ import { PersonSprite } from '../src/world/person-sprite';
 import { Container } from 'pixi.js';
 import type { Person, PickModeContext } from '../src/core/types';
 import { ChoreoTimeline } from '../src/core/choreo';
+import { actors } from '../src/world/actors';
+import { speech } from '../src/world/speech';
+import { backdrop } from '../src/world/scene';
+import { buildCreature } from '../src/world/character/creature';
 
 describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   beforeEach(() => {
@@ -329,7 +333,7 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     root.destroy({ children: true });
   });
 
-  it('11. Chạy clawMode.run an toàn qua nhiều quy mô N = 1, 2, 3, 5 và danh sách rỗng', async () => {
+  it('11. Chạy clawMode.run an toàn qua nhiều quy mô N = 1, 2, 3, 5, 15 và danh sách rỗng', async () => {
     const baseCtx: PickModeContext = {
       container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
       config: {
@@ -372,6 +376,16 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
       { id: 'p5', name: 'Tú', gender: 'nu', alive: true, weight: 1 },
     ];
     await expect(clawMode.run(baseCtx, fiveChosen)).resolves.not.toThrow();
+
+    // E. N = 15 (15 người chọn, chia thành 4 đợt nối tiếp)
+    const fifteenChosen: Person[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `p15-${i}`,
+      name: `Thí sinh ${i + 1}`,
+      gender: i % 2 === 0 ? 'nu' : 'nam',
+      alive: true,
+      weight: 1,
+    }));
+    await expect(clawMode.run(baseCtx, fifteenChosen)).resolves.not.toThrow();
   });
 
   it('12. Danh sách câu quip CLAW_PANIC_QUIPS đầy đủ tiếng Việt tự nhiên', () => {
@@ -380,5 +394,230 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
       expect(quip.length).toBeGreaterThan(0);
       expect(typeof quip).toBe('string');
     });
+  });
+
+  it('13. Phase 3e: Tích hợp Actor Registry — Diễn viên phản ứng hoảng loạn, Pose dangle & drama kẹp nhầm NPC tuột ra', () => {
+    const root = new Container();
+    const claw = new ClawActor();
+    const enclosure = new ArcadeEnclosure();
+    enclosure.resize(1024, 768, 500);
+    const capsule = new PrizeCapsuleActor();
+    const gagManager = new ClawGagManager(root);
+
+    // 1. Tạo mục tiêu người chơi chính
+    const victimPerson: Person = { id: 'vic-1', name: 'Mai', gender: 'nu', alive: true, weight: 1 };
+    const victimSprite = new PersonSprite(victimPerson, false, 0, 1000);
+    victimSprite.x = 400;
+    victimSprite.y = 500;
+    actors.register(victimSprite);
+
+    // 2. Tạo NPC đứng gần càng gắp để diễn hoạt gắp nhầm
+    const npcPerson: Person = { id: 'npc-passerby', name: '', gender: 'nam', alive: true, weight: 0 };
+    const npcSprite = new PersonSprite(npcPerson, true, 5, 1000);
+    npcSprite.x = 420; // Đứng gần x=400
+    npcSprite.y = 500;
+    actors.register(npcSprite);
+
+    // 3. Tạo thú cưng trong Actor Registry
+    const dog = buildCreature('dog', 0);
+    dog.x = 460;
+    dog.y = 500;
+    actors.register(dog);
+
+    // Xây dựng kế hoạch gắp với 1 lần hụt
+    const plans = planClawBatch([{ sprite: victimSprite, person: victimPerson }], enclosure.chuteX, 1024, 'vua', () => 0.9);
+    expect(plans[0]!.missCount).toBe(1);
+
+    const timeline = new ChoreoTimeline();
+    buildClawBatchTimeline({
+      timeline,
+      claws: [claw],
+      plans,
+      enclosure,
+      capsule,
+      gagManager,
+      passerbySprites: [npcSprite],
+      groundY: 500,
+      clothingGagAllowed: true,
+    });
+
+    // Kiểm tra gắp nhầm NPC: khi càng kẹp hụt đập xuống, NPC bị kẹp tạm thời với pose dangle
+    claw.attach(npcSprite);
+    expect(npcSprite.currentPose).toBe('dangle');
+    expect(npcSprite.isControlled).toBe(true);
+
+    // Sau đó thả ra (tuột ra), NPC nhận pose flail rồi chạy hoảng loạn
+    claw.release();
+    expect(npcSprite.isControlled).toBe(false);
+    npcSprite.setPose('flail');
+    expect(npcSprite.currentPose).toBe('flail');
+
+    // Khi gắp trúng nạn nhân chính: nhận pose dangle
+    claw.attach(victimSprite);
+    expect(victimSprite.currentPose).toBe('dangle');
+    expect(victimSprite.isControlled).toBe(true);
+
+    claw.release();
+    expect(victimSprite.isControlled).toBe(false);
+
+    // Khôi phục sạch sẽ Actor Registry
+    actors.resetAll();
+    actors.unregister(victimSprite.id);
+    actors.unregister(npcSprite.id);
+    actors.unregister(dog.id);
+    root.destroy({ children: true });
+  });
+
+  it('14. Phase 3e: Tích hợp BackdropController — Hiệu ứng flicker, tint hồng neon, light rays, shake khi va chạm và phục hồi sạch', async () => {
+    const baseCtx: PickModeContext = {
+      container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: false,
+        modeSelection: 'claw',
+        modeWeights: { claw: 5 },
+        fillerCount: 5,
+        dramaLevel: 'thap',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+
+    const chosen: Person[] = [{ id: 'p-backdrop-test', name: 'Đào', gender: 'nu', alive: true, weight: 1 }];
+
+    // Chạy clawMode.run
+    await clawMode.run(baseCtx, chosen);
+
+    // Sau khi lượt kết thúc, backdrop.resetAllEffects() đã được gọi dọn dẹp sạch sẽ
+    // Không ném lỗi và các bộ phận nền về trạng thái bình thường
+    expect(() => backdrop.resetAllEffects()).not.toThrow();
+  });
+
+  it('15. Phase 3e: Vòng đời thoại Speech API — Phát ngôn qua speech.say với owner="claw" và thu hồi sạch sẽ qua clearByOwner', () => {
+    const testPersonId = 'test-claw-speech-id';
+
+    // 1. Phát ngôn câu thoại với owner = 'claw'
+    speech.say(testPersonId, 'Cứu tuiii!', { owner: 'claw', ttl: 2500 });
+
+    // 2. Thu hồi toàn bộ câu thoại của owner 'claw'
+    speech.clearByOwner('claw');
+    expect(speech.isSpeaking(testPersonId)).toBe(false);
+    expect(speech.getActiveCount()).toBe(0);
+  });
+
+  it('16. Phase 3e: Tương thích hoàn hảo với nhân vật thú Preset (bò, gà, vịt, chó...) không lỗi đồ họa', () => {
+    const root = new Container();
+    const gagManager = new ClawGagManager(root);
+    const claw = new ClawActor();
+
+    // 1. Thú preset Bò Sữa
+    const cowPerson: Person = {
+      id: 'cow-preset-1',
+      name: 'Bé Bò',
+      gender: 'nam',
+      alive: true,
+      weight: 1,
+      avatar: 'preset:cow',
+    };
+    const cowSprite = new PersonSprite(cowPerson, false, 1, 1000);
+    expect(cowSprite.built.creature).toBeDefined();
+
+    // Gag quần áo không lột quần thú preset
+    gagManager.triggerClawGag(cowSprite, true);
+    expect(cowSprite.maleGagPose).toBeNull();
+
+    // Kẹp thú bổng lên bằng càng gắp -> pose dangle
+    claw.attach(cowSprite);
+    expect(cowSprite.currentPose).toBe('dangle');
+    expect(cowSprite.isControlled).toBe(true);
+
+    claw.release();
+    expect(cowSprite.isControlled).toBe(false);
+
+    // 2. Thú preset Gà Mào Đỏ
+    const chickenPerson: Person = {
+      id: 'chicken-preset-1',
+      name: 'Gà Chip',
+      gender: 'nu',
+      alive: true,
+      weight: 1,
+      avatar: 'preset:chicken',
+    };
+    const chickenSprite = new PersonSprite(chickenPerson, false, 2, 1000);
+    expect(chickenSprite.built.creature).toBeDefined();
+
+    claw.attach(chickenSprite);
+    expect(chickenSprite.currentPose).toBe('dangle');
+
+    claw.release();
+    gagManager.destroy();
+    claw.destroy();
+    root.destroy({ children: true });
+  });
+
+  it('17. Phase 3e: Hiệu ứng tia sáng rọi xuống (Light Ray) và hạt bụi tung lên (Dust Puffs) của ClawActor', () => {
+    const claw = new ClawActor();
+    claw.setPosition(300, 40, 200);
+    claw.groundY = 500;
+    claw.showLightRay = true;
+
+    // Cập nhật pose hiển thị tia sáng
+    claw.updateClawPose();
+    expect(claw.showLightRay).toBe(true);
+
+    // Kích hoạt hạt bụi khi càng đập xuống đất
+    claw.spawnDust(500);
+
+    // Cập nhật vật lý bụi
+    claw.updatePhysics(0.016);
+    expect(() => claw.updatePhysics(0.016)).not.toThrow();
+
+    claw.destroy();
+  });
+
+  it('18. Phase 3e: Chạy thử nghiệm 30 lượt liên tiếp Mode Claw — Không rò rỉ thoại, không rò rỉ hiệu ứng nền', async () => {
+    const baseCtx: PickModeContext = {
+      container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
+      config: {
+        picksPerRound: 3,
+        removeAfterPick: false,
+        modeSelection: 'claw',
+        modeWeights: { claw: 5 },
+        fillerCount: 10,
+        dramaLevel: 'vua',
+        soundOn: false,
+        reducedEffects: true,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+
+    const dummyPool: Person[] = [
+      { id: 'c-1', name: 'An', gender: 'nam', alive: true, weight: 1 },
+      { id: 'c-2', name: 'Bình', gender: 'nu', alive: true, weight: 1 },
+      { id: 'c-3', name: 'Cúc', gender: 'khac', alive: true, weight: 1 },
+      { id: 'c-4', name: 'Dương', gender: 'nam', alive: true, weight: 1 },
+      { id: 'c-5', name: 'Gia', gender: 'nu', alive: true, weight: 1 },
+    ];
+
+    for (let round = 1; round <= 30; round++) {
+      baseCtx.round = round;
+      const count = (round % 5) + 1; // 1 -> 5
+      const chosen = dummyPool.slice(0, count);
+
+      await clawMode.run(baseCtx, chosen);
+
+      // Kiểm tra bất biến sau mỗi lượt
+      expect(speech.getActiveCount()).toBe(0);
+    }
+
+    // Sau 30 lượt liên tiếp: hệ thống sạch sẽ tuyệt đối
+    expect(speech.getActiveCount()).toBe(0);
   });
 });

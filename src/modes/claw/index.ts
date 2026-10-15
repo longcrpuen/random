@@ -1,12 +1,14 @@
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
-import { worldScene } from '../../world/scene';
+import { worldScene, backdrop } from '../../world/scene';
+import { actors } from '../../world/actors';
+import { speech } from '../../world/speech';
 import { ClawActor } from './claw-actor';
 import { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 import { ClawGagManager } from './gags';
 import { ChoreoTimeline } from '../../core/choreo';
 import { WORLD_COLORS } from '../../world/types';
-import type { PersonSprite } from '../../world/person-sprite';
+import { PersonSprite } from '../../world/person-sprite';
 import {
   CLAW_PANIC_QUIPS,
   determineMissCount,
@@ -45,11 +47,25 @@ export const clawMode: PickMode = {
 
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt nhanh
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
-      ctx.reportProgress?.('khoi_tao', 0.2);
-      await new Promise((r) => setTimeout(r, 40));
-      ctx.reportProgress?.('gap_nguoi', 0.6);
-      await new Promise((r) => setTimeout(r, 40));
-      ctx.reportProgress?.('hoan_tat', 1.0);
+      backdrop.setEffect('flicker', { intensity: 0.8 });
+      backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 });
+      backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 });
+      try {
+        ctx.reportProgress?.('khoi_tao', 0.2);
+        if (chosen.length > 0) {
+          actors.applyEffectToAll('panic', { intensity: 0.8 });
+          speech.say(chosen[0]!.id, 'Cứu tuiii!', { owner: 'claw', ttl: 2000 });
+        }
+        await new Promise((r) => setTimeout(r, 40));
+        ctx.reportProgress?.('gap_nguoi', 0.6);
+        backdrop.setEffect('shake', { intensity: 0.4, duration: 0.2 });
+        await new Promise((r) => setTimeout(r, 40));
+        ctx.reportProgress?.('hoan_tat', 1.0);
+      } finally {
+        speech.clearByOwner('claw');
+        backdrop.resetAllEffects();
+        actors.resetAll();
+      }
       return;
     }
 
@@ -58,6 +74,14 @@ export const clawMode: PickMode = {
     const groundY = Math.max(320, Math.round(screenHeight * 0.60));
     const clothingGagAllowed = ctx.config.clothingGagAllowed ?? true;
 
+    // Kích hoạt hiệu ứng nền chuẩn theo Phase 3e:
+    // - flicker ánh sáng chập chờn như phòng máy arcade
+    // - tint hồng neon dịu
+    // - lightRays tia sáng từ trên rọi xuống
+    backdrop.setEffect('flicker', { intensity: 0.8 });
+    backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 });
+    backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 });
+
     // 1. Khởi tạo Khung máy Arcade Enclosure và Gag Manager
     const enclosure = new ArcadeEnclosure();
     enclosure.resize(screenWidth, screenHeight, groundY);
@@ -65,14 +89,25 @@ export const clawMode: PickMode = {
 
     const gagManager = new ClawGagManager(worldScene.ufoLayer);
 
-    // 2. Tìm sprite tương ứng cho từng người được chọn
+    // 2. Tìm hoặc ánh xạ sprite tương ứng cho từng người được chọn (hỗ trợ đầy đủ N = 1, 2, 3, 5, 15)
     const allSprites = [...worldScene.crowdManager.sprites];
     const chosenWithSprites: { sprite: PersonSprite; person: Person }[] = [];
     for (const p of chosen) {
-      const sp = allSprites.find((s) => s.person && s.person.id === p.id);
-      if (sp) {
-        chosenWithSprites.push({ sprite: sp, person: p });
+      let sp = allSprites.find((s) => s.id === p.id || (s.person && s.person.id === p.id));
+      if (!sp) {
+        const actor = actors.get(p.id);
+        if (actor && 'built' in actor) {
+          sp = actor as PersonSprite;
+        }
       }
+      if (!sp) {
+        // Fallback tạo sprite nếu chưa có trong crowdManager
+        sp = new PersonSprite(p, false, 0, screenWidth);
+        worldScene.crowdManager.sprites.push(sp);
+        worldScene.crowdManager.charactersContainer.addChild(sp.root);
+        actors.register(sp);
+      }
+      chosenWithSprites.push({ sprite: sp, person: p });
     }
 
     const passerbySprites = allSprites.filter(
@@ -100,6 +135,7 @@ export const clawMode: PickMode = {
         const claws: ClawActor[] = [];
         for (let i = 0; i < numClaws; i++) {
           const claw = new ClawActor();
+          claw.groundY = groundY;
           worldScene.ufoLayer.addChild(claw);
           claws.push(claw);
         }
@@ -112,9 +148,7 @@ export const clawMode: PickMode = {
           WORLD_COLORS.accentLotus,
         ];
         const capsuleColor = capsuleColors[bIndex % capsuleColors.length]!;
-        const capsule = new PrizeCapsuleActor(
-          capsuleColor
-        );
+        const capsule = new PrizeCapsuleActor(capsuleColor);
         worldScene.ufoLayer.addChild(capsule);
 
         // Lập kế hoạch gắp độc lập cho từng càng
@@ -163,17 +197,19 @@ export const clawMode: PickMode = {
 
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
-      // Dọn dẹp triệt để các đối tượng đồ họa
+      // 1. Dọn dẹp triệt để các đối tượng đồ họa
       gagManager.destroy();
       enclosure.destroy();
       worldScene.ufoLayer.removeChildren();
 
-      // Phục hồi lại diện mạo ban đầu của người qua đường
-      passerbySprites.forEach((sprite) => {
-        if (sprite.bubble && sprite.alive) {
-          sprite.bubble.restoreName();
-        }
-      });
+      // 2. Dọn sạch toàn bộ thoại của owner 'claw' theo Hợp đồng Speech API
+      speech.clearByOwner('claw');
+
+      // 3. Phục hồi sạch sẽ toàn bộ hiệu ứng nền
+      backdrop.resetAllEffects();
+
+      // 4. Khôi phục toàn bộ diễn viên trong scene
+      actors.resetAll();
     }
   },
 };

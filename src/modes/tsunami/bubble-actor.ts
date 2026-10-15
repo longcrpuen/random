@@ -6,17 +6,17 @@ import { assertTargetIsChosen } from '../../core/engine';
 import { TSUNAMI_COLORS } from './wave-actor';
 
 /**
- * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor)
- * - Bao bọc nhân vật an toàn khô ráo giữa dòng nước sóng thần
+ * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor — Phase 3e)
+ * - Bao bọc nhân vật an toàn khô ráo giữa dòng nước biển sân trường NEU
  * - BONG BÓNG ÔM ĐÚNG NGƯỜI (liên tục, không dịch chuyển):
- *   + Khi sóng chạm tới, bong bóng phình ra từ chính người đó (scale từ 0 quanh nhân vật, đàn hồi)
+ *   + Khi nước dâng tới, bong bóng phình ra từ chính người đó tại tọa độ mặt đất/vỉa hè
  *   + Nhân vật là CON TRỰC TIẾP của Container bóng, thu nhỏ vừa vặn chính giữa
- *   + Kích hoạt Pose API 'flail' đạp chân quẫy tay vùng vẫy trong nước
- *   + Highlight bóng bẩy và viền mận đậm vẽ ĐÈ lên người (người thực sự nằm bên trong)
- *   + Thẻ tên xinh xắn đính trên đỉnh bóng
- *   + Hỗ trợ cả nhân vật người và avatar custom (bò / sticker)
- *   + Nổi dần từ vị trí ban đầu và tản ra vị trí đẹp (không đè nhau)
- *   + Bung vỡ "POP!" tức thì kèm giọt nước và chùm sao lấp lánh, nhân vật ăn mừng 'armsUp'
+ *   + Kích hoạt Pose API 'flail' (hoặc creature.playFlail) đạp chân quẫy tay vùng vẫy
+ *   + Viền sáng hào quang (glowRimG), vỏ mint ngọc, viền mận đậm và highlight phản quang ĐÈ LÊN NGƯỜI
+ *   + Thẻ tên xinh xắn nổi bật đính trên đỉnh bóng
+ *   + Nổi dần từ vị trí ban đầu và tản đều ra vị trí đẹp (không đè nhau)
+ *   + Bung vỡ "POP!" tức thì tại nhãn 'pop_i' kèm giọt nước và chùm sao lấp lánh
+ *   + Giải phóng nhân vật cùng khung hình, chuyển sang tư thế 'armsUp' ăn mừng
  *   + Dev assertion: assertTargetIsChosen xác nhận nhân vật chính là chosen
  */
 export class AirBubbleActor extends Container {
@@ -29,19 +29,21 @@ export class AirBubbleActor extends Container {
   public reducedEffects: boolean = false;
 
   // Cấu trúc phân lớp nghiêm ngặt:
-  // 1. backG: Nền nước trong suốt phía sau nhân vật
+  // 1. glowRimG: Vầng sáng hào quang tỏa ra quanh bóng
+  private glowRimG = new Graphics();
+  // 2. backG: Nền nước trong suốt phía sau nhân vật
   private backG = new Graphics();
-  // 2. personHolder: Container chứa trực tiếp sprite.root của người trúng
+  // 3. personHolder: Container chứa trực tiếp sprite.root của người trúng
   public personHolder = new Container();
-  // 3. frontG: Vỏ bong bóng trước (viền mận đậm + vành ngọc mint ĐÈ lên người)
+  // 4. frontG: Vỏ bong bóng trước (viền mận đậm + vành ngọc mint ĐÈ lên người)
   private frontG = new Graphics();
-  // 4. highlightG: Vệt sáng phản quang cong ĐÈ lên người
+  // 5. highlightG: Vệt sáng phản quang cong ĐÈ lên người
   private highlightG = new Graphics();
-  // 5. namePlateContainer: Thẻ tên người trúng trên đỉnh bóng
+  // 6. namePlateContainer: Thẻ tên người trúng trên đỉnh bóng
   private namePlateContainer = new Container();
   private namePlateG = new Graphics();
   private namePlateText: Text | null = null;
-  // 6. sparkleG: Hạt giọt nước và sao lấp lánh khi nổ
+  // 7. sparkleG: Hạt giọt nước và sao lấp lánh khi nổ
   private sparkleG = new Graphics();
 
   public get frontGraphic(): Graphics {
@@ -62,7 +64,8 @@ export class AirBubbleActor extends Container {
     this.bubbleRadius = radius;
 
     // Thứ tự hiển thị phân lớp nghiêm ngặt theo hợp đồng:
-    // Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ
+    // Hào quang -> Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ
+    this.addChild(this.glowRimG);
     this.addChild(this.backG);
     this.addChild(this.personHolder);
     this.addChild(this.frontG);
@@ -88,15 +91,26 @@ export class AirBubbleActor extends Container {
   }
 
   /**
-   * Vẽ quả bong bóng trong veo với viền mận đậm, vành ngọc mint và highlight cong
+   * Vẽ quả bong bóng trong veo với viền hào quang, viền mận đậm, vành ngọc mint và highlight cong
    */
   private renderBubble(): void {
     const strokePlumThick = { width: 3.2, color: WORLD_COLORS.strokePlum };
     const r = this.bubbleRadius;
 
+    this.glowRimG.clear();
     this.backG.clear();
     this.frontG.clear();
     this.highlightG.clear();
+
+    // 0. VẦNG HÀO QUANG PHÁT QUANG NGOÀI CÙNG (Glow Rim)
+    if (!this.reducedEffects) {
+      this.glowRimG
+        .circle(0, 0, r + 7)
+        .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.22 });
+      this.glowRimG
+        .circle(0, 0, r + 4)
+        .stroke({ width: 3.0, color: WORLD_COLORS.mint, alpha: 0.45 });
+    }
 
     // 1. NỀN SAU: Quả cầu nước trong veo ánh ngọc mint pastel mờ
     this.backG
@@ -106,13 +120,13 @@ export class AirBubbleActor extends Container {
     // Quầng sáng tâm bóng
     this.backG
       .circle(-r * 0.15, -r * 0.15, r * 0.75)
-      .fill({ color: 0xffffff, alpha: 0.15 });
+      .fill({ color: 0xffffff, alpha: 0.16 });
 
     // 2. VỎ TRƯỚC (ĐÈ LÊN NGƯỜI):
     // Vành màu ngọc pastel bên trong
     this.frontG
       .circle(0, 0, r - 3)
-      .stroke({ width: 2.5, color: WORLD_COLORS.mint, alpha: 0.75 });
+      .stroke({ width: 2.6, color: WORLD_COLORS.mint, alpha: 0.78 });
 
     // Vành mận đậm bao ngoài cùng
     this.frontG
@@ -140,7 +154,7 @@ export class AirBubbleActor extends Container {
   }
 
   /**
-   * Khởi tạo nhãn tên đính trên đỉnh quả bóng
+   * Khởi tạo nhãn tên nổi bật đính trên đỉnh quả bóng
    */
   private initNamePlate(): void {
     const strokePlumMid = { width: 2.2, color: WORLD_COLORS.strokePlum };
@@ -187,13 +201,14 @@ export class AirBubbleActor extends Container {
    */
   private applyPersonFit(sprite: PersonSprite): void {
     const isCustom = sprite.built?.isCustomAvatar ?? false;
+    const isCreature = Boolean(sprite.built?.creature);
     const r = this.bubbleRadius;
 
-    // Chiều cao chuẩn nhân vật: người chuẩn ~100px, bò/custom ~120px
-    const refHeight = isCustom ? 120 : 100;
+    // Chiều cao chuẩn nhân vật: người chuẩn ~100px, bò/thú ~110-120px
+    const refHeight = isCustom || isCreature ? 115 : 100;
     // Tỉ lệ scale sao cho nhân vật chiếm khoảng 72% đường kính bóng
     this.personScale = (r * 2 * 0.72) / refHeight;
-    this.personOffsetY = isCustom ? 4 : 8;
+    this.personOffsetY = isCustom || isCreature ? 4 : 8;
 
     sprite.root.position.set(0, this.personOffsetY);
     sprite.root.scale.set(this.personScale, this.personScale);
@@ -244,9 +259,10 @@ export class AirBubbleActor extends Container {
   public setInflateProgress(t: number): void {
     const clampedT = Math.max(0, Math.min(1, t));
     // Easing đàn hồi tự nhiên
-    const scale = clampedT < 1
-      ? Math.sin(clampedT * Math.PI * 0.5) * (1 + 0.18 * (1 - clampedT))
-      : 1.0;
+    const scale =
+      clampedT < 1
+        ? Math.sin(clampedT * Math.PI * 0.5) * (1 + 0.18 * (1 - clampedT))
+        : 1.0;
 
     this.scale.set(scale, scale);
   }
@@ -285,13 +301,18 @@ export class AirBubbleActor extends Container {
     // Giữ chắc nhân vật luôn ở tâm bóng và duy trì động tác đạp chân bơi lội
     if (this.attachedSprite) {
       const isCustom = this.attachedSprite.built?.isCustomAvatar ?? false;
+      const creature = this.attachedSprite.built?.creature;
+
       this.attachedSprite.root.position.set(0, this.personOffsetY);
       this.attachedSprite.root.scale.set(this.personScale, this.personScale);
       this.attachedSprite.x = 0;
       this.attachedSprite.y = this.personOffsetY;
 
-      // Diễn hoạt tay chân đạp nước
-      if (!isCustom && this.attachedSprite.built) {
+      if (creature) {
+        // Sinh vật / mascot preset quẫy đạp chân cánh
+        creature.playFlail(dt * 60);
+      } else if (!isCustom && this.attachedSprite.built) {
+        // Người bình thường đạp chân quẫy tay
         const wp = this.floatPhase * 3.2;
         this.attachedSprite.built.leftLeg.rotation = Math.sin(wp) * 0.65;
         this.attachedSprite.built.rightLeg.rotation = -Math.sin(wp) * 0.65;
@@ -310,6 +331,7 @@ export class AirBubbleActor extends Container {
     this.isPopped = true;
 
     // Ẩn ngay lập tức lớp vỏ bóng và nhãn tên
+    this.glowRimG.visible = false;
     this.backG.visible = false;
     this.frontG.visible = false;
     this.highlightG.visible = false;
@@ -420,4 +442,117 @@ export class AirBubbleActor extends Container {
       onComplete?.();
     }
   }
+
+  public override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    this.glowRimG.destroy();
+    this.backG.destroy();
+    this.frontG.destroy();
+    this.highlightG.destroy();
+    this.namePlateG.destroy();
+    if (this.namePlateText) {
+      this.namePlateText.destroy();
+      this.namePlateText = null;
+    }
+    this.namePlateContainer.destroy();
+    this.sparkleG.destroy();
+    this.personHolder.destroy();
+    super.destroy(options);
+  }
 }
+
+export interface BubbleSlot {
+  targetX: number;
+  targetY: number;
+  radius: number;
+}
+
+/**
+ * Thuật toán phân bổ vị trí các quả bong bóng khí thông minh
+ * Đảm bảo N = 1, 2, 5, 15... quả bóng không bao giờ đè nhau và luôn nằm gọn trong khung hình
+ */
+export function computeBubbleLayout(
+  count: number,
+  screenWidth: number,
+  screenHeight: number,
+  groundY: number
+): BubbleSlot[] {
+  if (count <= 0) return [];
+
+  // Xác định số cột và số hàng tối ưu
+  let cols: number;
+  let rows: number;
+
+  if (count === 1) {
+    cols = 1;
+    rows = 1;
+  } else if (count === 2) {
+    cols = 2;
+    rows = 1;
+  } else if (count === 3) {
+    cols = 3;
+    rows = 1;
+  } else if (count === 4) {
+    cols = 2;
+    rows = 2;
+  } else if (count <= 6) {
+    cols = 3;
+    rows = 2;
+  } else if (count <= 8) {
+    cols = 4;
+    rows = 2;
+  } else if (count <= 12) {
+    cols = 4;
+    rows = 3;
+  } else if (count <= 16) {
+    cols = 4;
+    rows = 4;
+  } else {
+    cols = 5;
+    rows = Math.ceil(count / 5);
+  }
+
+  // Vùng hiển thị an toàn trên không trung (dưới vỉa hè, trên thanh công cụ)
+  const availableWidth = screenWidth * 0.86;
+  const availableHeight = Math.min(screenHeight * 0.58, groundY - 50);
+
+  const maxSpacingX = availableWidth / Math.max(1, cols);
+  const maxSpacingY = availableHeight / Math.max(1, rows);
+
+  // Bán kính bóng tự thích ứng dựa trên mật độ để KHÔNG BAO GIỜ chạm hay đè nhau
+  const baseRadius = Math.min(
+    74,
+    Math.max(34, Math.floor(Math.min(maxSpacingX * 0.40, maxSpacingY * 0.38)))
+  );
+
+  const colSpacing = Math.min(maxSpacingX, baseRadius * 2.35);
+  const rowSpacing = Math.min(maxSpacingY, baseRadius * 2.35);
+
+  const totalGridHeight = (rows - 1) * rowSpacing;
+
+  const centerY = Math.max(baseRadius + 50, (groundY - 20) * 0.52);
+  const startY = centerY - totalGridHeight * 0.5;
+
+  const slots: BubbleSlot[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+
+    // Căn giữa cho hàng cuối cùng nếu ít hơn số cột
+    const itemsInThisRow = Math.min(cols, count - row * cols);
+    const rowWidth = (itemsInThisRow - 1) * colSpacing;
+    const rowStartX = screenWidth * 0.5 - rowWidth * 0.5;
+
+    const x = rowStartX + col * colSpacing;
+    const y = startY + row * rowSpacing;
+
+    slots.push({
+      targetX: x,
+      targetY: y,
+      radius: baseRadius,
+    });
+  }
+
+  return slots;
+}
+

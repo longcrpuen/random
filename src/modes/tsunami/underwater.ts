@@ -2,17 +2,45 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
 
-interface SmallFish {
+export interface BoidFish {
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   speed: number;
   size: number;
   color: number;
   finPhase: number;
-  direction: number; // 1 = bơi sang phải, -1 = bơi sang trái
 }
 
-interface WaterBubble {
+export interface JellyfishActor {
+  x: number;
+  y: number;
+  baseY: number;
+  vx: number;
+  pulsePhase: number;
+  size: number;
+}
+
+export interface SeaTurtleActor {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  swimPhase: number;
+  size: number;
+}
+
+export interface BabySharkActor {
+  x: number;
+  y: number;
+  vx: number;
+  tailPhase: number;
+  size: number;
+  dir: number;
+}
+
+export interface WaterBubble {
   x: number;
   y: number;
   speedY: number;
@@ -20,8 +48,8 @@ interface WaterBubble {
   wobblePhase: number;
 }
 
-interface FloatingProp {
-  type: 'duck' | 'sneaker' | 'can' | 'lifesaver';
+export interface FloatingProp {
+  type: 'duck' | 'sneaker' | 'can' | 'lifesaver' | 'boba';
   x: number;
   y: number;
   speedX: number;
@@ -32,289 +60,693 @@ interface FloatingProp {
 }
 
 /**
- * Môi trường Dưới Nước (Underwater Environment)
- * - Màn nước xanh aqua pastel trong trẻo, hòa hợp hoàn hảo với nền kem hồng
- * - Ánh sáng khúc xạ Caustics vàng bơ gợn sóng lấp lánh
- * - Cột bọt khí nhỏ li ti sủi bọt từ đáy lên
- * - Đàn cá nhỏ chibi bơi lượn vẫy đuôi vui nhộn
- * - Các đồ vật đường phố (vịt cao su, lon nước, giày thể thao, phao cứu sinh) trôi dạt hài hước
+ * Môi trường Dưới Nước Hoạt Hình (Underwater Environment — Phase 3e)
+ * - Tái hiện toàn cảnh ngập tràn dưới biển sâu sân trường NEU
+ * - NỀN TOÀN CÁ: Đàn cá nhỏ bơi theo thuật toán Boids rẻ tiền (cohesion, separation, alignment)
+ * - Sinh vật biển cute phong cách Kawaii anime:
+ *   + Bé Sứa Biển (Jellyfish): Co bóp nhấp nhô, má hồng, xúc tua dập dờn
+ *   + Bé Rùa Biển (Sea Turtle): Chèo 4 vây khoan thai, mai xanh ngọc mint
+ *   + Bé Cá Mập Con Hiền Lành (Baby Shark): Mũi tròn cute, má hồng, vẫy đuôi thân thiện
+ * - Bong bóng khí li ti sủi bọt liên tục từ đáy lên
+ * - Ánh sáng Caustics khúc xạ lấp lánh và tia sáng nước
+ * - Đồ vật đường phố trôi dạt dí dỏm (vịt cao su, trà sữa, lon nước, phao)
  */
 export class UnderwaterEnvironment extends Container {
   private waterTintG = new Graphics();
   private causticsG = new Graphics();
   private bubblesG = new Graphics();
   private propsG = new Graphics();
-  private fishesG = new Graphics();
+  private boidsFishG = new Graphics();
+  private cuteCreaturesG = new Graphics();
 
-  private bubbles: WaterBubble[] = [];
-  private fishes: SmallFish[] = [];
-  private floatingProps: FloatingProp[] = [];
+  // Danh sách sinh vật & hạt
+  public fishList: BoidFish[] = [];
+  public jellyfish: JellyfishActor[] = [];
+  public turtle: SeaTurtleActor;
+  public babyShark: BabySharkActor;
+  public bubbles: WaterBubble[] = [];
+  public floatingProps: FloatingProp[] = [];
+
   private causticsTime: number = 0;
   public reducedEffects: boolean = false;
 
   constructor() {
     super();
 
+    // Sắp xếp thứ tự hiển thị: Tint nền -> Caustics -> Cá boids -> Sinh vật -> Đồ trôi -> Bong bóng
     this.addChild(this.waterTintG);
     this.addChild(this.causticsG);
-    this.addChild(this.bubblesG);
+    this.addChild(this.boidsFishG);
+    this.addChild(this.cuteCreaturesG);
     this.addChild(this.propsG);
-    this.addChild(this.fishesG);
+    this.addChild(this.bubblesG);
 
-    // Khởi tạo 45 bọt khí sủi tăm
-    for (let i = 0; i < 45; i++) {
+    // 1. Khởi tạo đàn 24 chú cá nhỏ boids rực rỡ sắc màu pastel
+    const fishPalette = [
+      WORLD_COLORS.accentPink,
+      WORLD_COLORS.butter,
+      WORLD_COLORS.mint,
+      WORLD_COLORS.lavender,
+      WORLD_COLORS.accentLotus,
+      TSUNAMI_COLORS.lightAqua,
+    ];
+
+    for (let i = 0; i < 24; i++) {
+      const color = fishPalette[i % fishPalette.length]!;
+      const speed = 1.8 + Math.random() * 2.2;
+      const angle = (Math.random() - 0.5) * 0.8;
+      this.fishList.push({
+        x: Math.random() * 1200,
+        y: 120 + Math.random() * 450,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        speed,
+        size: 10 + Math.random() * 8,
+        color,
+        finPhase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // 2. Khởi tạo 2 bé Sứa bồng bềnh
+    this.jellyfish = [
+      { x: 180, y: 320, baseY: 320, vx: 0.35, pulsePhase: 0, size: 28 },
+      { x: 880, y: 240, baseY: 240, vx: -0.28, pulsePhase: 1.8, size: 22 },
+    ];
+
+    // 3. Khởi tạo bé Rùa biển
+    this.turtle = {
+      x: -120,
+      y: 280,
+      vx: 0.95,
+      vy: -0.15,
+      swimPhase: 0,
+      size: 42,
+    };
+
+    // 4. Khởi tạo bé Cá Mập con hiền lành
+    this.babyShark = {
+      x: 1350,
+      y: 380,
+      vx: -1.6,
+      tailPhase: 0,
+      size: 54,
+      dir: -1,
+    };
+
+    // 5. Khởi tạo 50 bọt khí dâng tăm tắp
+    for (let i = 0; i < 50; i++) {
       this.bubbles.push({
         x: Math.random() * 1400,
-        y: 50 + Math.random() * 800,
-        speedY: 1.2 + Math.random() * 2.5,
-        r: 2.5 + Math.random() * 6.0,
+        y: 50 + Math.random() * 850,
+        speedY: 1.5 + Math.random() * 3.2,
+        r: 2.5 + Math.random() * 6.5,
         wobblePhase: Math.random() * Math.PI * 2,
       });
     }
 
-    // Khởi tạo 5 chú cá nhỏ dễ thương
-    this.fishes = [
-      { x: -60, y: 160, speed: 2.3, size: 15, color: WORLD_COLORS.accentPink, finPhase: 0, direction: 1 },
-      { x: -160, y: 240, speed: 2.8, size: 12, color: WORLD_COLORS.butter, finPhase: 1.5, direction: 1 },
-      { x: 1350, y: 320, speed: 2.0, size: 17, color: WORLD_COLORS.lavender, finPhase: 3, direction: -1 },
-      { x: 1500, y: 200, speed: 2.6, size: 13, color: WORLD_COLORS.accentLotus, finPhase: 4.5, direction: -1 },
-      { x: -220, y: 380, speed: 2.1, size: 11, color: TSUNAMI_COLORS.lightAqua, finPhase: 2.2, direction: 1 },
-    ];
-
-    // Khởi tạo đồ vật đường phố trôi dạt
+    // 6. Đồ vật đường phố trôi dạt dí dỏm
     this.floatingProps = [
-      { type: 'duck', x: 1250, y: 190, speedX: -1.8, rotSpeed: 0.02, rotation: 0, scale: 1.1, wobblePhase: 0 },
-      { type: 'can', x: 1450, y: 340, speedX: -2.4, rotSpeed: 0.04, rotation: 0.5, scale: 0.9, wobblePhase: 1.2 },
-      { type: 'sneaker', x: 1650, y: 460, speedX: -2.1, rotSpeed: -0.03, rotation: -0.4, scale: 1.0, wobblePhase: 2.5 },
-      { type: 'lifesaver', x: 1850, y: 260, speedX: -1.6, rotSpeed: 0.015, rotation: 0.2, scale: 1.15, wobblePhase: 3.8 },
+      { type: 'duck', x: 1100, y: 190, speedX: -1.2, rotSpeed: 0.02, rotation: 0, scale: 1.1, wobblePhase: 0 },
+      { type: 'boba', x: 1320, y: 310, speedX: -1.5, rotSpeed: 0.035, rotation: 0.3, scale: 1.0, wobblePhase: 1.2 },
+      { type: 'can', x: 1540, y: 440, speedX: -1.8, rotSpeed: -0.04, rotation: -0.5, scale: 0.95, wobblePhase: 2.1 },
+      { type: 'sneaker', x: 1720, y: 360, speedX: -1.4, rotSpeed: -0.025, rotation: -0.3, scale: 1.0, wobblePhase: 3.2 },
+      { type: 'lifesaver', x: 1950, y: 220, speedX: -1.1, rotSpeed: 0.018, rotation: 0.2, scale: 1.15, wobblePhase: 4.5 },
     ];
   }
 
   /**
-   * Cập nhật kích thước màn nước
+   * Cập nhật kích thước màn nước khi resize
    */
   public resize(screenWidth: number, screenHeight: number): void {
     this.waterTintG.clear();
 
-    // Lớp 1: Màn nước chính aqua pastel trong trẻo
+    // Màn nước chính xanh ngọc aqua pastel trong suốt
     this.waterTintG
       .rect(0, 0, screenWidth, screenHeight)
       .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: 0.38 });
 
-    // Lớp 2: Dải ánh sáng bề mặt nước phía trên
+    // Lớp gradient biển sâu ở đáy màn hình
     this.waterTintG
-      .rect(0, 0, screenWidth, Math.min(180, screenHeight * 0.3))
-      .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.15 });
-
-    // Lớp 3: Tầng sâu sẫm hơn ở đáy màn hình
-    const deepH = Math.max(120, screenHeight * 0.35);
-    this.waterTintG
-      .rect(0, screenHeight - deepH, screenWidth, deepH)
+      .rect(0, screenHeight * 0.45, screenWidth, screenHeight * 0.55)
       .fill({ color: TSUNAMI_COLORS.deepOcean, alpha: 0.22 });
+
+    // Lớp ánh sáng mặt nước ở đỉnh
+    this.waterTintG
+      .rect(0, 0, screenWidth, 80)
+      .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.18 });
   }
 
   /**
-   * Cập nhật chuyển động caustics, cá, bọt nước và đồ vật trôi
+   * Vòng lặp cập nhật chuyển động dưới nước
    */
   public update(dt: number, screenWidth: number, screenHeight: number): void {
-    this.causticsTime += dt * 0.05;
+    const clampedDt = Math.min(2.0, Math.max(0.1, dt));
+    this.causticsTime += 0.04 * clampedDt;
 
-    // 1. ÁNH SÁNG KHÚC XẠ CAUSTICS VÀNG BƠ LUNG LINH
+    // 1. Cập nhật & Vẽ Ánh Sáng Caustics khúc xạ
+    this.renderCaustics(screenWidth, screenHeight);
+
+    // 2. Cập nhật & Vẽ Đàn Cá Boids
+    this.updateAndRenderFishBoids(clampedDt, screenWidth, screenHeight);
+
+    // 3. Cập nhật & Vẽ Sinh Vật Cute (Sứa, Rùa, Cá mập con)
+    this.updateAndRenderCuteCreatures(clampedDt, screenWidth, screenHeight);
+
+    // 4. Cập nhật & Vẽ Đồ Vật Trôi
+    this.updateAndRenderFloatingProps(clampedDt, screenWidth, screenHeight);
+
+    // 5. Cập nhật & Vẽ Bong Bóng Khí Dâng
+    this.updateAndRenderBubbles(clampedDt, screenWidth, screenHeight);
+  }
+
+  /**
+   * Vẽ mạng lưới khúc xạ ánh sáng (Caustics shimmer)
+   */
+  private renderCaustics(screenWidth: number, screenHeight: number): void {
     this.causticsG.clear();
-    const numBands = this.reducedEffects ? 4 : 8;
-    const bandSpacing = screenWidth / (numBands + 1);
+    if (this.reducedEffects) return;
 
-    for (let i = 1; i <= numBands; i++) {
-      const baseX = i * bandSpacing;
-      const waveShift1 = Math.sin(this.causticsTime * 2.2 + i * 1.1) * 32;
-      const waveShift2 = Math.cos(this.causticsTime * 1.8 + i * 0.9) * 40;
-      const alphaVal = 0.09 + Math.sin(this.causticsTime * 1.6 + i * 1.4) * 0.04;
+    const t = this.causticsTime;
+    const rayCount = 8;
+    const rayWidth = screenWidth / rayCount;
+
+    // Tia sáng nước chiếu xiên từ trên cao xuống
+    for (let i = 0; i < rayCount; i++) {
+      const rx = i * rayWidth + Math.sin(t * 1.5 + i) * 35;
+      const alpha = 0.08 + Math.sin(t * 2.2 + i * 1.4) * 0.04;
 
       this.causticsG
-        .moveTo(baseX + waveShift1 * 0.3, 0)
-        .bezierCurveTo(
-          baseX + 30 + waveShift1,
-          screenHeight * 0.35,
-          baseX - 20 + waveShift2,
-          screenHeight * 0.65,
-          baseX + 45 + waveShift2,
-          screenHeight
-        )
-        .lineTo(baseX + 85 + waveShift2, screenHeight)
-        .bezierCurveTo(
-          baseX + 25 + waveShift2,
-          screenHeight * 0.65,
-          baseX + 70 + waveShift1,
-          screenHeight * 0.35,
-          baseX + 40 + waveShift1 * 0.3,
-          0
-        )
+        .moveTo(rx, 0)
+        .lineTo(rx + 60, screenHeight)
+        .lineTo(rx + 60 + rayWidth * 0.7, screenHeight)
+        .lineTo(rx + rayWidth * 0.4, 0)
         .closePath()
-        .fill({ color: WORLD_COLORS.butter, alpha: Math.max(0.04, alphaVal) });
+        .fill({ color: TSUNAMI_COLORS.causticYellow, alpha });
     }
 
-    // 2. BỌT KHÍ SỦI TĂM LI TI
-    const strokePlumThin = { width: 1.3, color: WORLD_COLORS.strokePlum };
+    // Các đường gân sóng phản quang lung linh
+    const ribbonCount = 5;
+    for (let r = 0; r < ribbonCount; r++) {
+      const ry = 90 + r * 110;
+      if (ry > screenHeight) break;
+
+      this.causticsG.moveTo(0, ry + Math.sin(t * 2.5 + r) * 16);
+      for (let x = 60; x <= screenWidth + 60; x += 70) {
+        const wy = ry + Math.sin(t * 2.8 + x * 0.015 + r) * 14;
+        this.causticsG.lineTo(x, wy);
+      }
+      this.causticsG.stroke({
+        width: 2.2,
+        color: TSUNAMI_COLORS.lightAqua,
+        alpha: 0.24,
+      });
+    }
+  }
+
+  /**
+   * Thuật toán Boids rẻ tiền cho đàn cá (Cohesion, Separation, Alignment)
+   */
+  private updateAndRenderFishBoids(
+    dt: number,
+    screenWidth: number,
+    screenHeight: number
+  ): void {
+    this.boidsFishG.clear();
+
+    const fishCount = this.reducedEffects ? 10 : this.fishList.length;
+    const strokePlum = { width: 1.6, color: WORLD_COLORS.strokePlum };
+
+    // Boids parameters
+    const visualRange = 130;
+    const minDistance = 28;
+    const cohesionFactor = 0.008;
+    const separationFactor = 0.045;
+    const alignmentFactor = 0.035;
+    const margin = 80;
+    const turnFactor = 0.35;
+
+    for (let i = 0; i < fishCount; i++) {
+      const boid = this.fishList[i]!;
+
+      let centerX = 0;
+      let centerY = 0;
+      let closeDx = 0;
+      let closeDy = 0;
+      let avgVx = 0;
+      let avgVy = 0;
+      let neighbors = 0;
+
+      // Tính toán tương tác với các boid lân cận
+      for (let j = 0; j < fishCount; j++) {
+        if (i === j) continue;
+        const other = this.fishList[j]!;
+        const dx = other.x - boid.x;
+        const dy = other.y - boid.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < visualRange) {
+          // Cohesion & Alignment
+          centerX += other.x;
+          centerY += other.y;
+          avgVx += other.vx;
+          avgVy += other.vy;
+          neighbors++;
+
+          // Separation
+          if (dist < minDistance && dist > 0.01) {
+            closeDx -= (dx / dist) * (minDistance - dist);
+            closeDy -= (dy / dist) * (minDistance - dist);
+          }
+        }
+      }
+
+      if (neighbors > 0) {
+        centerX /= neighbors;
+        centerY /= neighbors;
+        avgVx /= neighbors;
+        avgVy /= neighbors;
+
+        boid.vx += (centerX - boid.x) * cohesionFactor + (avgVx - boid.vx) * alignmentFactor;
+        boid.vy += (centerY - boid.y) * cohesionFactor + (avgVy - boid.vy) * alignmentFactor;
+      }
+
+      boid.vx += closeDx * separationFactor;
+      boid.vy += closeDy * separationFactor;
+
+      // Giữ boids trong khung màn hình
+      if (boid.x < margin) boid.vx += turnFactor;
+      if (boid.x > screenWidth - margin) boid.vx -= turnFactor;
+      if (boid.y < 90) boid.vy += turnFactor;
+      if (boid.y > screenHeight - 110) boid.vy -= turnFactor;
+
+      // Giới hạn vận tốc
+      const currentSpeed = Math.hypot(boid.vx, boid.vy);
+      const maxSpeed = boid.speed * 1.5;
+      const minSpeed = boid.speed * 0.7;
+      if (currentSpeed > maxSpeed) {
+        boid.vx = (boid.vx / currentSpeed) * maxSpeed;
+        boid.vy = (boid.vy / currentSpeed) * maxSpeed;
+      } else if (currentSpeed < minSpeed && currentSpeed > 0.01) {
+        boid.vx = (boid.vx / currentSpeed) * minSpeed;
+        boid.vy = (boid.vy / currentSpeed) * minSpeed;
+      }
+
+      // Cập nhật vị trí
+      boid.x += boid.vx * dt;
+      boid.y += boid.vy * dt;
+      boid.finPhase += 0.25 * dt * (currentSpeed || 1);
+
+      // Vẽ chú cá nhỏ chibi
+      this.drawCuteFish(boid, strokePlum);
+    }
+  }
+
+  /**
+   * Vẽ một chú cá boid nhỏ tròn trịa đáng yêu
+   */
+  private drawCuteFish(
+    fish: BoidFish,
+    strokePlum: { width: number; color: number }
+  ): void {
+    const angle = Math.atan2(fish.vy, fish.vx);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const s = fish.size;
+    const tailWiggle = Math.sin(fish.finPhase) * (s * 0.35);
+
+    // Điểm đầu cá (front)
+    const fx = fish.x + cos * (s * 0.8);
+    const fy = fish.y + sin * (s * 0.8);
+
+    // Điểm đuôi cá (back)
+    const bx = fish.x - cos * (s * 0.8);
+    const by = fish.y - sin * (s * 0.8);
+
+    // Điểm vây đuôi uốn lượn
+    const tx = bx - cos * (s * 0.5) - sin * tailWiggle;
+    const ty = by - sin * (s * 0.5) + cos * tailWiggle;
+
+    // 1. Vây đuôi tam giác
+    this.boidsFishG
+      .moveTo(bx, by)
+      .lineTo(tx - sin * (s * 0.4), ty + cos * (s * 0.4))
+      .lineTo(tx + sin * (s * 0.4), ty - cos * (s * 0.4))
+      .closePath()
+      .fill(fish.color)
+      .stroke(strokePlum);
+
+    // 2. Thân cá hình elip bo tròn
+    const perpX = -sin * (s * 0.48);
+    const perpY = cos * (s * 0.48);
+
+    this.boidsFishG
+      .moveTo(fx, fy)
+      .quadraticCurveTo(fish.x + perpX, fish.y + perpY, bx, by)
+      .quadraticCurveTo(fish.x - perpX, fish.y - perpY, fx, fy)
+      .fill(fish.color)
+      .stroke(strokePlum);
+
+    // 3. Mắt tròn có chấm sáng highlight
+    const eyeX = fish.x + cos * (s * 0.4) + perpX * 0.4;
+    const eyeY = fish.y + sin * (s * 0.4) + perpY * 0.4;
+
+    this.boidsFishG
+      .circle(eyeX, eyeY, Math.max(2, s * 0.18))
+      .fill(0xffffff)
+      .stroke({ width: 1.0, color: WORLD_COLORS.strokePlum });
+
+    this.boidsFishG
+      .circle(eyeX + cos * 0.6, eyeY + sin * 0.6, Math.max(1, s * 0.09))
+      .fill(WORLD_COLORS.strokePlum);
+  }
+
+  /**
+   * Cập nhật & Vẽ các sinh vật cute: Sứa, Rùa biển, Cá mập con hiền lành
+   */
+  private updateAndRenderCuteCreatures(
+    dt: number,
+    screenWidth: number,
+    screenHeight: number
+  ): void {
+    this.cuteCreaturesG.clear();
+    const strokePlumThick = { width: 2.2, color: WORLD_COLORS.strokePlum };
+    const strokePlumThin = { width: 1.6, color: WORLD_COLORS.strokePlum };
+
+    // 1. BÉ SỨA BIỂN (JELLYFISH)
+    for (const j of this.jellyfish) {
+      j.pulsePhase += 0.05 * dt;
+      j.x += j.vx * dt;
+      if (j.x < -60) j.x = screenWidth + 60;
+      if (j.x > screenWidth + 60) j.x = -60;
+
+      // Dao động nhấp nhô theo nhịp thở (squash & stretch)
+      const pulse = Math.sin(j.pulsePhase);
+      j.y = j.baseY + pulse * 14;
+      const sY = 1.0 + pulse * 0.15;
+      const sX = 1.0 - pulse * 0.10;
+      const r = j.size;
+
+      // Ô sứa hình chuông nấm màu hồng pastel
+      this.cuteCreaturesG
+        .moveTo(j.x - r * sX, j.y)
+        .bezierCurveTo(
+          j.x - r * sX, j.y - r * 1.3 * sY,
+          j.x + r * sX, j.y - r * 1.3 * sY,
+          j.x + r * sX, j.y
+        )
+        .quadraticCurveTo(j.x, j.y + 4 * sY, j.x - r * sX, j.y)
+        .fill({ color: WORLD_COLORS.accentPink, alpha: 0.72 })
+        .stroke(strokePlumThick);
+
+      // Má hồng e ấp
+      this.cuteCreaturesG
+        .circle(j.x - r * 0.45 * sX, j.y - r * 0.25 * sY, 3.5)
+        .circle(j.x + r * 0.45 * sX, j.y - r * 0.25 * sY, 3.5)
+        .fill({ color: WORLD_COLORS.accentLotus, alpha: 0.65 });
+
+      // Mắt tròn chớp chớp
+      this.cuteCreaturesG
+        .circle(j.x - r * 0.25 * sX, j.y - r * 0.45 * sY, 2.5)
+        .circle(j.x + r * 0.25 * sX, j.y - r * 0.45 * sY, 2.5)
+        .fill(WORLD_COLORS.strokePlum);
+
+      // 4 xúc tua uốn lượn dập dềnh
+      for (let t = 0; t < 4; t++) {
+        const tx = j.x + (t - 1.5) * (r * 0.45 * sX);
+        const ty = j.y;
+        const wave = Math.sin(j.pulsePhase * 1.5 + t * 1.1) * 8;
+
+        this.cuteCreaturesG
+          .moveTo(tx, ty)
+          .quadraticCurveTo(tx + wave, ty + r * 0.8, tx - wave * 0.5, ty + r * 1.6)
+          .stroke(strokePlumThin);
+      }
+    }
+
+    // 2. BÉ RÙA BIỂN (SEA TURTLE)
+    const turtle = this.turtle;
+    turtle.swimPhase += 0.04 * dt;
+    turtle.x += turtle.vx * dt;
+    turtle.y += turtle.vy * dt;
+
+    if (turtle.x > screenWidth + 120) {
+      turtle.x = -120;
+      turtle.y = 160 + Math.random() * (screenHeight * 0.5);
+    }
+
+    const tX = turtle.x;
+    const tY = turtle.y + Math.sin(turtle.swimPhase * 2) * 8;
+    const s = turtle.size;
+    const flipperAngle = Math.sin(turtle.swimPhase * 3) * 0.45;
+
+    // Mai rùa bo tròn màu xanh mint
+    this.cuteCreaturesG
+      .ellipse(tX, tY, s * 0.55, s * 0.42)
+      .fill(WORLD_COLORS.mint)
+      .stroke(strokePlumThick);
+
+    // Họa tiết mai rùa hình lục giác
+    this.cuteCreaturesG
+      .circle(tX, tY, s * 0.2)
+      .stroke({ width: 1.5, color: TSUNAMI_COLORS.deepOcean, alpha: 0.6 });
+
+    // Đầu rùa tròn hướng về phía trước
+    this.cuteCreaturesG
+      .circle(tX + s * 0.62, tY - s * 0.08, s * 0.22)
+      .fill(WORLD_COLORS.mint)
+      .stroke(strokePlumThick);
+
+    // Mắt rùa tròn hiền từ
+    this.cuteCreaturesG
+      .circle(tX + s * 0.68, tY - s * 0.12, 2.8)
+      .fill(WORLD_COLORS.strokePlum);
+
+    // 2 vây trước chèo nước
+    this.cuteCreaturesG
+      .ellipse(tX + s * 0.35, tY - s * 0.45 + flipperAngle * 10, s * 0.38, s * 0.15)
+      .fill(WORLD_COLORS.mint)
+      .stroke(strokePlumThick);
+
+    this.cuteCreaturesG
+      .ellipse(tX + s * 0.15, tY + s * 0.45 - flipperAngle * 10, s * 0.32, s * 0.14)
+      .fill(WORLD_COLORS.mint)
+      .stroke(strokePlumThick);
+
+    // 3. BÉ CÁ MẬP CON HIỀN LÀNH (BABY SHARK)
+    const shark = this.babyShark;
+    shark.tailPhase += 0.06 * dt;
+    shark.x += shark.vx * dt;
+
+    if (shark.x < -160) {
+      shark.x = screenWidth + 160;
+      shark.y = 200 + Math.random() * (screenHeight * 0.5);
+    }
+
+    const shX = shark.x;
+    const shY = shark.y + Math.sin(shark.tailPhase) * 6;
+    const shS = shark.size;
+    const tailSwing = Math.sin(shark.tailPhase * 2.2) * 12;
+
+    // Đuôi cá mập vẫy
+    this.cuteCreaturesG
+      .moveTo(shX + shS * 0.5, shY)
+      .lineTo(shX + shS * 0.9, shY - shS * 0.4 + tailSwing)
+      .lineTo(shX + shS * 0.72, shY + tailSwing * 0.5)
+      .lineTo(shX + shS * 0.92, shY + shS * 0.4 + tailSwing)
+      .closePath()
+      .fill(TSUNAMI_COLORS.midTeal)
+      .stroke(strokePlumThick);
+
+    // Thân cá mập tròn trĩnh béo múp
+    this.cuteCreaturesG
+      .moveTo(shX - shS * 0.7, shY)
+      .bezierCurveTo(
+        shX - shS * 0.4, shY - shS * 0.55,
+        shX + shS * 0.3, shY - shS * 0.5,
+        shX + shS * 0.55, shY
+      )
+      .bezierCurveTo(
+        shX + shS * 0.25, shY + shS * 0.45,
+        shX - shS * 0.4, shY + shS * 0.45,
+        shX - shS * 0.7, shY
+      )
+      .fill(TSUNAMI_COLORS.midTeal)
+      .stroke(strokePlumThick);
+
+    // Bụng trắng kem tròn xoe
+    this.cuteCreaturesG
+      .ellipse(shX - shS * 0.1, shY + shS * 0.15, shS * 0.42, shS * 0.22)
+      .fill(TSUNAMI_COLORS.foamCream);
+
+    // Vây lưng cá mập bo tròn cute (không nhọn hoắt hung dữ)
+    this.cuteCreaturesG
+      .moveTo(shX - shS * 0.1, shY - shS * 0.48)
+      .quadraticCurveTo(shX - shS * 0.05, shY - shS * 0.85, shX + shS * 0.18, shY - shS * 0.42)
+      .fill(TSUNAMI_COLORS.midTeal)
+      .stroke(strokePlumThick);
+
+    // Mắt tròn xoe ngây thơ có sao lấp lánh
+    const shEyeX = shX - shS * 0.45;
+    const shEyeY = shY - shS * 0.15;
+    this.cuteCreaturesG
+      .circle(shEyeX, shEyeY, 4.2)
+      .fill(WORLD_COLORS.strokePlum);
+
+    this.cuteCreaturesG
+      .circle(shEyeX - 1.2, shEyeY - 1.2, 1.6)
+      .fill(0xffffff);
+
+    // Má hồng baby
+    this.cuteCreaturesG
+      .circle(shEyeX + 6, shEyeY + 7, 3.8)
+      .fill({ color: WORLD_COLORS.accentPink, alpha: 0.7 });
+
+    // Nụ cười toe toét với 1 răng thỏ con
+    this.cuteCreaturesG
+      .moveTo(shX - shS * 0.55, shY + 6)
+      .quadraticCurveTo(shX - shS * 0.42, shY + 12, shX - shS * 0.32, shY + 6)
+      .stroke(strokePlumThin);
+
+    this.cuteCreaturesG
+      .rect(shX - shS * 0.45, shY + 8, 3, 3)
+      .fill(0xffffff)
+      .stroke({ width: 0.8, color: WORLD_COLORS.strokePlum });
+  }
+
+  /**
+   * Cập nhật & Vẽ các đồ vật đường phố trôi dạt
+   */
+  private updateAndRenderFloatingProps(
+    dt: number,
+    screenWidth: number,
+    screenHeight: number
+  ): void {
+    void screenHeight;
+    this.propsG.clear();
+    const strokePlum = { width: 1.8, color: WORLD_COLORS.strokePlum };
+
+    for (const prop of this.floatingProps) {
+      prop.x += prop.speedX * dt;
+      prop.rotation += prop.rotSpeed * dt;
+      prop.wobblePhase += 0.04 * dt;
+
+      if (prop.x < -80) {
+        prop.x = screenWidth + 80;
+        prop.y = 150 + Math.random() * 400;
+      }
+
+      const py = prop.y + Math.sin(prop.wobblePhase) * 8;
+      const s = prop.scale;
+
+      switch (prop.type) {
+        case 'duck':
+          // Vịt cao su vàng bơ
+          this.propsG
+            .circle(prop.x, py, 14 * s)
+            .fill(WORLD_COLORS.butter)
+            .stroke(strokePlum);
+          this.propsG
+            .circle(prop.x + 10 * s, py - 10 * s, 9 * s)
+            .fill(WORLD_COLORS.butter)
+            .stroke(strokePlum);
+          // Mỏ vịt cam
+          this.propsG
+            .poly([
+              prop.x + 16 * s, py - 10 * s,
+              prop.x + 24 * s, py - 8 * s,
+              prop.x + 16 * s, py - 6 * s,
+            ])
+            .fill(WORLD_COLORS.coralHover)
+            .stroke(strokePlum);
+          break;
+
+        case 'boba':
+          // Cốc trà sữa trân châu
+          this.propsG
+            .roundRect(prop.x - 10 * s, py - 15 * s, 20 * s, 30 * s, 4)
+            .fill(WORLD_COLORS.surfaceCard)
+            .stroke(strokePlum);
+          // Trân châu đen
+          for (let b = 0; b < 4; b++) {
+            this.propsG
+              .circle(prop.x - 5 * s + (b % 2) * 10 * s, py + 5 * s + Math.floor(b / 2) * 6 * s, 2.5 * s)
+              .fill(WORLD_COLORS.strokePlum);
+          }
+          break;
+
+        case 'can':
+          // Lon nước ngọt
+          this.propsG
+            .roundRect(prop.x - 8 * s, py - 14 * s, 16 * s, 28 * s, 5)
+            .fill(WORLD_COLORS.dangerSoft)
+            .stroke(strokePlum);
+          break;
+
+        case 'sneaker':
+          // Chiếc giày thể thao
+          this.propsG
+            .roundRect(prop.x - 14 * s, py - 6 * s, 28 * s, 12 * s, 4)
+            .fill(WORLD_COLORS.lavender)
+            .stroke(strokePlum);
+          break;
+
+        case 'lifesaver':
+          // Phao cứu sinh sọc trắng - hồng
+          this.propsG
+            .circle(prop.x, py, 16 * s)
+            .fill(WORLD_COLORS.accentPink)
+            .stroke(strokePlum);
+          this.propsG
+            .circle(prop.x, py, 7 * s)
+            .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: 0.6 })
+            .stroke(strokePlum);
+          break;
+      }
+    }
+  }
+
+  /**
+   * Cập nhật & Vẽ bong bóng khí dâng lên liên tục từ đáy
+   */
+  private updateAndRenderBubbles(
+    dt: number,
+    screenWidth: number,
+    screenHeight: number
+  ): void {
     this.bubblesG.clear();
-    const activeBubbles = this.reducedEffects ? this.bubbles.slice(0, 16) : this.bubbles;
+    const count = this.reducedEffects ? 20 : this.bubbles.length;
 
-    for (const b of activeBubbles) {
+    for (let i = 0; i < count; i++) {
+      const b = this.bubbles[i]!;
       b.y -= b.speedY * dt;
-      b.wobblePhase += dt * 0.07;
-      const wobbleX = Math.sin(b.wobblePhase) * 2.2;
+      b.wobblePhase += 0.05 * dt;
+      const wobbleX = Math.sin(b.wobblePhase) * 6;
 
-      // Nếu bọt bay lên khỏi đỉnh màn hình, tái sinh ở đáy
-      if (b.y < -25) {
-        b.y = screenHeight + 25;
+      // Khi nổi lên khỏi mặt nước thì hồi sinh dưới đáy
+      if (b.y < -20) {
+        b.y = screenHeight + 20 + Math.random() * 40;
         b.x = Math.random() * screenWidth;
       }
 
-      const bx = b.x + wobbleX;
-      const by = b.y;
-
       this.bubblesG
-        .circle(bx, by, b.r)
-        .fill({ color: TSUNAMI_COLORS.foamCream, alpha: 0.72 })
-        .stroke(strokePlumThin);
+        .circle(b.x + wobbleX, b.y, b.r)
+        .fill({ color: 0xffffff, alpha: 0.48 })
+        .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha: 0.45 });
 
-      // Điểm phản quang trên quả bọt nhỏ
-      if (b.r >= 3.5) {
-        this.bubblesG
-          .circle(bx - b.r * 0.35, by - b.r * 0.35, b.r * 0.28)
-          .fill(0xffffff);
-      }
+      // Điểm phản quang tí hon trong bóng
+      this.bubblesG
+        .circle(b.x + wobbleX - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.28)
+        .fill({ color: 0xffffff, alpha: 0.85 });
     }
+  }
 
-    // 3. ĐỒ VẬT ĐƯỜNG PHỐ TRÔI DẠT HÀI HƯỚC
-    const strokePlumMid = { width: 2.2, color: WORLD_COLORS.strokePlum };
-    this.propsG.clear();
-
-    for (const p of this.floatingProps) {
-      p.x += p.speedX * dt;
-      p.rotation += p.rotSpeed * dt;
-      p.wobblePhase += dt * 0.06;
-
-      // Nếu trôi ra khỏi mép trái màn hình, quay vòng lại bên phải
-      if (p.x < -120) {
-        p.x = screenWidth + 120 + Math.random() * 200;
-        p.y = 140 + Math.random() * (screenHeight - 280);
-      }
-
-      const py = p.y + Math.sin(p.wobblePhase) * 12;
-
-      // Vẽ từng loại đồ vật hoạt hình
-      if (p.type === 'duck') {
-        // Vịt cao su vàng bơ
-        const s = p.scale;
-        this.propsG
-          // Thân vịt
-          .ellipse(p.x, py, 18 * s, 13 * s)
-          .fill(WORLD_COLORS.butter)
-          .stroke(strokePlumMid)
-          // Đầu vịt
-          .circle(p.x - 12 * s, py - 10 * s, 10 * s)
-          .fill(WORLD_COLORS.butter)
-          .stroke(strokePlumMid)
-          // Mỏ cam
-          .poly([
-            { x: p.x - 21 * s, y: py - 12 * s },
-            { x: p.x - 29 * s, y: py - 9 * s },
-            { x: p.x - 21 * s, y: py - 6 * s },
-          ])
-          .fill(WORLD_COLORS.accentPink)
-          .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum })
-          // Mắt
-          .circle(p.x - 15 * s, py - 12 * s, 2 * s)
-          .fill(WORLD_COLORS.strokePlum);
-      } else if (p.type === 'can') {
-        // Lon nước ngọt soda trôi nghiêng
-        const s = p.scale;
-        const cx = p.x;
-        const cy = py;
-        this.propsG
-          .roundRect(cx - 9 * s, cy - 14 * s, 18 * s, 28 * s, 4 * s)
-          .fill(WORLD_COLORS.accentPink)
-          .stroke(strokePlumMid)
-          .roundRect(cx - 7 * s, cy - 6 * s, 14 * s, 12 * s, 2 * s)
-          .fill(TSUNAMI_COLORS.foamCream);
-      } else if (p.type === 'sneaker') {
-        // Chiếc giày thể thao lộn ngược
-        const s = p.scale;
-        this.propsG
-          .roundRect(p.x - 16 * s, py - 8 * s, 32 * s, 14 * s, 6 * s)
-          .fill(WORLD_COLORS.lavender)
-          .stroke(strokePlumMid)
-          .roundRect(p.x - 18 * s, py + 4 * s, 36 * s, 6 * s, 2 * s)
-          .fill(TSUNAMI_COLORS.foamCream)
-          .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-      } else if (p.type === 'lifesaver') {
-        // Phao cứu sinh sọc hồng - trắng
-        const s = p.scale;
-        this.propsG
-          .circle(p.x, py, 20 * s)
-          .fill(WORLD_COLORS.accentLotus)
-          .stroke(strokePlumMid)
-          .circle(p.x, py, 10 * s)
-          .fill(TSUNAMI_COLORS.mainAqua)
-          .stroke(strokePlumMid);
-      }
-    }
-
-    // 4. ĐÀN CÁ CHIBI BƠI LƯỢN VẪY ĐUÔI
-    this.fishesG.clear();
-
-    for (const fish of this.fishes) {
-      fish.x += fish.speed * fish.direction * dt;
-      fish.finPhase += dt * 0.24;
-
-      // Xoay đầu khi bơi ra ngoài màn hình
-      if (fish.direction > 0 && fish.x > screenWidth + 140) {
-        fish.x = -100;
-        fish.y = 120 + Math.random() * (screenHeight - 260);
-      } else if (fish.direction < 0 && fish.x < -140) {
-        fish.x = screenWidth + 100;
-        fish.y = 120 + Math.random() * (screenHeight - 260);
-      }
-
-      const fx = fish.x;
-      const fy = fish.y + Math.sin(fish.finPhase * 0.5) * 6;
-      const s = fish.size;
-      const dir = fish.direction;
-
-      // Đuôi cá vẫy hình quạt
-      const tailAngle = Math.sin(fish.finPhase) * 0.42;
-      const tailX = fx - dir * s * 0.85;
-      this.fishesG
-        .moveTo(tailX, fy)
-        .lineTo(tailX - dir * s * 0.75, fy - s * 0.55 + tailAngle * 5)
-        .lineTo(tailX - dir * s * 0.75, fy + s * 0.55 + tailAngle * 5)
-        .closePath()
-        .fill(fish.color)
-        .stroke(strokePlumMid);
-
-      // Thân cá tròn bầu dục
-      this.fishesG
-        .ellipse(fx, fy, s, s * 0.65)
-        .fill(fish.color)
-        .stroke(strokePlumMid);
-
-      // Vây lưng nhỏ
-      this.fishesG
-        .ellipse(fx - dir * s * 0.15, fy - s * 0.6, s * 0.35, s * 0.18)
-        .fill(fish.color)
-        .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-
-      // Mắt cá anime to tròn long lanh
-      this.fishesG
-        .circle(fx + dir * s * 0.42, fy - s * 0.15, s * 0.24)
-        .fill(TSUNAMI_COLORS.foamCream)
-        .stroke({ width: 1.3, color: WORLD_COLORS.strokePlum });
-      this.fishesG
-        .circle(fx + dir * s * 0.46, fy - s * 0.15, s * 0.13)
-        .fill(WORLD_COLORS.strokePlum);
-      this.fishesG
-        .circle(fx + dir * s * 0.48, fy - s * 0.18, s * 0.05)
-        .fill(0xffffff);
-    }
+  public override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    this.waterTintG.destroy();
+    this.causticsG.destroy();
+    this.boidsFishG.destroy();
+    this.cuteCreaturesG.destroy();
+    this.propsG.destroy();
+    this.bubblesG.destroy();
+    super.destroy(options);
   }
 }

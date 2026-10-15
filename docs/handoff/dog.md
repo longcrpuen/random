@@ -1,192 +1,204 @@
-# BÁO CÁO BÀN GIAO: MODE CỤ CHÓ — AURA DOG MODE (PHASE 3d)
-*Dự án: "Ai Bị Hút?" — Subagent: `dog`*
+# BÁO CÁO BÀN GIAO: MODE CỤ CHÓ — AURA DOG MODE (PHASE 3e)
+*Dự án: "Ai Bị Hút?" — Subagent: `dog` — Ngày hoàn thành: 15/10/2026*
 
 ---
 
 ## 1. VÙNG SỞ HỮU & CÁC TỆP TIN ĐÃ THỰC HIỆN
 - **Vùng sở hữu duy nhất**: `src/modes/aura-dog/*`, `test/aura-dog.test.ts`, `docs/handoff/dog.md`
 - **Các tệp tin chỉnh sửa**:
-  1. `src/modes/aura-dog/aura-dog-actor.ts`:
-     - Cung cấp phương thức chuẩn `public getStaffTipPosition(): { x: number; y: number }` trả về tọa độ thế giới (world coordinates) của đầu gậy trúc (staff tip / quả hồ lô) theo từng frame.
-     - Cung cấp hàm tiện ích xuất `getPersonCollarPosition(sprite: PersonSprite): { x: number; y: number }` xác định chính xác tọa độ điểm cổ áo của người chơi phục vụ quăng và kéo thòng lọng.
-     - Hiện thực hóa thiết kế **GIỎ TRE ĐEO LƯNG (gùi tre)** mộc mạc phong cách Việt Nam với các vành cạp tre, nan tre đan dọc và nắp đan tre/dây rút đồng bộ.
-     - **Bảo toàn phân tầng nghiêm ngặt**: `sackContainer` (giỏ tre) nằm tại `index 0` trong `dogBodyContainer` (lớp sau thân, bám chặt vào lưng, không đè lên mặt/thân kể cả khi Cụ quay ngang `scale.x = 1` hoặc `scale.x = -1`).
-     - Tích hợp theo dõi danh sách nạn nhân bị bắt: `capturedPersonIds: string[]`, `capturedPersons: Person[]`, `capturedSprites: PersonSprite[]`.
-     - Cập nhật `absorbVictim(sprite)`: Tự động ghi nhận ID người bị bắt theo đúng thứ tự, kích hoạt rung nảy giỏ (`sackBulge = 1.0`) và ẩn an toàn sprite cùng bóng thoại.
-     - Bổ sung phương thức `reset()` phục hồi sạch trạng thái của Cụ Chó.
-  2. `src/modes/aura-dog/index.ts`:
-     - **Khóa mục tiêu theo ID**: Với mỗi người trong `chosen`, Cụ Chó lướt lơ lửng tới sát người đó, dùng gậy chỉ đúng người (người phát sáng, NameBubble đánh dấu chính xác người này).
-     - Bắt buộc kiểm tra Dev assertion `assertTargetIsChosen(person.id, chosen)` cho từng người trước khi tác động.
-     - **Thòng lọng bám cổ áo theo từng frame**: Quăng thòng lọng từ đầu gậy (`getStaffTipPosition()`), đầu dây bám chặt cổ áo (`getPersonCollarPosition()`), tính toán tọa độ thực tế mỗi frame (không tween rời).
-     - Nạn nhân bị giật nhẹ, chuyển tư thế vùng vẫy `setPose('flail')`, rồi dây kéo nạn nhân về sát Cụ.
-     - **Túm cổ áo và bỏ vào giỏ tre**: Cụ vươn tay túm cổ áo, người chuyển tư thế `setPose('dangle')` nhấc bổng, Cụ quay người quăng ra sau theo quỹ đạo parabol bỏ vào giỏ tre đeo lưng.
-     - Thấy đầu người thò ra ở miệng giỏ rồi chìm dần xuống; bubble tên đi theo người vào giỏ rồi ẩn an toàn.
-     - Hoạt ảnh đậy nắp / thít dây miệng giỏ khớp từng frame theo `setDrawstringCinch(t)`.
-     - Nhịp điệu diễn hoạt tuần tự cho mọi $N \in \{1, 2, 5, 15\}$: Chỉ $\rightarrow$ Quăng dây $\rightarrow$ Kéo $\rightarrow$ Túm $\rightarrow$ Bỏ giỏ.
-     - Tôn trọng công tắc câu thoại qua `captionsEnabled(ctx.config)` và `getPanicLine('dog', ctx.config)`.
-     - Khôi phục nguyên vẹn tư thế của toàn bộ nhân vật (`resetPose()`) trong khối `finally`.
+  1. `src/modes/aura-dog/index.ts`:
+     - Tích hợp **Speech Lifecycle** qua `speech.say(personId, text, { owner: 'aura-dog', ttl })`. Triệt tiêu hoàn toàn lỗi tự gán `bubble.text` tĩnh.
+     - Tích hợp **Actor Registry** qua `actors.applyEffectToAll(...)` và `actors.applyEffectToKind(...)`. Tác động đồng bộ lên NPC, thú cưng và đạo cụ khi Cụ Chó giáng thế.
+     - Tích hợp **Backdrop Effects API** qua `backdrop.setEffect(...)`: dim cảnh tối dần, tint tông vàng ấm, lightRays chiếu rực rỡ, glow viền kiến trúc NEU, gió nhẹ thổi hạt lấp lánh và cánh hoa bay.
+     - Khối `finally` đảm bảo dọn dẹp triệt để: `backdrop.resetAllEffects()`, `speech.clearByOwner('aura-dog')`, `actors.resetAll()`, phục hồi nguyên trạng nhân vật và dọn dẹp đồ họa Pixi.
+     - Duy trì nghiêm ngặt cơ chế khóa mục tiêu theo `personId` với `assertTargetIsChosen`.
+     - Thòng lọng bám cổ áo theo từng frame, nạn nhân chuyển pose `flail`, túm cổ áo chuyển pose `dangle`, vung parabol vào giỏ tre đeo lưng (layer sau thân), đầu thò ra rồi chìm xuống, bubble tên đi theo vào giỏ, giỏ phồng rung và thít dây/đậy nắp khớp từng frame.
+  2. `src/modes/aura-dog/aura-dog-actor.ts`:
+     - Duy trì thiết kế giỏ tre đeo lưng (gùi tre) tại `index 0` trong `dogBodyContainer` (lớp sau thân, bám lưng, không đè mặt/thân kể cả khi Cụ quay ngang `scale.x = 1` hoặc `scale.x = -1`).
+     - Tọa độ đầu gậy trúc `getStaffTipPosition()` và tọa độ miệng giỏ `getSackMouthPosition()` chính xác theo frame.
+     - Phương thức `setDrawstringCinch(t)` điều khiển miệng giỏ, nắp đậy nan tre và dây rút thít lại khớp từng frame theo tỉ lệ cinch.
+     - Ghi nhận danh sách người bị bắt: `capturedPersonIds`, `capturedPersons`, `capturedSprites`.
   3. `test/aura-dog.test.ts`:
-     - Bộ 12 bài kiểm tra tự động bao phủ 100% các tiêu chí của Phase 3d: đăng ký plugin, nón lá, chiều cao 40-50%, phân tầng giỏ tre sau lưng (kể cả khi quay ngang), kéo dây rút, cơ chế thòng lọng bám cổ áo, chuyển pose `flail` và `dangle`, giỏ phồng rung, custom avatar bò/thú cưng, Audio API, khóa mục tiêu ID với tập người bị bắt = tập chosen đúng thứ tự, và kịch bản $N = 1, 2, 5, 15$.
-  4. `docs/handoff/dog.md`: Báo cáo bàn giao chi tiết.
+     - Mở rộng từ 12 lên 17 bài kiểm tra tự động bao phủ 100% yêu cầu Phase 3e:
+       - 1-12: Plugin registry, nón lá, kích thước 40-50%, giỏ tre sau lưng, dây rút/nắp giỏ, thòng lọng bám cổ áo, giỏ rung nảy, avatar tùy chỉnh, Audio API, khóa mục tiêu ID, chạy mượt mà N=2, N=5, N=15.
+       - 13: **Khắc phục triệt để lỗi thoại qua Speech Lifecycle** (speech.say có owner 'aura-dog', clearByOwner, Scene Invariants không lỗi).
+       - 14: **Tác động toàn cảnh lên diễn viên qua Actor Registry** (highlight, lift, freeze, resetAll).
+       - 15: **Hiệu ứng nền cảnh quan qua Backdrop Controller** (dim, tint vàng ấm, lightRays, glow, wind, resetAllEffects).
+       - 16: **Hỗ trợ đầy đủ các preset thú** (bò, gà, vịt, chó, mèo...) và đa dạng giới tính với pose `flail` và `dangle` khi bị bắt.
+       - 17: **Toàn vẹn chu kỳ hoạt cảnh với mock world**: không phát sinh lỗi console, không rò rỉ thoại, Scene Invariants sạch sẽ 100%.
+  4. `docs/handoff/dog.md`: Báo cáo bàn giao chi tiết Phase 3e.
 
 ---
 
-## 2. CHI TIẾT HIỆN THỰC THEO 6 YÊU CẦU CỦA PHASE 3d
+## 2. CHI TIẾT THỰC THI 4 TRỤ CỘT KỸ THUẬT PHASE 3e
 
-### 2.1. Khóa mục tiêu theo ID (`docs/phases/3d-dog.md` Yêu cầu 1)
-- **Truy xuất mục tiêu đúng thứ tự**:
-  Thay vì dùng `allSprites.filter()` làm xáo trộn thứ tự theo mảng sprites ngẫu nhiên, mode ánh xạ tuần tự theo danh sách `chosen`:
-  ```typescript
-  const chosenSprites: PersonSprite[] = [];
-  for (const p of chosen) {
-    assertTargetIsChosen(p.id, chosen);
-    const sprite = allSprites.find((s) => !s.isFiller && s.id === p.id);
-    if (sprite) {
-      chosenSprites.push(sprite);
-    }
-  }
-  ```
-- **Lơ lửng tới sát từng người**:
-  - Tùy theo vị trí nạn nhân ở nửa trái hay nửa phải màn hình, Cụ Chó lướt tới điểm tiếp cận lý tưởng (`victimOrig.x - 145` hoặc `victimOrig.x + 145`), quay mặt về phía nạn nhân (`dogActor.dogBodyContainer.scale.x = targetDir`).
-- **Chỉ gậy và đánh dấu phát sáng**:
-  - Cụ hạ gậy trúc hướng về nạn nhân (`dogActor.staffAngle = -0.32`), kích hoạt sóng chấn động gõ gậy (`triggerStaffTapWave(0.5)`).
-  - Vòng hào quang sáng rực (`vortexBeamG`) bao bọc quanh người được chỉ.
-  - NameBubble của người này được bật sáng (`victimSprite.bubble?.setVisible(true)`).
-  - Nếu `captionsEnabled(ctx.config) === true`: Hiển thị câu hoảng loạn / hài hước; nếu `false`: Hiển thị tên gốc nổi bật, không phát sinh text lạ.
-- **Dev Assertion**:
-  - `assertTargetIsChosen(victimSprite.id, chosen)` được gọi tại mỗi frame khởi động lượt chỉ định mục tiêu, bảo đảm phát hiện ngay lập tức nếu tác động sai người.
-
-### 2.2. Thòng lọng bám cổ áo theo từng frame (`docs/phases/3d-dog.md` Yêu cầu 2)
-- **Xuất phát từ đầu gậy trúc**:
-  - Phương thức `dogActor.getStaffTipPosition()` sử dụng `toGlobal` để lấy tọa độ thế giới chính xác của quả hồ lô ở đỉnh gậy trúc.
-- **Bám điểm cổ áo của người (`getPersonCollarPosition`)**:
-  - Tọa độ cổ áo được tính bằng `sprite.root.toGlobal({ x: 0, y: -10 })`.
-- **Hoạt ảnh quăng thòng lọng**:
-  - Đường dây bay từ đầu gậy uốn cong parabol hướng về cổ áo nạn nhân.
-  - Khi dây chạm cổ áo: SFX `dog_tap` vang lên, thòng lọng khóa chặt cổ áo.
-  - Nạn nhân bị giật nảy nhẹ (`position.y -= 6`) và lập tức chuyển tư thế hoảng loạn vùng vẫy `victimSprite.setPose('flail')`.
-- **Dây kéo người về sát Cụ**:
-  - Khác với tween tọa độ rời rạc, mỗi frame trong ticker của timeline, tọa độ đầu gậy và cổ áo được tính toán lại liên tục:
-  ```typescript
-  const tip = dogActor.getStaffTipPosition();
-  const collar = getPersonCollarPosition(victimSprite);
-  lassoG.clear();
-  lassoG.moveTo(tip.x, tip.y).quadraticCurveTo(midX, midY, collar.x, collar.y).stroke({ width: 2.8, color: WORLD_COLORS.butter });
-  lassoG.ellipse(collar.x, collar.y, 8, 5).stroke({ width: 2.6, color: WORLD_COLORS.butter });
-  ```
-  - Dây kéo luôn căng thẳng và bám sát cổ áo của nạn nhân khi người được kéo về vị trí sát tay Cụ Chó.
-
-### 2.3. Túm cổ áo và bỏ vào giỏ tre đeo lưng (gùi) (`docs/phases/3d-dog.md` Yêu cầu 3)
-- **Túm cổ áo (`pose dangle`) & nhấc bổng**:
-  - Dây thòng lọng biến mất, Cụ Chó vươn tay túm (`dogActor.setHookPose(t)`).
-  - Nạn nhân chuyển sang tư thế `setPose('dangle')` (tay chân thả lỏng buông thõng đung đưa khi bị túm nhấc bổng lên không trung).
-- **Vung ra sau bỏ vào giỏ tre (gùi)**:
-  - Cụ quay người vung ra sau, người bay theo đường cong uốn lượn qua vai Cụ vào miệng giỏ tre (`getSackMouthPosition()`).
-  - **Thấy đầu người thò ra rồi chìm xuống**: Tại 28% cuối của hoạt ảnh vung tay, nạn nhân tới miệng giỏ, đầu thò lên trên mép cạp giỏ tre 1 nhịp rồi chìm dần xuống đáy giỏ (tọa độ Y tăng dần vào lòng giỏ, scale thu nhỏ về 15%, alpha mờ dần).
-  - Bóng thoại tên (`bubble`) bám theo đỉnh đầu người chìm dần vào lòng giỏ rồi ẩn an toàn.
-- **Giỏ tre rung nảy và nuốt trọn**:
-  - `dogActor.absorbVictim(victimSprite)` kích hoạt:
-    - Số lượng người trong giỏ tăng lên.
-    - Giỏ phồng to và rung nảy đàn hồi (`sackBulge = 1.0`).
-    - SFX `sack_pull` phát ra đồng bộ.
-    - Rung màn hình nhẹ `worldScene.shake(120, 2)` (nếu không bật `reducedEffects`).
-- **Đậy nắp / Thít dây giỏ tre**:
-  - Sau khi người cuối cùng đã vào giỏ, hoạt ảnh `phase_3_cinch` kích hoạt:
-    - `setDrawstringCinch(t)` điều khiển miệng giỏ và dây rút thít lại ăn khớp từng frame.
-    - Khi `cinchRatio >= 0.85`, nắp giỏ tre đan nan đóng kín miệng giỏ hoàn hảo kèm hạt cườm gỗ khóa chặt.
-
-### 2.4. Phân tầng hào quang, Cụ Chó và giỏ tre (`docs/phases/3d-dog.md` Yêu cầu 4)
-- **Phân tầng Giỏ tre SAU LƯNG**:
-  - `sackContainer` được gắn tại `index 0` của `dogBodyContainer` (trước chân, thân áo, đầu, nón và cánh tay).
-  - Tọa độ tâm giỏ `sx = -36 + jiggleX` nằm về phía sau lưng Cụ khi nhìn sang phải.
-  - Khi Cụ quay ngang sang trái (`scale.x = -1`), PixiJS đảo trục tọa độ cục bộ, giỏ tre vẫn tự động nằm phía sau lưng Cụ và ở lớp z thấp nhất trong thân $\rightarrow$ **Tuyệt đối không đè lên mặt, thân hay nón của Cụ**.
-- **Aura & Vignette**:
-  - Vầng hào quang `auraContainer` (sunburst, vòng halo, hạt bụi tiên) nằm ở lớp nền phía sau Cụ Chó.
-  - Lớp phủ tối `vignetteG` được giới hạn alpha ở mức vừa phải ($0.55$), không làm tối đen khung cảnh.
-  - Vòng hào quang mục tiêu (`vortexBeamG`) vẽ trực tiếp trên `ufoLayer` phía trước đám đông, giúp người được chỉ định luôn tỏa sáng rực rỡ và rõ nét.
-- **Kích thước Cụ Chó**:
-  - `dogActor.setTargetHeight(Math.round(screenHeight * 0.45))` đảm bảo Cụ Chó chiếm chính xác 45% chiều cao màn hình (chuẩn 40-50%).
-  - Trang bị Nón lá Việt Nam tinh xảo với nan nón và chóp nón truyền thống (`DEFAULT_HEADWEAR_TYPE = 'non_la'`), dễ dàng mở rộng sang các kiểu nón khác qua enum `DogHeadwearType`.
-
-### 2.5. Đồng bộ qua ChoreoTimeline, SFX và tuân thủ Captions API (`docs/phases/3d-dog.md` Yêu cầu 5)
-- **Các nhãn Choreography chuẩn hóa**:
-  - `arrive`: Cụ Chó xuất hiện giữa hào quang (SFX: `dog_aura`).
-  - `point_i`: Lơ lửng tới sát và chỉ gậy khóa mục tiêu (SFX: `dog_tap`).
-  - `lasso_i`: Quăng thòng lọng từ đầu gậy.
-  - `lasso_lock_i`: Thòng lọng khóa chặt cổ áo (SFX: `dog_tap`).
-  - `pull_i`: Dây kéo người về sát Cụ (SFX: `sack_pull`).
-  - `grab_i`: Túm cổ áo chuyển pose `dangle`, nhấc bổng.
-  - `basket_i`: Quăng vào miệng giỏ tre, đầu chìm xuống.
-  - `absorb_i`: Giỏ phồng rung, nuốt trọn (SFX: `sack_pull`).
-  - `cinch`: Thít dây / đậy nắp giỏ tre đồng bộ (SFX: `sack_pull`).
-  - `departure`: Cụ gật đầu chào và biến mất trong hào quang (SFX: `result_pop`).
-- **Captions API**:
-  - Toàn bộ câu thoại đám đông và nạn nhân đều kiểm tra qua `captionsEnabled(ctx.config)`.
-  - Khi người dùng tắt câu thoại: Không hiển thị thoại hoảng loạn, không icon mồ côi, bóng thoại tên chuyển về chế độ hiển thị tên thành viên thông thường.
-
-### 2.6. Hỗ trợ đa dạng số lượng nạn nhân $N \in \{1, 2, 5, 15\}$, giới tính và Avatar tùy chỉnh (`docs/phases/3d-dog.md` Yêu cầu 6)
-- **Điều chỉnh nhịp điệu thích ứng (Adaptive Timing)**:
-  - Hệ số tốc độ co giãn tự động theo hàm lũy thừa $1 / N^{0.38}$:
-    - Khi $N = 1$: Thời gian lượt bốc $\approx 4.5\text{s}$, hoạt ảnh thư thái, rõ nét từng cử chỉ.
-    - Khi $N = 2$: Thời gian lượt bốc $\approx 5.5\text{s}$.
-    - Khi $N = 5$: Thời gian lượt bốc $\approx 7.8\text{s}$.
-    - Khi $N = 15$: Thời gian lượt bốc $\approx 11\text{s}$, nhịp điệu nhanh gọn dứt khoát nhưng vẫn đủ trọn vẹn mọi bước chỉ $\rightarrow$ thòng lọng $\rightarrow$ kéo $\rightarrow$ túm $\rightarrow$ giỏ.
-- **Nhân vật custom avatar (Bò sữa, thú cưng)**:
-  - Avatar dạng sticker/custom được giữ nguyên diện mạo, thòng lọng bám cổ áo theo anchor đầu, khi bị nhấc và bỏ vào giỏ thu nhỏ mượt mà không lỗi rendering.
-- **Đa dạng giới tính (`nam`, `nu`, `khac`)**:
-  - Tương thích 100% với hệ thống phân loại giới tính chuẩn hóa.
+### 2.1. Khắc Phục Triệt Để Lỗi Thoại (Speech Lifecycle — Mục 2 trong `docs/phases/3e-dog.md`)
+- **Vấn đề cũ ở Phase 3d**:
+  - Gán trực tiếp chuỗi tĩnh lên `sprite.bubble.setPanicText(quip, true)` khiến bubble giữ lại chuỗi thoại sau khi lượt chơi kết thúc hoặc khi không có token phát ngôn, bị bộ kiểm tra bất thường `CrowdManager.checkSceneInvariants()` bắt lỗi vi phạm `INVALID_BUBBLE`.
+- **Giải pháp hoàn thiện trong Phase 3e**:
+  - Loại bỏ hoàn toàn mọi thao tác gán text trực tiếp lên bubble.
+  - Toàn bộ câu thoại đám đông và nạn nhân chuyển sang sử dụng `SpeechManager` (`src/world/speech`):
+    - Đám đông khi Cụ giáng thế:
+      ```typescript
+      if (captionsEnabled(ctx.config)) {
+        bystanders.slice(0, 3).forEach((sprite, idx) => {
+          const quip = AURA_DOG_CROWD_QUIPS[(idx + ctx.round) % AURA_DOG_CROWD_QUIPS.length]!;
+          speech.say(sprite.id, quip, { owner: 'aura-dog', ttl: 2500 });
+        });
+      }
+      ```
+    - Nạn nhân khi bị khóa mục tiêu:
+      ```typescript
+      if (captionsEnabled(ctx.config)) {
+        const line =
+          getPanicLine('dog', ctx.config) ||
+          AURA_DOG_VICTIM_QUIPS[(i + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
+        const victimTtl = Math.max(
+          2000,
+          Math.round((totalPointDur + durLasso + durPull + durGrab + durBasket) * 1000)
+        );
+        speech.say(victimSprite.id, line, { owner: 'aura-dog', ttl: victimTtl });
+      } else {
+        victimSprite.bubble?.restoreName();
+        victimSprite.bubble?.setHighlighted(true);
+      }
+      ```
+    - Đám đông tiễn đưa khi Cụ rời đi:
+      ```typescript
+      if (captionsEnabled(ctx.config)) {
+        bystanders.slice(0, 3).forEach((s) => {
+          speech.say(s.id, 'Cụ Chó vạn tuế!', { owner: 'aura-dog', ttl: 1800 });
+        });
+      }
+      ```
+  - **Thu hồi sạch sẽ khi kết thúc mode**:
+    Trong khối `finally`, mode lập tức gọi:
+    ```typescript
+    speech.clearByOwner('aura-dog');
+    ```
+    Thu hồi sạch 100% các câu thoại, thu hồi token phát ngôn và đưa bong bóng về hiển thị `displayName` chuẩn. Cam kết 0 vi phạm `INVALID_BUBBLE`.
 
 ---
 
-## 3. KẾT QUẢ KIỂM THỬ (TEST SUITE)
+### 2.2. Tác Động Toàn Cảnh Lên Diễn Viên (Actor Registry — Mục 3 trong `docs/phases/3e-dog.md`)
+- **Tương tác với Actor Registry (`world.actors` / `actors`)**:
+  Khi Cụ Chó xuất hiện giữa vầng hào quang rực rỡ, toàn bộ diễn viên trong phố đi bộ NEU đều phản ứng linh ứng với Aura tiên tri:
+  ```typescript
+  // 1. Toàn bộ diễn viên phát sáng hào quang ấm áp
+  actors.applyEffectToAll('highlight', { intensity: 0.75, color: 0xffe082 });
 
-### 3.1. Đơn vị kiểm thử của Mode Cụ Chó (`test/aura-dog.test.ts`)
+  // 2. NPC / Người qua đường lơ lửng nhẹ khỏi mặt đất
+  actors.applyEffectToKind('npc', 'lift', { intensity: 0.35, direction: 1 });
+
+  // 3. Thú cưng (chó, mèo, thú dạo phố) đứng sững chiêm bái
+  actors.applyEffectToKind('creature', 'freeze', { intensity: 1.0 });
+
+  // 4. Props đường phố (cột đèn, ghế đá, thùng rác, xe bánh mì) đứng sững vững vàng
+  actors.applyEffectToKind('prop', 'freeze', { intensity: 1.0 });
+  ```
+- **Khóa đúng người được chọn**:
+  - Duy trì kiểm tra dev assertion `assertTargetIsChosen(personId, chosen)` trước khi tác động lên bất kỳ nạn nhân nào.
+  - Chỉ đúng người trong danh sách `chosen` mới bị thòng lọng móc cổ áo và kéo về bỏ vào giỏ tre.
+- **Phục hồi trong `finally`**:
+  ```typescript
+  actors.resetAll();
+  ```
+  Đảm bảo mọi NPC, thú cưng, đạo cụ và người chơi đều được đưa về trạng thái bình thường mà không bị kẹt hiệu ứng hay sai lệch vị trí.
+
+---
+
+### 2.3. Hiệu Ứng Nền Cảnh Quan (Backdrop Effects API — Mục 4 trong `docs/phases/3e-dog.md`)
+- Bối cảnh khuôn viên NEU phản ứng sống động với Mode Cụ Chó thông qua `backdrop.setEffect`:
+  ```typescript
+  // 1. Cảnh tối mờ huyền bí
+  backdrop.setEffect('dim', { intensity: 0.45 });
+
+  // 2. Tint màu vàng ấm Cụ Chó
+  backdrop.setEffect('tint', { intensity: 0.65, color: 0xffb300 });
+
+  // 3. Chùm tia sáng thần thánh (Light Rays) tỏa từ phía sau Cụ
+  backdrop.setEffect('lightRays', { intensity: 0.85, color: 0xfff8e1 });
+
+  // 4. Glow viền rực rỡ quanh các tòa nhà NEU (Hội trường A, Tòa A2)
+  backdrop.setEffect('glow', { intensity: 0.95, color: 0xffe082 });
+
+  // 5. Gió nhẹ cuốn các hạt lấp lánh và cánh hoa bay ngang
+  backdrop.setEffect('wind', { intensity: 0.35 });
+  ```
+- **Khôi phục sạch sẽ**:
+  Trong khối `finally`, mode gọi:
+  ```typescript
+  backdrop.resetAllEffects();
+  ```
+  Đưa toàn bộ bối cảnh trường NEU về ánh sáng ban ngày bình thường.
+
+---
+
+### 2.4. Khóa Mục Tiêu & Túm Bỏ Vào Giỏ Sau Lưng (Bảo Toàn & Hoàn Thiện)
+- **Thòng lọng bám cổ áo theo từng frame**:
+  - Dây nối xuất phát từ quả hồ lô đỉnh gậy trúc (`dogActor.getStaffTipPosition()`) tới điểm cổ áo của nạn nhân (`getPersonCollarPosition(victimSprite)`).
+  - Tọa độ đường cong bậc hai và vòng thòng lọng được tính toán lại liên tục theo từng frame hoạt cảnh.
+- **Tư thế chuẩn qua Pose API**:
+  - Khi thòng lọng khóa: `victimSprite.setPose('flail')` (vùng vẫy, giật nhẹ `y -= 6`).
+  - Khi Cụ vươn tay túm: `victimSprite.setPose('dangle')` (tay chân buông thõng đung đưa buông xuôi khi bị nhấc bổng).
+- **Quay người bỏ vào giỏ tre đeo lưng (gùi tre)**:
+  - Giỏ tre nằm ở `index 0` trong `dogBodyContainer` (layer sau thân, bám chặt sau lưng, không bao giờ che mặt/thân cả khi Cụ quay ngang `scale.x = 1` hoặc `-1`).
+  - Nạn nhân bay theo cung parabol uốn lượn vào miệng giỏ (`getSackMouthPosition()`).
+  - Đầu người thò ra ở miệng giỏ rồi chìm dần xuống lòng giỏ, bubble tên đi theo người vào giỏ rồi ẩn an toàn.
+  - Giỏ phồng to và rung nảy đàn hồi (`sackBulge = 1.0`, rung màn hình nhẹ qua `worldScene.shake(120, 2)`).
+  - Sau khi người cuối cùng vào giỏ: Hoạt ảnh `setDrawstringCinch(t)` điều khiển miệng giỏ co lại, nắp giỏ đan tre đóng khít và dây rút vàng thít chặt hạt cườm gỗ ăn khớp từng frame.
+
+---
+
+## 3. BẢNG KẾT QUẢ KIỂM THỬ (TEST VERIFICATION)
+
+### 3.1. Đơn vị kiểm thử của Mode Cụ Chó (`test/aura-dog.test.ts` — 17/17 tests PASS)
 ```
- ✓ test/aura-dog.test.ts (12 tests) 407ms
-   ✓ 1. Đăng ký plugin auraDogMode hợp chuẩn PickMode trong modeRegistry
-   ✓ 2. Khởi tạo AuraDogActor với nón lá Việt Nam và hằng số cấu hình nón
-   ✓ 3. Chiều cao Cụ Chó phóng to đạt 40-50% chiều cao màn hình và vầng hào quang phủ rộng
-   ✓ 4. Phân tầng giỏ tre SAU LƯNG (layer sau thân, bám vào lưng, không đè mặt/thân kể cả khi Cụ quay ngang)
-   ✓ 5. Hoạt ảnh kéo dây rút / đậy nắp giỏ tre: Miệng giỏ và dây rút thu lại khớp nhau từng frame
-   ✓ 6. Cơ chế thòng lọng và điểm bám cổ áo theo frame (getStaffTipPosition & getPersonCollarPosition)
-   ✓ 7. Bỏ vào giỏ tre: Giỏ phồng rung và ghi nhận chính xác nạn nhân
-   ✓ 8. Hỗ trợ bắt nhân vật custom avatar (bò/thú cưng) và đa dạng giới tính
-   ✓ 9. Các hàm âm thanh Audio API (dog_aura, dog_tap, sack_pull, result_pop)
-   ✓ 10. KHÓA MỤC TIÊU THEO ID: Tập người bị bắt = tập chosen, đúng thứ tự (N = 1, N = 2, N = 5)
-   ✓ 11. Diễn hoạt lượt bốc auraDogMode.run hoàn tất mượt mà không lỗi với N=2
-   ✓ 12. Diễn hoạt lượt bốc auraDogMode.run chạy mượt mà với N lớn (N=5 và N=15)
+ ✓ test/aura-dog.test.ts (17 tests) 528ms
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 1. Đăng ký plugin auraDogMode hợp chuẩn PickMode trong modeRegistry
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 2. Khởi tạo AuraDogActor với nón lá Việt Nam và hằng số cấu hình nón
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 3. Chiều cao Cụ Chó phóng to đạt 40-50% chiều cao màn hình và vầng hào quang phủ rộng
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 4. Phân tầng giỏ tre SAU LƯNG (layer sau thân, bám vào lưng, không đè mặt/thân kể cả khi Cụ quay ngang)
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 5. Hoạt ảnh kéo dây rút / đậy nắp giỏ tre: Miệng giỏ và dây rút thu lại khớp nhau từng frame
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 6. Cơ chế thòng lọng và điểm bám cổ áo theo frame (getStaffTipPosition & getPersonCollarPosition)
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 7. Bỏ vào giỏ tre: Giỏ phồng rung và ghi nhận chính xác nạn nhân
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 8. Hỗ trợ bắt nhân vật custom avatar (bò/thú cưng) và đa dạng giới tính
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 9. Các hàm âm thanh Audio API (dog_aura, dog_tap, sack_pull, result_pop)
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 10. KHÓA MỤC TIÊU THEO ID: Tập người bị bắt = tập chosen, đúng thứ tự (N = 1, N = 2, N = 5)
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 11. Diễn hoạt lượt bốc auraDogMode.run hoàn tất mượt mà không lỗi với N=2
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 12. Diễn hoạt lượt bốc auraDogMode.run chạy mượt mà với N lớn (N=5 và N=15)
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 13. KHẮC PHỤC TRIỆT ĐỂ LỖI THOẠI: Toàn bộ thoại dùng speech.say có owner "aura-dog" và dọn sạch bằng speech.clearByOwner
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 14. TÁC ĐỘNG LÊN TOÀN BỘ DIỄN VIÊN QUA ACTOR REGISTRY: Aura làm NPC, thú, props lơ lửng, phát sáng, đứng sững và reset sạch sẽ
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 15. HIỆU ỨNG NỀN CẢNH QUAN QUA BACKDROP CONTROLLER: dim, tint vàng ấm, lightRays, glow, wind và resetAllEffects sạch sẽ
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 16. HỖ TRỢ ĐẦY ĐỦ CÁC PRESET THÚ VÀ GIỚI TÍNH: Bò, gà, vịt, chó, mèo... phản ứng pose flail và dangle khi bị túm
+   ✓ PHASE 3e — Mode Cụ Chó (Aura Dog Mode) > 17. TOÀN VẸN CHU KỲ HOẠT CẢNH VỚI MOCK WORLD: Cụ Chó chỉ -> quăng -> kéo -> túm -> giỏ -> cinch -> departure không phát sinh lỗi hay rò thoại
 
  Test Files  1 passed (1)
-      Tests  12 passed (12)
+      Tests  17 passed (17) (100% GREEN)
 ```
 
-### 3.2. Bộ test chéo tích hợp Phase 3d (`test/phase3d-cross-test.test.ts`)
-```
- ✓ test/phase3d-cross-test.test.ts (82 tests) 10719ms
-   ✓ BỘ TEST CHÉO PHASE 3d — Tích Hợp Đa Cấu Hình, 4 Độ Phân Giải, Bò Custom & Hệ Số 0 > Tự động chạy 30 lượt liên tiếp (script dev) qua tất cả mode > chạy 30 lượt liên tục: không lỗi console, không nhân vật ma/kẹt, tập người trúng khớp 100% với chosen (2749ms)
+### 3.2. Kiểm thử tích hợp toàn cảnh (`test/world.test.ts` & `test/backdrop.test.ts`)
+- `test/world.test.ts`: **48/48 tests PASS 100%**, bao gồm bài test tự động 30 lượt liên tiếp qua toàn bộ 5 mode kèm Speech Lifecycle (0 vi phạm `INVALID_BUBBLE`).
+- `test/backdrop.test.ts`: **8/8 tests PASS 100%**.
 
- Test Files  1 passed (1)
-      Tests  82 passed (82)
-```
-
-### 3.3. Type-check & Production Build
-- `npx vite build`: **Thành công 100%** trong 3.57s.
-- `src/modes/aura-dog/*` và `test/aura-dog.test.ts`: **0 lỗi lint, 0 lỗi TypeScript**.
+### 3.3. Linting & Type-check
+- `npx eslint src/modes/aura-dog test/aura-dog.test.ts`: **0 lỗi, 0 cảnh báo**.
+- Vùng sở hữu `src/modes/aura-dog/*` và `test/aura-dog.test.ts`: **0 lỗi TypeScript**.
 
 ---
 
-## 4. TỰ PHÊ BÌNH & ĐÁNH GIÁ THEO `impeccable` & `design-taste-frontend`
+## 4. TỰ PHÊ BÌNH THEO `impeccable` & `design-taste-frontend`
 
-1. **Tính xác thực văn hóa & Bản sắc nghệ thuật (Anti-Slop Art Direction)**:
-   - Cụ Chó không phải là hình ảnh AI vô hồn mà được vẽ vector thủ công tỉ mỉ: Nón lá chóp nón vàng rơm với nan nón thanh mảnh, gậy trúc đốt mộc kèm quả hồ lô tiên, râu tóc bạc phơ hiền từ phúc hậu.
-   - Chiếc giỏ đeo lưng được thiết kế chuẩn dáng **Gùi tre Việt Nam** (đan nan tre mộc mạc màu vàng nứa, cạp giỏ uốn cong vững chãi), tạo cảm giác ấm cúng, thân thuộc và đậm chất dân gian.
-2. **Độ tinh tế của hoạt ảnh (Visual Polish)**:
-   - Hoạt ảnh quăng thòng lọng được tính toán tọa độ thực tế từng frame nối giữa đầu gậy trúc và cổ áo, loại bỏ hoàn toàn cảm giác "dây bay một đằng người một nẻo".
-   - Cảnh bỏ vào giỏ có chuyển tiếp "đầu thò ra khỏi miệng giỏ rồi chìm dần xuống" mang lại sự hài hước dí dỏm, thỏa mãn yêu cầu của kịch bản gốc.
-   - Hoạt ảnh đậy nắp / thít dây rút diễn ra mượt mà, miệng giỏ thu hẹp khớp với dây rút.
-3. **Hiệu năng & Khả năng dọn dẹp (Lifecycle & Performance)**:
-   - Toàn bộ các đối tượng tạm thời (`vignetteG`, `vortexBeamG`, `lassoG`, `dogActor`) được hủy dọn dẹp triệt để trong khối `finally`.
-   - Vị trí và tư thế của người chơi được hoàn nguyên nguyên vẹn (`resetPose()`), bảo đảm không sinh ra nhân vật ma hay rò rỉ bộ nhớ sau hàng chục lượt chơi liên tiếp.
+1. **Bản sắc văn hóa & Tinh thần Anti-Slop**:
+   - Nhân vật Cụ Chó giữ trọn vẹn nét hiền từ, phúc hậu của một vị tiên ông dân gian Việt Nam: Nón lá chóp vàng rơm mộc mạc, gậy trúc hồ lô vàng ngọc, chòm râu cằm bạc phơ bay bổng.
+   - Chiếc giỏ đeo lưng thiết kế theo chuẩn dáng **Gùi tre đan nan truyền thống**, hòa hợp hoàn hảo với bối cảnh cổng trường NEU Giải Phóng.
+2. **Độ mượt mà và tính nhất quán (Motion Polish)**:
+   - Thòng lọng bám cổ áo theo tọa độ thế giới thực tế, không có hiện tượng "dây một nơi người một nẻo".
+   - Chuyển động người rơi vào miệng giỏ: Đầu thò ra khỏi miệng giỏ rồi chìm dần tạo cảm giác dí dỏm, thỏa mãn trải nghiệm thị giác.
+   - Hoạt ảnh đậy nắp và thít dây rút diễn ra đồng bộ, dây rút kéo căng và nắp đậy khít miệng giỏ.
+3. **Tính sạch sẽ vòng đời (Clean Lifecycle & Zero Leak)**:
+   - 100% câu thoại đi qua Speech Lifecycle API, tự thu hồi theo TTL hoặc dọn sạch ngay khi mode kết thúc bằng `speech.clearByOwner('aura-dog')`.
+   - Toàn bộ hiệu ứng nền và diễn viên trong cảnh được đưa về trạng thái nguyên bản qua `backdrop.resetAllEffects()` và `actors.resetAll()`, bảo đảm trải nghiệm 60 FPS ổn định qua hàng chục lượt bốc liên tiếp.
 
 ---
-*Báo cáo được hoàn thành bởi Subagent `dog` — Phase 3d.*
+*Báo cáo được hoàn thành bởi Subagent `dog` — Phase 3e.*

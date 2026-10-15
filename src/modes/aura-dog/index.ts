@@ -3,7 +3,7 @@ import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
-import { worldScene } from '../../world/scene';
+import { worldScene, actors, speech, backdrop } from '../../world/scene';
 import {
   AuraDogActor,
   DEFAULT_HEADWEAR_TYPE,
@@ -104,6 +104,13 @@ export const auraDogMode: AuraDogModePlugin = {
 
     const bystanders = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
 
+    // Thiết lập hiệu ứng nền cảnh quan phản ứng với Aura Cụ Chó
+    backdrop.setEffect('dim', { intensity: 0.45 });
+    backdrop.setEffect('tint', { intensity: 0.65, color: 0xffb300 }); // Tông vàng ấm thần bí
+    backdrop.setEffect('lightRays', { intensity: 0.85, color: 0xfff8e1 }); // Tia sáng thần thánh
+    backdrop.setEffect('glow', { intensity: 0.95, color: 0xffe082 }); // Viền sáng rực rỡ quanh các tòa nhà
+    backdrop.setEffect('wind', { intensity: 0.35 }); // Gió nhẹ làm hạt lấp lánh và cánh hoa bay
+
     // 1. Lớp phủ huyền bí (Mystic Vignette Overlay)
     const vignetteG = new Graphics();
     vignetteG.rect(0, 0, screenWidth, screenHeight).fill({ color: 0x1d0f28, alpha: 0.55 });
@@ -146,12 +153,18 @@ export const auraDogMode: AuraDogModePlugin = {
         visual: () => {
           ctx.reportProgress?.('cu_xuat_hien', 0.15);
 
-          // Đám đông ngơ ngác trầm trồ bái vọng Cụ (chỉ hiện khi captionsEnabled)
+          // 1. Tác động lên toàn bộ diễn viên trong Actor Registry:
+          // Aura của Cụ làm NPC, thú, props lơ lửng / phát sáng nhẹ / đứng sững
+          actors.applyEffectToAll('highlight', { intensity: 0.75, color: 0xffe082 });
+          actors.applyEffectToKind('npc', 'lift', { intensity: 0.35, direction: 1 });
+          actors.applyEffectToKind('creature', 'freeze', { intensity: 1.0 });
+          actors.applyEffectToKind('prop', 'freeze', { intensity: 1.0 });
+
+          // 2. Đám đông ngơ ngác trầm trồ bái vọng Cụ qua Speech API
           if (captionsEnabled(ctx.config)) {
-            bystanders.forEach((sprite, idx) => {
+            bystanders.slice(0, 3).forEach((sprite, idx) => {
               const quip = AURA_DOG_CROWD_QUIPS[(idx + ctx.round) % AURA_DOG_CROWD_QUIPS.length]!;
-              sprite.bubble?.setPanicText(quip, true);
-              sprite.bubble?.setVisible(true);
+              speech.say(sprite.id, quip, { owner: 'aura-dog', ttl: 2500 });
             });
           }
         },
@@ -238,13 +251,16 @@ export const auraDogMode: AuraDogModePlugin = {
             // Quay mặt về phía nạn nhân
             dogActor.dogBodyContainer.scale.x = targetDir;
 
-            // Người phát sáng, NameBubble đánh dấu đúng người này
-            victimSprite.bubble?.setVisible(true);
+            // Người phát sáng, NameBubble đánh dấu đúng người này qua Speech API
             if (captionsEnabled(ctx.config)) {
               const line =
                 getPanicLine('dog', ctx.config) ||
                 AURA_DOG_VICTIM_QUIPS[(i + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
-              victimSprite.bubble?.setPanicText(line, true);
+              const victimTtl = Math.max(
+                2000,
+                Math.round((totalPointDur + durLasso + durPull + durGrab + durBasket) * 1000)
+              );
+              speech.say(victimSprite.id, line, { owner: 'aura-dog', ttl: victimTtl });
             } else {
               victimSprite.bubble?.restoreName();
               victimSprite.bubble?.setHighlighted(true);
@@ -587,10 +603,10 @@ export const auraDogMode: AuraDogModePlugin = {
           ctx.reportProgress?.('hoan_tat', 0.95);
           dogActor.nodSage();
 
-          // Đám đông reo hò tiễn đưa (chỉ hiện khi captionsEnabled)
+          // Đám đông reo hò tiễn đưa qua Speech API
           if (captionsEnabled(ctx.config)) {
-            bystanders.forEach((s) => {
-              s.bubble?.setPanicText('Cụ Chó vạn tuế!', false);
+            bystanders.slice(0, 3).forEach((s) => {
+              speech.say(s.id, 'Cụ Chó vạn tuế!', { owner: 'aura-dog', ttl: 1800 });
             });
           }
         },
@@ -627,7 +643,16 @@ export const auraDogMode: AuraDogModePlugin = {
     } finally {
       timeline.cancel();
 
-      // Phục hồi nguyên trạng thái của nhân vật
+      // 1. Phục hồi sạch toàn bộ hiệu ứng nền
+      backdrop.resetAllEffects();
+
+      // 2. Thu hồi sạch sẽ toàn bộ câu thoại của Cụ Chó (triệt tiêu rò rỉ INVALID_BUBBLE)
+      speech.clearByOwner('aura-dog');
+
+      // 3. Phục hồi toàn bộ diễn viên trong Actor Registry
+      actors.resetAll();
+
+      // 4. Phục hồi nguyên trạng thái của nhân vật
       chosenSprites.forEach((s) => {
         const orig = originalPositions.get(s.id);
         if (orig) {
@@ -642,11 +667,17 @@ export const auraDogMode: AuraDogModePlugin = {
         s.resetPose();
         s.bubble?.restoreName();
         s.bubble?.setVisible(s.alive);
+        if (s.built?.bodyContainer) {
+          s.built.bodyContainer.tint = 0xffffff;
+        }
       });
 
       bystanders.forEach((s) => {
         s.bubble?.restoreName();
         s.bubble?.setVisible(s.alive);
+        if (s.built?.bodyContainer) {
+          s.built.bodyContainer.tint = 0xffffff;
+        }
       });
 
       // Dọn dẹp tài nguyên

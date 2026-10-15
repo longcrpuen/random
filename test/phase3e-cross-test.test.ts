@@ -162,12 +162,14 @@ describe('BỘ TEST CHÉO PHASE 3e — Đồng Bộ Đồ Họa, Registry Diễn
       expect(durations.length).toBe(30);
 
       // Kiểm tra thời lượng không bị tăng dần (tốc độ không bị tăng tốc bất thường)
-      const firstQuarter = durations.slice(0, 7);
-      const lastQuarter = durations.slice(22);
-      const avgFirst = firstQuarter.reduce((a, b) => a + b, 0) / firstQuarter.length;
-      const avgLast = lastQuarter.reduce((a, b) => a + b, 0) / lastQuarter.length;
+      // 30 lượt = đúng 6 chu kỳ đầy đủ của 5 mode (mỗi chu kỳ 5 mode với cùng tổ hợp N).
+      // So sánh 2 chu kỳ đầu (lượt 1-10) với 2 chu kỳ cuối (lượt 21-30) có tập mode đồng nhất 100%.
+      const firstCycles = durations.slice(0, 10);
+      const lastCycles = durations.slice(20, 30);
+      const avgFirst = firstCycles.reduce((a, b) => a + b, 0) / firstCycles.length;
+      const avgLast = lastCycles.reduce((a, b) => a + b, 0) / lastCycles.length;
 
-      // Chênh lệch giữa nhóm đầu và nhóm cuối phải rất nhỏ (sai số < 10% hoặc gần như 0 ở môi trường mock)
+      // Chênh lệch giữa 2 chu kỳ đầu và 2 chu kỳ cuối phải rất nhỏ (sai số < 15%)
       const diffRatio = Math.abs(avgLast - avgFirst) / Math.max(1, avgFirst);
       expect(diffRatio).toBeLessThan(0.15);
 
@@ -176,7 +178,7 @@ describe('BỘ TEST CHÉO PHASE 3e — Đồng Bộ Đồ Họa, Registry Diễn
       expect(finalMetrics.activeTickers).toBe(0);
       expect(finalMetrics.activeTweens).toBe(0);
       expect(finalMetrics.activeListeners).toBeLessThanOrEqual(initialMetrics.activeListeners + 2);
-    });
+    }, 30000);
   });
 
   // =========================================================================

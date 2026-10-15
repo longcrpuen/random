@@ -446,4 +446,164 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
       ufo.destroy();
     });
   });
+
+  describe('PHASE 3e — Hút Dần, Nổi Bật Người Trúng, Actor Registry, Backdrop & Speech', () => {
+    const makePersons = (count: number): Person[] => {
+      return Array.from({ length: count }, (_, i) => ({
+        id: `p-3e-${i + 1}`,
+        name: `Người Chơi ${i + 1}`,
+        gender: i % 3 === 0 ? 'nam' : i % 3 === 1 ? 'nu' : 'khac',
+        weight: 1,
+        alive: true,
+      }));
+    };
+
+    it('VictimHighlightManager: chỉ làm nổi bật người trúng (rim light, spotlight, sparkles, zoom), bỏ qua người không trúng', async () => {
+      const { VictimHighlightManager } = await import('../src/modes/ufo/highlight');
+      const parent = new Container();
+      const highlightMgr = new VictimHighlightManager(parent);
+
+      const p1: Person = { id: 'p-chosen', name: 'Ngọc Mai', gender: 'nu', weight: 1, alive: true };
+      const p2: Person = { id: 'p-not-chosen', name: 'Hoàng Nam', gender: 'nam', weight: 1, alive: true };
+      const s1 = new PersonSprite(p1, false, 0, 1000);
+      const s2 = new PersonSprite(p2, false, 0, 1000);
+
+      // Chỉ đăng ký s1 (người trúng)
+      highlightMgr.registerVictims([s1]);
+
+      // Kiểm tra s1 được apply highlight tint và bubble phóng lớn
+      expect(s1.built.bodyContainer.tint).toBe(VictimHighlightManager.COLOR_GOLD);
+      expect(s1.bubble?.root.scale.x).toBe(1.25);
+
+      // s2 không trúng không bị gắn highlight
+      expect(s2.built.bodyContainer.tint).toBe(0xffffff);
+
+      // Cập nhật s1 khi bay lên (progress = 0.5)
+      highlightMgr.updateVictim(s1, 600, 200, 0.5, 1.0);
+      highlightMgr.updateParticles(1.0);
+
+      // Kiểm tra s1 phóng to nhẹ (> 1.0) khi bay lên
+      expect(s1.floatScaleX).toBeGreaterThan(1.0);
+
+      // Cập nhật khi tiến sát cửa đĩa (progress = 0.9)
+      highlightMgr.updateVictim(s1, 600, 200, 0.9, 1.0);
+      // Thu nhỏ nhẹ (< 1.0) để chui vừa cửa
+      expect(s1.floatScaleX).toBeLessThan(1.0);
+
+      // Nuốt vào bụng đĩa
+      highlightMgr.onVictimSwallowed(s1.id);
+
+      highlightMgr.destroy();
+      s1.destroy();
+      s2.destroy();
+      parent.destroy();
+    });
+
+    it('tác động lên toàn bộ diễn viên trong world.actors (lift, wind, panic) và dọn sạch khi kết thúc', async () => {
+      const { actors, PropActor } = await import('../src/world/actors');
+      const { buildCreature } = await import('../src/world/character/creature');
+
+      const propRoot = new Container();
+      const testProp = new PropActor({ id: 'test-lamp', root: propRoot });
+      const testCreature = buildCreature('dog', 0);
+      actors.register(testProp);
+      actors.register(testCreature);
+
+      const chosen = makePersons(2);
+      const ctx: PickModeContext = {
+        config: { ...DEFAULT_CONFIG, picksPerRound: 2 },
+        round: 1,
+        reportProgress: () => {},
+      };
+
+      await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+
+      // Kiểm tra resetAll đã được gọi và trả về trạng thái tĩnh
+      expect(testCreature.currentPose).toBe('walk');
+
+      actors.unregister('test-lamp');
+      actors.unregister(testCreature.id);
+      propRoot.destroy();
+      testCreature.root.destroy();
+    });
+
+    it('tác động hiệu ứng nền qua BackdropController (tint tím nhạt 0xd8b4e2, dim, wind, flicker) và reset sạch', async () => {
+      const { backdrop } = await import('../src/world/scene/backdrop');
+
+      const chosen = makePersons(1);
+      const ctx: PickModeContext = {
+        config: { ...DEFAULT_CONFIG, picksPerRound: 1 },
+        round: 1,
+        reportProgress: () => {},
+      };
+
+      // Giám sát backdrop.setEffect và resetAllEffects
+      let tintColorCalled: number | undefined;
+      const originalSetEffect = backdrop.setEffect.bind(backdrop);
+      backdrop.setEffect = (name, opts) => {
+        if (name === 'tint') {
+          tintColorCalled = opts?.color;
+        }
+        return originalSetEffect(name, opts);
+      };
+
+      await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+
+      // Đã gọi tint với mã màu tím nhạt 0xd8b4e2
+      expect(tintColorCalled).toBe(0xd8b4e2);
+
+      // Phục hồi hàm gốc
+      backdrop.setEffect = originalSetEffect;
+    });
+
+    it('quản lý vòng đời thoại qua speech.say với owner="ufo" và tự động dọn sạch qua clearByOwner', async () => {
+      const { speech } = await import('../src/world/speech');
+
+      const chosen = makePersons(1);
+      const ctx: PickModeContext = {
+        config: { ...DEFAULT_CONFIG, showFunnyCaptions: true, picksPerRound: 1 },
+        round: 1,
+        reportProgress: () => {},
+      };
+
+      await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+
+      // Sau khi hoàn tất lượt, toàn bộ thoại của owner 'ufo' phải được thu hồi sạch sẽ
+      expect(speech.getActiveCount()).toBe(0);
+    });
+
+    it('Pose & Gag: Nam armsUp -> coverBoxers khi tuột quần dài, Nữ holdSkirt giữ váy không bao giờ mất quần', () => {
+      const malePerson: Person = { id: 'p-m2', name: 'Tiến Dũng', gender: 'nam', weight: 1, alive: true };
+      const maleSprite = new PersonSprite(malePerson, false, 15, 1000);
+
+      // 1. Khi vừa bị nhấc bổng lên không
+      maleSprite.setPose('armsUp');
+      expect(maleSprite.currentPose).toBe('armsUp');
+
+      // 2. Khi gió giật bay mất quần dài giữa chừng
+      const pants = maleSprite.detachPants(0x5eead4);
+      expect(pants).not.toBeNull();
+      // Chuyển sang tư thế che sịp chấm bi
+      expect(maleSprite.currentPose).toBe('coverBoxers');
+      expect(maleSprite.built.bottomsContainer.visible).toBe(false);
+      expect(maleSprite.isBlushing).toBe(true);
+
+      const femalePerson: Person = { id: 'p-f2', name: 'Thu Thảo', gender: 'nu', weight: 1, alive: true };
+      const femaleSprite = new PersonSprite(femalePerson, false, 25, 1000);
+
+      // Nữ giữ váy phấp phới
+      femaleSprite.setPose('holdSkirt');
+      expect(femaleSprite.currentPose).toBe('holdSkirt');
+      expect(femaleSprite.femaleHoldingSkirt).toBe(true);
+      // Nữ không bao giờ bị mất váy
+      expect(femaleSprite.built.bottomsContainer.visible).toBe(true);
+      const detachedFemale = femaleSprite.detachPants();
+      expect(detachedFemale).toBeNull();
+      expect(femaleSprite.built.bottomsContainer.visible).toBe(true);
+
+      maleSprite.destroy();
+      femaleSprite.destroy();
+    });
+  });
 });
+

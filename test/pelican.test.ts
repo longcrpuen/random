@@ -2,14 +2,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { modeRegistry } from '../src/modes/registry';
 import { pelicanMode } from '../src/modes/pelican';
 import { PelicanActor } from '../src/modes/pelican/pelican-actor';
+import { DizzyStarsEffect } from '../src/modes/pelican/dizzy-stars';
+import { SpitParticlesEffect } from '../src/modes/pelican/spit-particles';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
+import { speech } from '../src/world/speech';
+import { backdrop } from '../src/world/scene/backdrop';
+import { actors } from '../src/world/actors';
 import { PersonSprite } from '../src/world/person-sprite';
 import { assertTargetIsChosen } from '../src/core/engine';
 import { captionsEnabled, getPanicLine } from '../src/core/quips';
 import type { Person, PickModeContext } from '../src/core/types';
 
-describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
+describe('PHASE 3e — Mode Bồ Nông (Pelican Mode Flagship)', () => {
   beforeEach(() => {
     modeRegistry.register(pelicanMode);
   });
@@ -41,60 +46,142 @@ describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
     pelican.setTargetWingspan(targetSpan);
 
     const actualSpan = pelican.getWingspan();
-    expect(actualSpan).toBeGreaterThanOrEqual(screenWidth * 0.50);
-    expect(actualSpan).toBeLessThanOrEqual(screenWidth * 0.60);
+    expect(actualSpan).toBeGreaterThanOrEqual(screenWidth * 0.5);
+    expect(actualSpan).toBeLessThanOrEqual(screenWidth * 0.6);
 
     // Kiểm tra offset chóp mỏ phục vụ khóa mục tiêu chính xác 100%
     const beakOffset = pelican.getBeakContactOffset();
     expect(beakOffset.x).toBeGreaterThan(0);
     expect(typeof beakOffset.y).toBe('number');
 
-    // Diễn hoạt vỗ cánh và đóng mở mỏ không lỗi
+    // Diễn hoạt vỗ cánh không lỗi
     expect(() => pelican.renderWings(0.5)).not.toThrow();
-    pelican.beakOpenRatio = 0.8;
-    expect(() => pelican.updateBeakAndPouch()).not.toThrow();
 
     pelican.destroy();
   });
 
-  it('3. Nuốt người vào bọc mỏ, bọc mỏ phồng to dần (Pouch Expansion) và rung nảy đàn hồi', () => {
+  it('3. LIÊN KẾT MỎ VÀ DA TÚI: Bộ xương 1 điểm bản lề duy nhất & da túi kín khít 100% ở mọi góc mở (0..1.0)', () => {
+    const pelican = new PelicanActor();
+
+    // Điểm bản lề duy nhất
+    expect(pelican.hingeX).toBe(56);
+    expect(pelican.hingeY).toBe(-48);
+
+    // Kiểm tra quét qua toàn bộ các góc mở từ 0.0 (ngậm mỏ) tới 1.0 (há to cực đại)
+    for (let r = 0; r <= 10; r++) {
+      const ratio = r / 10;
+      pelican.beakOpenRatio = ratio;
+      pelican.updateBeakAndPouch();
+
+      const anatomy = pelican.getBeakAnatomy();
+
+      // Bản lề mỏ trên và mỏ dưới phải chia sẻ CHÍNH XÁC cùng một tọa độ
+      expect(anatomy.hinge.x).toBe(56);
+      expect(anatomy.hinge.y).toBe(-48);
+
+      // Điểm bắt đầu da túi mỏ luôn trùng khít với chóp mỏ dưới (gap = 0px)
+      expect(anatomy.gapDistance).toBe(0);
+
+      // Điểm neo da túi ở cổ họng luôn trùng khít với điểm neo cổ (gap = 0px)
+      expect(anatomy.throatGapDistance).toBe(0);
+
+      // Mỏ trên luôn ở phía trên mỏ dưới, tuyệt đối không xuyên mỏ
+      expect(anatomy.upperAngle).toBeLessThanOrEqual(anatomy.lowerAngle);
+
+      // Khẳng định trạng thái kín khít không hở khe
+      expect(anatomy.isSealed).toBe(true);
+    }
+
+    pelican.destroy();
+  });
+
+  it('4. TÚI MỎ PHỒNG THEO SỐ NGƯỜI (0..15) & XẸP DẦN KHI PHUN / ĨA TỪNG NGƯỜI (spitOnePerson)', () => {
     const pelican = new PelicanActor();
     const p1: Person = { id: 'p-1', name: 'Ngọc Mai', gender: 'nu', alive: true, weight: 1 };
     const p2: Person = { id: 'p-2', name: 'Hoàng Nam', gender: 'nam', alive: true, weight: 1 };
+    const p3: Person = { id: 'p-3', name: 'Khánh An', gender: 'khac', alive: true, weight: 1 };
 
     const s1 = new PersonSprite(p1, false, 0, 1000);
     const s2 = new PersonSprite(p2, false, 0, 1000);
+    const s3 = new PersonSprite(p3, false, 0, 1000);
 
     // Nuốt người thứ 1
     pelican.swallowPerson(s1);
     expect(pelican.pouchLevel).toBe(1);
     expect(pelican.swallowedVictims).toHaveLength(1);
     expect(pelican.swallowedVictims[0]?.name).toBe('Ngọc Mai');
-    expect(pelican.pouchJiggle).toBe(1.0);
 
-    // Nuốt người thứ 2: túi mỏ phồng to thêm
+    // Nuốt người thứ 2
     pelican.swallowPerson(s2);
     expect(pelican.pouchLevel).toBe(2);
+
+    // Nuốt người thứ 3: Túi mỏ phồng to mức 3
+    pelican.swallowPerson(s3);
+    expect(pelican.pouchLevel).toBe(3);
+    expect(pelican.getBeakAnatomy().isSealed).toBe(true);
+
+    // Kiểm tra túi mỏ phồng ở các mức lớn N = 5 và N = 15
+    pelican.pouchLevel = 5;
+    pelican.updateBeakAndPouch();
+    expect(pelican.getBeakAnatomy().isSealed).toBe(true);
+
+    pelican.pouchLevel = 15;
+    pelican.updateBeakAndPouch();
+    expect(pelican.getBeakAnatomy().isSealed).toBe(true);
+
+    // Đặt lại số người thực tế để kiểm tra "ĩa ra" theo thứ tự (FIFO)
+    pelican.pouchLevel = 3;
+
+    // Phun ra người thứ 1: Túi mỏ xẹp từ 3 xuống 2
+    const spat1 = pelican.spitOnePerson();
+    expect(spat1?.name).toBe('Ngọc Mai');
+    expect(pelican.pouchLevel).toBe(2);
     expect(pelican.swallowedVictims).toHaveLength(2);
-    expect(pelican.swallowedVictims[1]?.name).toBe('Hoàng Nam');
 
-    // Cập nhật dao động nhún nảy
-    pelican.updateFlight(1.0);
-    expect(pelican.pouchJiggle).toBeLessThan(1.0);
+    // Phun ra người thứ 2: Túi mỏ xẹp từ 2 xuống 1
+    const spat2 = pelican.spitOnePerson();
+    expect(spat2?.name).toBe('Hoàng Nam');
+    expect(pelican.pouchLevel).toBe(1);
+    expect(pelican.swallowedVictims).toHaveLength(1);
 
-    // Nhả người ra an toàn
-    const released = pelican.regurgitate();
-    expect(released).toHaveLength(2);
-    expect(pelican.swallowedVictims).toHaveLength(0);
+    // Phun ra người thứ 3: Túi mỏ xẹp về 0 (ban đầu)
+    const spat3 = pelican.spitOnePerson();
+    expect(spat3?.name).toBe('Khánh An');
     expect(pelican.pouchLevel).toBe(0);
-    expect(pelican.beakOpenRatio).toBe(1.0);
+    expect(pelican.swallowedVictims).toHaveLength(0);
+
+    // Khi túi đã hết, spitOnePerson trả về null
+    expect(pelican.spitOnePerson()).toBeNull();
 
     pelican.destroy();
     s1.destroy();
     s2.destroy();
+    s3.destroy();
   });
 
-  it('4. Hỗ trợ nuốt nhân vật custom avatar (bò/thú cưng) vào bọc mỏ', () => {
+  it('5. Hiệu ứng Vòng Sao Choáng Váng (DizzyStarsEffect) & Giọt Nước Bọt (SpitParticlesEffect)', () => {
+    // DizzyStarsEffect
+    const dizzy = new DizzyStarsEffect();
+    expect(dizzy).toBeDefined();
+    expect(dizzy.children.length).toBe(3); // 3 ngôi sao hoạt hình
+    expect(() => dizzy.update(0.016)).not.toThrow();
+    dizzy.destroy();
+
+    // SpitParticlesEffect
+    const spitFx = new SpitParticlesEffect(200, 150, 1);
+    expect(spitFx).toBeDefined();
+    expect(spitFx.children.length).toBe(8); // 8 hạt nước bọt / bong bóng
+    expect(spitFx.isFinished).toBe(false);
+
+    // Giả lập cập nhật các hạt biến mất
+    for (let i = 0; i < 60; i++) {
+      spitFx.update(0.05);
+    }
+    expect(spitFx.isFinished).toBe(true);
+    spitFx.destroy();
+  });
+
+  it('6. Hỗ trợ nuốt và ĩa nhân vật custom avatar (bò/thú cưng preset)', () => {
     const pelican = new PelicanActor();
     const cowPerson: Person = {
       id: 'cow-1',
@@ -111,50 +198,53 @@ describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
     expect(pelican.pouchLevel).toBe(1);
     expect(pelican.swallowedVictims[0]?.name).toBe('Bò Béo Cute');
 
-    const released = pelican.regurgitate();
-    expect(released).toHaveLength(1);
-    expect(released[0]?.sprite).toBe(cowSprite);
+    const released = pelican.spitOnePerson();
+    expect(released?.sprite).toBe(cowSprite);
+    expect(pelican.pouchLevel).toBe(0);
 
     pelican.destroy();
     cowSprite.destroy();
   });
 
-  it('5. Các hiệu ứng âm thanh qua Audio API (pelican_swoop, pelican_gulp, result_pop)', () => {
+  it('7. Các hiệu ứng âm thanh Audio API & soundEffects (swoop, gulp, spit, splat)', () => {
     const audioSpy = vi.spyOn(audio, 'play');
+    const spitSpy = vi.spyOn(soundEffects, 'playPelicanSpit');
+    const squashSpy = vi.spyOn(soundEffects, 'playSquashBounce');
 
     audio.play('pelican_swoop');
     audio.play('pelican_gulp');
     audio.play('result_pop');
+    soundEffects.playPelicanSpit();
+    soundEffects.playSquashBounce();
 
     expect(audioSpy).toHaveBeenCalledWith('pelican_swoop');
     expect(audioSpy).toHaveBeenCalledWith('pelican_gulp');
     expect(audioSpy).toHaveBeenCalledWith('result_pop');
-
-    // Giữ tương thích các hàm âm thanh legacy trong soundEffects
-    expect(typeof soundEffects.playFlapWings).toBe('function');
-    expect(typeof soundEffects.playSwoop).toBe('function');
-    expect(typeof soundEffects.playPelicanGulp).toBe('function');
-    expect(typeof soundEffects.playPelicanSpit).toBe('function');
+    expect(spitSpy).toHaveBeenCalled();
+    expect(squashSpy).toHaveBeenCalled();
 
     audioSpy.mockRestore();
+    spitSpy.mockRestore();
+    squashSpy.mockRestore();
   });
 
-  it('6. Dev assertion: assertTargetIsChosen bảo vệ tính chính xác của mục tiêu bốc', () => {
-    const chosen: Person[] = [
-      { id: 'p-1', name: 'Mai', gender: 'nu', alive: true, weight: 1 },
-      { id: 'p-2', name: 'Nam', gender: 'nam', alive: true, weight: 1 },
-    ];
+  it('8. Tác động lên Actor Registry, Backdrop Effects API và Speech API theo Hợp đồng Phase 3e', () => {
+    const backdropSpy = vi.spyOn(backdrop, 'setEffect');
+    const speechSaySpy = vi.spyOn(speech, 'say');
+    const actorsWindSpy = vi.spyOn(actors, 'applyEffectToAll');
 
-    // Người trúng hợp lệ
-    expect(() => assertTargetIsChosen('p-1', chosen)).not.toThrow();
-    expect(() => assertTargetIsChosen('p-2', chosen)).not.toThrow();
+    // Thử nghiệm gọi hiệu ứng nền
+    backdrop.setEffect('wind', { intensity: 1.0 });
+    backdrop.setEffect('shake', { intensity: 0.4 });
+    expect(backdropSpy).toHaveBeenCalledWith('wind', { intensity: 1.0 });
+    expect(backdropSpy).toHaveBeenCalledWith('shake', { intensity: 0.4 });
 
-    // Người không được chọn bị bắt lỗi ngay lập tức
-    expect(() => assertTargetIsChosen('p-imposter', chosen)).toThrow();
-  });
+    // Thử nghiệm tác động lên diễn viên toàn cảnh
+    actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
+    expect(actorsWindSpy).toHaveBeenCalledWith('wind', { intensity: 0.95, direction: 1 });
 
-  it('7. Captions API: Người khác la hoảng/né CHỈ KHI captionsEnabled() === true', () => {
-    const configEnabled = {
+    // Thử nghiệm thoại qua Speech API với owner: 'pelican'
+    const testConfig = {
       picksPerRound: 1,
       removeAfterPick: true,
       modeSelection: 'pelican',
@@ -166,20 +256,35 @@ describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
       showFunnyCaptions: true,
       clothingGagAllowed: true,
     };
+    expect(captionsEnabled(testConfig)).toBe(true);
+    expect(getPanicLine('pelican', testConfig)).not.toBeNull();
 
-    const configDisabled = {
-      ...configEnabled,
-      showFunnyCaptions: false,
-    };
+    speech.say('p-1', 'Á á cái mỏ bồ nông kìa!', { owner: 'pelican', ttl: 2000 });
+    expect(speechSaySpy).toHaveBeenCalledWith('p-1', 'Á á cái mỏ bồ nông kìa!', {
+      owner: 'pelican',
+      ttl: 2000,
+    });
 
-    expect(captionsEnabled(configEnabled)).toBe(true);
-    expect(getPanicLine('pelican', configEnabled)).not.toBeNull();
+    // Dọn dẹp theo owner
+    speech.clearByOwner('pelican');
 
-    expect(captionsEnabled(configDisabled)).toBe(false);
-    expect(getPanicLine('pelican', configDisabled)).toBeNull();
+    backdropSpy.mockRestore();
+    speechSaySpy.mockRestore();
+    actorsWindSpy.mockRestore();
   });
 
-  it('8. Diễn hoạt lượt bốc pelicanMode.run với N = 1 (1 người trúng duy nhất)', async () => {
+  it('9. Dev assertion: assertTargetIsChosen bảo vệ tính chính xác của mục tiêu bốc', () => {
+    const chosen: Person[] = [
+      { id: 'p-1', name: 'Mai', gender: 'nu', alive: true, weight: 1 },
+      { id: 'p-2', name: 'Nam', gender: 'nam', alive: true, weight: 1 },
+    ];
+
+    expect(() => assertTargetIsChosen('p-1', chosen)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-2', chosen)).not.toThrow();
+    expect(() => assertTargetIsChosen('p-imposter', chosen)).toThrow();
+  });
+
+  it('10. Diễn hoạt lượt bốc pelicanMode.run với N = 1 (1 người trúng duy nhất)', async () => {
     let progressCalls = 0;
     const mockCtx: PickModeContext = {
       config: {
@@ -208,7 +313,7 @@ describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
     expect(progressCalls).toBeGreaterThan(0);
   });
 
-  it('9. Diễn hoạt lượt bốc pelicanMode.run hoàn tất mượt mà không lỗi với N=2', async () => {
+  it('11. Diễn hoạt lượt bốc pelicanMode.run với N = 2 (ngoạm 2 người rồi ĩa ra đúng 2 người theo thứ tự)', async () => {
     let progressCalls = 0;
     const mockCtx: PickModeContext = {
       config: {
@@ -238,7 +343,7 @@ describe('PHASE 3d — Mode Bồ Nông (Pelican Mode Flagship)', () => {
     expect(progressCalls).toBeGreaterThan(0);
   });
 
-  it('10. Diễn hoạt lượt bốc pelicanMode.run chạy mượt mà với N lớn (N=5 và N=15)', async () => {
+  it('12. Diễn hoạt lượt bốc pelicanMode.run chạy mượt mà với N lớn (N = 5 và N = 15)', async () => {
     const mockCtx: PickModeContext = {
       config: {
         picksPerRound: 15,

@@ -2,87 +2,355 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 
 /**
- * Bảng màu sóng thần Pastel hài hòa với nền hồng phấn của app theo DESIGN.md
+ * Bảng màu sóng thần & nước dâng Pastel hài hòa với nền hồng phấn của app theo DESIGN.md
  */
 export const TSUNAMI_COLORS = {
   deepOcean: 0x3d8b85,   // Nước biển sâu trầm ấm, tạo độ sâu không gian
   midTeal: 0x56b3a8,     // Tầng chuyển tiếp teal pastel
-  mainAqua: 0x78d6ca,    // Thân sóng chính xanh ngọc aqua trong trẻo
-  lightAqua: 0xabeee5,   // Lõi sáng bên trong lòng vòm sóng
+  mainAqua: 0x78d6ca,    // Thân nước chính xanh ngọc aqua trong trẻo
+  lightAqua: 0xabeee5,   // Lõi sáng và viền ánh nước
   foamCream: 0xfffbf5,   // Mào bọt trắng kem mềm mại
   foamWhite: 0xffffff,   // Bọt nước tuyết trắng tinh
   sprayDrop: 0xe0f7f5,   // Hạt nước văng trong suốt
+  causticYellow: 0xffe082, // Ánh nắng khúc xạ vàng bơ
 };
 
 interface SprayParticle {
-  relX: number;     // Tọa độ tương đối so với mũi sóng
-  relY: number;
-  vx: number;       // Vận tốc văng ngang
-  vy: number;       // Vận tốc văng dọc
-  radius: number;   // Bán kính giọt nước
-  phase: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  maxLife: number;
 }
 
 export type WaveStyle = 'woodblock' | 'rising';
 
 /**
- * Diễn viên Sóng Thần Vector Đa Tầng (Tsunami Wave Actor)
- * - Tái hiện sống động hình ảnh sóng thần cuộn cong kinh điển phong cách mộc bản Nhật Bản cute (The Great Wave Woodblock)
- * - Tối thiểu 6 tầng vector mượt mà bằng đường cong Bezier, không răng cưa, không gấp khúc, không đa giác cạnh thẳng:
- *   1. Lớp sóng nền xa mờ (deep ocean / lavender) lệch pha tạo chiều sâu thị giác
- *   2. Tầng sóng giữa teal pastel chuyển sắc
- *   3. Thân sóng chính aqua pastel dâng cao phủ kín màn hình
- *   4. Đầu sóng cuộn cong bezier hình vòm barrel ngoạn mục có lòng hốc 3D
- *   5. Mào bọt trắng kem với các ngón bọt mềm mại như móng vuốt vuốt cong (claw tendrils)
- *   6. Chùm giọt nước và bọt khí li ti văng xối xả về phía trước
- * - Hỗ trợ cả 2 phong cách:
- *   + 'woodblock': Sóng cuộn khắc gỗ cute (mặc định)
- *   + 'rising': Nước dâng đa tầng sóng sin (tùy chọn)
+ * Diễn viên Nước Trào Từ Dưới Lên (Rising Water Actor — Phase 3e)
+ * - Tái hiện nước trào dâng ngoạn mục từ dưới đáy màn hình lên phủ ngập sân trường NEU
+ * - 4 tầng mặt nước lượn (tổng sin) trong suốt chồng nhau:
+ *   1. Lớp 1 (deepOcean): Tầng đáy sâu lệch pha, tạo độ sâu không gian biển
+ *   2. Lớp 2 (midTeal): Tầng giữa teal pastel êm dịu
+ *   3. Lớp 3 (mainAqua): Thân nước chính aqua pastel trong suốt
+ *   4. Lớp 4 (lightAqua + foamCream): Mặt nước dập dềnh viền bọt kem mềm mại
+ * - Hạt nước bắn tung tóe ở mặt nước (surface spray droplets)
+ * - Ánh sáng caustics khúc xạ lấp lánh
+ * - Hỗ trợ hiệu ứng báo hiệu: Vũng nước rỉ ra từ mép đường/cống, chim bay tán loạn
+ * - Hỗ trợ chế độ giảm hiệu ứng (reducedEffects) để luôn bảo đảm >= 55-60 FPS
  */
-export class TsunamiWaveActor extends Container {
-  public waveFrontX: number = 0; // Tọa độ mép sóng quét ngang màn hình
-  public currentHeight: number = 0; // Độ cao nước ngập
-  public waveStyle: WaveStyle = 'woodblock'; // Phong cách sóng
-  public reducedEffects: boolean = false; // Chế độ giảm hiệu ứng
+export class RisingWaterActor extends Container {
+  public waterLevel: number = 0; // 0.0 (dưới đáy) -> 1.0 (ngập kín màn hình)
+  public currentHeight: number = 0; // Chiều cao nước tính bằng px
+  public waveFrontX: number = 0; // Giữ tương thích ngược với interface cũ
+  public waveStyle: WaveStyle = 'rising';
+  public reducedEffects: boolean = false;
 
-  // Các tầng đồ họa sóng riêng biệt
-  private backWaveG = new Graphics();
-  private midWaveG = new Graphics();
-  private mainWaveG = new Graphics();
-  private curlWaveG = new Graphics();
-  private crestFoamG = new Graphics();
+  // Các tầng đồ họa
+  private deepLayerG = new Graphics();
+  private midLayerG = new Graphics();
+  private mainLayerG = new Graphics();
+  private foamLayerG = new Graphics();
+  private causticsG = new Graphics();
   private sprayG = new Graphics();
+  private warningG = new Graphics();
 
-  // Danh sách giọt nước và bọt văng
+  // Hạt nước bắn ở mặt nước
   private sprayParticles: SprayParticle[] = [];
+  private phase: number = 0;
 
-  constructor(style: WaveStyle = 'woodblock') {
+  constructor(style: WaveStyle = 'rising') {
     super();
     this.waveStyle = style;
 
-    // Sắp xếp thứ tự các tầng từ xa tới gần:
-    this.addChild(this.backWaveG);
-    this.addChild(this.midWaveG);
-    this.addChild(this.mainWaveG);
-    this.addChild(this.curlWaveG);
-    this.addChild(this.crestFoamG);
+    // Sắp xếp thứ tự phân lớp từ sau ra trước
+    this.addChild(this.warningG);
+    this.addChild(this.deepLayerG);
+    this.addChild(this.midLayerG);
+    this.addChild(this.mainLayerG);
+    this.addChild(this.causticsG);
+    this.addChild(this.foamLayerG);
     this.addChild(this.sprayG);
 
-    // Khởi tạo 36 hạt bọt & giọt nước văng theo quán tính con sóng
-    for (let i = 0; i < 36; i++) {
+    // Khởi tạo 32 hạt nước bắn sẵn sàng trong pool
+    for (let i = 0; i < 32; i++) {
       this.sprayParticles.push({
-        relX: -40 - Math.random() * 140,
-        relY: -20 + (Math.random() - 0.5) * 110,
-        vx: -(2.5 + Math.random() * 5.0),
-        vy: -1.5 + Math.random() * 3.5,
-        radius: 2.5 + Math.random() * 5.5,
-        phase: Math.random() * Math.PI * 2,
+        x: 0,
+        y: 0,
+        vx: (Math.random() - 0.5) * 4,
+        vy: -(1.5 + Math.random() * 4.5),
+        radius: 2 + Math.random() * 4,
+        life: 0,
+        maxLife: 20 + Math.random() * 25,
       });
     }
   }
 
   /**
-   * Cập nhật hình dáng con sóng theo tiến trình dâng (0.0 -> 1.0)
+   * Cập nhật hiệu ứng báo hiệu ban đầu:
+   * - Nước rỉ ra từ cống và mép đường
+   * - Chim trời bay tán loạn lên cao
+   */
+  public updateWarning(
+    progress: number,
+    screenWidth: number,
+    screenHeight: number,
+    groundY: number
+  ): void {
+    this.warningG.clear();
+    if (progress <= 0 || progress > 1) return;
+
+    const strokePlum = { width: 2, color: WORLD_COLORS.strokePlum };
+    const p = Math.min(1, Math.max(0, progress));
+
+    // 1. Nước rỉ ra từ mép đường và miệng cống
+    const leakPositions = [
+      screenWidth * 0.15,
+      screenWidth * 0.38,
+      screenWidth * 0.62,
+      screenWidth * 0.85,
+    ];
+
+    for (let i = 0; i < leakPositions.length; i++) {
+      const lx = leakPositions[i]!;
+      const ly = groundY + 18 + (i % 2) * 14;
+      const rX = Math.min(65, p * 55 + (i * 8));
+      const rY = Math.min(22, p * 16 + (i * 3));
+
+      // Vũng nước aqua nở ra trên mặt đường
+      this.warningG
+        .ellipse(lx, ly, rX, rY)
+        .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: 0.45 * p })
+        .stroke({ width: 1.8, color: WORLD_COLORS.mint, alpha: 0.7 * p });
+
+      // Gợn sóng lăn tăn đồng tâm trong vũng nước
+      if (!this.reducedEffects && p > 0.3) {
+        const ripplePhase = (p * 8 + i) % 1;
+        this.warningG
+          .ellipse(lx, ly, rX * ripplePhase, rY * ripplePhase)
+          .stroke({ width: 1.4, color: TSUNAMI_COLORS.foamCream, alpha: (1 - ripplePhase) * 0.6 });
+      }
+
+      // Bong bóng khí nhỏ sủi tăm từ miệng cống
+      const bubbleCount = this.reducedEffects ? 1 : 3;
+      for (let b = 0; b < bubbleCount; b++) {
+        const bx = lx + Math.sin(p * 15 + b * 2) * (rX * 0.5);
+        const by = ly - ((p * 40 + b * 12) % 35);
+        this.warningG
+          .circle(bx, by, 3 + (b % 2) * 2)
+          .fill({ color: 0xffffff, alpha: 0.65 })
+          .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+      }
+    }
+
+    // 2. Đàn chim bay tán loạn lên bầu trời
+    const birdCount = this.reducedEffects ? 4 : 8;
+    for (let b = 0; b < birdCount; b++) {
+      const angle = -Math.PI * 0.5 + (b - birdCount / 2) * 0.28;
+      const speed = 180 + b * 45;
+      const startX = screenWidth * 0.5 + (b - birdCount / 2) * 60;
+      const startY = screenHeight * 0.35;
+
+      const bx = startX + Math.cos(angle) * speed * p;
+      const by = startY + Math.sin(angle) * speed * p;
+      const wingFlap = Math.sin(p * 28 + b * 3) * 6;
+
+      // Nét vẽ chim V-wing phong cách anime
+      this.warningG
+        .moveTo(bx - 10, by + wingFlap)
+        .quadraticCurveTo(bx - 5, by - 5, bx, by)
+        .quadraticCurveTo(bx + 5, by - 5, bx + 10, by + wingFlap)
+        .stroke(strokePlum);
+    }
+  }
+
+  /**
+   * Cập nhật mực nước dâng từ dưới đáy màn hình lên (level: 0.0 -> 1.0)
+   */
+  public updateWaterLevel(
+    level: number,
+    screenWidth: number,
+    screenHeight: number,
+    dt: number = 1.0
+  ): void {
+    this.waterLevel = Math.max(0, Math.min(1.0, level));
+    this.phase += 0.045 * dt;
+
+    this.warningG.clear(); // Xóa báo hiệu khi nước đã dâng
+    this.deepLayerG.clear();
+    this.midLayerG.clear();
+    this.mainLayerG.clear();
+    this.foamLayerG.clear();
+    this.causticsG.clear();
+    this.sprayG.clear();
+
+    if (this.waterLevel <= 0.005) {
+      this.currentHeight = 0;
+      return;
+    }
+
+    // Mực nước tính từ đáy: level = 1.0 ngập tới đỉnh màn hình
+    const maxWaterH = screenHeight + 40;
+    this.currentHeight = this.waterLevel * maxWaterH;
+    const surfaceY = screenHeight - this.currentHeight;
+
+    // Giữ tương thích ngược với waveFrontX
+    this.waveFrontX = screenWidth * (1 - this.waterLevel);
+
+    const step = this.reducedEffects ? 36 : 18;
+    const pointsDeep: { x: number; y: number }[] = [];
+    const pointsMid: { x: number; y: number }[] = [];
+    const pointsMain: { x: number; y: number }[] = [];
+
+    // Tính toán tọa độ tổng các hàm sin cho từng lớp nước
+    for (let x = -20; x <= screenWidth + 40; x += step) {
+      // Lớp 1 (Deep): sóng sin biên độ dài, tốc độ chậm
+      const yDeep = surfaceY + Math.sin(this.phase * 1.4 + x * 0.012) * 14 + 12;
+      pointsDeep.push({ x, y: yDeep });
+
+      // Lớp 2 (Mid): tổng 2 hàm sin ngược pha
+      const yMid =
+        surfaceY +
+        Math.sin(this.phase * 2.1 + x * 0.018) * 11 +
+        Math.cos(this.phase * 1.1 + x * 0.008) * 6 +
+        6;
+      pointsMid.push({ x, y: yMid });
+
+      // Lớp 3 (Main): tổng 3 hàm sin gợn sóng biển tự nhiên
+      const yMain =
+        surfaceY +
+        Math.sin(this.phase * 2.8 + x * 0.024) * 8 +
+        Math.sin(this.phase * 1.6 + x * 0.014) * 5;
+      pointsMain.push({ x, y: yMain });
+    }
+
+    // 1. Vẽ Lớp Nước Sâu (Deep Ocean Teal)
+    this.drawWaterPolygon(this.deepLayerG, pointsDeep, screenWidth, screenHeight, {
+      color: TSUNAMI_COLORS.deepOcean,
+      alpha: 0.38,
+    });
+
+    // 2. Vẽ Lớp Chuyển Tiếp (Mid Teal)
+    this.drawWaterPolygon(this.midLayerG, pointsMid, screenWidth, screenHeight, {
+      color: TSUNAMI_COLORS.midTeal,
+      alpha: 0.52,
+    });
+
+    // 3. Vẽ Thân Nước Chính (Aqua Pastel hợp tông hồng app)
+    this.drawWaterPolygon(this.mainLayerG, pointsMain, screenWidth, screenHeight, {
+      color: TSUNAMI_COLORS.mainAqua,
+      alpha: 0.68,
+    });
+
+    // 4. Vẽ Viền Bọt Kem & Gợn Sóng Mặt Nước (Foam Crest)
+    this.foamLayerG.moveTo(pointsMain[0]!.x, pointsMain[0]!.y);
+    for (let i = 1; i < pointsMain.length; i++) {
+      this.foamLayerG.lineTo(pointsMain[i]!.x, pointsMain[i]!.y);
+    }
+    // Viền bọt dày 4.5px màu trắng kem
+    this.foamLayerG.stroke({
+      width: 4.5,
+      color: TSUNAMI_COLORS.foamCream,
+      alpha: 0.95,
+    });
+
+    // Đường viền nét mận đậm hoạt hình mỏng 1.8px ở rìa ngoài
+    this.foamLayerG.stroke({
+      width: 1.8,
+      color: WORLD_COLORS.strokePlum,
+      alpha: 0.45,
+    });
+
+    // Chấm bọt kem li ti dọc mào sóng
+    if (!this.reducedEffects) {
+      for (let i = 0; i < pointsMain.length; i += 2) {
+        const pt = pointsMain[i]!;
+        const foamRadius = 2.5 + Math.sin(this.phase * 4 + i) * 1.5;
+        this.foamLayerG
+          .circle(pt.x, pt.y - 2, foamRadius)
+          .fill({ color: TSUNAMI_COLORS.foamWhite, alpha: 0.85 });
+      }
+    }
+
+    // 5. Ánh sáng Caustics khúc xạ lấp lánh (vàng bơ & light aqua)
+    if (!this.reducedEffects && this.waterLevel > 0.15) {
+      const causticLines = 6;
+      for (let c = 0; c < causticLines; c++) {
+        const cy = surfaceY + 30 + c * 40;
+        if (cy > screenHeight) break;
+        const cPhase = this.phase * 1.8 + c * 1.2;
+
+        this.causticsG.moveTo(0, cy + Math.sin(cPhase) * 10);
+        for (let x = 60; x <= screenWidth; x += 80) {
+          const waveY = cy + Math.sin(cPhase + x * 0.02) * 12;
+          this.causticsG.lineTo(x, waveY);
+        }
+        this.causticsG.stroke({
+          width: 2.2,
+          color: TSUNAMI_COLORS.causticYellow,
+          alpha: 0.22,
+        });
+      }
+    }
+
+    // 6. Cập nhật và vẽ hạt nước bắn ở mặt (Surface Spray)
+    this.updateSurfaceSpray(screenWidth, surfaceY, dt);
+  }
+
+  /**
+   * Vẽ khối nước polygon từ đường sóng xuống mép đáy màn hình
+   */
+  private drawWaterPolygon(
+    g: Graphics,
+    points: { x: number; y: number }[],
+    screenWidth: number,
+    screenHeight: number,
+    opts: { color: number; alpha: number }
+  ): void {
+    if (points.length === 0) return;
+
+    g.moveTo(points[0]!.x, points[0]!.y);
+    for (let i = 1; i < points.length; i++) {
+      g.lineTo(points[i]!.x, points[i]!.y);
+    }
+    g.lineTo(screenWidth + 40, screenHeight + 20);
+    g.lineTo(-20, screenHeight + 20);
+    g.closePath();
+    g.fill({ color: opts.color, alpha: opts.alpha });
+  }
+
+  /**
+   * Cập nhật hạt nước bắn tung tóe ở mặt nước
+   */
+  private updateSurfaceSpray(screenWidth: number, surfaceY: number, dt: number): void {
+    if (this.reducedEffects) return;
+
+    for (const p of this.sprayParticles) {
+      p.life += dt;
+      if (p.life >= p.maxLife || p.y > surfaceY + 20) {
+        // Hồi sinh hạt nước tại một đỉnh sóng ngẫu nhiên
+        p.life = 0;
+        p.x = Math.random() * screenWidth;
+        p.y = surfaceY + (Math.random() - 0.5) * 8;
+        p.vx = (Math.random() - 0.5) * 3.5;
+        p.vy = -(2.5 + Math.random() * 4.0);
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 0.18 * dt; // Trọng lực kéo giọt nước rơi lại
+
+        const alpha = Math.max(0, 1 - p.life / p.maxLife);
+        this.sprayG
+          .circle(p.x, p.y, p.radius)
+          .fill({ color: TSUNAMI_COLORS.sprayDrop, alpha: alpha * 0.8 })
+          .stroke({ width: 1.0, color: WORLD_COLORS.strokePlum, alpha: alpha * 0.35 });
+      }
+    }
+  }
+
+  /**
+   * Hỗ trợ tương thích ngược cho wave update theo interface cũ
    */
   public updateWave(
     progress: number,
@@ -90,505 +358,29 @@ export class TsunamiWaveActor extends Container {
     screenHeight: number,
     groundY: number
   ): void {
-    if (this.waveStyle === 'rising') {
-      this.updateRisingWave(progress, screenWidth, screenHeight, groundY);
-    } else {
-      this.updateWoodblockWave(progress, screenWidth, screenHeight, groundY);
-    }
+    void groundY;
+    this.updateWaterLevel(progress, screenWidth, screenHeight);
   }
 
   /**
-   * HƯỚNG A: SÓNG CUỘN KHẮC GỖ CUTE (Woodblock Wave Style)
-   * Sóng khổng lồ dựng cao ~75-85% màn hình từ bên phải, đầu sóng cuộn cong vòm barrel,
-   * có các ngón bọt móng vuốt (claw tendrils) uốn lượn sắc sảo phong cách mộc bản chibi.
-   */
-  private updateWoodblockWave(
-    progress: number,
-    screenWidth: number,
-    screenHeight: number,
-    groundY: number
-  ): void {
-    const strokePlumThick = { width: 3.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumMid = { width: 2.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
-
-    // Sóng ập từ phải sang trái: progress = 0 (bắt đầu ở ngoài mép phải) -> 1 (quét qua mép trái)
-    const startX = screenWidth + 180;
-    const endX = -260;
-    // Ease có trọng lượng: lấy đà dâng lên rồi đổ ụp với gia tốc tự nhiên
-    const waveT = progress < 0.6
-      ? Math.pow(progress / 0.6, 1.4) * 0.5
-      : 0.5 + Math.pow((progress - 0.6) / 0.4, 0.85) * 0.5;
-
-    this.waveFrontX = startX + (endX - startX) * waveT;
-
-    // Chiều cao sóng cuộn: dâng cao cực đại tới 88% chiều cao màn hình
-    const maxWaveHeight = Math.max(screenHeight * 0.82, screenHeight - 80);
-    this.currentHeight = maxWaveHeight * Math.sin(Math.min(1, progress * 1.25) * Math.PI * 0.5);
-
-    // Điểm cao nhất của con sóng (crest Y)
-    const crestY = Math.max(45, groundY + 80 - this.currentHeight);
-
-    // Xóa sạch các tầng để vẽ lại
-    this.backWaveG.clear();
-    this.midWaveG.clear();
-    this.mainWaveG.clear();
-    this.curlWaveG.clear();
-    this.crestFoamG.clear();
-    this.sprayG.clear();
-
-    const fx = this.waveFrontX;
-
-    // =========================================================================
-    // TẦNG 1: SÓNG NỀN XA MỜ (Deep Wave Swell)
-    // Tông xanh đại dương pha tím oải hương mờ, lệch pha 90px tạo chiều sâu thị giác
-    // =========================================================================
-    const backFx = fx + 90;
-    const backCrestY = crestY + 35;
-    this.backWaveG
-      .moveTo(screenWidth + 40, screenHeight + 40)
-      .lineTo(backFx + 60, screenHeight + 40)
-      .bezierCurveTo(
-        backFx + 30,
-        groundY + 40,
-        backFx - 30,
-        backCrestY + 60,
-        backFx - 80,
-        backCrestY + 20
-      )
-      .bezierCurveTo(
-        backFx - 120,
-        backCrestY - 15,
-        backFx - 20,
-        backCrestY - 35,
-        backFx + 60,
-        backCrestY + 15
-      )
-      .bezierCurveTo(
-        backFx + 160,
-        backCrestY + 70,
-        screenWidth * 0.75,
-        backCrestY + 40,
-        screenWidth + 40,
-        backCrestY + 60
-      )
-      .closePath()
-      .fill({ color: TSUNAMI_COLORS.deepOcean, alpha: 0.65 })
-      .stroke(strokePlumMid);
-
-    // =========================================================================
-    // TẦNG 2: THÂN SÓNG GIỮA (Mid Wave Body)
-    // Tông teal pastel đậm hơn, tạo lớp chuyển tiếp màu nước phong phú
-    // =========================================================================
-    const midFx = fx + 40;
-    const midCrestY = crestY + 18;
-    this.midWaveG
-      .moveTo(screenWidth + 40, screenHeight + 40)
-      .lineTo(midFx + 30, screenHeight + 40)
-      .bezierCurveTo(
-        midFx - 10,
-        groundY + 30,
-        midFx - 60,
-        midCrestY + 70,
-        midFx - 110,
-        midCrestY + 20
-      )
-      .bezierCurveTo(
-        midFx - 145,
-        midCrestY - 20,
-        midFx - 65,
-        midCrestY - 30,
-        midFx + 20,
-        midCrestY + 10
-      )
-      .bezierCurveTo(
-        midFx + 120,
-        midCrestY + 50,
-        screenWidth * 0.7,
-        midCrestY + 25,
-        screenWidth + 40,
-        midCrestY + 45
-      )
-      .closePath()
-      .fill(TSUNAMI_COLORS.midTeal)
-      .stroke(strokePlumMid);
-
-    // =========================================================================
-    // TẦNG 3: THÂN SÓNG CHÍNH CUỘN TRÀO (Main Wave Body)
-    // Tông aqua pastel tươi sáng, sườn sóng dựng đứng mạnh mẽ uy dũng
-    // =========================================================================
-    this.mainWaveG
-      .moveTo(screenWidth + 40, screenHeight + 40)
-      .lineTo(fx + 20, screenHeight + 40)
-      .bezierCurveTo(
-        fx - 30,
-        groundY + 20,
-        fx - 80,
-        crestY + 80,
-        fx - 130,
-        crestY + 30
-      )
-      .bezierCurveTo(
-        fx - 165,
-        crestY - 10,
-        fx - 100,
-        crestY - 30,
-        fx - 20,
-        crestY - 10
-      )
-      .bezierCurveTo(
-        fx + 80,
-        crestY + 20,
-        screenWidth * 0.65,
-        crestY + 15,
-        screenWidth + 40,
-        crestY + 35
-      )
-      .closePath()
-      .fill(TSUNAMI_COLORS.mainAqua)
-      .stroke(strokePlumThick);
-
-    // =========================================================================
-    // TẦNG 4: ĐẦU SÓNG CUỘN TRÒN HÌNH MÓC CÂU / VÒM BARREL (Curling Wave Lip)
-    // Ngọn sóng vươn dài về phía trước, cuộn tròn úp xuống tạo hốc rỗng chân thực
-    // =========================================================================
-    const tipX = fx - 170;
-    const tipY = crestY + 50;
-
-    // Lòng hốc vòm sóng (Barrel tunnel shadow)
-    this.curlWaveG
-      .moveTo(fx - 100, crestY + 20)
-      .bezierCurveTo(
-        fx - 145,
-        crestY - 25,
-        fx - 190,
-        crestY + 10,
-        tipX,
-        tipY
-      )
-      .bezierCurveTo(
-        tipX + 25,
-        tipY + 30,
-        tipX + 65,
-        tipY + 10,
-        fx - 95,
-        crestY + 45
-      )
-      .closePath()
-      .fill(TSUNAMI_COLORS.lightAqua)
-      .stroke(strokePlumMid);
-
-    // Thân ngọn móc câu phủ lên
-    this.curlWaveG
-      .moveTo(fx - 60, crestY - 15)
-      .bezierCurveTo(
-        fx - 120,
-        crestY - 35,
-        fx - 175,
-        crestY - 15,
-        tipX - 10,
-        tipY - 15
-      )
-      .bezierCurveTo(
-        tipX - 25,
-        tipY + 10,
-        tipX - 5,
-        tipY + 40,
-        tipX + 20,
-        tipY + 25
-      )
-      .bezierCurveTo(
-        tipX + 10,
-        tipY + 5,
-        tipX - 5,
-        tipY - 5,
-        fx - 130,
-        crestY + 5
-      )
-      .bezierCurveTo(
-        fx - 90,
-        crestY + 15,
-        fx - 30,
-        crestY + 5,
-        fx - 60,
-        crestY - 15
-      )
-      .closePath()
-      .fill(TSUNAMI_COLORS.mainAqua)
-      .stroke(strokePlumThick);
-
-    // =========================================================================
-    // TẦNG 5: MÀO BỌT TRẮNG KEM VÀ CÁC NGÓN BỌT (Foam Crest & Tendril Claws)
-    // Phong cách tranh khắc gỗ sóng thần hoạt hình: các búp bọt múp míp, bo tròn
-    // =========================================================================
-    const foamX = tipX;
-    const foamY = tipY;
-
-    // Dải bọt lớn bọc đỉnh mũi sóng cuộn
-    this.crestFoamG
-      .moveTo(foamX + 60, foamY - 80)
-      .bezierCurveTo(
-        foamX + 20,
-        foamY - 95,
-        foamX - 30,
-        foamY - 85,
-        foamX - 45,
-        foamY - 50
-      )
-      .bezierCurveTo(
-        foamX - 60,
-        foamY - 20,
-        foamX - 45,
-        foamY + 15,
-        foamX - 20,
-        foamY + 35
-      )
-      .bezierCurveTo(
-        foamX + 5,
-        foamY + 45,
-        foamX + 35,
-        foamY + 25,
-        foamX + 45,
-        foamY - 10
-      )
-      .bezierCurveTo(
-        foamX + 55,
-        foamY - 40,
-        foamX + 85,
-        foamY - 60,
-        foamX + 60,
-        foamY - 80
-      )
-      .closePath()
-      .fill(TSUNAMI_COLORS.foamCream)
-      .stroke(strokePlumThick);
-
-    // Các móng bọt nhọn hoạt hình vươn ra đón đầu (Foam fingers)
-    const fingers = [
-      { ox: -30, oy: -60, angle: -0.4, len: 28, width: 10 },
-      { ox: -45, oy: -25, angle: -0.1, len: 34, width: 12 },
-      { ox: -35, oy: 15, angle: 0.3, len: 30, width: 11 },
-      { ox: -10, oy: 42, angle: 0.7, len: 24, width: 9 },
-    ];
-
-    for (const f of fingers) {
-      const bx = foamX + f.ox;
-      const by = foamY + f.oy;
-      const tipFx = bx + Math.cos(f.angle) * f.len;
-      const tipFy = by + Math.sin(f.angle) * f.len;
-      const perpX = -Math.sin(f.angle) * (f.width * 0.5);
-      const perpY = Math.cos(f.angle) * (f.width * 0.5);
-
-      this.crestFoamG
-        .moveTo(bx - perpX, by - perpY)
-        .bezierCurveTo(
-          bx - perpX * 0.7 + Math.cos(f.angle) * (f.len * 0.5),
-          by - perpY * 0.7 + Math.sin(f.angle) * (f.len * 0.5),
-          tipFx - perpX * 0.3,
-          tipFy - perpY * 0.3,
-          tipFx,
-          tipFy
-        )
-        .bezierCurveTo(
-          tipFx + perpX * 0.3,
-          tipFy + perpY * 0.3,
-          bx + perpX * 0.7 + Math.cos(f.angle) * (f.len * 0.5),
-          by + perpY * 0.7 + Math.sin(f.angle) * (f.len * 0.5),
-          bx + perpX,
-          by + perpY
-        )
-        .closePath()
-        .fill(TSUNAMI_COLORS.foamCream)
-        .stroke(strokePlumMid);
-    }
-
-    // Các dải hoa văn bọt trắng lăn tăn men theo sườn sóng
-    for (let i = 0; i < 4; i++) {
-      const ribX = fx - 60 + i * 45;
-      const ribY = crestY + 15 + i * 28;
-      this.crestFoamG
-        .moveTo(ribX, ribY)
-        .bezierCurveTo(ribX - 25, ribY + 18, ribX - 50, ribY + 45, ribX - 70, ribY + 80)
-        .bezierCurveTo(ribX - 55, ribY + 50, ribX - 30, ribY + 25, ribX + 15, ribY + 8)
-        .closePath()
-        .fill({ color: TSUNAMI_COLORS.foamWhite, alpha: 0.85 })
-        .stroke(strokePlumThin);
-    }
-
-    // =========================================================================
-    // TẦNG 6: BỌT BAY VÀ GIỌT NƯỚC VĂNG (Spray & Mist Particles)
-    // Các giọt nước bắn tung tóe theo quán tính về phía trước sóng
-    // =========================================================================
-    const maxParticles = this.reducedEffects
-      ? Math.min(12, this.sprayParticles.length)
-      : this.sprayParticles.length;
-
-    for (let i = 0; i < maxParticles; i++) {
-      const p = this.sprayParticles[i]!;
-      // Vị trí giọt nước dao động theo tiến trình
-      const driftX = p.vx * (progress * 18) + Math.sin(progress * 12 + p.phase) * 8;
-      const driftY = p.vy * (progress * 15) + Math.cos(progress * 10 + p.phase) * 6;
-      const px = foamX + p.relX + driftX;
-      const py = foamY + p.relY + driftY;
-
-      // Chỉ vẽ nếu giọt nước nằm trong khung hình
-      if (px > -40 && px < screenWidth + 40 && py > -40 && py < screenHeight + 40) {
-        this.sprayG
-          .circle(px, py, p.radius)
-          .fill(p.radius > 4.5 ? TSUNAMI_COLORS.foamCream : TSUNAMI_COLORS.foamWhite)
-          .stroke(strokePlumThin);
-
-        // Chấm sáng lấp lánh trên giọt nước lớn
-        if (p.radius > 4.5) {
-          this.sprayG
-            .circle(px - p.radius * 0.35, py - p.radius * 0.35, p.radius * 0.28)
-            .fill(0xffffff);
-        }
-      }
-    }
-  }
-
-  /**
-   * HƯỚNG B: NƯỚC DÂNG ĐA TẦNG (Rising Water Swell Style)
-   * Mặt nước dâng từ dưới lên với 4 lớp sóng lượn sin có viền bọt, hạt nước bắn lên ở đỉnh.
-   */
-  private updateRisingWave(
-    progress: number,
-    screenWidth: number,
-    screenHeight: number,
-    groundY: number
-  ): void {
-    const strokePlumThick = { width: 3.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumMid = { width: 2.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
-
-    // Sóng dâng từ đáy lên ngập dần quảng trường
-    const maxRise = Math.max(screenHeight * 0.72, groundY + 40);
-    this.currentHeight = maxRise * Math.sin(Math.min(1, progress * 1.3) * Math.PI * 0.5);
-    const waterBaseY = screenHeight - this.currentHeight;
-
-    // waveFrontX đóng vai trò mép quét ngang kết thúc
-    this.waveFrontX = screenWidth * (1.1 - progress * 1.3);
-
-    this.backWaveG.clear();
-    this.midWaveG.clear();
-    this.mainWaveG.clear();
-    this.curlWaveG.clear();
-    this.crestFoamG.clear();
-    this.sprayG.clear();
-
-    // 4 lớp sóng sin đa tần số dập dềnh
-    const layers = [
-      { color: TSUNAMI_COLORS.deepOcean, alpha: 0.65, offset: 55, amp1: 22, freq1: 0.007, speed: 4.0 },
-      { color: TSUNAMI_COLORS.midTeal, alpha: 0.85, offset: 35, amp1: 17, freq1: 0.009, speed: -4.5 },
-      { color: TSUNAMI_COLORS.mainAqua, alpha: 0.95, offset: 18, amp1: 14, freq1: 0.011, speed: 5.2 },
-      { color: TSUNAMI_COLORS.lightAqua, alpha: 1.0, offset: 0, amp1: 10, freq1: 0.013, speed: -3.8 },
-    ];
-
-    layers.forEach((l, idx) => {
-      const g = idx === 0 ? this.backWaveG : idx === 1 ? this.midWaveG : idx === 2 ? this.mainWaveG : this.curlWaveG;
-      const layerY = waterBaseY + l.offset;
-
-      g.moveTo(0, screenHeight + 40)
-        .lineTo(0, layerY);
-
-      const step = 30;
-      for (let x = 0; x <= screenWidth + step; x += step) {
-        const y = layerY + Math.sin(x * l.freq1 + progress * l.speed) * l.amp1;
-        g.lineTo(x, y);
-      }
-
-      g.lineTo(screenWidth + 40, screenHeight + 40)
-        .closePath()
-        .fill({ color: l.color, alpha: l.alpha })
-        .stroke(idx === 3 ? strokePlumThick : strokePlumMid);
-    });
-
-    // Mép bọt kem trên đỉnh tầng sóng trên cùng
-    const topLayerY = waterBaseY;
-    this.crestFoamG.moveTo(0, topLayerY);
-    for (let x = 0; x <= screenWidth; x += 35) {
-      const y = topLayerY + Math.sin(x * 0.013 - progress * 3.8) * 10;
-      this.crestFoamG.lineTo(x, y);
-    }
-    this.crestFoamG.stroke({ width: 4.5, color: TSUNAMI_COLORS.foamCream });
-
-    // Hạt nước bắn lên ở các đỉnh sóng
-    for (let i = 0; i < 18; i++) {
-      const sx = (i * 71) % screenWidth;
-      const sy = topLayerY - 12 - Math.abs(Math.sin(progress * 14 + i)) * 32;
-      this.sprayG
-        .circle(sx, sy, 3 + (i % 3) * 1.5)
-        .fill(TSUNAMI_COLORS.foamCream)
-        .stroke(strokePlumThin);
-    }
-  }
-
-  /**
-   * Cập nhật hoạt cảnh nước rút dần xuống đáy màn hình
-   * Mặt nước êm dịu phẳng dần, rút từ từ để lộ vỉa hè
+   * Nước rút dần từ trên xuống đáy màn hình (progress: 0.0 -> 1.0)
    */
   public updateWithdraw(progress: number, screenWidth: number, screenHeight: number): void {
-    const strokePlumThick = { width: 3.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const drainLevel = Math.max(0, 1.0 - progress);
+    this.updateWaterLevel(drainLevel, screenWidth, screenHeight);
+  }
 
-    this.backWaveG.clear();
-    this.midWaveG.clear();
-    this.mainWaveG.clear();
-    this.curlWaveG.clear();
-    this.crestFoamG.clear();
-    this.sprayG.clear();
-
-    const waterLevel = screenHeight * (0.15 + progress * 0.85);
-    const alphaFade = Math.max(0, 1 - progress * 0.9);
-
-    // 1. Tầng nước sâu bên dưới
-    this.midWaveG
-      .rect(0, waterLevel, screenWidth, screenHeight - waterLevel)
-      .fill({ color: TSUNAMI_COLORS.midTeal, alpha: alphaFade * 0.85 })
-      .stroke(strokePlumThick);
-
-    // 2. Gờ nước rút có dập dềnh nhẹ nhàng
-    this.mainWaveG
-      .moveTo(0, waterLevel)
-      .bezierCurveTo(
-        screenWidth * 0.25,
-        waterLevel + Math.sin(progress * 14) * 8,
-        screenWidth * 0.75,
-        waterLevel - Math.sin(progress * 14) * 8,
-        screenWidth,
-        waterLevel
-      )
-      .lineTo(screenWidth, waterLevel + 25)
-      .lineTo(0, waterLevel + 25)
-      .closePath()
-      .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: alphaFade })
-      .stroke(strokePlumThick);
-
-    // 3. Vệt bọt mép nước rút xốp mềm
-    this.crestFoamG
-      .moveTo(0, waterLevel)
-      .bezierCurveTo(
-        screenWidth * 0.3,
-        waterLevel - 6 + Math.sin(progress * 10) * 4,
-        screenWidth * 0.7,
-        waterLevel + 6 - Math.sin(progress * 10) * 4,
-        screenWidth,
-        waterLevel
-      )
-      .stroke({ width: 4, color: TSUNAMI_COLORS.foamCream, alpha: alphaFade });
-
-    // 4. Các chấm bọt trắng nổi lăn tăn trên mặt nước
-    const count = this.reducedEffects ? 8 : 16;
-    for (let i = 0; i < count; i++) {
-      const bx = ((i * 79 + progress * 150) % (screenWidth - 40)) + 20;
-      const by = waterLevel + 12 + ((i * 37) % Math.max(10, screenHeight - waterLevel - 15));
-      if (by < screenHeight) {
-        this.sprayG
-          .circle(bx, by, 3 + (i % 4) * 1.5)
-          .fill({ color: TSUNAMI_COLORS.foamCream, alpha: alphaFade * 0.8 })
-          .stroke(strokePlumThin);
-      }
-    }
+  public override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    this.deepLayerG.destroy();
+    this.midLayerG.destroy();
+    this.mainLayerG.destroy();
+    this.foamLayerG.destroy();
+    this.causticsG.destroy();
+    this.sprayG.destroy();
+    this.warningG.destroy();
+    super.destroy(options);
   }
 }
+
+// Bí danh tương thích ngược cho các file / tests hiện có
+export { RisingWaterActor as TsunamiWaveActor };

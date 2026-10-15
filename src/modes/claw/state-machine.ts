@@ -1,6 +1,9 @@
 import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
 import type { PersonSprite } from '../../world/person-sprite';
 import type { Person } from '../../core/types';
+import { actors } from '../../world/actors';
+import { speech } from '../../world/speech';
+import { backdrop } from '../../world/scene';
 import type { ClawActor } from './claw-actor';
 import type { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 import type { ClawGagManager } from './gags';
@@ -177,11 +180,14 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
   plans.forEach((plan) => {
     const { clawIndex, victim, missCount, aimTargetX, staggerSeconds, chuteSlotX, initialX } = plan;
     const claw = claws[clawIndex]!;
+    let mistakenVictim: PersonSprite | null = null;
 
     claw.carriageX = initialX;
     claw.clawX = initialX;
     claw.carriageY = 40;
     claw.clawY = 120;
+    claw.groundY = groundY;
+    claw.showLightRay = true;
     claw.openRatio = 0.8;
     claw.updateClawPose();
 
@@ -254,6 +260,10 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         sfx: 'claw_drop',
         visual: () => {
           onProgress?.('gap_hut', 0.4 + m * 0.1);
+          // Thú và NPC hoảng loạn né khi càng hạ xuống
+          actors.applyEffectToKind('creature', 'panic', { intensity: 0.8 });
+          actors.applyEffectToKind('npc', 'panic', { intensity: 0.8 });
+          actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 });
         },
       });
 
@@ -282,27 +292,28 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         visual: () => {
           claw.openRatio = 0.3; // Khép hờ vì hụt
           claw.addImpulse(0.12); // Rung giật kim loại
+          claw.spawnDust(groundY);
+          backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 });
+          onShake?.(180, 2.0);
 
-          // Diễn hoạt né đòn hài hước
-          // Tìm người qua đường gần đó hoặc chính nạn nhân né sang bên
+          // Diễn hoạt né đòn hài hước hoặc kẹp nhầm NPC rồi tuột ra
           const nearbyPasserby = passerbySprites.find(
-            (s) => Math.abs(s.x - claw.clawX) < 90 && s !== victim
+            (s) => Math.abs(s.x - claw.clawX) < 90 && s !== victim && s.alive
           );
 
           if (nearbyPasserby) {
-            // Người qua đường né hoặc giãy tuột
-            const dodgeDir = nearbyPasserby.x < claw.clawX ? -1 : 1;
-            nearbyPasserby.x += dodgeDir * 32;
+            // Người bị kẹp nhầm là NPC rồi tuột ra - gọi setPose 'dangle'
+            claw.attach(nearbyPasserby);
+            nearbyPasserby.setPose?.('dangle');
+            mistakenVictim = nearbyPasserby;
             const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
-            if (nearbyPasserby.bubble) {
-              nearbyPasserby.bubble.setPanicText(quip, true);
-            }
+            speech.say(nearbyPasserby.id, quip, { owner: 'claw', ttl: 2200 });
           } else {
-            // Nạn nhân chính cúi né
+            // Nạn nhân chính cúi né hoảng loạn
+            victim.setPose?.('panicRun', { direction: victim.x < claw.clawX ? -1 : 1 });
+            actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
             const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
-            if (victim.bubble) {
-              victim.bubble.setPanicText(quip, true);
-            }
+            speech.say(victim.id, quip, { owner: 'claw', ttl: 2200 });
           }
         },
       });
@@ -318,10 +329,23 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       });
       t += durMissGag;
 
-      // KÉO CÀNG LÊN LẠI ĐỂ THỬ LẠI
+      // KÉO CÀNG LÊN LẠI ĐỂ THỬ LẠI - NẾU CÓ NPC BỊ KẸP THÌ TUỘT RA VÀ RƠI XUỐNG
       const durMissAscend = 0.38;
       const missAscendLabel = `claw_${clawIndex}_miss_ascend_${m}`;
       timeline.addLabel(missAscendLabel, t);
+      timeline.addCue(missAscendLabel, {
+        label: `${missAscendLabel}_cue`,
+        visual: () => {
+          if (mistakenVictim) {
+            claw.release();
+            mistakenVictim.setPose?.('flail');
+            mistakenVictim.y = groundY;
+            mistakenVictim.setPose?.('panicRun', { direction: Math.random() > 0.5 ? 1 : -1 });
+            actors.applyEffectToKind('npc', 'panic', { intensity: 0.8 });
+            mistakenVictim = null;
+          }
+        },
+      });
       timeline.addTween({
         start: missAscendLabel,
         duration: durMissAscend,
@@ -373,6 +397,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_drop',
       visual: () => {
         onProgress?.('gap_trung', 0.65);
+        actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
+        actors.applyEffectToKind('npc', 'panic', { intensity: 0.85 });
+        actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 });
       },
     });
 
@@ -391,7 +418,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     });
     t += durHitDrop;
 
-    // KẸP DÍNH MỤC TIÊU (GRIP) & KÍCH HOẠT GAG TRANG PHỤC
+    // KẸP DÍNH MỤC TIÊU (GRIP) & KÍCH HOẠT GAG TRANG PHỤC VÀ POSE DANGLE
     const durGrip = 0.25;
     const gripLabel = `claw_${clawIndex}_grip`;
     timeline.addLabel(gripLabel, t);
@@ -400,12 +427,15 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_grip',
       visual: () => {
         claw.attach(victim);
-        victim.setStrugglingFloating(true);
-        if (victim.bubble) {
-          victim.bubble.setPanicText('Cứu tuiii!', true);
-        }
+        victim.isControlled = true;
+        victim.setPose?.('dangle');
+        speech.say(victim.id, 'Cứu tuiii!', { owner: 'claw', ttl: 3000 });
         gagManager.triggerClawGag(victim, clothingGagAllowed);
+        claw.spawnDust(groundY);
+        backdrop.setEffect('shake', { intensity: 0.45, duration: 0.3 });
         onShake?.(220, 2.8);
+        actors.applyEffectToKind('creature', 'panic', { intensity: 0.9 });
+        actors.applyEffectToKind('npc', 'panic', { intensity: 0.9 });
       },
     });
     timeline.addTween({
@@ -549,6 +579,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     sfx: 'result_pop',
     visual: () => {
       onProgress?.('mo_capsule', 0.95);
+      backdrop.setEffect('shake', { intensity: 0.3, duration: 0.2 });
       onShake?.(180, 2.0);
     },
   });

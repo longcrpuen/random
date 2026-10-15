@@ -12,7 +12,7 @@ import type { PersonSprite } from '../../world/person-sprite';
 export class ClawGagManager {
   private parentContainer: Container;
   private flyingPantsList: {
-    graphics: Graphics;
+    container: Container;
     x: number;
     y: number;
     vx: number;
@@ -34,8 +34,8 @@ export class ClawGagManager {
     const person = sprite.person;
     if (!person) return;
 
-    // 1. NHÂN VẬT TÙY CHỈNH (CUSTOM AVATAR) -> Miễn trừ gag quần áo
-    if (person.avatar) {
+    // 1. NHÂN VẬT TÙY CHỈNH (CUSTOM AVATAR) hoặc THÚ PRESET -> Miễn trừ gag quần áo
+    if (person.avatar || sprite.built.creature) {
       sprite.setBlushVisible(true);
       return;
     }
@@ -51,16 +51,23 @@ export class ClawGagManager {
         WORLD_COLORS.butter,
         WORLD_COLORS.accentPink,
         WORLD_COLORS.lavender,
+        WORLD_COLORS.coralHover,
+        WORLD_COLORS.accentLotus,
       ];
       const dotColor = dotColors[Math.floor(Math.random() * dotColors.length)]!;
 
-      sprite.detachPants(dotColor, chosenPose);
-      this.spawnFallingPants(sprite.x, sprite.y - 10);
+      const detachedContainer = sprite.detachPants(dotColor, chosenPose);
+      if (detachedContainer) {
+        this.spawnFallingPantsContainer(detachedContainer, sprite.x, sprite.y - 10);
+      } else {
+        this.spawnFallingPants(sprite.x, sprite.y - 10);
+      }
       return;
     }
 
-    // 3. NHÂN VẬT NỮ: Ghì hai tay giữ tà váy
+    // 3. NHÂN VẬT NỮ: Ghì hai tay giữ tà váy (Pose holdSkirt)
     if (person.gender === 'nu') {
+      sprite.setPose('holdSkirt', { keepGag: true });
       sprite.femaleHoldingSkirt = true;
       sprite.setBlushVisible(true);
       return;
@@ -72,7 +79,26 @@ export class ClawGagManager {
   }
 
   /**
-   * Tạo chiếc quần dài rơi lơ lửng xoay tít khi bị càng móc tuột
+   * Tiếp nhận container quần dài tách rời từ PersonSprite
+   */
+  private spawnFallingPantsContainer(container: Container, startX: number, startY: number): void {
+    container.x = startX;
+    container.y = startY;
+    this.parentContainer.addChild(container);
+
+    this.flyingPantsList.push({
+      container,
+      x: startX,
+      y: startY,
+      vx: (Math.random() - 0.5) * 3,
+      vy: -2 - Math.random() * 2,
+      rot: 0,
+      vRot: (Math.random() - 0.5) * 0.2,
+    });
+  }
+
+  /**
+   * Tạo chiếc quần dài rơi lơ lửng xoay tít khi bị càng móc tuột (dự phòng)
    */
   private spawnFallingPants(startX: number, startY: number): void {
     const strokeThick = { width: 2.5, color: WORLD_COLORS.strokePlum };
@@ -89,7 +115,7 @@ export class ClawGagManager {
     this.parentContainer.addChild(g);
 
     this.flyingPantsList.push({
-      graphics: g,
+      container: g,
       x: startX,
       y: startY,
       vx: (Math.random() - 0.5) * 3,
@@ -110,9 +136,9 @@ export class ClawGagManager {
       p.y += p.vy * dt;
       p.rot += p.vRot * dt;
 
-      p.graphics.x = p.x;
-      p.graphics.y = p.y;
-      p.graphics.rotation = p.rot;
+      p.container.x = p.x;
+      p.container.y = p.y;
+      p.container.rotation = p.rot;
 
       // Chạm đất thì nằm im trên vỉa hè
       if (p.y >= groundY + 44) {
@@ -126,7 +152,7 @@ export class ClawGagManager {
 
   public destroy(): void {
     for (const p of this.flyingPantsList) {
-      p.graphics.destroy();
+      p.container.destroy({ children: true });
     }
     this.flyingPantsList = [];
   }

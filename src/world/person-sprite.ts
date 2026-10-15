@@ -7,6 +7,7 @@ import {
 } from './character-builder';
 import { NameBubble } from './name-bubble';
 import { WORLD_COLORS, type Personality, type GroundEntityContainer } from './types';
+import type { Actor, ActorKind, ActorEffectName, ActorEffectOptions } from './character/creature';
 
 export type PoseType =
   | 'walk'          // Đi bộ bình thường (nhún nhẹ 2 chân)
@@ -25,9 +26,10 @@ export interface PoseOptions {
   blend?: number;        // Tỉ lệ hòa trộn (0-1)
 }
 
-export class PersonSprite {
+export class PersonSprite implements Actor {
   public root: Container;
   public id: string;
+  public kind: ActorKind = 'person';
   public name: string;
   public isFiller: boolean;
   public bubble: NameBubble | null = null;
@@ -69,6 +71,9 @@ export class PersonSprite {
   public floatRotation: number = 0;
   public floatScaleX: number = 1;
   public floatScaleY: number = 1;
+  public get dangleHaltWalk(): boolean {
+    return this.currentPose === 'dangle';
+  }
 
   private walkPhase: number = 0;
   private pauseTimer: number = 0;
@@ -136,6 +141,7 @@ export class PersonSprite {
   public femaleHoldingSkirt: boolean = false;
   public neutralCatchingItem: boolean = false;
   public calmingRunTimer: number = 0;
+  public boxerDotColor?: number;
   private blushG: Graphics | null = null;
 
   private initBlush(): void {
@@ -164,6 +170,67 @@ export class PersonSprite {
     return this.blushG ? this.blushG.visible : false;
   }
 
+  public getFootY(): number {
+    return this.y + 48;
+  }
+
+  public getCollarPosition(): { x: number; y: number } {
+    return {
+      x: this.x,
+      y: this.y - 6 + (this.isControlled ? this.floatOffsetY : 0),
+    };
+  }
+
+  public getGripPoint(part?: 'collar' | 'waist' | 'head'): { x: number; y: number } {
+    if (part === 'waist') {
+      return {
+        x: this.x,
+        y: this.y + 14 + (this.isControlled ? this.floatOffsetY : 0),
+      };
+    }
+    if (part === 'head') {
+      return {
+        x: this.x,
+        y: this.y - 18 + (this.isControlled ? this.floatOffsetY : 0),
+      };
+    }
+    return this.getCollarPosition();
+  }
+
+  public applyEffect(effect: ActorEffectName, opts?: ActorEffectOptions): void {
+    const intensity = opts?.intensity ?? 1.0;
+    switch (effect) {
+      case 'panic':
+        this.setPanic(true, opts?.direction);
+        break;
+      case 'lift':
+        this.setFloating(-30 * intensity, (opts?.direction ?? 1) * 0.1);
+        this.setPose('dangle');
+        break;
+      case 'float':
+        this.setFloating(-20 * intensity, Math.sin(opts?.phase ?? 0) * 0.15);
+        this.setPose('flail');
+        break;
+      case 'freeze':
+        this.isPaused = true;
+        this.setPose('walk');
+        break;
+      case 'highlight':
+        this.built.bodyContainer.tint = opts?.color ?? WORLD_COLORS.butter;
+        break;
+      case 'shake':
+        this.built.bodyContainer.x = (Math.random() - 0.5) * 8 * intensity;
+        break;
+      case 'wind':
+        this.built.bodyContainer.skew.x = (opts?.direction ?? 1) * 0.25 * intensity;
+        break;
+    }
+  }
+
+  public resetActor(): void {
+    this.resetPose();
+  }
+
   /**
    * Thiết lập tư thế hoạt cảnh chuẩn hóa (Pose API theo CONTRACTS.md)
    * Các tư thế: 'walk' | 'panicRun' | 'armsUp' | 'holdSkirt' | 'coverBoxers' | 'dangle' | 'flail'
@@ -175,13 +242,20 @@ export class PersonSprite {
       this.direction = opts.direction;
     }
 
+    if (this.built.creature) {
+      this.built.creature.setPose?.(pose, opts);
+      return;
+    }
+
     if (pose === 'panicRun') {
       this.isPanicking = true;
       this.isPaused = false;
       this.lookUpState = false;
+      this.built.setArmLayers?.('back', 'front');
     } else if (pose === 'walk') {
       this.isPanicking = false;
       this.isStrugglingFloating = false;
+      this.built.setArmLayers?.('back', 'front');
       if (!opts?.keepGag) {
         this.maleGagPose = null;
         this.femaleHoldingSkirt = false;
@@ -196,18 +270,23 @@ export class PersonSprite {
       }
     } else if (pose === 'holdSkirt') {
       this.femaleHoldingSkirt = true;
+      this.built.setArmLayers?.('back', 'front');
       this.setBlushVisible(true);
     } else if (pose === 'coverBoxers') {
       if (!this.maleGagPose) {
         this.maleGagPose = 'cover_front';
       }
+      this.built.setArmLayers?.('back', 'front');
       this.setBlushVisible(true);
     } else if (pose === 'armsUp') {
       this.lookUpState = true;
+      this.built.setArmLayers?.('back', 'front');
     } else if (pose === 'flail') {
       this.isStrugglingFloating = true;
+      this.built.setArmLayers?.('back', 'front');
     } else if (pose === 'dangle') {
       this.isStrugglingFloating = false;
+      this.built.setArmLayers?.('back', 'front');
     }
   }
 
@@ -328,6 +407,70 @@ export class PersonSprite {
       return;
     }
 
+    // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
+    if (this.built.creature) {
+      if (this.baseY === 0) {
+        this.baseY = this.y;
+      }
+      const effectivePose: PoseType =
+        this.currentPose !== 'walk'
+          ? this.currentPose
+          : this.isStrugglingFloating
+          ? 'flail'
+          : this.isPanicking
+          ? 'panicRun'
+          : 'walk';
+
+      if (!this.isControlled && !this.isPanicking && effectivePose !== 'dangle') {
+        const wander = Math.sin(this.walkPhase * 0.45 + this.seed) * 5.5;
+        this.y = this.baseY + this.nudgeY + wander;
+      }
+
+      if (this.isPanicking && !this.isControlled) {
+        this.x += this.panicDirection * this.speed * 2.8 * delta;
+        this.walkPhase += 0.22 * delta;
+        this.direction = this.panicDirection;
+      } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
+        this.x += this.direction * this.speed * delta;
+        this.walkPhase += 0.08 * this.speed * delta;
+      }
+
+      if (this.direction > 0 && this.x > maxX) {
+        this.x = minX;
+      } else if (this.direction < 0 && this.x < minX) {
+        this.x = maxX;
+      }
+
+      const c = this.built.creature;
+      c.x = 0;
+      c.y = 0;
+      if (effectivePose === 'flail' || this.isStrugglingFloating) {
+        c.playFlail(delta);
+      } else if (effectivePose === 'dangle') {
+        c.setPose?.('dangle');
+        c.playFlail(delta * 0.35);
+      } else if (effectivePose === 'panicRun') {
+        c.playWalk(delta * 2.2);
+      } else {
+        c.playWalk(delta);
+      }
+
+      this.built.root.scale.x = this.direction * this.baseScale;
+      this.built.root.scale.y = this.baseScale;
+      if (this.isControlled) {
+        this.built.root.y = this.floatOffsetY;
+        this.built.root.rotation = this.floatRotation;
+        this.built.root.scale.x = this.direction * this.baseScale * this.floatScaleX;
+        this.built.root.scale.y = this.baseScale * this.floatScaleY;
+      } else {
+        this.built.root.y = 0;
+        this.built.root.rotation = 0;
+      }
+      this.root.x = this.x;
+      this.root.y = this.y;
+      return;
+    }
+
     if (this.baseY === 0) {
       this.baseY = this.y;
     }
@@ -378,13 +521,27 @@ export class PersonSprite {
       }
     }
 
-    // Di chuyển vị trí x
+    // Suy luận tư thế hiệu dụng
+    const effectivePose: PoseType =
+      this.currentPose !== 'walk'
+        ? this.currentPose
+        : this.isStrugglingFloating
+        ? 'flail'
+        : this.maleGagPose
+        ? 'coverBoxers'
+        : this.femaleHoldingSkirt
+        ? 'holdSkirt'
+        : this.isPanicking
+        ? 'panicRun'
+        : 'walk';
+
+    // Di chuyển vị trí x (dangle không di chuyển trên mặt đất)
     if (this.isPanicking && !this.isControlled) {
       // Chạy nhanh gấp 2.8 lần bình thường khi hoảng loạn
       this.x += this.panicDirection * this.speed * 2.8 * delta;
       this.walkPhase += 0.22 * delta;
       this.direction = this.panicDirection;
-    } else if (!this.isPaused && !this.isControlled) {
+    } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
       this.x += this.direction * this.speed * delta;
       this.walkPhase += 0.08 * this.speed * delta;
     }
@@ -420,22 +577,9 @@ export class PersonSprite {
     let targetCustomRot = 0;
     let targetCustomY = 0;
 
-    // Suy luận tư thế hiệu dụng
-    const effectivePose: PoseType =
-      this.currentPose !== 'walk'
-        ? this.currentPose
-        : this.isStrugglingFloating
-        ? 'flail'
-        : this.maleGagPose
-        ? 'coverBoxers'
-        : this.femaleHoldingSkirt
-        ? 'holdSkirt'
-        : this.isPanicking
-        ? 'panicRun'
-        : 'walk';
-
     switch (effectivePose) {
       case 'panicRun':
+        this.built.setArmLayers?.('back', 'front');
         targetLeftLegRot = Math.sin(legPhase * 1.5) * 1.1;
         targetRightLegRot = -Math.sin(legPhase * 1.5) * 1.1;
         targetLeftArmRot = -2.2 + Math.sin(armPhase * 1.8) * 0.7;
@@ -450,6 +594,7 @@ export class PersonSprite {
         break;
 
       case 'armsUp':
+        this.built.setArmLayers?.('back', 'front');
         targetLeftLegRot = Math.sin(legPhase) * 0.35;
         targetRightLegRot = -Math.sin(legPhase) * 0.35;
         targetLeftArmRot = -2.4 + Math.sin(armPhase * 2) * 0.35;
@@ -464,10 +609,12 @@ export class PersonSprite {
         break;
 
       case 'holdSkirt':
-        targetLeftLegRot = Math.sin(legPhase) * 0.4;
-        targetRightLegRot = -Math.sin(legPhase) * 0.4;
-        targetLeftArmRot = 0.72 + Math.sin(armPhase * 1.2) * 0.06;
-        targetRightArmRot = -0.72 - Math.sin(armPhase * 1.2) * 0.06;
+        // NỮ: 1 tay trước thân ghì váy phía trước, 1 tay sau thân ghì váy phía sau, váy phấp phới, chân đạp
+        this.built.setArmLayers?.('back', 'front');
+        targetLeftLegRot = Math.sin(legPhase * 2.5) * 0.45;
+        targetRightLegRot = -Math.sin(legPhase * 2.5) * 0.45;
+        targetLeftArmRot = 0.85 - Math.sin(armPhase * 2) * 0.08; // 1 tay sau ghì váy phía sau (z=20)
+        targetRightArmRot = -0.85 + Math.sin(armPhase * 2) * 0.08; // 1 tay trước ghì váy phía trước (z=70)
         targetHeadRot = 0.18; // E thẹn
         targetBodyRot = 0.08;
         targetBodyY = -Math.abs(Math.sin(legPhase * 2)) * 3;
@@ -476,19 +623,21 @@ export class PersonSprite {
         targetCustomScaleY = 0.9;
         targetCustomY = 3;
         if (this.built.bottomsContainer.visible) {
-          this.built.bottomsContainer.skew.x = Math.sin(armPhase * 4) * 0.18;
-          this.built.bottomsContainer.scale.y = 1 + Math.sin(armPhase * 3) * 0.12;
+          this.built.bottomsContainer.skew.x = Math.sin(armPhase * 5) * 0.22;
+          this.built.bottomsContainer.scale.y = 1 + Math.sin(armPhase * 4) * 0.14;
         }
         break;
 
       case 'coverBoxers':
-        targetLeftLegRot = Math.sin(legPhase) * 0.35 + 0.1;
-        targetRightLegRot = -Math.sin(legPhase) * 0.35 - 0.1;
-        targetLeftArmRot = 0.85 + Math.sin(armPhase) * 0.05;
-        targetRightArmRot = -0.85 - Math.sin(armPhase) * 0.05;
-        targetHeadRot = -0.12;
-        targetBodyRot = 0.22; // Khom người che kín
-        targetBodyY = -Math.abs(Math.sin(legPhase * 2)) * 2.5;
+        // NAM: 1 tay trước, 1 tay sau che quần đùi chấm bi, hơi khom người, vẻ mặt ngại ngùng
+        this.built.setArmLayers?.('back', 'front');
+        targetLeftLegRot = Math.sin(legPhase * 1.8) * 0.3 + 0.12;
+        targetRightLegRot = -Math.sin(legPhase * 1.8) * 0.3 - 0.12;
+        targetLeftArmRot = 0.95 - Math.sin(armPhase * 1.5) * 0.05; // 1 tay sau
+        targetRightArmRot = -0.95 + Math.sin(armPhase * 1.5) * 0.05; // 1 tay trước
+        targetHeadRot = -0.14;
+        targetBodyRot = 0.24; // Hơi khom người che kín
+        targetBodyY = 2;
         targetCustomRot = 0.12;
         targetCustomScaleX = 1.08;
         targetCustomScaleY = 0.92;
@@ -496,13 +645,15 @@ export class PersonSprite {
         break;
 
       case 'dangle':
+        // Bị túm cổ áo/gáy, tay buông thõng, chân đung đưa lơ lửng; điểm móc là cổ áo sau gáy
+        this.built.setArmLayers?.('back', 'front');
         targetLeftLegRot = Math.sin(legPhase * 0.8) * 0.28;
-        targetRightLegRot = -Math.sin(legPhase * 0.8) * 0.28;
-        targetLeftArmRot = 0.15 + Math.sin(armPhase * 0.8) * 0.12;
-        targetRightArmRot = -0.15 - Math.sin(armPhase * 0.8) * 0.12;
-        targetHeadRot = 0.18;
-        targetBodyRot = Math.sin(legPhase * 0.5) * 0.08;
-        targetBodyY = 5;
+        targetRightLegRot = Math.sin(legPhase * 0.8 + 0.4) * 0.28;
+        targetLeftArmRot = 0.14 + Math.sin(armPhase * 0.8) * 0.1; // Tay buông thõng đung đưa
+        targetRightArmRot = -0.14 - Math.sin(armPhase * 0.8) * 0.1;
+        targetHeadRot = 0.2;
+        targetBodyRot = Math.sin(legPhase * 0.6) * 0.08;
+        targetBodyY = 6;
         targetCustomRot = Math.sin(legPhase * 0.8) * 0.15;
         targetCustomY = 6;
         targetCustomScaleX = 0.96;
@@ -510,6 +661,7 @@ export class PersonSprite {
         break;
 
       case 'flail':
+        this.built.setArmLayers?.('back', 'front');
         targetLeftLegRot = Math.sin(legPhase * 2.8) * 0.92;
         targetRightLegRot = -Math.sin(legPhase * 2.8) * 0.92;
         targetLeftArmRot = -1.7 + Math.sin(armPhase * 2.2) * 0.75;
@@ -525,6 +677,7 @@ export class PersonSprite {
 
       case 'walk':
       default:
+        this.built.setArmLayers?.('back', 'front');
         if (this.isPaused) {
           targetLeftLegRot = 0;
           targetRightLegRot = 0;
@@ -584,6 +737,12 @@ export class PersonSprite {
     } else {
       this.built.leftLeg.rotation = this.curLeftLegRot;
       this.built.rightLeg.rotation = this.curRightLegRot;
+      if (this.built.leftPantLeg) {
+        this.built.leftPantLeg.rotation = this.curLeftLegRot;
+      }
+      if (this.built.rightPantLeg) {
+        this.built.rightPantLeg.rotation = this.curRightLegRot;
+      }
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
       this.built.headContainer.rotation = this.curHeadRot;
@@ -671,14 +830,14 @@ export class PersonSprite {
    * QUY TẮC CỨNG: CHỈ NAM MỚI CÓ QUẦN DÀI TÁCH RỜI VÀ QUẦN ĐÙI CHẤM BI
    */
   public detachPants(
-    colorToken: number,
+    colorToken?: number,
     poseVariant?: 'cover_front' | 'hunch_cover' | 'turn_sideways' | 'run_and_cover'
   ): Container | null {
     if (this.built.isCustomAvatar || this.built.config.gender !== 'nam' || !this.built.bottomsContainer.visible) {
       return null;
     }
 
-    // Ẩn lớp quần dài trên người
+    // Ẩn lớp quần dài trên người (cả 2 ống quần và cạp đũng)
     this.built.bottomsContainer.visible = false;
 
     // Gán 1 trong 4 tư thế che cuống cuồng
@@ -692,30 +851,55 @@ export class PersonSprite {
     this.setPose('coverBoxers', { keepGag: true });
     this.setBlushVisible(true);
 
+    // Bảng màu token DESIGN.md cho quần sịp chấm bi
+    const tokenColors = [
+      WORLD_COLORS.accentPink,
+      WORLD_COLORS.mint,
+      WORLD_COLORS.butter,
+      WORLD_COLORS.lavender,
+      WORLD_COLORS.coralHover,
+      WORLD_COLORS.accentLotus,
+      WORLD_COLORS.dangerSoft,
+      WORLD_COLORS.textSubtle,
+    ];
+    const chosenColor = colorToken !== undefined ? colorToken : tokenColors[Math.abs(this.seed) % tokenColors.length]!;
+    this.boxerDotColor = chosenColor;
+
     // Vẽ lại quần đùi chấm bi với màu token được chỉ định
     const underwearGraphics = this.built.underwearContainer.children[0] as Graphics | undefined;
     if (underwearGraphics) {
       const strokeThick = { width: 2.5, color: WORLD_COLORS.strokePlum };
+      const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
       underwearGraphics.clear();
       underwearGraphics
         .roundRect(-11, 0, 22, 14, 5)
         .fill(WORLD_COLORS.bgCream)
         .stroke(strokeThick);
+      underwearGraphics.moveTo(0, 3).lineTo(0, 14).stroke(strokeThin);
       // Chấm bi màu token độc nhất cho nhân vật này trong lượt
-      underwearGraphics.circle(-5, 4, 1.8).fill(colorToken);
-      underwearGraphics.circle(5, 4, 1.8).fill(colorToken);
-      underwearGraphics.circle(0, 9, 1.8).fill(colorToken);
-      underwearGraphics.circle(-6, 10, 1.8).fill(colorToken);
-      underwearGraphics.circle(6, 10, 1.8).fill(colorToken);
+      underwearGraphics.circle(-5, 4, 1.8).fill(chosenColor);
+      underwearGraphics.circle(5, 4, 1.8).fill(chosenColor);
+      underwearGraphics.circle(0, 8, 1.8).fill(chosenColor);
+      underwearGraphics.circle(-6, 11, 1.8).fill(chosenColor);
+      underwearGraphics.circle(6, 11, 1.8).fill(chosenColor);
     }
 
-    // Tạo chiếc quần bay tách rời
+    // Tạo chiếc quần bay tách rời có 2 ống quần và cạp đũng rõ ràng
     const flyingPants = new Container();
     const g = new Graphics();
-    g.roundRect(-11, 0, 22, 24, 4)
+    g.roundRect(-11, 0, 22, 9, 3)
       .fill(this.built.config.bottomColor)
       .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
-    g.moveTo(0, 6).lineTo(0, 24).stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+    g.moveTo(0, 1).lineTo(0, 9).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+
+    const legLen = this.built.config.bottomType === 'shorts' ? 10 : 20;
+    g.roundRect(-10.5, 9, 9, legLen, 3)
+      .fill(this.built.config.bottomColor)
+      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+    g.roundRect(1.5, 9, 9, legLen, 3)
+      .fill(this.built.config.bottomColor)
+      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+
     flyingPants.addChild(g);
     flyingPants.position.set(this.root.x, this.root.y + 16);
     return flyingPants;

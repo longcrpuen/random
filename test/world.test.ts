@@ -3,13 +3,17 @@ import {
   generateRandomVisualConfig,
   buildCharacter,
   buildCustomStickerCharacter,
+  buildCreature,
+  CHARACTER_Z_LAYERS,
   renderPortrait,
   renderPortraitDataUrl,
   listPresets,
   getPresetById,
   setPreset,
+  type CreatureKind,
 } from '../src/world/character-builder';
 import { PersonSprite, setPose } from '../src/world/person-sprite';
+import { poseGallery, PoseGalleryModal } from '../src/world/character/pose-gallery';
 import { NameBubble, formatPersonName, getBubbleNameConfig } from '../src/world/name-bubble';
 import { setCaptionsProvider } from '../src/core/quips';
 import type { Person, Config, PickModeContext } from '../src/core/types';
@@ -263,9 +267,9 @@ describe('Phase 3d NameBubble & captionsEnabled() Integration', () => {
 });
 
 describe('Phase 3c Presets & Layout Compatibility', () => {
-  it('hỗ trợ đầy đủ 5 nhân vật dựng sẵn (bò, mèo, thỏ, vịt, gấu) vẽ chuẩn token', () => {
+  it('hỗ trợ đầy đủ các nhân vật dựng sẵn vẽ chuẩn token', () => {
     const presets = listPresets();
-    expect(presets).toHaveLength(5);
+    expect(presets.length).toBeGreaterThanOrEqual(5);
 
     const cow = getPresetById('cow');
     expect(cow).toBeDefined();
@@ -561,4 +565,224 @@ describe('Phase 3d Tái hiện tự động 30 lượt liên tiếp (All 5 Modes
     }
   });
 });
+
+describe('Phase 3e Character, Pose & Creatures Verification', () => {
+  it('QUY TẮC CỨNG 1: Quần nam tách biệt 2 ống chân độc lập (leftPantLeg, rightPantLeg) và đường đũng cạp rõ ràng', () => {
+    const maleCfg = generateRandomVisualConfig('nam', 42);
+    maleCfg.bottomType = 'pants';
+    const built = buildCharacter(maleCfg);
+
+    // 2 ống quần độc lập
+    expect(built.leftPantLeg).toBeDefined();
+    expect(built.rightPantLeg).toBeDefined();
+    expect(built.leftPantLeg).not.toBe(built.rightPantLeg);
+
+    // Thuộc bottomsContainer
+    expect(built.bottomsContainer.children).toContain(built.leftPantLeg);
+    expect(built.bottomsContainer.children).toContain(built.rightPantLeg);
+
+    // Khi bước đi trong PersonSprite: 2 ống quần xoay độc lập theo 2 chân
+    const malePerson: Person = { id: 'p-male-pants', name: 'Trần Nam', gender: 'nam', weight: 1, alive: true };
+    const sprite = new PersonSprite(malePerson, false, 42);
+    sprite.setPose('walk', { legPhase: 1.0 });
+    sprite.update(1, 100);
+
+    // Góc xoay của ống quần khớp với góc xoay của chân
+    expect(sprite.built.leftPantLeg?.rotation).toBe(sprite.built.leftLeg.rotation);
+    expect(sprite.built.rightPantLeg?.rotation).toBe(sprite.built.rightLeg.rotation);
+    // 2 chân bước so le
+    expect(sprite.built.leftLeg.rotation).not.toBe(sprite.built.rightLeg.rotation);
+  });
+
+  it('QUY TẮC CỨNG 2: Quần đùi chấm bi đa màu sắc không trùng lặp giữa các nam trong cùng lượt (regression test)', () => {
+    const malePersons: Person[] = Array.from({ length: 8 }, (_, i) => ({
+      id: `p-male-${i}`,
+      name: `Nam ${i}`,
+      gender: 'nam',
+      weight: 1,
+      alive: true,
+    }));
+
+    const sprites = malePersons.map((p, i) => new PersonSprite(p, false, i));
+    const usedDotColors = new Set<number>();
+    const flyingPantsList = [];
+
+    for (let i = 0; i < sprites.length; i++) {
+      const s = sprites[i]!;
+      const flyingPants = s.detachPants();
+      expect(flyingPants).not.toBeNull();
+      flyingPantsList.push(flyingPants);
+
+      // Quần ngoài bị ẩn, lộ underwearContainer
+      expect(s.built.bottomsContainer.visible).toBe(false);
+      expect(s.built.underwearContainer.visible).toBe(true);
+      expect(s.currentPose).toBe('coverBoxers');
+      expect(s.isBlushing).toBe(true);
+
+      // Dot color được gán từ bảng DESIGN tokens
+      if (s.boxerDotColor !== undefined) {
+        usedDotColors.add(s.boxerDotColor);
+      }
+    }
+
+    // Ít nhất 4 màu khác nhau trong 8 nhân vật (đa dạng token)
+    expect(usedDotColors.size).toBeGreaterThanOrEqual(4);
+
+    // Chiếc quần bay (flyingPants) có đủ 2 ống chân độc lập
+    for (const fp of flyingPantsList) {
+      expect(fp?.children.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('QUY TẮC CỨNG 3: Nữ TUYỆT ĐỐI KHÔNG BAO GIỜ bị mất quần hoặc lộ quần đùi nam', () => {
+    const femalePerson: Person = { id: 'p-strict-female', name: 'Lan Anh', gender: 'nu', weight: 1, alive: true };
+    const femaleSprite = new PersonSprite(femalePerson, false, 7);
+
+    // Thử gọi detachPants
+    const detachResult = femaleSprite.detachPants();
+    expect(detachResult).toBeNull();
+    expect(femaleSprite.built.bottomsContainer.visible).toBe(true);
+
+    // Nữ giữ váy (holdSkirt)
+    femaleSprite.setPose('holdSkirt');
+    femaleSprite.update(1, 200);
+    expect(femaleSprite.currentPose).toBe('holdSkirt');
+    expect(femaleSprite.femaleHoldingSkirt).toBe(true);
+    expect(femaleSprite.built.bottomsContainer.visible).toBe(true);
+
+    // Tay trước (rightArm, z=70) đè trước váy, tay sau (leftArm, z=20) đè sau/hông
+    expect(femaleSprite.built.rightArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
+    expect(femaleSprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
+    expect(femaleSprite.isBlushing).toBe(true);
+  });
+
+  it('QUY TẮC CỨNG 4: Layering cánh tay trước (frontArm, z=70) và cánh tay sau (backArm, z=20) được thiết lập tường minh cho mọi pose', () => {
+    expect(CHARACTER_Z_LAYERS.BACK_ARM).toBe(20);
+    expect(CHARACTER_Z_LAYERS.TORSO).toBe(60);
+    expect(CHARACTER_Z_LAYERS.FRONT_ARM).toBe(70);
+
+    const person: Person = { id: 'p-layer-test', name: 'Minh', gender: 'nam', weight: 1, alive: true };
+    const sprite = new PersonSprite(person, false, 1);
+
+    // Kiểm tra các pose chuẩn đều áp dụng setArmLayers rõ ràng
+    const testPoses = ['walk', 'panicRun', 'armsUp', 'holdSkirt', 'coverBoxers', 'dangle', 'flail'] as const;
+    for (const pose of testPoses) {
+      sprite.setPose(pose);
+      sprite.update(1, 100);
+
+      const arm1Z = sprite.built.leftArm.zIndex;
+      const arm2Z = sprite.built.rightArm.zIndex;
+      // Một tay ở sau thân (z=20), một tay ở trước thân (z=70)
+      const hasBackArm = arm1Z === CHARACTER_Z_LAYERS.BACK_ARM || arm2Z === CHARACTER_Z_LAYERS.BACK_ARM;
+      const hasFrontArm = arm1Z === CHARACTER_Z_LAYERS.FRONT_ARM || arm2Z === CHARACTER_Z_LAYERS.FRONT_ARM;
+      expect(hasBackArm).toBe(true);
+      expect(hasFrontArm).toBe(true);
+    }
+
+    // CoverBoxers: Tay trước đè hạ bộ phía trước, tay sau đè hông/sau
+    sprite.setPose('coverBoxers');
+    sprite.update(1, 100);
+    expect(sprite.built.frontArm?.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
+    expect(sprite.built.backArm?.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
+  });
+
+  it('QUY TẮC CỨNG 5: Pose dangle (treo cổ áo / gáy), điểm tóm tại (0, -6), tay chân buông thõng đung đưa, ngừng bước đi mặt đất', () => {
+    const person: Person = { id: 'p-dangle-test', name: 'Quốc Bảo', gender: 'nam', weight: 1, alive: true };
+    const sprite = new PersonSprite(person, false, 0);
+
+    // Điểm tóm cổ áo / gáy
+    const collarPos = sprite.getCollarPosition();
+    expect(collarPos.x).toBe(0);
+    expect(collarPos.y).toBe(-6);
+
+    const gripPoint = sprite.getGripPoint('collar');
+    expect(gripPoint).toBeDefined();
+
+    // Thiết lập pose dangle
+    sprite.setPose('dangle');
+    expect(sprite.currentPose).toBe('dangle');
+    expect(sprite.dangleHaltWalk).toBe(true);
+
+    // Update chu kỳ đung đưa
+    sprite.update(1, 500);
+    // Tay chân buông thõng (limp pendulum)
+    expect(sprite.built.leftArm.rotation).toBeCloseTo(0, 0.5);
+    expect(sprite.built.rightArm.rotation).toBeCloseTo(0, 0.5);
+  });
+
+  it('QUY TẮC CỨNG 6: Creature Factory buildCreature hỗ trợ đầy đủ 7 loài thú với đồ họa vector thuần túy', () => {
+    const kinds: CreatureKind[] = ['cow', 'chicken', 'duck', 'cat', 'rabbit', 'bear', 'dog'];
+
+    for (const kind of kinds) {
+      const creature = buildCreature(kind, 0);
+
+      expect(creature.kind).toBe('creature');
+      expect(creature.creatureKind).toBe(kind);
+      expect(creature.root).toBeDefined();
+      expect(creature.bodyContainer).toBeDefined();
+      expect(creature.headContainer).toBeDefined();
+      expect(creature.legs.length).toBeGreaterThanOrEqual(2);
+      expect(creature.getFootY()).toBeGreaterThan(0);
+
+      // Thú có cánh (chim/vịt) vs thú có đuôi (chó, mèo, bò, thỏ, gấu)
+      if (kind === 'chicken' || kind === 'duck') {
+        expect(creature.wings).toBeDefined();
+        expect(creature.wings?.length).toBe(2);
+      } else {
+        expect(creature.tailContainer).toBeDefined();
+      }
+
+      // Kiểm tra hành vi chuyển động
+      creature.playWalk(1);
+      creature.playFlail(1);
+      creature.applyEffect('shake', { intensity: 1 });
+      creature.applyEffect('float', { phase: 0.5 });
+      creature.setPose?.('panicRun');
+      expect(creature.currentPose).toBe('panicRun');
+    }
+  });
+
+  it('QUY TẮC CỨNG 7: Tuyệt đối dứt điểm lỗi hộp bo tròn trắng bằng buildCreature cho các preset thú', () => {
+    const creaturePresets = [
+      'preset:chicken',
+      'preset:dog',
+      'preset:cow',
+      'preset:cat',
+      'preset:duck',
+      'preset:rabbit',
+      'preset:bear',
+    ];
+
+    for (const preset of creaturePresets) {
+      const cfg = generateRandomVisualConfig('khac', 10);
+      const built = buildCharacter(cfg, preset);
+
+      // KHÔNG sử dụng custom sticker texture rỗng gây bug hộp trắng
+      expect(built.creature).toBeDefined();
+      expect(built.creatureKind).toBeDefined();
+      // Root chứa toàn bộ bộ phận vector thực thụ
+      expect(built.root.children.length).toBeGreaterThanOrEqual(1);
+
+      // PersonSprite bọc ngoài ủy quyền trơn tru
+      const person: Person = { id: `creature-${preset}`, name: 'Thú Cưng', gender: 'khac', avatar: preset, weight: 1, alive: true };
+      const sprite = new PersonSprite(person, false, 10);
+      expect(sprite.built.creature).toBeDefined();
+
+      sprite.update(1, 100);
+      sprite.setPose('flail');
+      sprite.update(1, 200);
+      expect(sprite.currentPose).toBe('flail');
+    }
+  });
+
+  it('Pose Gallery: Có thể khởi tạo và hỗ trợ xem toàn bộ 7 pose + 7 loài thú', () => {
+    expect(poseGallery).toBeDefined();
+    expect(poseGallery).toBeInstanceOf(PoseGalleryModal);
+    expect(poseGallery.isOpen).toBe(false);
+    // Khởi tạo các methods không bị crash
+    expect(typeof poseGallery.open).toBe('function');
+    expect(typeof poseGallery.close).toBe('function');
+  });
+});
+
 

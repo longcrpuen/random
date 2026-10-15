@@ -3,6 +3,22 @@ import { WORLD_COLORS, type CharacterVisualConfig, type HairStyle, type BottomTy
 import { saveAvatar, deleteAvatar } from '../core/db';
 import { store } from '../core/store';
 import type { Person } from '../core/types';
+import { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
+
+export { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
+
+export const CHARACTER_Z_LAYERS = {
+  SHADOW: 0,
+  BACK_HAIR: 10,
+  BACK_ARM: 20,
+  LEGS: 30,
+  UNDERWEAR: 40,
+  BOTTOMS: 50,
+  TORSO: 60,
+  FRONT_ARM: 70,
+  HEAD: 80,
+  ACCESSORY: 90,
+} as const;
 
 export interface BuiltCharacter {
   root: Container;
@@ -11,12 +27,19 @@ export interface BuiltCharacter {
   backHairContainer: Container;
   leftArm: Container;
   rightArm: Container;
+  frontArm?: Container;
+  backArm?: Container;
   leftLeg: Container;
   rightLeg: Container;
+  leftPantLeg?: Container;
+  rightPantLeg?: Container;
   bottomsContainer: Container;
   underwearContainer: Container;
   isCustomAvatar: boolean;
   avatarSprite?: Sprite;
+  creature?: CreatureActor;
+  creatureKind?: CreatureKind;
+  setArmLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
   config: CharacterVisualConfig;
 }
 
@@ -31,7 +54,7 @@ export interface PresetCharacterInfo {
 const svgToDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
 
 /**
- * Thư viện 5 nhân vật dựng sẵn vẽ vector theo style guide (Bò sữa, Mèo, Thỏ, Vịt, Gấu)
+ * Thư viện 7 nhân vật thú dựng sẵn vẽ vector theo style guide (Bò sữa, Gà, Vịt, Mèo, Thỏ, Gấu, Chó)
  */
 export const PRESET_CHARACTERS: PresetCharacterInfo[] = [
   {
@@ -59,6 +82,50 @@ export const PRESET_CHARACTERS: PresetCharacterInfo[] = [
         <rect x="30" y="52" width="40" height="24" rx="12" fill="#FFD1DC" stroke="#6B3A5B" stroke-width="2.5"/>
         <ellipse cx="43" cy="64" rx="2.2" ry="3.2" fill="#6B3A5B"/>
         <ellipse cx="57" cy="64" rx="2.2" ry="3.2" fill="#6B3A5B"/>
+      </svg>
+    `),
+  },
+  {
+    id: 'chicken',
+    name: 'Gà Mào Đỏ Năng Động',
+    emoji: '🐔',
+    description: 'Chú gà mào đỏ dâu tây, mỏ vàng cam và cánh vỗ lon ton',
+    previewSvg: svgToDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+        <circle cx="42" cy="18" r="8" fill="#E63946" stroke="#6B3A5B" stroke-width="2.5"/>
+        <circle cx="52" cy="14" r="9" fill="#E63946" stroke="#6B3A5B" stroke-width="2.5"/>
+        <circle cx="62" cy="20" r="7" fill="#E63946" stroke="#6B3A5B" stroke-width="2.5"/>
+        <rect x="22" y="24" width="56" height="52" rx="26" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3"/>
+        <circle cx="36" cy="48" r="4.5" fill="#6B3A5B"/>
+        <circle cx="34.5" cy="46" r="1.6" fill="#FFFFFF"/>
+        <circle cx="64" cy="48" r="4.5" fill="#6B3A5B"/>
+        <circle cx="62.5" cy="46" r="1.6" fill="#FFFFFF"/>
+        <circle cx="27" cy="56" r="4" fill="#FF8FAB" opacity="0.5"/>
+        <circle cx="73" cy="56" r="4" fill="#FF8FAB" opacity="0.5"/>
+        <polygon points="50,50 40,58 60,58" fill="#FFB703" stroke="#6B3A5B" stroke-width="2.5" stroke-linejoin="round"/>
+        <ellipse cx="50" cy="66" rx="5" ry="7" fill="#E63946" stroke="#6B3A5B" stroke-width="2"/>
+      </svg>
+    `),
+  },
+  {
+    id: 'duck',
+    name: 'Vịt Vàng Ngố',
+    emoji: '🦆',
+    description: 'Chú vịt vàng ngơ ngác, mỏ dẹt cam san hô và chỏm lông xinh trên đỉnh đầu',
+    previewSvg: svgToDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+        <path d="M 46 20 Q 50 10 52 20 Q 56 12 56 22" fill="none" stroke="#6B3A5B" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="22" y="22" width="56" height="54" rx="26" fill="#FFE066" stroke="#6B3A5B" stroke-width="3"/>
+        <circle cx="36" cy="46" r="4.5" fill="#6B3A5B"/>
+        <circle cx="34.5" cy="44" r="1.6" fill="#FFFFFF"/>
+        <circle cx="64" cy="46" r="4.5" fill="#6B3A5B"/>
+        <circle cx="62.5" cy="44" r="1.6" fill="#FFFFFF"/>
+        <circle cx="28" cy="54" r="4" fill="#FF8DA1" opacity="0.6"/>
+        <circle cx="72" cy="54" r="4" fill="#FF8DA1" opacity="0.6"/>
+        <ellipse cx="50" cy="62" rx="18" ry="10" fill="#FF758F" stroke="#6B3A5B" stroke-width="2.5"/>
+        <line x1="34" y1="62" x2="66" y2="62" stroke="#6B3A5B" stroke-width="1.8"/>
+        <circle cx="45" cy="59" r="1" fill="#6B3A5B"/>
+        <circle cx="55" cy="59" r="1" fill="#6B3A5B"/>
       </svg>
     `),
   },
@@ -112,28 +179,6 @@ export const PRESET_CHARACTERS: PresetCharacterInfo[] = [
     `),
   },
   {
-    id: 'duck',
-    name: 'Vịt Vàng Ngố',
-    emoji: '🦆',
-    description: 'Chú vịt vàng ngơ ngác, mỏ dẹt cam san hô và chỏm lông xinh trên đỉnh đầu',
-    previewSvg: svgToDataUrl(`
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-        <path d="M 46 20 Q 50 10 52 20 Q 56 12 56 22" fill="none" stroke="#6B3A5B" stroke-width="2.5" stroke-linecap="round"/>
-        <rect x="22" y="22" width="56" height="54" rx="26" fill="#FFE066" stroke="#6B3A5B" stroke-width="3"/>
-        <circle cx="36" cy="46" r="4.5" fill="#6B3A5B"/>
-        <circle cx="34.5" cy="44" r="1.6" fill="#FFFFFF"/>
-        <circle cx="64" cy="46" r="4.5" fill="#6B3A5B"/>
-        <circle cx="62.5" cy="44" r="1.6" fill="#FFFFFF"/>
-        <circle cx="28" cy="54" r="4" fill="#FF8DA1" opacity="0.6"/>
-        <circle cx="72" cy="54" r="4" fill="#FF8DA1" opacity="0.6"/>
-        <ellipse cx="50" cy="62" rx="18" ry="10" fill="#FF758F" stroke="#6B3A5B" stroke-width="2.5"/>
-        <line x1="34" y1="62" x2="66" y2="62" stroke="#6B3A5B" stroke-width="1.8"/>
-        <circle cx="45" cy="59" r="1" fill="#6B3A5B"/>
-        <circle cx="55" cy="59" r="1" fill="#6B3A5B"/>
-      </svg>
-    `),
-  },
-  {
     id: 'bear',
     name: 'Gấu Nâu Mũm Mĩm',
     emoji: '🐻',
@@ -157,7 +202,60 @@ export const PRESET_CHARACTERS: PresetCharacterInfo[] = [
       </svg>
     `),
   },
+  {
+    id: 'dog',
+    name: 'Cún Con Tinh Nghịch',
+    emoji: '🐶',
+    description: 'Cún con mắt sáng long lanh, tai cụp đáng yêu và chiếc đuôi vẫy mừng',
+    previewSvg: svgToDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+        <ellipse cx="22" cy="38" rx="10" ry="16" transform="rotate(-15 22 38)" fill="#B07246" stroke="#6B3A5B" stroke-width="2.5"/>
+        <ellipse cx="78" cy="38" rx="10" ry="16" transform="rotate(15 78 38)" fill="#B07246" stroke="#6B3A5B" stroke-width="2.5"/>
+        <rect x="22" y="24" width="56" height="52" rx="26" fill="#FFE082" stroke="#6B3A5B" stroke-width="3"/>
+        <circle cx="36" cy="48" r="4.5" fill="#6B3A5B"/>
+        <circle cx="34.5" cy="46" r="1.6" fill="#FFFFFF"/>
+        <circle cx="64" cy="48" r="4.5" fill="#6B3A5B"/>
+        <circle cx="62.5" cy="46" r="1.6" fill="#FFFFFF"/>
+        <circle cx="27" cy="56" r="4" fill="#FF8FAB" opacity="0.5"/>
+        <circle cx="73" cy="56" r="4" fill="#FF8FAB" opacity="0.5"/>
+        <ellipse cx="50" cy="57" rx="5.5" ry="4" fill="#6B3A5B"/>
+        <rect x="47" y="62" width="6" height="8" rx="3" fill="#FF758F" stroke="#6B3A5B" stroke-width="1.5"/>
+      </svg>
+    `),
+  },
 ];
+
+/**
+ * Phân tích avatarUrl xem có phải là một Creature Preset không
+ */
+export function getCreatureKind(avatarUrl?: string): CreatureKind | null {
+  if (!avatarUrl || typeof avatarUrl !== 'string') return null;
+  const clean = avatarUrl.trim().toLowerCase();
+  const validKinds: CreatureKind[] = ['cow', 'chicken', 'duck', 'cat', 'rabbit', 'bear', 'dog'];
+  if (validKinds.includes(clean as CreatureKind)) {
+    return clean as CreatureKind;
+  }
+  if (clean.startsWith('preset:')) {
+    const sub = clean.slice(7) as CreatureKind;
+    if (validKinds.includes(sub)) return sub;
+  }
+  for (const preset of PRESET_CHARACTERS) {
+    if (preset.id === clean || preset.previewSvg === avatarUrl) {
+      return preset.id as CreatureKind;
+    }
+  }
+  // Check if SVG content contains preset markers
+  if (avatarUrl.includes('data:image/svg+xml')) {
+    if (avatarUrl.includes('cow') || avatarUrl.includes('%F0%9F%90%AE') || avatarUrl.includes('FFD1DC')) return 'cow';
+    if (avatarUrl.includes('cat') || avatarUrl.includes('%F0%9F%90%B1') || avatarUrl.includes('CDB4DB')) return 'cat';
+    if (avatarUrl.includes('rabbit') || avatarUrl.includes('%F0%9F%90%B0')) return 'rabbit';
+    if (avatarUrl.includes('duck') || avatarUrl.includes('%F0%9F%A6%86')) return 'duck';
+    if (avatarUrl.includes('bear') || avatarUrl.includes('%F0%9F%90%BB') || avatarUrl.includes('A0522D')) return 'bear';
+    if (avatarUrl.includes('chicken') || avatarUrl.includes('%F0%9F%90%94') || avatarUrl.includes('FFB703')) return 'chicken';
+    if (avatarUrl.includes('dog') || avatarUrl.includes('%F0%9F%90%B6')) return 'dog';
+  }
+  return null;
+}
 
 export function listPresets(): PresetCharacterInfo[] {
   return [...PRESET_CHARACTERS];
@@ -291,8 +389,8 @@ export function generateRandomVisualConfig(
 }
 
 /**
- * Xây dựng nhân vật Custom Sticker từ ảnh tùy chỉnh (vd: con bò, meme, thú cưng)
- * Có viền sticker die-cut màu trắng 3px, bóng đổ hoạt hình, không dùng gag tuột quần/váy
+ * Xây dựng nhân vật Custom Sticker từ ảnh tùy chỉnh (ảnh tải lên người dùng)
+ * Có viền sticker die-cut chuẩn hoạt hình, chân hoạt hình nhún nhảy, xử lý nạp texture an toàn
  */
 export function buildCustomStickerCharacter(avatarUrl: string, config: CharacterVisualConfig): BuiltCharacter {
   const root = new Container();
@@ -313,10 +411,20 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
   shadow.ellipse(0, 36, 22, 7).fill({ color: WORLD_COLORS.strokePlum, alpha: 0.22 });
   root.addChild(shadow);
 
+  // Chân nhỏ hoạt hình bên dưới sticker để nhún nhảy khi đi bộ
+  const stubLegLeft = new Graphics();
+  stubLegLeft.roundRect(-12, 10, 8, 12, 4).fill(config.shoeColor).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+  leftLeg.addChild(stubLegLeft);
+
+  const stubLegRight = new Graphics();
+  stubLegRight.roundRect(4, 10, 8, 12, 4).fill(config.shoeColor).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+  rightLeg.addChild(stubLegRight);
+  bodyContainer.addChild(leftLeg, rightLeg);
+
   // 2. Viền sticker die-cut chuẩn hoạt hình với nền trắng và viền mận đậm 3px
   const stickerBacking = new Graphics();
   stickerBacking
-    .roundRect(-36, -60, 72, 72, 18)
+    .roundRect(-34, -58, 68, 68, 18)
     .fill(0xffffff)
     .stroke({ width: 3, color: WORLD_COLORS.strokePlum });
   bodyContainer.addChild(stickerBacking);
@@ -326,8 +434,30 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
   const avatarSprite = new Sprite(texture);
   avatarSprite.anchor.set(0.5, 0.5);
   avatarSprite.position.set(0, -24);
-  avatarSprite.width = 62;
-  avatarSprite.height = 62;
+
+  const applyDimensions = () => {
+    const origW = avatarSprite.texture.orig.width || avatarSprite.texture.source.width;
+    const origH = avatarSprite.texture.orig.height || avatarSprite.texture.source.height;
+    if (origW > 0 && origH > 0) {
+      const maxDim = 58;
+      const s = Math.min(maxDim / origW, maxDim / origH);
+      avatarSprite.scale.set(s, s);
+    } else {
+      avatarSprite.width = 58;
+      avatarSprite.height = 58;
+    }
+  };
+
+  if (avatarSprite.texture.source.width > 0) {
+    applyDimensions();
+  } else {
+    avatarSprite.texture.source.once('update', applyDimensions);
+    if (typeof Image !== 'undefined') {
+      const img = new Image();
+      img.src = avatarUrl;
+      img.onload = () => applyDimensions();
+    }
+  }
   bodyContainer.addChild(avatarSprite);
 
   // 4. Anchor cho NameBubble đặt phía trên đỉnh đầu avatar
@@ -354,10 +484,46 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
 /**
  * Lắp ghép nhân vật vector hoạt hình chuẩn nét vẽ và màu sắc của dự án
  * Tóc sau gáy nằm SAU thân (z thấp nhất trong body), tóc trước ôm sát khuôn mặt không che áo
+ * Quần nam tách 2 ống chân độc lập với đường đũng cạp rõ ràng
+ * Cổ ăn sâu vào thân chống hở khe
  */
 export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string): BuiltCharacter {
-  if (avatarUrl && avatarUrl.trim().length > 0) {
-    return buildCustomStickerCharacter(avatarUrl, config);
+  const effectiveAvatar = avatarUrl || (config as { avatarUrl?: string }).avatarUrl;
+
+  // 1. Kiểm tra nếu là Creature Preset (bò, gà, vịt, mèo, thỏ, gấu, chó) -> xuất xưởng sinh vật vector
+  const creatureKind = getCreatureKind(effectiveAvatar);
+  if (creatureKind) {
+    const creature = buildCreature(creatureKind);
+    const root = new Container();
+    root.addChild(creature.root);
+
+    const dummyArm = new Container();
+    const dummyLeg = new Container();
+    const dummyBottoms = new Container();
+    const dummyUnderwear = new Container();
+
+    const built: BuiltCharacter = {
+      root,
+      bodyContainer: creature.bodyContainer,
+      headContainer: creature.headContainer,
+      backHairContainer: new Container(),
+      leftArm: dummyArm,
+      rightArm: dummyArm,
+      leftLeg: dummyLeg,
+      rightLeg: dummyLeg,
+      bottomsContainer: dummyBottoms,
+      underwearContainer: dummyUnderwear,
+      isCustomAvatar: true,
+      creature,
+      creatureKind,
+      config,
+    };
+    return built;
+  }
+
+  // 2. Nếu là ảnh upload tùy chỉnh của người dùng
+  if (effectiveAvatar && effectiveAvatar.trim().length > 0) {
+    return buildCustomStickerCharacter(effectiveAvatar, config);
   }
 
   const root = new Container();
@@ -367,21 +533,24 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   // 1. Bóng đổ hoạt hình dưới chân
   const shadow = new Graphics();
   shadow.ellipse(0, 48, 18, 6).fill({ color: WORLD_COLORS.strokePlum, alpha: 0.18 });
+  shadow.zIndex = CHARACTER_Z_LAYERS.SHADOW;
   root.addChild(shadow);
 
-  // 2. Body container chính (lắc lư khi bước đi)
+  // 2. Body container chính (bật sortableChildren để quản lý z-index chuẩn xác)
   const bodyContainer = new Container();
+  bodyContainer.sortableChildren = true;
   root.addChild(bodyContainer);
 
   // --- LỚP TÓC SAU GÁY (BACK HAIR) — NẰM SAU THÂN (Z THẤP NHẤT TRONG BODY) ---
   const backHairContainer = new Container();
   backHairContainer.position.set(0, -6); // Cùng tâm xoay với headContainer
+  backHairContainer.zIndex = CHARACTER_Z_LAYERS.BACK_HAIR;
   bodyContainer.addChild(backHairContainer);
 
   if (config.hairStyle === 'long_straight') {
-    // Mảng tóc suôn dài sau lưng, rủ xuống sau vai và lưng áo (gọn gàng 24px, không lòi như bờm)
+    // Mảng tóc suôn dài sau lưng, rủ xuống sau vai và lưng áo (gọn gàng 22px, uốn cong tự nhiên không bờm)
     const backHair = new Graphics();
-    backHair.roundRect(-12, -26, 24, 42, 8).fill(config.hairColor).stroke(strokeThick);
+    backHair.roundRect(-11, -26, 22, 40, 7).fill(config.hairColor).stroke(strokeThick);
     backHairContainer.addChild(backHair);
   } else if (config.hairStyle === 'pigtails') {
     // Hai bím tóc hai bên rủ sau vai ôm gọn
@@ -415,10 +584,12 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   const rightLeg = new Container();
   leftLeg.position.set(-6, 18);
   rightLeg.position.set(6, 18);
+  leftLeg.zIndex = CHARACTER_Z_LAYERS.LEGS;
+  rightLeg.zIndex = CHARACTER_Z_LAYERS.LEGS;
 
   const drawLeg = (leg: Container) => {
     const g = new Graphics();
-    // Ống chân
+    // Ống chân (da)
     g.roundRect(-4, 0, 8, 24, 3).fill(config.skinColor).stroke(strokeThick);
     // Giày bo tròn hoạt hình
     g.roundRect(-6, 20, 12, 8, 4).fill(config.shoeColor).stroke(strokeThick);
@@ -433,6 +604,7 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   // --- ĐỒ BẢO HỘ BÊN TRONG (LUÔN CÓ MẶT — QUẦN BÍ / QUẦN ĐÙI CHẤM BI) ---
   const underwearContainer = new Container();
   underwearContainer.position.set(0, 14);
+  underwearContainer.zIndex = CHARACTER_Z_LAYERS.UNDERWEAR;
   const underwearGraphics = new Graphics();
 
   if (config.gender === 'nu' || config.bottomType === 'skirt') {
@@ -447,7 +619,7 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     underwearGraphics.circle(-5, 7, 1.5).fill(WORLD_COLORS.accentPink);
     underwearGraphics.circle(5, 7, 1.5).fill(WORLD_COLORS.accentPink);
   } else if (config.gender === 'nam') {
-    // Quần đùi boxer chấm bi hoạt hình cho nam - MỖI NGƯỜI MỘT MÀU KHÁC NHAU
+    // Quần đùi boxer chấm bi hoạt hình cho nam - MỖI NGƯỜI MỘT MÀU KHÁC NHAU TỪ BẢNG MÀU DESIGN.MD
     const boxerColors = [
       WORLD_COLORS.accentPink,
       WORLD_COLORS.mint,
@@ -455,8 +627,8 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
       WORLD_COLORS.lavender,
       WORLD_COLORS.coralHover,
       WORLD_COLORS.accentLotus,
-      0x64b5f6,
-      0xffa726,
+      WORLD_COLORS.dangerSoft,
+      WORLD_COLORS.textSubtle,
     ];
     const dotColor1 = boxerColors[Math.abs(config.bottomColor + config.shirtColor) % boxerColors.length]!;
     const dotColor2 = boxerColors[Math.abs(config.bottomColor * 3 + 1) % boxerColors.length]!;
@@ -465,11 +637,13 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
       .roundRect(-11, 0, 22, 14, 5)
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
-    underwearGraphics.circle(-5, 4, 1.6).fill(dotColor1);
-    underwearGraphics.circle(5, 4, 1.6).fill(dotColor1);
-    underwearGraphics.circle(0, 9, 1.6).fill(dotColor1);
-    underwearGraphics.circle(-6, 10, 1.6).fill(dotColor2);
-    underwearGraphics.circle(6, 10, 1.6).fill(dotColor2);
+    // Đường xẻ đũng quần boxer
+    underwearGraphics.moveTo(0, 3).lineTo(0, 14).stroke(strokeThin);
+    underwearGraphics.circle(-5, 4, 1.8).fill(dotColor1);
+    underwearGraphics.circle(5, 4, 1.8).fill(dotColor1);
+    underwearGraphics.circle(0, 8, 1.8).fill(dotColor2);
+    underwearGraphics.circle(-6, 11, 1.8).fill(dotColor2);
+    underwearGraphics.circle(6, 11, 1.8).fill(dotColor1);
   } else {
     // Quần bảo hộ trung tính cho giới tính khác
     underwearGraphics
@@ -485,10 +659,14 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   // --- QUẦN DÀI / VÁY / YẾM (LỚP RIÊNG BIỆT) ---
   const bottomsContainer = new Container();
   bottomsContainer.position.set(0, 14);
-  const bottomsGraphics = new Graphics();
+  bottomsContainer.zIndex = CHARACTER_Z_LAYERS.BOTTOMS;
+
+  let leftPantLeg: Container | undefined;
+  let rightPantLeg: Container | undefined;
 
   if (config.bottomType === 'skirt') {
-    // Váy xòe xếp nếp A-line hoạt hình
+    // Váy xòe xếp nếp A-line hoạt hình (Nữ 100% chỉ có váy)
+    const bottomsGraphics = new Graphics();
     bottomsGraphics
       .poly([-11, 0, 11, 0, 19, 18, -19, 18])
       .fill(config.bottomColor)
@@ -496,38 +674,69 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     bottomsGraphics.moveTo(-6, 4).lineTo(-8, 18).stroke(strokeThin);
     bottomsGraphics.moveTo(0, 4).lineTo(0, 18).stroke(strokeThin);
     bottomsGraphics.moveTo(6, 4).lineTo(8, 18).stroke(strokeThin);
-  } else if (config.bottomType === 'shorts') {
-    // Quần short năng động
-    bottomsGraphics
-      .roundRect(-12, 0, 24, 15, 4)
-      .fill(config.bottomColor)
-      .stroke(strokeThick);
-    bottomsGraphics.moveTo(0, 6).lineTo(0, 15).stroke(strokeThick);
+    bottomsContainer.addChild(bottomsGraphics);
   } else if (config.bottomType === 'overall') {
-    // Quần yếm trung tính có quai đeo và khuy kim loại
-    bottomsGraphics
-      .roundRect(-11, -6, 22, 28, 4)
-      .fill(config.bottomColor)
-      .stroke(strokeThick);
-    bottomsGraphics.moveTo(0, 12).lineTo(0, 22).stroke(strokeThick);
-    bottomsGraphics.moveTo(-8, -6).lineTo(-8, -14).stroke({ width: 3.5, color: config.bottomColor });
-    bottomsGraphics.moveTo(8, -6).lineTo(8, -14).stroke({ width: 3.5, color: config.bottomColor });
-    bottomsGraphics.circle(-8, -5, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
-    bottomsGraphics.circle(8, -5, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
+    // Quần yếm trung tính: Yếm ngực + 2 ống quần riêng
+    const overallG = new Graphics();
+    overallG.roundRect(-11, -8, 22, 16, 4).fill(config.bottomColor).stroke(strokeThick);
+    overallG.moveTo(-7, -8).lineTo(-7, -14).stroke({ width: 3.5, color: config.bottomColor });
+    overallG.moveTo(7, -8).lineTo(7, -14).stroke({ width: 3.5, color: config.bottomColor });
+    overallG.circle(-7, -7, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
+    overallG.circle(7, -7, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
+    // Hông và đũng
+    overallG.roundRect(-11, 0, 22, 10, 3).fill(config.bottomColor).stroke(strokeThick);
+    overallG.moveTo(0, 1).lineTo(0, 10).stroke(strokeThin);
+    bottomsContainer.addChild(overallG);
+
+    // 2 ống quần riêng
+    leftPantLeg = new Container();
+    leftPantLeg.position.set(-6, 4);
+    const leftG = new Graphics();
+    leftG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
+    leftPantLeg.addChild(leftG);
+
+    rightPantLeg = new Container();
+    rightPantLeg.position.set(6, 4);
+    const rightG = new Graphics();
+    rightG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
+    rightPantLeg.addChild(rightG);
+
+    bottomsContainer.addChild(leftPantLeg, rightPantLeg);
   } else {
-    // Quần dài nam / unisex thanh lịch
-    bottomsGraphics
-      .roundRect(-11, 0, 22, 24, 4)
-      .fill(config.bottomColor)
-      .stroke(strokeThick);
-    bottomsGraphics.moveTo(0, 6).lineTo(0, 24).stroke(strokeThick);
+    // QUẦN NAM (PANTS / SHORTS):
+    // 1. Phần hông và đũng quần (pelvis / waist to crotch) với đường đũng rõ ràng
+    const isShorts = config.bottomType === 'shorts';
+    const pelvisG = new Graphics();
+    pelvisG.roundRect(-11, 0, 22, 9, 3).fill(config.bottomColor).stroke(strokeThick);
+    // Đường may cạp / đũng quần (crotch fly seam) rõ ràng ở giữa
+    pelvisG.moveTo(0, 1).lineTo(0, 9).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+    bottomsContainer.addChild(pelvisG);
+
+    // 2. Hai ống quần riêng biệt (trái / phải) để khi đi bộ bước lệch nhau đúng
+    const legLen = isShorts ? 10 : 20;
+
+    leftPantLeg = new Container();
+    leftPantLeg.position.set(-6, 4);
+    const leftG = new Graphics();
+    leftG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
+    leftG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
+    leftPantLeg.addChild(leftG);
+
+    rightPantLeg = new Container();
+    rightPantLeg.position.set(6, 4);
+    const rightG = new Graphics();
+    rightG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
+    rightG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
+    rightPantLeg.addChild(rightG);
+
+    bottomsContainer.addChild(leftPantLeg, rightPantLeg);
   }
-  bottomsContainer.addChild(bottomsGraphics);
   bodyContainer.addChild(bottomsContainer);
 
   // --- THÂN MÌNH & ÁO (TORSO & SHIRT) ---
   const torsoContainer = new Container();
   torsoContainer.position.set(0, 0);
+  torsoContainer.zIndex = CHARACTER_Z_LAYERS.TORSO;
   const torsoGraphics = new Graphics();
 
   // Thân áo bo tròn, đỉnh vai tại y = -4
@@ -544,11 +753,14 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   torsoContainer.addChild(torsoGraphics);
   bodyContainer.addChild(torsoContainer);
 
-  // --- HAI TAY (ARMS) --- Bám chuẩn vào vai tại x = +/- 11, y = -2
+  // --- HAI TAY (ARMS) — TAY TRƯỚC VÀ TAY SAU THÂN VỚI THỨ TỰ LAYER CHUẨN ---
   const leftArm = new Container();
   const rightArm = new Container();
   leftArm.position.set(-11, -2);
   rightArm.position.set(11, -2);
+  // Mặc định: tay trái nằm sau thân (z=20), tay phải nằm trước thân (z=70)
+  leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
+  rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
 
   const drawArm = (arm: Container, isLeft: boolean) => {
     const g = new Graphics();
@@ -570,11 +782,12 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   // --- ĐẦU & KHUÔN MẶT (HEAD & FACE) ---
   const headContainer = new Container();
   headContainer.position.set(0, -6);
+  headContainer.zIndex = CHARACTER_Z_LAYERS.HEAD;
   bodyContainer.addChild(headContainer);
 
-  // Cổ ngắn bảo hiểm (chống tách rời khi xoay ngẩng đầu - ăn sâu 5px vào thân)
+  // Cổ ngắn bảo hiểm: ăn sâu từ y = -3 xuống y = +8 (ăn sâu 6px vào thân áo tại y = -4, triệt tiêu khe hở cổ)
   const neckGraphics = new Graphics();
-  neckGraphics.roundRect(-5, -3, 10, 10, 3).fill(config.skinColor).stroke(strokeThick);
+  neckGraphics.roundRect(-5, -3, 10, 11, 3).fill(config.skinColor).stroke(strokeThick);
   headContainer.addChild(neckGraphics);
 
   // Khuôn mặt chibi bo tròn xinh xắn (cao 26px, rộng 28px)
@@ -692,7 +905,12 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     }
   }
 
-  return {
+  const setArmLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
+    leftArm.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
+    rightArm.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
+  };
+
+  const built: BuiltCharacter = {
     root,
     bodyContainer,
     headContainer,
@@ -701,11 +919,25 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     rightArm,
     leftLeg,
     rightLeg,
+    leftPantLeg,
+    rightPantLeg,
     bottomsContainer,
     underwearContainer,
     isCustomAvatar: false,
+    setArmLayers,
     config,
   };
+
+  Object.defineProperty(built, 'frontArm', {
+    get: () => (leftArm.zIndex >= rightArm.zIndex ? leftArm : rightArm),
+    configurable: true,
+  });
+  Object.defineProperty(built, 'backArm', {
+    get: () => (leftArm.zIndex < rightArm.zIndex ? leftArm : rightArm),
+    configurable: true,
+  });
+
+  return built;
 }
 
 /**

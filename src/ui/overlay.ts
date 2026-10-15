@@ -5,6 +5,7 @@ import { ListModal } from './list-modal';
 import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
 import { CharacterMatrixModal } from './character-matrix-modal';
+import { StyleInspectorModal } from './style-inspector-modal';
 import { worldScene } from '../world/scene';
 import type { PickResult } from '../core/types';
 import { replaceSelectWithDropdown } from './custom-dropdown';
@@ -27,6 +28,7 @@ export class UIOverlay {
   public sideDrawerTab: 'alive' | 'eliminated' = 'alive';
   public isPresentationMode: boolean = false;
   public isDebugMenuOpen: boolean = false;
+  public isMoreMenuOpen: boolean = false;
   public isAnimatingRound: boolean = false;
 
   public getLastResult(): PickResult | null {
@@ -37,6 +39,7 @@ export class UIOverlay {
   private settingsModal: SettingsModal;
   private resultModal: ResultModal;
   private matrixModal: CharacterMatrixModal;
+  private styleInspectorModal: StyleInspectorModal;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -52,6 +55,7 @@ export class UIOverlay {
     }
     this.modalHost = host;
 
+    this.styleInspectorModal = new StyleInspectorModal(this.modalHost);
     this.matrixModal = new CharacterMatrixModal(this.modalHost);
     this.listModal = new ListModal(this.modalHost);
     this.settingsModal = new SettingsModal(this.modalHost);
@@ -123,6 +127,16 @@ export class UIOverlay {
         }
       }
 
+      if (e.key === 'F4') {
+        e.preventDefault();
+        if (this.styleInspectorModal.isOpen) {
+          this.styleInspectorModal.close();
+        } else {
+          this.styleInspectorModal.show();
+        }
+        return;
+      }
+
       if (e.key === 'F3') {
         e.preventDefault();
         if (this.matrixModal.isOpen) {
@@ -153,6 +167,7 @@ export class UIOverlay {
           this.listModal.isOpen ||
           this.settingsModal.isOpen ||
           this.matrixModal.isOpen ||
+          this.styleInspectorModal.isOpen ||
           this.resultModal.isOpen
         ) {
           return;
@@ -240,6 +255,7 @@ export class UIOverlay {
     this.settingsModal.close();
     this.resultModal.destroy();
     this.matrixModal.close();
+    this.styleInspectorModal.close();
     perfHUD.destroy();
   }
 
@@ -391,6 +407,12 @@ export class UIOverlay {
             <div class="debug-dropdown-item debug-metrics-info" id="debug-metrics-info" title="Giám sát rò rỉ ticker, tweens, listeners">
               <span>Timelines: <strong>${metrics.activeTickers}</strong> · Tweens: <strong>${metrics.activeTweens}</strong> · Bus: <strong>${metrics.activeListeners}</strong></span>
             </div>
+            <button id="btn-open-style-inspector" class="debug-dropdown-item">
+              ${icons.palette} Soi Phong Cách (F4)
+            </button>
+            <button id="btn-open-backdrop-debug" class="debug-dropdown-item">
+              🎨 Thử Nền (F6)
+            </button>
             <button id="btn-open-matrix-modal" class="debug-dropdown-item">
               ${icons.debug} Soi Nhân Vật (F3)
             </button>
@@ -407,7 +429,7 @@ export class UIOverlay {
       </header>
     `;
 
-    // C. THANH ĐIỀU KHIỂN DƯỚI CÙNG THU GỌN MỎNG (56-64px)
+    // C. THANH ĐIỀU KHIỂN DƯỚI CÙNG THU GỌN MỎNG (56-64px) — KHỐI DUY NHẤT
     let bottomBarHtml = '';
 
     if (this.isBottomBarCollapsed) {
@@ -429,37 +451,47 @@ export class UIOverlay {
 
       bottomBarHtml = `
         <div class="slim-bottom-bar-wrapper ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
-          <div class="slim-bottom-bar">
-            <!-- Nút Bốc Hero Button -->
+          <div class="slim-bottom-bar" id="slim-bottom-bar">
+            <!-- 1. Nút Bốc Hero Button -->
             <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible || allModesDisabled ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
               <span class="btn-pick-text">${isRunning ? 'Đang bốc...' : 'Bốc!'}</span>
               <span class="btn-shortcut-hint">Space</span>
             </button>
 
-            <!-- Ô Mỗi lượt: X Dropdown -->
-            <div class="picks-stepper-compact">
-              <span class="stepper-label">Mỗi lượt:</span>
+            <!-- 2. Mỗi lượt: N người ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
+            <div class="bottom-bar-item bottom-bar-picks-wrapper">
               <select id="select-picks-per-round" class="stepper-select">
                 ${[1, 2, 3, 4, 5, 10, 15, 20]
                   .map(
                     (n) =>
                       `<option value="${n}" ${
                         state.config.picksPerRound === n ? 'selected' : ''
-                      }>${n}</option>`
+                      }>${n} người</option>`
                   )
                   .join('')}
               </select>
             </div>
 
-            <!-- Selector chọn Mode thủ công ở thanh điều khiển -->
-            <div class="mode-stepper-compact">
-              <span class="stepper-label">Chế độ:</span>
+            <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
+            <div class="bottom-bar-item bottom-bar-mode-wrapper">
               <select id="select-mode-bottom-bar" class="stepper-select">
-                <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ</option>
+                <option value="surprise" data-icon="${this.escapeHtml(icons.dice)}" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
                 ${allModes
                   .map((m) => {
                     const isOff = isModeDisabled(m.id, state.config.modeWeights);
-                    return `<option value="${m.id}" ${
+                    const modeIcon =
+                      m.id === 'ufo'
+                        ? icons.ufo
+                        : m.id === 'tsunami'
+                        ? icons.wave
+                        : m.id === 'claw'
+                        ? icons.claw
+                        : m.id === 'pelican'
+                        ? icons.pelican
+                        : m.id === 'aura-dog'
+                        ? icons.dog
+                        : icons.sparkle;
+                    return `<option value="${m.id}" data-icon="${this.escapeHtml(modeIcon)}" ${
                       state.config.modeSelection === m.id ? 'selected' : ''
                     } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
                   })
@@ -467,27 +499,48 @@ export class UIOverlay {
               </select>
             </div>
 
-            <!-- Nút Hồi sinh -->
-            <button id="btn-revive-action" class="btn-secondary btn-secondary-slim" ${aliveCount === totalCount ? 'disabled' : ''} title="Hồi sinh những người đã bị hút">
+            <!-- 4. Nút Hồi sinh (Mục phụ) -->
+            <button id="btn-revive-action" class="btn-secondary btn-secondary-slim bottom-bar-secondary-item" ${aliveCount === totalCount ? 'disabled' : ''} title="Hồi sinh những người đã bị hút">
               ${icons.refresh} <span>Hồi sinh (${totalCount - aliveCount})</span>
             </button>
 
-            <!-- Chip trạng thái Còn X/Y · Vòng Z -->
-            <div class="status-chip-compact" title="${eligibleCount} người hợp lệ bốc thăm">
+            <!-- 5. Chip trạng thái Còn X/Y · Vòng Z (Mục phụ) -->
+            <div class="status-chip-compact bottom-bar-secondary-item" title="${eligibleCount} người hợp lệ bốc thăm">
               <span>Còn <strong>${eligibleCount}/${totalCount}</strong></span>
               <span class="status-chip-divider">·</span>
               <span>Vòng <strong>${state.currentRound}</strong></span>
             </div>
 
-            <!-- Nút mở Drawer danh sách -->
-            <button id="btn-open-drawer" class="btn-drawer-pill" title="Xem danh sách người chơi & lịch sử bị hút">
+            <!-- 6. Nút mở Drawer danh sách (Mục phụ) -->
+            <button id="btn-open-drawer" class="btn-drawer-pill bottom-bar-secondary-item" title="Xem danh sách người chơi & lịch sử bị hút">
               ${icons.users} <span>Danh sách</span>
             </button>
 
-            <!-- Nút thu gọn thanh điều khiển -->
-            <button id="btn-collapse-bar" class="btn-collapse-icon" title="Thu gọn thanh điều khiển thành nút tròn">
+            <!-- 7. Nút thu gọn thanh điều khiển (Mục phụ) -->
+            <button id="btn-collapse-bar" class="btn-collapse-icon bottom-bar-secondary-item" title="Thu gọn thanh điều khiển thành nút tròn">
               ${icons.chevronDown}
             </button>
+
+            <!-- 8. Menu "⋯" Gom các mục phụ khi màn hình hẹp (< 900px) -->
+            <div class="bottom-bar-more-container" id="bottom-bar-more-container">
+              <button id="btn-bottom-bar-more" class="btn-bottom-bar-more" title="Thao tác khác">
+                ${icons.moreHorizontal}
+              </button>
+              <div id="bottom-bar-more-dropdown" class="bottom-bar-more-dropdown ${this.isMoreMenuOpen ? 'show' : ''}">
+                <button id="btn-more-revive" class="more-dropdown-item" ${aliveCount === totalCount ? 'disabled' : ''}>
+                  ${icons.refresh} <span>Hồi sinh (${totalCount - aliveCount})</span>
+                </button>
+                <div class="more-dropdown-item more-status-item">
+                  <span>Còn <strong>${eligibleCount}/${totalCount}</strong> · Vòng <strong>${state.currentRound}</strong></span>
+                </div>
+                <button id="btn-more-open-drawer" class="more-dropdown-item">
+                  ${icons.users} <span>Danh sách</span>
+                </button>
+                <button id="btn-more-collapse" class="more-dropdown-item">
+                  ${icons.chevronDown} <span>Thu gọn thanh</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -619,6 +672,27 @@ export class UIOverlay {
       };
     }
 
+    const openStyleInspectorBtn = document.getElementById('btn-open-style-inspector');
+    if (openStyleInspectorBtn) {
+      openStyleInspectorBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        this.styleInspectorModal.show();
+      };
+    }
+
+    const openBackdropBtn = document.getElementById('btn-open-backdrop-debug');
+    if (openBackdropBtn) {
+      openBackdropBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        const labBtn = document.getElementById('btn-backdrop-lab-trigger');
+        if (labBtn) {
+          labBtn.click();
+        } else if (typeof window !== 'undefined') {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6' }));
+        }
+      };
+    }
+
     const openMatrixBtn = document.getElementById('btn-open-matrix-modal');
     if (openMatrixBtn) {
       openMatrixBtn.onclick = () => {
@@ -705,19 +779,64 @@ export class UIOverlay {
 
     const picksSelect = document.getElementById('select-picks-per-round') as HTMLSelectElement | null;
     if (picksSelect) {
-      replaceSelectWithDropdown(picksSelect, (val) => {
-        const num = parseInt(val, 10);
-        if (!isNaN(num)) {
-          store.updateConfig({ picksPerRound: num });
-        }
+      replaceSelectWithDropdown(picksSelect, {
+        formatTriggerLabel: (opt) => `Mỗi lượt: ${opt.value} người`,
+        onChange: (val) => {
+          const num = parseInt(val, 10);
+          if (!isNaN(num)) {
+            store.updateConfig({ picksPerRound: num });
+          }
+        },
       });
     }
 
     const modeBottomSelect = document.getElementById('select-mode-bottom-bar') as HTMLSelectElement | null;
     if (modeBottomSelect) {
-      replaceSelectWithDropdown(modeBottomSelect, (val) => {
-        store.updateConfig({ modeSelection: val });
+      replaceSelectWithDropdown(modeBottomSelect, {
+        formatTriggerLabel: (opt) => `Chế độ: ${opt.label.replace(' (đang tắt)', '')}`,
+        onChange: (val) => {
+          store.updateConfig({ modeSelection: val });
+        },
       });
+    }
+
+    // 2b. More menu "⋯" events (khi màn hình hẹp < 900px)
+    const moreBtn = document.getElementById('btn-bottom-bar-more');
+    if (moreBtn) {
+      moreBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.isMoreMenuOpen = !this.isMoreMenuOpen;
+        const dropdown = document.getElementById('bottom-bar-more-dropdown');
+        if (dropdown) dropdown.classList.toggle('show', this.isMoreMenuOpen);
+      };
+    }
+
+    const moreReviveBtn = document.getElementById('btn-more-revive');
+    if (moreReviveBtn) {
+      moreReviveBtn.onclick = () => {
+        this.isMoreMenuOpen = false;
+        store.reviveAll();
+        this.lastResult = null;
+        this.render();
+      };
+    }
+
+    const moreDrawerBtn = document.getElementById('btn-more-open-drawer');
+    if (moreDrawerBtn) {
+      moreDrawerBtn.onclick = () => {
+        this.isMoreMenuOpen = false;
+        this.isSideDrawerOpen = true;
+        this.render();
+      };
+    }
+
+    const moreCollapseBtn = document.getElementById('btn-more-collapse');
+    if (moreCollapseBtn) {
+      moreCollapseBtn.onclick = () => {
+        this.isMoreMenuOpen = false;
+        this.isBottomBarCollapsed = true;
+        this.render();
+      };
     }
 
     // 3. Side Drawer events
@@ -787,8 +906,12 @@ export class UIOverlay {
   }
 
   private escapeHtml(str: string): string {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }

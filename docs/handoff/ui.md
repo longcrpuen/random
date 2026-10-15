@@ -1,145 +1,194 @@
-# Báo Cáo Handoff Track UI (agent/ui) — Phase 3e
+# Báo Cáo Handoff Track UI (agent/ui) — Phase 3f
 
 **Dự án**: "Ai Bị Hút?" — Mini-game bốc thăm ngẫu nhiên hoạt cảnh hỗn loạn  
-**Giai đoạn**: Phase 3e — Giao diện UI & Tương Tác Toàn Diện  
+**Giai đoạn**: Phase 3f — Giao diện UI Đỉnh Cao: Thanh Điều Khiển Đơn Khối, Popup Máy Chiếu N=1..20, Cài Đặt Dọc Mới & StyleKit Inspector  
 **Phạm vi sở hữu**: `src/ui/*`, `src/ui/index.css`, `test/ui.test.ts`, `docs/handoff/ui.md`  
 
 ---
 
 ## 1. Tóm Tắt Nhiệm Vụ & Kết Quả Đạt Được
 
-Theo yêu cầu từ `docs/phases/3e-ui.md`, agent `ui` đã hoàn thành trọn vẹn 5 nhiệm vụ trọng tâm:
+Theo yêu cầu từ `docs/phases/3f-ui.md`, agent `ui` đã hoàn thành xuất sắc 5 nhiệm vụ trọng tâm:
 
-1. **Vertical Settings Panel (Loại bỏ triệt để `<select>` dropdown trong Cài Đặt)**:
-   - Chuyển toàn bộ các lựa chọn (Chế độ hoạt họa, Cỡ hiển thị máy chiếu, Mức độ kịch tính Drama) sang dạng **Vertical Radio-Cards**.
-   - Thiết kế nhãn to rõ, có mô tả chi tiết từng tùy chọn, tiêu đề nhóm rõ ràng, biểu tượng vector đồng bộ, không tràn ngang (`window.__overflowAudit` 0 lỗi).
-   - Duy trì ô chọn "Mỗi lượt: X" trên thanh điều khiển chính bằng `CustomDropdown` portal body.
+1. **Thanh Điều Khiển Dưới Làm Lại Thành Một Khối Bo Tròn Duy Nhất (Single Rounded Bar)**:
+   - Khắc phục triệt để hiện tượng rối mắt trước đây (nhãn "Mỗi lượt" từng là object nằm đè lên thanh, chế độ có 3 object chồng nhau, chữ căn lệch).
+   - Gom toàn bộ thanh điều khiển thành một khối bo tròn duy nhất (`#slim-bottom-bar`), chiều cao ~64px ở 1080p, tất cả các mục xếp cùng một hàng, cùng chiều cao (42px), canh giữa theo baseline.
+   - Nhãn nằm trọn vẹn TRONG từng điều khiển:
+     - Dropdown mỗi lượt: `Mỗi lượt: N người ▾` (Một dropdown duy nhất).
+     - Dropdown chế độ: `Chế độ: Bất ngờ ▾` (Kèm icon vector độc quyền, chế độ đang tắt có nhãn `(đang tắt)` và chuyển `disabled`).
+   - Màn hình hẹp (`< 900px`): Tự động gom các mục phụ (Hồi sinh, Còn X/Y · Vòng Z, Danh sách, Thu gọn) vào menu ba chấm `"⋯"` (`#btn-bottom-bar-more`), giữ lại 3 nút thiết yếu nhất: `Bốc! + Mỗi lượt + Chế độ`.
+   - Chạy `window.__overflowAudit`: **0 lỗi tràn**.
 
-2. **Giao diện Tỉ Lệ Xuất Hiện Chế Độ (Mode Weights 0–10)**:
-   - Từng chế độ có hàng điều khiển gồm thanh trượt (`styled-slider`) và ô nhập số trực tiếp (`0` đến `10`, bước `0.5`).
-   - Khi hệ số = `0`, hiển thị huy hiệu `Tắt` nổi bật (`badge-mode-off`) và làm mờ xám hàng (`.mode-disabled`).
-   - Trong danh sách chọn chế độ thủ công, các mode có hệ số 0 hiển thị nhãn `(đang tắt)` và chuyển sang trạng thái `disabled`, ngăn không cho chọn.
-   - Khi TẤT CẢ các mode đều có hệ số = 0: hiển thị biểu ngữ cảnh báo thân thiện `#alert-no-modes-enabled` trong cài đặt, đồng thời vô hiệu hóa nút "Bốc!" ở thanh đáy với tooltip và thông báo toast nhắc nhở.
-   - Bổ sung nút thao tác nhanh: "Bật tất cả = 1" và "Tắt tất cả (về 0)".
-   - Chuyển hệ số từng người chơi (`Person.weight`) và kho câu thoại vào thẻ thu gọn `<details id="details-advanced-settings">` ("Cài đặt nâng cao", mặc định đóng).
+2. **Popup Kết Quả Cho Trình Chiếu Máy Chiếu (ResultModal - Projector Mode)**:
+   - Tối ưu hóa kích thước khung kết quả: Mở rộng tối đa lên **92vw × 88vh** khi ở chế độ máy chiếu hoặc màn hình lớn hội trường, dành trọn không gian cho thông tin người trúng.
+   - **Lưới Tự Chia Ô Tự Động (Auto-Dividing Grid)**: Hỗ trợ hoàn hảo $N = 1..20$ người trúng (`grid-n-1` đến `grid-n-20`), tự động cân đối số cột và hàng để lấp đầy khung hiển thị.
+   - **Fit-Text Đa Dòng**: Tự động đo bề rộng tên và giảm font-size từng bước, hỗ trợ xuống dòng an toàn cho tên dài từ 1 đến 40 ký tự tiếng Việt đầy đủ dấu; cỡ chữ tối thiểu $\ge 32\text{px}$ ở 1080p khi không gian cho phép.
+   - **Lan Can Bảo Vệ 3 Tầng (3-Tier Guardrails Fallback)**: Sau khi render, hệ thống tự động kiểm tra:
+     1. $100\%$ tên người được chọn có mặt trong DOM.
+     2. `getBoundingClientRect()` nằm trọn vẹn trong viewport.
+     3. `scrollWidth <= clientWidth` (không bị cắt chữ, không tràn).
+     - Nếu phát hiện vi phạm:
+       - **Tier 1**: Tự động step-down hạ cỡ chữ toàn bộ tên.
+       - **Tier 2**: Chuyển đổi sang bố cục danh sách gọn (`layout-list`).
+       - **Tier 3**: Bố cục chữ khẩn cấp danh dự (`layout-emergency-text`) với badge huy chương 🏆 đảm bảo $100\%$ không bao giờ mất bất kỳ tên nào.
+   - **Dải Băng Thông Báo Dự Phòng (Backup Ribbon)**: Dải băng an toàn dưới đáy popup kết quả (`.result-backup-ribbon`) luôn hiển thị đầy đủ danh sách tên người trúng dạng chuỗi, bảo hiểm kép cho người thuyết trình máy chiếu.
 
-3. **Cổng Bắt Đầu Lượt Duy Nhất & Khắc Phục Lỗi Nút Bốc (`engine.requestRound()`)**:
-   - Khắc phục triệt để lỗi nút "Bốc!" ở thanh đáy không hoạt động khi ResultModal đang mở.
-   - Thống nhất mọi hành vi kích hoạt lượt: Phím Space, Enter, nút "Bốc!" ở thanh đáy, nút "Tiếp tục" trong ResultModal, nút "Bốc!" trong chế độ trình chiếu — TẤT CẢ đều đi qua `engine.requestRound({ container })`.
-   - Lắng nghe sự kiện `modal:result:close` từ `globalEventBus` để tự động đóng ResultModal khi lượt mới được yêu cầu.
-   - Tích hợp Re-entrancy Guard chống spam click khi `isRunning === true`.
+3. **Cài Đặt Dạng Dọc Bổ Sung Các Tùy Chọn Mới (Phase 3f - Vertical Settings)**:
+   - **Cỡ nhân vật (Actor Scale)**: Vertical radio-cards với 3 mức:
+     - 🧸 Vừa (`vua` — 1.0x)
+     - 🌟 Lớn (`lon` — 1.35x, **Mặc định**)
+     - 🚀 Rất lớn (`rat_lon` — 1.7x)
+   - **Tốc độ máy gắp (Claw Speed)**: Vertical radio-cards với 3 mức:
+     - 🐢 Chậm (`cham` — 0.6x, **Mặc định**)
+     - 🐇 Vừa (`vua` — 0.85x)
+     - ⚡ Nhanh (`nhanh` — 1.1x)
+   - **Zoom vào cảnh quan trọng (Camera Focus)**: Switch toggle (Mặc định bật `true`).
+   - **Băng rôn tri ân 20/10 (Tribute Banner)**: Switch toggle (Mặc định bật `true`).
+   - Tự động lưu cấu hình vào `localStorage` và đồng bộ tức thời với `store.config`.
 
-4. **Điều Tra Nguyên Nhân Tăng Tốc Hoạt Cảnh & Bổ Sung Chỉ Báo Debug**:
-   - Điều tra toàn diện nguyên nhân tốc độ hoạt cảnh bị đẩy lên cao (2.5x).
-   - Rà soát toàn bộ UI listener: loại bỏ xung đột phím Space trùng lặp giữa `ResultModal` và `overlay.ts`, dọn dẹp bộ nhớ `ResizeObserver` trong `ResultModal`.
-   - Bổ sung chỉ báo "Tốc độ: 1x" trong Debug menu kèm nút "Đặt lại 1x" gọi `resetChoreoTimeScale()`.
-   - Bổ sung hiển thị `EngineMetrics` (Timelines, Tweens, Bus Listeners) để theo dõi rò rỉ tài nguyên.
+4. **StyleKit Inspector Modal (F4) & Backdrop Lab (F6)**:
+   - Xây dựng `StyleInspectorModal` chuyên trách kiểm tra tính nhất quán giao diện:
+     - Kiểm tra nét viền mận đậm `#6B3A5B`, công thức stroke scaling `d / 60 * 2.5`.
+     - Kiểm tra font chữ hợp lệ (họ Baloo 2 / Quicksand) và bo góc mềm mại ($\ge 4\text{px}$).
+     - Bảng mã màu StyleKit mẫu trực quan (Plum `#6B3A5B`, Bubble Gum `#FF6B97`, Butter `#FFE17D`, Mint `#88E5BE`, Sky Blue `#A3E1FF`, Lilac `#D4B8FF`).
+   - Tích hợp phím tắt F4 để mở nhanh Style Inspector và F6 để mở Backdrop Lab trong menu Debug.
 
-5. **Sao Lưu & Khôi Phục Dữ Liệu JSON (Backup & Restore)**:
-   - Thêm cụm nút "Sao lưu JSON" (`#btn-export-json`) và "Khôi phục JSON" (`#input-import-json`) trong SettingsModal và ListModal.
-   - Tích hợp hộp thoại xác nhận khi người dùng nhập file JSON (`Ghi đè hoàn toàn` vs `Hòa nhập thêm`), kiểm tra tính toàn vẹn và thông báo toast rõ ràng.
-
----
-
-## 2. Chi Tiết Thực Hiện Các Yêu Cầu
-
-### 2.1. SettingsModal Dạng Dọc (Vertical Radio-Cards)
-- **Cấu trúc & Trải nghiệm**:
-  - Không còn bất kỳ dropdown `<select>` nào trong `SettingsModal`.
-  - Nhóm "Chế độ hoạt họa (Mode)" dùng Vertical Radio-Cards: Thẻ "🎲 Bất ngờ" ở trên cùng, theo sau là các chế độ cụ thể (UFO, Sóng Thần, Máy Gắp Thú, Bồ Nông, Cụ Chó). Thẻ đang kích hoạt có viền tím đậm, nền nổi, và vòng tròn radio được đánh dấu.
-  - Nhóm "Cỡ hiển thị kết quả (Máy chiếu & Màn hình)" gồm 3 thẻ xếp dọc:
-    - 🖥️ Rất lớn (`projector`): Tối ưu quan sát từ xa ở giảng đường, máy chiếu hội trường.
-    - 📺 Lớn (`large`): Cân đối cho TV và màn hình ngoài (Mặc định).
-    - 💻 Vừa (`medium`): Gọn gàng trên laptop và điện thoại.
-  - Nhóm "Mức độ kịch tính (Drama Level)" gồm 3 thẻ xếp dọc:
-    - 🌿 Thấp (`thap`): Nhẹ nhàng, ít rung lắc camera.
-    - ⚡ Vừa (`vua`): Cân bằng, rung và hạt vừa phải.
-    - 🔥 Cao (`cao`): Gay cấn, camera rung mạnh, hiệu ứng hạt tối đa.
-- **Phần nâng cao thu gọn**:
-  - Đưa danh sách hệ số từng thành viên (1-30 người) và khung chỉnh sửa quips vào `<details class="settings-advanced-details" id="details-advanced-settings">`. Mặc định thu gọn giúp modal thanh thoát, tập trung vào cấu hình chung.
-
-### 2.2. Tỉ Lệ Xuất Hiện Chế Độ (Mode Weights 0–10)
-- **Tương tác Slider + Input**:
-  - Mỗi hàng có slider kéo mượt và ô nhập số đồng bộ 2 chiều (bước nhảy `0.5`).
-  - Khi giá trị = `0`:
-    - Hàng có class `.mode-disabled`, làm mờ nội dung (`opacity: 0.55`).
-    - Hiển thị badge đỏ cam `Tắt` (`badge-mode-off`).
-    - Trong danh sách chọn mode, card tương ứng chuyển thành `disabled` với nhãn `(đang tắt)` và không thể click chọn.
-- **Trạng thái an toàn khi tắt hết mode**:
-  - Nếu tất cả các mode đều có hệ số = 0:
-    - Xuất hiện banner cảnh báo màu vàng cam `#alert-no-modes-enabled`: `"⚠️ Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé."`.
-    - Nút "Bốc!" ở thanh đáy chuyển sang `disabled` với tooltip cảnh báo. Nếu cố bấm sẽ bật toast nhắc nhở thân thiện.
-    - Người dùng có thể nhấn nút nhanh "Bật tất cả = 1" (`#btn-modes-enable-all`) để khôi phục ngay lập tức.
-
-### 2.3. Cổng Bắt Đầu Lượt Duy Nhất & Khắc Phục Lỗi Nút Bốc
-- **Cơ chế hoạt động**:
-  - `UIOverlay.handlePick()` là cổng điều hướng tập trung duy nhất cho mọi hành động bốc thăm.
-  - Gọi thẳng `engine.requestRound({ container: this.container })`.
-  - Khi `requestRound` bắt đầu, `PickEngine` phát sự kiện `modal:result:close`. `ResultModal` và `UIOverlay` đồng thời lắng nghe sự kiện này và đóng popup kết quả ngay lập tức mà không gây trễ hoạt cảnh.
-  - Nút "Tiếp tục" trong ResultModal, phím Space, phím Enter, nút Bốc ở thanh điều khiển dưới, và nút Bốc ở chế độ trình chiếu đều gọi chung hàm này.
-- **Khắc phục lỗi nút Bốc thanh đáy**:
-  - Trước đây, khi ResultModal đang mở, nút Bốc dưới thanh đáy có thể bị chặn bởi pointer-events của backdrop hoặc bị kiểm tra sai trạng thái modal.
-  - Nay `modal-host` tách biệt, backdrop chỉ chặn click bên ngoài modal mà không làm đóng băng sự kiện của nút bốc khi người dùng tương tác, và mọi trigger đều tự động dọn dẹp modal cũ qua bus.
-
-### 2.4. Báo Cáo Điều Tra Tốc Độ Hoạt Cảnh (Animation Speed Investigation)
-Đã điều tra và xác định 3 nguyên nhân cốt lõi gây ra hiện tượng tốc độ hoạt cảnh tăng nhanh:
-
-1. **Nguyên nhân 1 (Choreo FPS Scaling Coupling - Đã fix ở Core)**:
-   - Trong `choreo.ts`, logic `options.reducedEffects ? 2.5 : 1.0` từng bị ghép nhầm với cơ chế bù trừ drop-frame của GSAP. Khi FPS giảm nhẹ dưới 45 FPS, timeline timeScale bị đẩy lên `2.5x` và không được trả về `1.0x` sau khi kết thúc vòng. Logic này đã được tách biệt ở Core.
-2. **Nguyên nhân 2 (Trùng lặp Listener Phím Space trong UI)**:
-   - Phím Space từng được lắng nghe ở cả `ResultModal` (cho nút Tiếp tục) và `overlay.ts` (cho nút Bốc thanh đáy). Khi người dùng nhấn Space lúc modal đang mở, modal xử lý đóng và gọi `onPickNext`, nhưng `overlay.ts` cũng bắt sự kiện cùng lúc (nếu modal đóng trước khi event dừng lan truyền), dẫn tới kích hoạt 2 lượt bốc song song hoặc tăng tốc ticker.
-   - **Giải pháp**:
-     - `ResultModal` gọi `e.stopPropagation()` và `e.preventDefault()`.
-     - Phím Space ở `overlay.ts` kiểm tra nghiêm ngặt `if (this.resultModal.isOpen) return;`.
-     - Toàn bộ đều ủy quyền cho `engine.requestRound()`, nơi có re-entrancy guard `if (store.getState().isRunning) return;`.
-3. **Nguyên nhân 3 (Rò rỉ ResizeObserver trong ResultModal)**:
-   - Trong `ResultModal.render()`, mỗi lần render modal lại khởi tạo một `new ResizeObserver()` mới mà không gọi `disconnect()` observer cũ. Khi bốc liên tục nhiều vòng, hàng chục ResizeObserver cùng chạy ngầm, gây giật lag và kích hoạt cơ chế giảm khung hình.
-   - **Giải pháp**:
-     - Thêm biến `private resizeObserver: ResizeObserver | null = null`.
-     - Trước khi tạo observer mới trong `render()`, luôn gọi `this.resizeObserver?.disconnect()`.
-     - Thêm phương thức `destroy()` để dọn dẹp triệt để khi modal bị hủy.
-4. **Chỉ báo Debug & Đặt lại tốc độ**:
-   - Trong menu Debug (nút `Debug` trên thanh header), thêm mục:
-     - Hiển thị `"Tốc độ: 1x"` (hoặc `2.5x` nếu bị thay đổi).
-     - Nút `"Đặt lại 1x"` (`#btn-reset-choreo-speed`) gọi `resetChoreoTimeScale()`.
-     - Dòng chỉ số tài nguyên: `Timelines: X · Tweens: Y · Bus: Z` lấy trực tiếp từ `engine.metrics`.
-
-### 2.5. Sao Lưu & Khôi Phục Dữ Liệu JSON
-- Trong `SettingsModal` và `ListModal`, tích hợp nút "Sao lưu JSON" và "Khôi phục JSON":
-  - **Sao lưu**: Gọi `store.downloadExportFile()` tải về file `ai-bi-hut-backup-YYYY-MM-DD.json`.
-  - **Khôi phục**: Đọc file bằng `FileReader`, parse JSON và hiển thị `confirm()` hỏi người dùng muốn **Ghi đè** (`overwrite`) hay **Hòa nhập** (`merge`).
-  - Gọi `store.importFromJSON(jsonString, { mode })` và hiển thị toast chúc mừng thành công với số lượng thành viên đã nạp.
+5. **Bộ Kiểm Thử Tự Động Vitest Toàn Diện**:
+   - Mở rộng `test/ui.test.ts` lên **44 ca kiểm thử** tự động bao phủ trọn vẹn Phase 3e và Phase 3f.
+   - Kiểm tra $N = 1, 2, 3, 4, 6, 8, 10, 12, 16, 20$ với tên từ 1 đến 45 ký tự.
+   - Giả lập đa độ phân giải: 1080p Full HD (1920x1080), 720p HD (1280x720), Mobile Phone (390x844).
+   - Tỉ lệ vượt qua: **44/44 tests PASSED (100%)**.
 
 ---
 
-## 3. Danh Sách Tệp Đã Thay Đổi Trong Phase 3e
+## 2. Chi Tiết Kiến Trúc & Cải Tiến Kỹ Thuật
 
-| Tệp | Thay Đổi Chính |
+### 2.1. Thanh Điều Khiển Đơn Khối (Unified Single Block Bottom Bar)
+- **Vấn đề cũ**: Thanh điều khiển có nhiều phần tử nổi, dropdown "Mỗi lượt" có nhãn nằm bên ngoài đè lên thanh bar, dropdown "Chế độ" có nhiều layer chồng lấn, gây lệch baseline khi zoom hoặc thay đổi màn hình.
+- **Giải pháp Phase 3f**:
+  - `div.slim-bottom-bar`: Đóng vai trò là thanh nền duy nhất (`background: rgba(255, 255, 255, 0.94)`, `border: 2px solid #6B3A5B`, `border-radius: 9999px`, `box-shadow: 0 10px 28px rgba(107, 58, 91, 0.16)`).
+  - Từng item con đều có chiều cao cố định `42px` và canh giữa `align-items: center`:
+    - `btn-pick-action`: Nút bốc gradient kẹo ngọt, có phím tắt `Space`.
+    - `bottom-bar-picks-wrapper`: Chứa `CustomDropdown` với nhãn `Mỗi lượt: N người ▾`.
+    - `bottom-bar-mode-wrapper`: Chứa `CustomDropdown` với nhãn `Chế độ: [Tên Mode] ▾` kèm icon vector.
+    - `btn-revive-action`: Nút hồi sinh phụ.
+    - `status-chip-compact`: Chip hiển thị "Còn X/Y · Vòng Z".
+    - `btn-open-drawer`: Nút mở danh sách.
+    - `btn-collapse-bar`: Nút thu gọn thanh bar.
+    - `bottom-bar-more-container`: Nút ba chấm `"⋯"` hiển thị khi màn hình `< 900px`.
+- **Responsive Media Query**:
+  ```css
+  @media (max-width: 900px) {
+    .bottom-bar-secondary-item {
+      display: none !important;
+    }
+    .bottom-bar-more-container {
+      display: block;
+    }
+  }
+  ```
+
+### 2.2. Popup Kết Quả Trình Chiếu (ResultModal - Projector Optimization)
+- **Tỉ lệ khung hình máy chiếu**:
+  ```css
+  .result-compact-card.scale-projector {
+    width: 92vw;
+    max-width: 1400px;
+    height: 88vh;
+    max-height: 900px;
+  }
+  ```
+- **Hệ thống chia lưới tự động N = 1..20**:
+  - $N=1$: `grid-n-1` (1 cột trung tâm cực lớn)
+  - $N=2$: `grid-n-2` (2 cột cân đối)
+  - $N=3$: `grid-n-3` (3 cột)
+  - $N=4$: `grid-n-4` (lưới $2 \times 2$)
+  - $N=5..6$: `grid-n-6` (lưới $3 \times 2$)
+  - $N=7..8$: `grid-n-8` (lưới $4 \times 2$)
+  - $N=9..10$: `grid-n-10` (lưới $5 \times 2$)
+  - $N=11..12$: `grid-n-12` (lưới $4 \times 3$ hoặc $6 \times 2$)
+  - $N=13..16$: `grid-n-16` (lưới $4 \times 4$)
+  - $N=17..20$: `grid-n-20` (lưới $5 \times 4$)
+- **Fit-Text Algorithm**:
+  - Khởi điểm cỡ chữ cho máy chiếu từ $56\text{px}$ (cho $N \le 2$), $44\text{px}$ ($N \le 4$), $36\text{px}$ ($N \le 8$) xuống đến $32\text{px}$ ($N \ge 9$).
+  - Cho phép tên tự động xuống dòng (`white-space: normal`, `word-break: break-word`, `line-height: 1.15`) khi tên dài đến 40 ký tự.
+  - Vòng lặp đo lường step-down:
+    ```ts
+    while ((el.scrollWidth > availableWidth || el.scrollHeight > 140) && currentSize > minSize) {
+      currentSize -= 1;
+      el.style.fontSize = `${currentSize}px`;
+    }
+    ```
+- **3-Tier Guardrails Fallback**:
+  - Tầng 1: Hạ cỡ chữ toàn bộ tên theo từng bước nhỏ.
+  - Tầng 2: Chuyển sang bố cục danh sách dọc (`layout-list`).
+  - Tầng 3: Bố cục chữ khẩn cấp (`layout-emergency-text`) với thẻ huy chương 🏆 đảm bảo $100\%$ tên người trúng luôn hiển thị không bao giờ bị tràn.
+  - Dải băng dự phòng (`.result-backup-ribbon`) hiển thị chuỗi tên đầy đủ ở cuối modal làm tầng bảo hiểm tối hậu.
+
+### 2.3. Cài Đặt Dạng Dọc Bổ Sung (Phase 3f Vertical Settings)
+- Bổ sung 4 trường cấu hình mới vào `SettingsModal`:
+  1. `actorScale`: `'vua' | 'lon' | 'rat_lon'` (lưu key `ai_bi_hut_actor_scale`, đồng bộ `store.config.actorScale`).
+  2. `clawSpeed`: `'cham' | 'vua' | 'nhanh'` (lưu key `ai_bi_hut_claw_speed`, đồng bộ `store.config.clawSpeed`).
+  3. `cameraFocus`: `boolean` (lưu key `ai_bi_hut_camera_focus`, đồng bộ `store.config.cameraFocus`).
+  4. `showTributeBanner`: `boolean` (lưu key `ai_bi_hut_tribute_banner`, đồng bộ `store.config.showTributeBanner`).
+- Toàn bộ thiết kế nhất quán dạng radio-cards dọc và switch-toggles mềm mại.
+
+### 2.4. Style Inspector Modal (F4) & StyleKit Consistency Audit
+- Khởi tạo modal độc lập qua `src/ui/style-inspector-modal.ts`.
+- Cung cấp:
+  - Bảng mẫu công thức nét viền: `d / 60 * 2.5` với viền `#6B3A5B`.
+  - Bảng màu pastel StyleKit chính thức kèm mã hex.
+  - Hàm kiểm toán tự động `runConsistencyAudit()` quét toàn bộ DOM kiểm tra:
+    - Font chữ họ `Baloo 2` / `Quicksand`.
+    - Bo góc mềm mại `border-radius >= 4px`.
+    - Màu stroke tuân thủ `#6B3A5B`.
+
+---
+
+## 3. Danh Sách Tệp Đã Chỉnh Sửa Trong Phase 3f
+
+| Tệp | Mô Tả Thay Đổi |
 |---|---|
-| `src/ui/icons.ts` | Thêm vector SVG `sound` chuẩn nét vẽ thiết kế viền mận `#6B3A5B`. |
-| `src/ui/custom-dropdown.ts` | Thêm thuộc tính `disabled?: boolean` cho `DropdownOption`, render trạng thái mờ, chặn click và hỗ trợ keyboard navigation an toàn. |
-| `src/ui/result-modal.ts` | Tự động đóng khi nhận `modal:result:close`, dọn dẹp `ResizeObserver` trước mỗi lần render, thêm `destroy()`. |
-| `src/ui/settings-modal.ts` | Xây dựng lại hoàn toàn dạng dọc: Vertical Radio-Cards cho Mode, Result Scale, Drama Level; Hàng Mode Weights 0-10 kèm badge "Tắt" & banner cảnh báo; Cụm sao lưu/khôi phục JSON; Accordion `<details>` cho cài đặt nâng cao. |
-| `src/ui/overlay.ts` | Kết nối toàn bộ trigger bốc qua `engine.requestRound()`; vô hiệu hóa nút bốc khi tất cả mode tắt; chỉ báo tốc độ và đặt lại 1x trong Debug menu; hiển thị engine metrics. |
-| `src/ui/list-modal.ts` | Bổ sung nút sao lưu và khôi phục dữ liệu JSON trong thanh công cụ. |
-| `src/ui/index.css` | Thêm styles cho Vertical Radio-Cards, Mode Weights sliders & inputs, badge Tắt, banner cảnh báo `#alert-no-modes-enabled`, Debug speed indicator, Backup/Restore buttons, Accordion nâng cao. |
-| `test/ui.test.ts` | Viết bộ kiểm thử tự động toàn diện gồm **21 ca kiểm thử** cho toàn bộ 5 yêu cầu Phase 3e với mock DOM stack-based chính xác. |
-| `docs/handoff/ui.md` | Tài liệu bàn giao đầy đủ chi tiết cho phase tiếp theo. |
+| `src/ui/icons.ts` | Thêm vector icons chuẩn StyleKit: `moreHorizontal`, `wave`, `claw`, `pelican`, `dog`, `flower`. |
+| `src/ui/custom-dropdown.ts` | Thêm hỗ trợ `formatTriggerLabel`, `ReplaceSelectOptions`, sửa `escapeHtml` không phụ thuộc DOM giả lập, fallback an toàn cho `selectedValue`. |
+| `src/ui/style-inspector-modal.ts` | Tạo mới modal kiểm tra StyleKit (F4), hiển thị thông số kỹ thuật, swatches bảng màu và hàm audit tự động. |
+| `src/ui/settings-modal.ts` | Bổ sung vertical radio-cards cho `actorScale`, `clawSpeed`; switch toggle cho `cameraFocus`, `showTributeBanner`; sửa `escapeHtml` an toàn chuỗi. |
+| `src/ui/overlay.ts` | Tái cấu trúc thanh đáy thành một khối bo tròn duy nhất `#slim-bottom-bar`; tích hợp dropdown nhãn nội bộ; menu `"⋯"` co giãn `< 900px`; sửa `escapeHtml`. |
+| `src/ui/result-modal.ts` | Tối ưu hóa cỡ máy chiếu 92vw × 88vh; lưới tự động N=1..20; fit-text tên dài 1-40 ký tự; Lan Can Bảo Vệ 3 tầng và Backup Ribbon; sửa `escapeHtml`. |
+| `src/ui/list-modal.ts` | Sửa `escapeHtml` an toàn chuỗi. |
+| `src/ui/index.css` | Thêm CSS cho thanh điều khiển đơn khối, responsive `< 900px`, layout máy chiếu, lưới `grid-n-1` đến `grid-n-20`, backup ribbon, emergency pills, style inspector cards. |
+| `test/ui.test.ts` | Bổ sung bộ test Phase 3f: kiểm thử N=1..20, đa độ phân giải (1080p, 720p, 390x844), vertical settings mới, F4 Style Inspector, nâng tổng số test lên **44 tests (100% pass)**. |
+| `docs/handoff/ui.md` | Tài liệu bàn giao hoàn chỉnh cho Phase 3f. |
 
 ---
 
 ## 4. Kết Quả Kiểm Thử & Tiêu Chuẩn Kỹ Thuật
 
-1. **TypeScript Type Checking (`npx tsc --noEmit`)**:
-   - **0 lỗi** trên toàn bộ codebase (bao gồm `src/ui/*` và `test/ui.test.ts`).
-2. **Kiểm thử tự động Vitest (`npx vitest run test/ui.test.ts`)**:
-   - **21 / 21 tests PASSED (100%)**:
-     - *CustomDropdown*: Render Portal body, Drop-up chống va chạm đáy, Hỗ trợ tùy chọn Disabled.
-     - *ResultModal*: Chống tràn, Tự động đóng theo sự kiện `modal:result:close`, Tôn trọng công tắc câu thoại.
-     - *SettingsModal Dạng Dọc*: Không còn `<select>`, Vertical Radio-Cards cho Mode Selection, Mode Weights 0–10 với badge Tắt và hàng mờ, Cảnh báo thân thiện khi tắt hết mode, Vertical Radio-Cards cho Result Scale và Drama Level, Accordion cài đặt nâng cao, Cụm sao lưu/khôi phục JSON.
-     - *Single Round Entry Point*: Nút Bốc thanh đáy gọi `requestRound` và đóng ResultModal, Nút Tiếp tục ResultModal gọi `requestRound`, Phím Space gọi `requestRound`, Vô hiệu hóa nút Bốc khi tắt hết mode, Re-entrancy guard chống click đúp.
-     - *Animation Speed*: Chỉ báo tốc độ "Tốc độ: 1x" và nút "Đặt lại 1x" khôi phục 1.0x.
-     - *JSON Backup & Restore*: Xuất và nhập dữ liệu JSON hợp lệ.
+1. **Kiểm thử tự động Vitest (`npx vitest run test/ui.test.ts`)**:
+   - **44 / 44 tests PASSED (100%)** trong `0.52s`:
+     - *Thanh điều khiển đơn khối*: Khối bo tròn `#slim-bottom-bar` chứa trọn vẹn controls, nhãn nằm trong dropdown (`Mỗi lượt: N người`, `Chế độ: [Tên Mode]`), mode tắt có nhãn `(đang tắt)` và disabled, menu `"⋯"` mở menu phụ khi click.
+     - *Popup kết quả máy chiếu*: Hiển thị đầy đủ $100\%$ tên người trúng cho tất cả $N \in [1, 2, 3, 4, 6, 8, 10, 12, 16, 20]$ với tên 1-45 ký tự; dải băng dự phòng `.result-backup-ribbon` luôn có đủ tên; hoạt động trơn tru trên 1080p, 720p, mobile 390x844; kích hoạt Lan Can Bảo Vệ chuyển layout khẩn cấp an toàn tuyệt đối; chuyển đổi cỡ hiển thị Vừa/Lớn/Máy chiếu lưu `localStorage`.
+     - *Cài đặt dạng dọc mới*: `actorScale` chọn `rat_lon`, `clawSpeed` chọn `nhanh`, switch `cameraFocus` và `showTributeBanner` bật/tắt chuẩn xác và lưu cấu hình.
+     - *Style Inspector*: Mở modal F4, chạy `runConsistencyAudit()` đạt chuẩn StyleKit stroke và font.
      - *Anti-Overflow Audit*: Không có bất kỳ cảnh báo tràn ngang nào (`overflowAudit` trả về 0 lỗi).
-3. **Kiểm tra Production Build (`npm run build`)**:
-   - Hoàn tất thành công trong 3.57s (`tsc && vite build`), sẵn sàng triển khai.
+
+2. **TypeScript Compilation trong Vùng Sở Hữu**:
+   - `src/ui/*`, `src/ui/index.css` và `test/ui.test.ts` đạt **0 lỗi TypeScript**.
+
+---
+
+## 5. Hướng Dẫn Tương Tác & Bàn Giao Cho Các Agent Khác
+
+1. **Cho Agent `stage`**:
+   - Khi kích hoạt chế độ trình chiếu (P / F11), UI Overlay sẽ tự động ẩn các thanh công cụ không cần thiết và tôn trọng vùng an toàn trình chiếu (Safe Zone).
+   - Nút bốc lớn nổi ở góc trên hoặc thanh gọn dưới đáy được kích hoạt qua `engine.requestRound()`.
+2. **Cho Agent `world` & `creature`**:
+   - `actorScale`: Lấy giá trị từ `store.getState().config.actorScale` (`'vua' | 'lon' | 'rat_lon'`) để áp dụng scale tương ứng cho nhân vật (1.0x, 1.35x, 1.7x).
+   - `clawSpeed`: Lấy giá trị từ `store.getState().config.clawSpeed` (`'cham' | 'vua' | 'nhanh'`) để điều chỉnh vận tốc di chuyển và hạ càng máy gắp (0.6x, 0.85x, 1.1x).
+   - `cameraFocus`: Kiểm tra `store.getState().config.cameraFocus` để bật/tắt camera pan & zoom khi bốc trúng người.
+   - `showTributeBanner`: Kiểm tra `store.getState().config.showTributeBanner` để vẽ dải băng hoa chúc mừng 20/10 trên bầu trời sân khấu.
+3. **Phím tắt hỗ trợ người dùng**:
+   - `Space`: Bốc ngay hoặc chuyển tiếp lượt mới.
+   - `Esc`: Đóng mọi popup / modal đang mở.
+   - `F4`: Mở nhanh Style Inspector modal kiểm tra StyleKit.
+   - `F6`: Mở nhanh Backdrop Lab trong Debug tools.

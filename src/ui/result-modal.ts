@@ -61,8 +61,10 @@ export class ResultModal {
     this.render();
 
     // Lắng nghe phím tắt Space & Escape khi modal mở
-    window.removeEventListener('keydown', this.handleKeyDown, true);
-    window.addEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+      window.addEventListener('keydown', this.handleKeyDown, true);
+    }
 
     // Tự động thu gọn thành chip ở góc sau 10 giây nếu người dùng không bấm
     this.clearAutoCollapse();
@@ -77,15 +79,19 @@ export class ResultModal {
     this.isOpen = false;
     this.isChipVisible = true;
     this.clearAutoCollapse();
-    window.removeEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+    }
     this.render();
   }
 
   public expandFromChip(): void {
     this.isOpen = true;
     this.isChipVisible = false;
-    window.removeEventListener('keydown', this.handleKeyDown, true);
-    window.addEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+      window.addEventListener('keydown', this.handleKeyDown, true);
+    }
     this.render();
   }
 
@@ -93,7 +99,9 @@ export class ResultModal {
     this.isOpen = false;
     this.isChipVisible = false;
     this.clearAutoCollapse();
-    window.removeEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+    }
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -150,46 +158,179 @@ export class ResultModal {
 
   /**
    * Thuật toán Fit-Text: Tự động đo bề rộng tên và giảm font-size từng bước
-   * cho đến khi vừa khít khung chứa, TUYỆT ĐỐI không bị tràn dòng hay cắt chữ.
+   * cho đến khi vừa khít khung chứa, hỗ trợ nhiều dòng nếu tên dài (1-40 ký tự),
+   * cỡ tối thiểu >= 32px ở 1080p khi không gian cho phép.
    */
-  private applyFitText(): void {
+  public applyFitText(): void {
     const cardEl = this.container.querySelector('.result-compact-card') as HTMLElement | null;
     if (!cardEl) return;
 
     const nameElements = cardEl.querySelectorAll<HTMLElement>('.victim-name-fit');
+    const scale = this.displayScale;
+    const count = this.currentResult?.chosen.length || 1;
+    const is1080pOrProjector =
+      scale === 'projector' ||
+      (typeof window !== 'undefined' && window.innerWidth >= 1800);
+
     nameElements.forEach((el) => {
       const parent = el.parentElement;
       if (!parent) return;
 
-      const scale = this.displayScale;
-      const count = this.currentResult?.chosen.length || 1;
-
       // Font size khởi điểm dựa theo scale và số lượng người trúng
-      let startSize = 22;
-      if (scale === 'projector') {
-        startSize = count <= 2 ? 46 : count <= 4 ? 36 : count <= 8 ? 28 : 22;
+      let startSize = 24;
+      let minSize = 14;
+
+      if (is1080pOrProjector) {
+        startSize = count <= 2 ? 56 : count <= 4 ? 44 : count <= 8 ? 36 : 32;
+        minSize = count <= 8 ? 32 : count <= 12 ? 26 : 22;
       } else if (scale === 'large') {
-        startSize = count <= 2 ? 30 : count <= 4 ? 24 : count <= 8 ? 20 : 16;
+        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 24 : 18;
+        minSize = count <= 4 ? 24 : 16;
       } else {
-        startSize = count <= 2 ? 20 : count <= 4 ? 17 : 14;
+        startSize = count <= 2 ? 24 : count <= 4 ? 20 : 16;
+        minSize = 13;
       }
 
       if (el.style) {
         el.style.fontSize = `${startSize}px`;
-        el.style.whiteSpace = 'nowrap';
-        el.style.display = 'inline-block';
+        // Cho phép xuống nhiều dòng nếu cần cho tên dài đến 40 ký tự
+        el.style.whiteSpace = 'normal';
+        el.style.wordBreak = 'break-word';
+        el.style.lineHeight = '1.15';
+        el.style.display = 'block';
         el.style.maxWidth = '100%';
 
         let currentSize = startSize;
-        const availableWidth = parent.clientWidth - 10;
+        const availableWidth = parent.clientWidth - 8;
         if (availableWidth > 20) {
-          while (el.scrollWidth > availableWidth && currentSize > 11) {
+          while (
+            (el.scrollWidth > availableWidth || el.scrollHeight > 140) &&
+            currentSize > minSize
+          ) {
             currentSize -= 1;
             el.style.fontSize = `${currentSize}px`;
           }
         }
       }
     });
+  }
+
+  /**
+   * LAN CAN BẢO VỆ (3-TIER GUARDRAILS FALLBACK):
+   * Tự động kiểm tra sau khi dựng:
+   * 1. Toàn bộ tên người trúng có mặt 100% trong DOM.
+   * 2. getBoundingClientRect nằm gọn trong viewport.
+   * 3. scrollWidth <= clientWidth, không bị che khuất hay cắt chữ.
+   * Nếu vi phạm:
+   * - Tier 1: Tự động hạ cỡ chữ (step-down).
+   * - Tier 2: Chuyển đổi sang bố cục danh sách gọn (layout-list).
+   * - Tier 3: Bố cục chữ khẩn cấp (layout-emergency-text) đảm bảo 100% không bao giờ mất tên.
+   */
+  public applyGuardrails(): void {
+    const cardEl = this.container.querySelector('.result-compact-card') as HTMLElement | null;
+    const bodyEl = this.container.querySelector('.result-compact-body') as HTMLElement | null;
+    if (!cardEl || !bodyEl || !this.currentResult) return;
+
+    const res = this.currentResult;
+    const viewportW = (typeof window !== 'undefined' ? window.innerWidth : 1920) || 1920;
+    const viewportH = (typeof window !== 'undefined' ? window.innerHeight : 1080) || 1080;
+
+    // 1. Kiểm tra toàn bộ tên người trúng có trong DOM
+    const nameEls = Array.from(cardEl.querySelectorAll<HTMLElement>('.victim-name-fit'));
+    const domNames = nameEls.map((el) => (el.textContent || '').trim());
+    const missingPersons = res.chosen.filter(
+      (p) => !domNames.some((n) => n === p.name || n.includes(p.name))
+    );
+    if (missingPersons.length > 0) {
+      console.warn(`[LAN CAN BẢO VỆ] Phát hiện thiếu tên trong DOM (${missingPersons.length} người). Kích hoạt bố cục khẩn cấp!`);
+      this.switchToEmergencyLayout();
+      return;
+    }
+
+    // 2. Hàm kiểm tra tràn
+    const checkOverflow = (): boolean => {
+      const cardRect = cardEl.getBoundingClientRect();
+      const isOutViewport =
+        cardRect.left < 0 ||
+        cardRect.right > viewportW + 2 ||
+        cardRect.top < 0 ||
+        cardRect.bottom > viewportH + 2;
+
+      const isBodyOverflow =
+        bodyEl.scrollWidth > bodyEl.clientWidth + 2 ||
+        bodyEl.scrollHeight > bodyEl.clientHeight + 4;
+
+      const nameElements = cardEl.querySelectorAll<HTMLElement>('.victim-name-fit');
+      let hasNameOverflow = false;
+      nameElements.forEach((el) => {
+        const parent = el.parentElement;
+        if (parent && (el.scrollWidth > parent.clientWidth + 2 || el.scrollHeight > parent.clientHeight + 4)) {
+          hasNameOverflow = true;
+        }
+      });
+
+      return isOutViewport || isBodyOverflow || hasNameOverflow;
+    };
+
+    if (!checkOverflow()) {
+      return; // Không tràn, hoàn hảo
+    }
+
+    // TIER 1: Hạ cỡ chữ toàn bộ tên
+    let step = 0;
+    while (checkOverflow() && step < 6) {
+      step++;
+      nameEls.forEach((el) => {
+        const cur = parseFloat(el.style.fontSize) || 24;
+        if (cur > 14) {
+          el.style.fontSize = `${cur - 2}px`;
+        }
+      });
+    }
+
+    if (!checkOverflow()) {
+      return; // Đã đạt sau Tier 1
+    }
+
+    // TIER 2: Đổi sang bố cục danh sách (layout-list)
+    if (!cardEl.classList.contains('layout-list')) {
+      cardEl.classList.add('layout-list');
+      bodyEl.className = 'result-compact-body layout-list-mode';
+      this.applyFitText();
+      if (!checkOverflow()) {
+        return; // Đã đạt sau Tier 2
+      }
+    }
+
+    // TIER 3: Bố cục chữ khẩn cấp (layout-emergency-text)
+    this.switchToEmergencyLayout();
+  }
+
+  /**
+   * Chuyển đổi sang Bố Cục Chữ Khẩn Cấp (Tier 3 Guardrail):
+   * Tối ưu hiển thị 100% tất cả các tên dạng thẻ huân chương gọn nhẹ, zero overflow.
+   */
+  public switchToEmergencyLayout(): void {
+    const cardEl = this.container.querySelector('.result-compact-card') as HTMLElement | null;
+    const bodyEl = this.container.querySelector('.result-compact-body') as HTMLElement | null;
+    if (!cardEl || !bodyEl || !this.currentResult) return;
+
+    cardEl.classList.add('layout-emergency-text');
+    bodyEl.className = 'result-compact-body layout-emergency-grid';
+
+    const res = this.currentResult;
+    bodyEl.innerHTML = res.chosen
+      .map((p) => {
+        const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
+        return `
+          <div class="emergency-victim-pill">
+            <span class="emergency-trophy">🏆</span>
+            <strong class="emergency-name victim-name-fit">${this.escapeHtml(p.name)}</strong>
+            <span class="emergency-gender">${genderLabel}</span>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   private render(): void {
@@ -246,12 +387,17 @@ export class ResultModal {
       const isCaptionsOn = captionsEnabled();
       const chosenCount = res.chosen.length;
 
-      // Tính layout lưới tự chia ô theo số lượng người trúng
-      let gridClass = 'grid-single';
-      if (chosenCount === 2) gridClass = 'grid-double';
-      else if (chosenCount >= 3 && chosenCount <= 4) gridClass = 'grid-quad';
-      else if (chosenCount >= 5 && chosenCount <= 8) gridClass = 'grid-octo';
-      else if (chosenCount > 8) gridClass = 'grid-many';
+      // Tính layout lưới tự chia ô theo số lượng người trúng (N = 1..20)
+      let gridClass = 'grid-single grid-n-1';
+      if (chosenCount === 2) gridClass = 'grid-double grid-n-2';
+      else if (chosenCount === 3) gridClass = 'grid-triple grid-n-3';
+      else if (chosenCount === 4) gridClass = 'grid-quad grid-n-4';
+      else if (chosenCount >= 5 && chosenCount <= 6) gridClass = 'grid-octo grid-n-6';
+      else if (chosenCount >= 7 && chosenCount <= 8) gridClass = 'grid-octo grid-n-8';
+      else if (chosenCount >= 9 && chosenCount <= 10) gridClass = 'grid-many grid-n-10';
+      else if (chosenCount >= 11 && chosenCount <= 12) gridClass = 'grid-many grid-n-12';
+      else if (chosenCount >= 13 && chosenCount <= 16) gridClass = 'grid-many grid-n-16';
+      else if (chosenCount >= 17) gridClass = 'grid-many grid-n-20';
 
       const cardsHtml = res.chosen
         .map((p: Person) => {
@@ -266,7 +412,7 @@ export class ResultModal {
               ? 'Được Cụ Chó chỉ gậy ban phước!'
               : 'Bị hút mất tăm mất tích!';
 
-          const quip = isCaptionsOn ? res.quips[p.id] || defaultQuip : null;
+          const quip = isCaptionsOn ? res.quips?.[p.id] || defaultQuip : null;
           const portraitUrl = renderPortraitDataUrl(p, 96);
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
 
@@ -284,6 +430,8 @@ export class ResultModal {
           `;
         })
         .join('');
+
+      const namesListJoined = res.chosen.map((p) => this.escapeHtml(p.name)).join(', ');
 
       this.container.innerHTML = `
         <div class="result-floating-overlay" id="result-floating-overlay">
@@ -307,6 +455,13 @@ export class ResultModal {
               ${cardsHtml}
             </div>
 
+            <!-- Dải băng thông báo dự phòng an toàn (Backup Ribbon) -->
+            <div class="result-backup-ribbon" role="status" aria-label="Danh sách dự phòng người trúng">
+              <span class="ribbon-sparkle">${icons.sparkle}</span>
+              <span class="ribbon-label">Người trúng Vòng ${res.round}:</span>
+              <strong class="ribbon-names-list">${namesListJoined}</strong>
+            </div>
+
             <div class="result-compact-actions">
               <button id="btn-result-pick-next" class="btn-pick btn-compact-pick">
                 <span>Tiếp tục</span>
@@ -324,8 +479,10 @@ export class ResultModal {
       `;
 
       this.bindEvents();
-      // Áp dụng thuật toán Fit-Text ngay sau khi render
+      // 1. Áp dụng thuật toán Fit-Text ngay sau khi render
       this.applyFitText();
+      // 2. Kích hoạt Lan Can Bảo Vệ (Guardrails) kiểm soát tràn và khôi phục
+      this.applyGuardrails();
 
       // Quan sát thay đổi kích cỡ để tự động fit lại chữ
       if (typeof ResizeObserver !== 'undefined') {
@@ -337,6 +494,7 @@ export class ResultModal {
         if (cardEl) {
           this.resizeObserver = new ResizeObserver(() => {
             this.applyFitText();
+            this.applyGuardrails();
           });
           this.resizeObserver.observe(cardEl);
         }
@@ -345,12 +503,14 @@ export class ResultModal {
   }
 
   private bindEvents(): void {
-    const minimizeBtn = document.getElementById('btn-minimize-result');
+    if (!this.container || typeof this.container.querySelector !== 'function') return;
+
+    const minimizeBtn = this.container.querySelector<HTMLElement>('#btn-minimize-result');
     if (minimizeBtn) {
       minimizeBtn.onclick = () => this.minimizeToChip();
     }
 
-    const nextBtn = document.getElementById('btn-result-pick-next');
+    const nextBtn = this.container.querySelector<HTMLElement>('#btn-result-pick-next');
     if (nextBtn) {
       nextBtn.onclick = () => {
         this.close();
@@ -358,7 +518,7 @@ export class ResultModal {
       };
     }
 
-    const exportBtn = document.getElementById('btn-result-export');
+    const exportBtn = this.container.querySelector<HTMLElement>('#btn-result-export');
     if (exportBtn && this.currentResult) {
       exportBtn.onclick = async () => {
         exportBtn.setAttribute('disabled', 'true');
@@ -372,7 +532,7 @@ export class ResultModal {
       };
     }
 
-    const rerollBtn = document.getElementById('btn-result-reroll');
+    const rerollBtn = this.container.querySelector<HTMLElement>('#btn-result-reroll');
     if (rerollBtn) {
       rerollBtn.onclick = () => {
         this.close();
@@ -381,7 +541,7 @@ export class ResultModal {
     }
 
     // Các nút chuyển đổi kích cỡ hiển thị nhanh
-    this.container.querySelectorAll('.btn-scale-opt').forEach((btn) => {
+    this.container.querySelectorAll?.('.btn-scale-opt')?.forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const scale = (btn as HTMLElement).getAttribute('data-scale') as ResultDisplayScale;
@@ -393,8 +553,12 @@ export class ResultModal {
   }
 
   private escapeHtml(str: string): string {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }

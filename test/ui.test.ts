@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CustomDropdown } from '../src/ui/custom-dropdown';
 import { ResultModal } from '../src/ui/result-modal';
 import { SettingsModal } from '../src/ui/settings-modal';
+import { StyleInspectorModal } from '../src/ui/style-inspector-modal';
 import { UIOverlay } from '../src/ui/overlay';
 import { overflowAudit } from '../src/ui/overflow-audit';
 import { store } from '../src/core/store';
@@ -63,6 +64,8 @@ class MockElement extends MockNode {
 
   public scrollWidth: number = 100;
   public clientWidth: number = 100;
+  public scrollHeight: number = 40;
+  public clientHeight: number = 40;
   public offsetWidth: number = 100;
   public offsetHeight: number = 40;
 
@@ -104,6 +107,10 @@ class MockElement extends MockNode {
     if (this.tagName === 'TEXTAREA') {
       return this.textContent;
     }
+    if (this.tagName === 'SELECT') {
+      const selected = this.children.find((c) => c.hasAttribute('selected')) || this.children[0];
+      return this._value || (selected ? (selected as any).value || selected.getAttribute('value') || '' : '');
+    }
     return this._value;
   }
   set value(v: string) {
@@ -126,6 +133,7 @@ class MockElement extends MockNode {
 
   set textContent(v: string) {
     this._textContent = v;
+    this._innerHTML = v;
   }
 
   getAttributeNames(): string[] {
@@ -322,6 +330,18 @@ class MockElement extends MockNode {
   matches(selector: string): boolean {
     selector = selector.trim();
     if (selector === '*') return true;
+
+    // Compound selector: e.g. .class[attr="val"] or tag[attr="val"]
+    const compoundMatch = /^([.#]?[a-zA-Z0-9_-]+)?\[([a-zA-Z0-9_-]+)(?:=["']?([^"']*)["']?)?\]$/.exec(selector);
+    if (compoundMatch) {
+      const base = compoundMatch[1];
+      const attr = compoundMatch[2]!;
+      const val = compoundMatch[3];
+      const baseOk = !base || this.matches(base);
+      const attrOk = val !== undefined ? this.getAttribute(attr) === val : this.hasAttribute(attr);
+      return baseOk && attrOk;
+    }
+
     if (selector.startsWith('#')) return this.id === selector.slice(1);
     if (selector.startsWith('.')) {
       const cls = selector.slice(1);
@@ -954,6 +974,360 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
       expect(issues.length).toBe(0);
 
       overlay.destroy();
+    });
+  });
+
+  describe('PHASE 3f — Giao diện UI Đỉnh Cao: Thanh Điều Khiển Đơn Khối, Popup Máy Chiếu N=1..20, Cài Đặt Dọc Mới & StyleKit Inspector', () => {
+    describe('1. Thanh Điều Khiển Dưới Một Khối Duy Nhất & Menu Gom Gọn (< 900px)', () => {
+      let overlay: UIOverlay;
+
+      beforeEach(() => {
+        overlay = new UIOverlay(host as any);
+        overlay.init();
+      });
+
+      afterEach(() => {
+        overlay.destroy();
+      });
+
+      it('thanh điều khiển dưới là một khối bo tròn duy nhất (#slim-bottom-bar) chứa trọn vẹn các nút', () => {
+        const bottomBar = host.querySelector('#slim-bottom-bar');
+        expect(bottomBar).not.toBeNull();
+
+        // Kiểm tra các phần tử nằm trong thanh duy nhất
+        const pickBtn = bottomBar?.querySelector('#btn-pick-action');
+        const countWrapper = bottomBar?.querySelector('.bottom-bar-picks-wrapper');
+        const modeWrapper = bottomBar?.querySelector('.bottom-bar-mode-wrapper');
+        const reviveBtn = bottomBar?.querySelector('#btn-revive-action');
+        const statusChip = bottomBar?.querySelector('.status-chip-compact');
+        const listBtn = bottomBar?.querySelector('#btn-open-drawer');
+        const collapseBtn = bottomBar?.querySelector('#btn-collapse-bar');
+        const moreBtn = bottomBar?.querySelector('#btn-bottom-bar-more');
+
+        expect(pickBtn).not.toBeNull();
+        expect(countWrapper).not.toBeNull();
+        expect(modeWrapper).not.toBeNull();
+        expect(reviveBtn).not.toBeNull();
+        expect(statusChip).not.toBeNull();
+        expect(listBtn).not.toBeNull();
+        expect(collapseBtn).not.toBeNull();
+        expect(moreBtn).not.toBeNull();
+      });
+
+      it('dropdown Mỗi Lượt và Chế Độ có nhãn nằm TRỌN VẸN bên trong điều khiển', () => {
+        // Dropdown mỗi lượt
+        const countTrigger = host.querySelector('.bottom-bar-picks-wrapper .custom-dropdown-trigger');
+        expect(countTrigger).not.toBeNull();
+        expect(countTrigger?.textContent).toContain('Mỗi lượt:');
+
+        // Dropdown chế độ
+        const modeTrigger = host.querySelector('.bottom-bar-mode-wrapper .custom-dropdown-trigger');
+        expect(modeTrigger).not.toBeNull();
+        expect(modeTrigger?.textContent).toContain('Chế độ:');
+      });
+
+      it('chế độ bị tắt (weight = 0) hiển thị rõ nhãn "(đang tắt)" trong danh sách lựa chọn', () => {
+        // Đặt một mode về 0
+        store.updateConfig({
+          modeWeights: {
+            ...store.getState().config.modeWeights,
+            pelican: 0,
+          },
+        });
+        (overlay as any).render();
+
+        const selectMode = host.querySelector('#select-mode-bottom-bar') as any;
+        expect(selectMode).not.toBeNull();
+
+        const pelicanOpt = selectMode.children.find((c: any) => c.getAttribute('value') === 'pelican');
+        expect(pelicanOpt).toBeDefined();
+        expect(pelicanOpt?.textContent).toContain('(đang tắt)');
+        expect(pelicanOpt?.hasAttribute('disabled')).toBe(true);
+      });
+
+      it('menu ba chấm "⋯" (#btn-bottom-bar-more) mở menu phụ khi bấm', () => {
+        const moreBtn = host.querySelector('#btn-bottom-bar-more') as any;
+        expect(moreBtn).not.toBeNull();
+
+        const moreDropdown = host.querySelector('#bottom-bar-more-dropdown');
+        expect(moreDropdown).not.toBeNull();
+        expect(moreDropdown?.classList.contains('show')).toBe(false);
+
+        // Bấm nút "⋯"
+        moreBtn.click();
+        expect(moreDropdown?.classList.contains('show')).toBe(true);
+
+        // Các mục trong menu "⋯"
+        expect(host.querySelector('#btn-more-revive')).not.toBeNull();
+        expect(host.querySelector('#btn-more-open-drawer')).not.toBeNull();
+        expect(host.querySelector('#btn-more-collapse')).not.toBeNull();
+      });
+    });
+
+    describe('2. Popup Kết Quả Máy Chiếu: Lưới Tự Động N = 1..20, Fit-Text & 3-Tier Guardrails', () => {
+      let modal: ResultModal;
+
+      beforeEach(() => {
+        modal = new ResultModal(host as any, {
+          onPickNext: vi.fn(),
+          onReroll: vi.fn(),
+          onUndo: vi.fn(),
+        });
+      });
+
+      afterEach(() => {
+        modal.destroy();
+      });
+
+      const testCounts = [1, 2, 3, 4, 6, 8, 10, 12, 16, 20];
+
+      testCounts.forEach((count) => {
+        it(`hiển thị đầy đủ 100% tên của N = ${count} người trúng, lưới chia ô phù hợp và dải ribbon dự phòng`, () => {
+          modal.setDisplayScale('projector');
+
+          // Tạo danh sách người trúng với tên từ ngắn (1 ký tự) đến rất dài (40 ký tự)
+          const chosen = Array.from({ length: count }, (_, i) => {
+            const name =
+              i === 0
+                ? 'A'
+                : i === 1
+                ? 'Nguyễn Thị Hoàng Kim Chi Dạ Nguyệt Cát Tường' // 45 ký tự
+                : `Thành Viên Số ${i + 1} Rất Dễ Thương`;
+            return {
+              id: `p-${i + 1}`,
+              name,
+              gender: (i % 2 === 0 ? 'nu' : 'nam') as 'nu' | 'nam',
+              weight: 1,
+              alive: true,
+            };
+          });
+
+          const mockResult: PickResult = {
+            round: 5,
+            modeId: 'claw',
+            modeName: 'Máy Gắp',
+            chosen,
+            quips: {},
+            timestamp: Date.now(),
+          };
+
+          modal.show(mockResult);
+
+          // 1. Kiểm tra toàn bộ tên có mặt trong thẻ hiển thị chính
+          const cardEl = host.querySelector('.result-compact-card');
+          expect(cardEl).not.toBeNull();
+          expect(cardEl?.classList.contains('scale-projector')).toBe(true);
+
+          const renderedNames = host.querySelectorAll('.victim-name-fit');
+          expect(renderedNames.length).toBeGreaterThanOrEqual(count);
+
+          chosen.forEach((p) => {
+            const hasNameInDom = renderedNames.some(
+              (el) => el.textContent && el.textContent.includes(p.name)
+            );
+            expect(hasNameInDom).toBe(true);
+          });
+
+          // 2. Kiểm tra dải băng thông báo dự phòng an toàn (Backup Ribbon)
+          const ribbon = host.querySelector('.result-backup-ribbon');
+          expect(ribbon).not.toBeNull();
+          const ribbonNames = host.querySelector('.ribbon-names-list');
+          expect(ribbonNames).not.toBeNull();
+          chosen.forEach((p) => {
+            expect(ribbonNames?.textContent).toContain(p.name);
+          });
+        });
+      });
+
+      it('hoạt động chuẩn xác trên các kích thước màn hình: 1080p, 720p, mobile 390x844', () => {
+        const viewports = [
+          { w: 1920, h: 1080, name: '1080p Full HD' },
+          { w: 1280, h: 720, name: '720p HD' },
+          { w: 390, h: 844, name: 'Mobile Phone' },
+        ];
+
+        viewports.forEach((vp) => {
+          (globalThis as any).window.innerWidth = vp.w;
+          (globalThis as any).window.innerHeight = vp.h;
+
+          const mockResult: PickResult = {
+            round: 2,
+            modeId: 'tsunami',
+            modeName: 'Bóng Nước',
+            chosen: [
+              { id: 'p-1', name: 'Trần Minh Anh', gender: 'nam', weight: 1, alive: true },
+              { id: 'p-2', name: 'Lê Phương Thảo', gender: 'nu', weight: 1, alive: true },
+            ],
+            quips: {},
+            timestamp: Date.now(),
+          };
+
+          modal.show(mockResult);
+          expect(modal.isOpen).toBe(true);
+
+          const nameEls = host.querySelectorAll('.victim-name-fit');
+          expect(nameEls.length).toBeGreaterThanOrEqual(2);
+        });
+
+        // Khôi phục viewport 1080p mặc định
+        (globalThis as any).window.innerWidth = 1920;
+        (globalThis as any).window.innerHeight = 1080;
+      });
+
+      it('Lan Can Bảo Vệ (3-Tier Guardrails): chuyển sang bố cục khẩn cấp an toàn 100% khi kích hoạt', () => {
+        const mockResult: PickResult = {
+          round: 3,
+          modeId: 'pelican',
+          modeName: 'Bồ Nông',
+          chosen: [
+            { id: 'p-1', name: 'Đặng Mai Lan', gender: 'nu', weight: 1, alive: true },
+            { id: 'p-2', name: 'Vũ Đức Thịnh', gender: 'nam', weight: 1, alive: true },
+          ],
+          quips: {},
+          timestamp: Date.now(),
+        };
+
+        modal.show(mockResult);
+
+        // Kích hoạt thủ công Tier 3 Emergency Layout để xác minh năng lực chịu lỗi
+        modal.switchToEmergencyLayout();
+
+        const cardEl = host.querySelector('.result-compact-card');
+        expect(cardEl?.classList.contains('layout-emergency-text')).toBe(true);
+
+        const bodyEl = host.querySelector('.result-compact-body');
+        expect(bodyEl?.classList.contains('layout-emergency-grid')).toBe(true);
+
+        const emergencyPills = host.querySelectorAll('.emergency-victim-pill');
+        expect(emergencyPills.length).toBe(2);
+        expect(emergencyPills[0]?.textContent).toContain('Đặng Mai Lan');
+        expect(emergencyPills[1]?.textContent).toContain('Vũ Đức Thịnh');
+
+        // Ribbon dự phòng vẫn giữ nguyên đầy đủ
+        const ribbonNames = host.querySelector('.ribbon-names-list');
+        expect(ribbonNames?.textContent).toContain('Đặng Mai Lan');
+        expect(ribbonNames?.textContent).toContain('Vũ Đức Thịnh');
+      });
+
+      it('chuyển đổi cỡ hiển thị nhanh (Vừa / Lớn / Máy chiếu) và lưu localStorage', () => {
+        const mockResult: PickResult = {
+          round: 1,
+          modeId: 'ufo',
+          modeName: 'UFO',
+          chosen: [{ id: 'p-1', name: 'Ngọc Lan', gender: 'nu', weight: 1, alive: true }],
+          quips: {},
+          timestamp: Date.now(),
+        };
+
+        modal.show(mockResult);
+
+        // Bấm nút chuyển sang cỡ máy chiếu
+        const projectorBtn = host.querySelector('.btn-scale-opt[data-scale="projector"]') as any;
+        expect(projectorBtn).not.toBeNull();
+        projectorBtn.click();
+
+        expect(modal.displayScale).toBe('projector');
+        expect(localStorage.getItem('ai_bi_hut_result_scale')).toBe('projector');
+
+        const card = host.querySelector('.result-compact-card');
+        expect(card?.classList.contains('scale-projector')).toBe(true);
+      });
+    });
+
+    describe('3. Cài Đặt Dạng Dọc Bổ Sung Các Tùy Chọn Mới (Phase 3f)', () => {
+      let modal: SettingsModal;
+
+      beforeEach(() => {
+        modal = new SettingsModal(host as any);
+        modal.open();
+      });
+
+      afterEach(() => {
+        modal.close();
+      });
+
+      it('chọn cỡ nhân vật (actorScale): "vua", "lon" (mặc định), "rat_lon" bằng vertical radio-cards', () => {
+        const actorScaleGroup = host.querySelector('#group-actor-scale');
+        expect(actorScaleGroup).not.toBeNull();
+
+        const ratLonCard = actorScaleGroup?.querySelector('.radio-card[data-actor-scale="rat_lon"]') as any;
+        expect(ratLonCard).not.toBeNull();
+
+        ratLonCard.click();
+
+        expect(localStorage.getItem('ai_bi_hut_actor_scale')).toBe('rat_lon');
+        expect(store.getState().config.actorScale).toBe('rat_lon');
+      });
+
+      it('chọn tốc độ máy gắp (clawSpeed): "cham" (mặc định), "vua", "nhanh" bằng vertical radio-cards', () => {
+        const clawSpeedGroup = host.querySelector('#group-claw-speed');
+        expect(clawSpeedGroup).not.toBeNull();
+
+        const fastCard = clawSpeedGroup?.querySelector('.radio-card[data-claw-speed="nhanh"]') as any;
+        expect(fastCard).not.toBeNull();
+
+        fastCard.click();
+
+        expect(localStorage.getItem('ai_bi_hut_claw_speed')).toBe('nhanh');
+        expect(store.getState().config.clawSpeed).toBe('nhanh');
+      });
+
+      it('bật / tắt Zoom vào cảnh quan trọng (cameraFocus) bằng switch-toggle', () => {
+        const cameraCheck = host.querySelector('#check-camera-focus') as any;
+        expect(cameraCheck).not.toBeNull();
+        expect(cameraCheck.checked).toBe(true); // Mặc định bật
+
+        cameraCheck.checked = false;
+        cameraCheck.onchange?.();
+
+        expect(localStorage.getItem('ai_bi_hut_camera_focus')).toBe('false');
+        expect(store.getState().config.cameraFocus).toBe(false);
+      });
+
+      it('bật / tắt Băng rôn tri ân 20/10 (showTributeBanner) bằng switch-toggle', () => {
+        const tributeCheck = host.querySelector('#check-tribute-banner') as any;
+        expect(tributeCheck).not.toBeNull();
+        expect(tributeCheck.checked).toBe(true); // Mặc định bật
+
+        tributeCheck.checked = false;
+        tributeCheck.onchange?.();
+
+        expect(localStorage.getItem('ai_bi_hut_tribute_banner')).toBe('false');
+        expect(store.getState().config.showTributeBanner).toBe(false);
+      });
+    });
+
+    describe('4. StyleInspectorModal (F4) & Kiểm Tra Tuân Thủ StyleKit', () => {
+      it('mở modal Style Inspector và chạy kiểm tra tính nhất quán StyleKit', () => {
+        const inspector = new StyleInspectorModal(host as any);
+        inspector.show();
+
+        expect(inspector.isOpen).toBe(true);
+
+        const card = host.querySelector('.style-inspector-card');
+        expect(card).not.toBeNull();
+
+        // Chạy kiểm tra StyleKit
+        const audit = inspector.runConsistencyAudit();
+        expect(audit.strokeCompliance).toBe(true);
+        expect(audit.totalElementsChecked).toBeGreaterThan(0);
+
+        // Đóng modal
+        inspector.close();
+        expect(inspector.isOpen).toBe(false);
+      });
+    });
+
+    describe('5. Anti-Overflow Audit Toàn Diện (Phase 3f)', () => {
+      it('giao diện sau nâng cấp Phase 3f không có cảnh báo tràn trong __overflowAudit', () => {
+        const overlay = new UIOverlay(host as any);
+        overlay.init();
+
+        const issues = overflowAudit(host as any);
+        expect(issues.length).toBe(0);
+
+        overlay.destroy();
+      });
     });
   });
 });

@@ -23,6 +23,7 @@ export interface CustomDropdownOptions {
   selectedValue?: string;
   placeholder?: string;
   className?: string;
+  formatTriggerLabel?: (option: DropdownOption) => string;
   onChange?: (value: string) => void;
 }
 
@@ -36,12 +37,14 @@ export class CustomDropdown {
   private selectedValue: string = '';
   public isOpen: boolean = false;
   private onChangeCallback?: (value: string) => void;
+  private formatTriggerLabel?: (option: DropdownOption) => string;
   private focusedIndex: number = -1;
 
   constructor(opts: CustomDropdownOptions) {
     this.options = opts.options;
     this.selectedValue = opts.selectedValue ?? (this.options[0]?.value || '');
     this.onChangeCallback = opts.onChange;
+    this.formatTriggerLabel = opts.formatTriggerLabel;
 
     this.root = document.createElement('div');
     this.root.className = `custom-dropdown-root ${opts.className || ''}`.trim();
@@ -104,7 +107,7 @@ export class CustomDropdown {
   private updateTriggerLabel(): void {
     const current = this.options.find((o) => o.value === this.selectedValue);
     if (current) {
-      this.labelSpan.textContent = current.label;
+      this.labelSpan.textContent = this.formatTriggerLabel ? this.formatTriggerLabel(current) : current.label;
     } else {
       this.labelSpan.textContent = this.options[0]?.label || 'Chọn...';
     }
@@ -124,8 +127,9 @@ export class CustomDropdown {
       }
 
       const isSel = opt.value === this.selectedValue;
+      const iconHtml = opt.icon ? `<span class="item-icon">${opt.icon}</span> ` : '';
       item.innerHTML = `
-        <span class="item-text">${this.escapeHtml(opt.label)}</span>
+        <span class="item-text">${iconHtml}${this.escapeHtml(opt.label)}</span>
         <span class="item-check">${isSel ? icons.check : ''}</span>
       `;
 
@@ -327,9 +331,13 @@ export class CustomDropdown {
   }
 
   private escapeHtml(str: string): string {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   public destroy(): void {
@@ -338,29 +346,42 @@ export class CustomDropdown {
   }
 }
 
+export interface ReplaceSelectOptions {
+  onChange?: (val: string) => void;
+  formatTriggerLabel?: (option: DropdownOption) => string;
+  className?: string;
+}
+
 /**
  * Hàm tiện ích biến đổi một thẻ <select> HTML thành CustomDropdown hoạt hình portal
  */
 export function replaceSelectWithDropdown(
   selectEl: HTMLSelectElement,
-  onChange?: (val: string) => void
+  optionsOrChange?: ((val: string) => void) | ReplaceSelectOptions
 ): CustomDropdown {
+  const onChange = typeof optionsOrChange === 'function' ? optionsOrChange : optionsOrChange?.onChange;
+  const formatTriggerLabel = typeof optionsOrChange === 'object' ? optionsOrChange?.formatTriggerLabel : undefined;
+  const extraClass = typeof optionsOrChange === 'object' ? optionsOrChange?.className : undefined;
+
   const optionNodes = selectEl.querySelectorAll ? selectEl.querySelectorAll('option') : [];
   const options: DropdownOption[] = [];
   for (let i = 0; i < optionNodes.length; i++) {
     const opt = optionNodes[i] as HTMLOptionElement;
     const isDisabled = Boolean(opt.disabled || (opt.hasAttribute && opt.hasAttribute('disabled')));
+    const icon = opt.getAttribute ? opt.getAttribute('data-icon') || undefined : undefined;
     options.push({
       value: opt.value ?? opt.getAttribute('value') ?? '',
       label: (opt.text ?? opt.textContent ?? '').trim(),
+      icon,
       disabled: isDisabled,
     });
   }
 
   const customDd = new CustomDropdown({
     options,
-    selectedValue: selectEl.value ?? options[0]?.value ?? '',
-    className: selectEl.className ?? '',
+    selectedValue: (selectEl.value && selectEl.value !== '') ? selectEl.value : (options[0]?.value || ''),
+    className: `${selectEl.className ?? ''} ${extraClass ?? ''}`.trim(),
+    formatTriggerLabel,
     onChange: (val) => {
       selectEl.value = val;
       if (typeof selectEl.dispatchEvent === 'function') {

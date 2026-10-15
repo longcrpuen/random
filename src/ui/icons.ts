@@ -152,4 +152,57 @@ export const icons = {
       <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
     </svg>
   `.trim(),
+
+  moreHorizontal: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+      <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+    </svg>
+  `.trim(),
+
+  wave: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7 0" />
+      <path d="M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7 0" />
+    </svg>
+  `.trim(),
+
+  claw: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2v6" />
+      <path d="M7 8h10" />
+      <path d="M7 8c-2 3-2 7 1 9" />
+      <path d="M17 8c2 3 2 7-1 9" />
+      <path d="M12 8c0 3 0 6 0 8" />
+    </svg>
+  `.trim(),
+
+  pelican: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="9" r="4" />
+      <path d="M12 9c3 0 7 2 8 5-3 2-6 2-8 0" />
+      <path d="M6 13c-2 3-1 7 2 8h8" />
+    </svg>
+  `.trim(),
+
+  dog: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 4l2 5h8l2-5-3 1-5-1-4 1z" />
+      <path d="M8 9v5a4 4 0 0 0 8 0V9" />
+      <circle cx="10" cy="12" r="1" fill="currentColor" />
+      <circle cx="14" cy="12" r="1" fill="currentColor" />
+      <path d="M12 14v1" />
+    </svg>
+  `.trim(),
+
+  flower: `
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2a4 4 0 0 0-4 4c0 2 2 3 4 3s4-1 4-3a4 4 0 0 0-4-4z" />
+      <path d="M12 22a4 4 0 0 0 4-4c0-2-2-3-4-3s-4 1-4 3a4 4 0 0 0 4 4z" />
+      <path d="M2 12a4 4 0 0 0 4 4c2 0 3-2 3-4s-1-4-3-4a4 4 0 0 0-4 4z" />
+      <path d="M22 12a4 4 0 0 0-4-4c-2 0-3 2-3 4s1 4 3 4a4 4 0 0 0 4-4z" />
+    </svg>
+  `.trim(),
 };

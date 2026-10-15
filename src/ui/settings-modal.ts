@@ -42,6 +42,33 @@ export class SettingsModal {
         ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
         : true;
 
+    // Phase 3f: Cỡ nhân vật, Tốc độ máy gắp, Zoom camera, Băng rôn tri ân
+    const currentActorScale =
+      (config as any).actorScale ??
+      (typeof localStorage !== 'undefined'
+        ? (localStorage.getItem('ai_bi_hut_actor_scale') as any) ?? 'lon'
+        : 'lon');
+
+    const currentClawSpeed =
+      (config as any).clawSpeed ??
+      (typeof localStorage !== 'undefined'
+        ? (localStorage.getItem('ai_bi_hut_claw_speed') as any) ?? 'cham'
+        : 'cham');
+
+    const currentCameraFocus =
+      typeof (config as any).cameraFocus === 'boolean'
+        ? (config as any).cameraFocus
+        : typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ai_bi_hut_camera_focus') !== 'false'
+        : true;
+
+    const currentTributeBanner =
+      typeof (config as any).showTributeBanner === 'boolean'
+        ? (config as any).showTributeBanner
+        : typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ai_bi_hut_tribute_banner') !== 'false'
+        : true;
+
     // Kiểm tra xem có ít nhất 1 mode đang bật hay không
     const hasAnyActiveMode = PickEngine.hasAnyModeEnabled(allModes, config.modeWeights);
 
@@ -136,6 +163,115 @@ export class SettingsModal {
               `;
             })
             .join('')}
+        </div>
+      </div>
+    `;
+
+    // 2b. Cỡ nhân vật (Actor Scale — Phase 3f)
+    const actorScaleHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.users}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Cỡ nhân vật (Actor Scale)</h3>
+            <span class="group-desc">Phóng to nhân vật để người xem và máy chiếu dễ dàng quan sát chân dung chibi</span>
+          </div>
+        </div>
+
+        <div class="vertical-radio-group" id="group-actor-scale">
+          <div class="radio-card ${currentActorScale === 'lon' ? 'active' : ''}" data-actor-scale="lon" role="radio" aria-checked="${currentActorScale === 'lon'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🚶 Lớn (1.35x — Mặc định)</span>
+              <span class="radio-card-desc">Cân đối hoàn hảo, chân đứng vững, tối ưu cho màn hình lớn và máy chiếu</span>
+            </div>
+          </div>
+          <div class="radio-card ${currentActorScale === 'rat_lon' ? 'active' : ''}" data-actor-scale="rat_lon" role="radio" aria-checked="${currentActorScale === 'rat_lon'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🏃 Rất lớn (1.7x)</span>
+              <span class="radio-card-desc">Siêu to nổi bật, dành cho hội trường lớn hoặc quan sát từ cự ly rất xa</span>
+            </div>
+          </div>
+          <div class="radio-card ${currentActorScale === 'vua' ? 'active' : ''}" data-actor-scale="vua" role="radio" aria-checked="${currentActorScale === 'vua'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🧍 Vừa (1.0x)</span>
+              <span class="radio-card-desc">Kích thước nhân vật gốc ban đầu, phù hợp màn hình nhỏ</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 2c. Tốc độ máy gắp (Claw Speed — Phase 3f)
+    const clawSpeedHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.claw}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Tốc độ máy gắp (Claw Speed)</h3>
+            <span class="group-desc">Điều chỉnh tốc độ di chuyển và thả càng trong chế độ Máy Gắp</span>
+          </div>
+        </div>
+
+        <div class="vertical-radio-group" id="group-claw-speed">
+          <div class="radio-card ${currentClawSpeed === 'cham' ? 'active' : ''}" data-claw-speed="cham" role="radio" aria-checked="${currentClawSpeed === 'cham'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🐢 Chậm (0.6x — Mặc định)</span>
+              <span class="radio-card-desc">Hồi hộp kịch tính, quan sát trọn vẹn từng nhịp hạ và co quắp của càng</span>
+            </div>
+          </div>
+          <div class="radio-card ${currentClawSpeed === 'vua' ? 'active' : ''}" data-claw-speed="vua" role="radio" aria-checked="${currentClawSpeed === 'vua'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🐇 Vừa (0.85x)</span>
+              <span class="radio-card-desc">Nhịp độ nhanh vừa phải, cân đối giữa thời gian và sự chú ý</span>
+            </div>
+          </div>
+          <div class="radio-card ${currentClawSpeed === 'nhanh' ? 'active' : ''}" data-claw-speed="nhanh" role="radio" aria-checked="${currentClawSpeed === 'nhanh'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">⚡ Nhanh (1.1x)</span>
+              <span class="radio-card-desc">Gắp dứt khoát thần tốc, tiết kiệm thời gian khi bốc nhiều lượt liên tiếp</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 2d. Camera Focus & Băng rôn Tri Ân 20/10 (Phase 3f)
+    const cameraAndTributeHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.camera}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Camera Focus & Băng Rôn Tri Ân</h3>
+            <span class="group-desc">Zoom cận cảnh kịch tính và dải băng rôn hoa chúc mừng 20/10</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Zoom vào cảnh quan trọng (Camera Focus)</span>
+            <span class="setting-desc">Tự động lia camera và zoom cận cảnh khi bốc người (Mặc định bật)</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-camera-focus" ${currentCameraFocus ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Băng rôn tri ân 20/10 (Tribute Banner)</span>
+            <span class="setting-desc">Hiển thị dải băng rôn hoa chúc mừng ngày Phụ Nữ Việt Nam 20/10 dễ thương</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-tribute-banner" ${currentTributeBanner ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
         </div>
       </div>
     `;
@@ -481,6 +617,9 @@ export class SettingsModal {
           <div class="modal-body settings-body settings-body-vertical">
             ${modeSelectionHtml}
             ${modeWeightsHtml}
+            ${actorScaleHtml}
+            ${clawSpeedHtml}
+            ${cameraAndTributeHtml}
             ${resultScaleHtml}
             ${dramaHtml}
             ${qualityHtml}
@@ -578,6 +717,57 @@ export class SettingsModal {
         });
         store.updateConfig({ modeWeights: newWeights, modeSelection: 'surprise' });
         this.render();
+      };
+    }
+
+    // 2b. Actor Scale Radio Cards (Phase 3f)
+    this.container.querySelectorAll('#group-actor-scale .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        const scaleVal = target.getAttribute('data-actor-scale');
+        if (scaleVal) {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ai_bi_hut_actor_scale', scaleVal);
+          }
+          store.updateConfig({ actorScale: scaleVal } as any);
+          this.render();
+        }
+      });
+    });
+
+    // 2c. Claw Speed Radio Cards (Phase 3f)
+    this.container.querySelectorAll('#group-claw-speed .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        const speedVal = target.getAttribute('data-claw-speed');
+        if (speedVal) {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ai_bi_hut_claw_speed', speedVal);
+          }
+          store.updateConfig({ clawSpeed: speedVal } as any);
+          this.render();
+        }
+      });
+    });
+
+    // 2d. Camera Focus & Tribute Banner Switches (Phase 3f)
+    const cameraFocusCheck = document.getElementById('check-camera-focus') as HTMLInputElement | null;
+    if (cameraFocusCheck) {
+      cameraFocusCheck.onchange = () => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ai_bi_hut_camera_focus', String(cameraFocusCheck.checked));
+        }
+        store.updateConfig({ cameraFocus: cameraFocusCheck.checked } as any);
+      };
+    }
+
+    const tributeBannerCheck = document.getElementById('check-tribute-banner') as HTMLInputElement | null;
+    if (tributeBannerCheck) {
+      tributeBannerCheck.onchange = () => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ai_bi_hut_tribute_banner', String(tributeBannerCheck.checked));
+        }
+        store.updateConfig({ showTributeBanner: tributeBannerCheck.checked } as any);
       };
     }
 
@@ -823,8 +1013,12 @@ export class SettingsModal {
   }
 
   private escapeHtml(str: string): string {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }

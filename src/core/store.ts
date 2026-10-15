@@ -2,7 +2,7 @@ import type { Person, Config, PickResult, Gender, NamedList } from './types';
 import { sanitizeConfig, DEFAULT_CONFIG } from './config';
 import { globalEventBus } from './event-bus';
 import { DEFAULT_QUIPS, setCaptionsProvider, setQuipsListProvider } from './quips';
-import { deleteAvatar, getAvatar } from './db';
+import { deleteAvatar, getAvatar, saveAvatar } from './db';
 
 const STORAGE_KEY_LISTS = 'ai_bi_hut_lists_v2';
 const STORAGE_KEY_ACTIVE_LIST_ID = 'ai_bi_hut_active_list_id_v2';
@@ -566,6 +566,10 @@ export class AppStore {
     this.notify();
   }
 
+  public setIsRunning(running: boolean): void {
+    this.setRunning(running);
+  }
+
   public advanceRound(): number {
     const nextRound = this.state.currentRound + 1;
     this.state = {
@@ -689,6 +693,336 @@ export class AppStore {
   public importFromText(text: string): Person[] {
     return this.parseTextToPersons(text);
   }
+
+  // --- XUẤT / NHẬP DỮ LIỆU TOÀN DIỆN (JSON BACKUP / RESTORE) ---
+
+  /**
+   * Xuất toàn bộ danh sách, giới tính, avatar (base64/preset), cài đặt và hệ số ra chuỗi JSON.
+   */
+  public async exportToJSON(options?: { pretty?: boolean }): Promise<string> {
+    const exportedLists: NamedList[] = await Promise.all(
+      this.state.lists.map(async (list) => {
+        const personsWithAvatars: Person[] = await Promise.all(
+          list.persons.map(async (p) => {
+            let avatar = p.avatar;
+            // Nếu người chơi chưa có avatar trong object nhưng có trong IndexedDB, nạp lên
+            if (!avatar) {
+              const dbAvatar = await getAvatar(p.id);
+              if (dbAvatar) avatar = dbAvatar;
+            }
+            return {
+              id: p.id,
+              name: p.name,
+              gender: p.gender,
+              weight: p.weight,
+              alive: p.alive,
+              ...(avatar ? { avatar } : {}),
+            };
+          })
+        );
+
+        return {
+          id: list.id,
+          name: list.name,
+          persons: personsWithAvatars,
+          createdAt: list.createdAt,
+          updatedAt: list.updatedAt,
+        };
+      })
+    );
+
+    const exportData: AppExportData = {
+      version: 2,
+      appName: 'Ai Bị Hút?',
+      exportedAt: Date.now(),
+      activeListId: this.state.activeListId,
+      lists: exportedLists,
+      config: this.state.config,
+      quips: this.state.quips,
+    };
+
+    return JSON.stringify(exportData, null, options?.pretty !== false ? 2 : 0);
+  }
+
+  /**
+   * Nhập dữ liệu từ chuỗi JSON: kiểm tra hợp lệ, sanitize an toàn, hỗ trợ ghi đè ('overwrite') hoặc hợp nhất ('merge').
+   */
+  public async importFromJSON(
+    jsonString: string,
+    options?: { mode?: 'overwrite' | 'merge' }
+  ): Promise<ImportResult> {
+    const mode = options?.mode || 'overwrite';
+    const warnings: string[] = [];
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(jsonString);
+    } catch {
+      return {
+        success: false,
+        message: 'Tệp JSON không hợp lệ hoặc bị hỏng cú pháp.',
+        importedListsCount: 0,
+        importedPersonsCount: 0,
+        warnings: ['JSON_PARSE_ERROR: Không thể parse chuỗi JSON'],
+      };
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      return {
+        success: false,
+        message: 'Dữ liệu JSON không đúng cấu trúc đối tượng.',
+        importedListsCount: 0,
+        importedPersonsCount: 0,
+        warnings: ['INVALID_ROOT: Dữ liệu gốc không phải đối tượng hoặc mảng'],
+      };
+    }
+
+    // Xác định danh sách lists từ các định dạng hỗ trợ:
+    // 1. Chuẩn AppExportData (có trường lists)
+    // 2. Mảng NamedList[] trực tiếp
+    // 3. Mảng Person[] trực tiếp
+    // 4. Đối tượng NamedList đơn lẻ (có trường persons)
+    let rawLists: unknown[] = [];
+    let importedActiveListId: string | undefined;
+    let importedConfig: unknown;
+    let importedQuips: unknown;
+
+    if ('lists' in parsed && Array.isArray((parsed as { lists: unknown }).lists)) {
+      rawLists = (parsed as { lists: unknown[] }).lists;
+      importedActiveListId = (parsed as { activeListId?: string }).activeListId;
+      importedConfig = (parsed as { config?: unknown }).config;
+      importedQuips = (parsed as { quips?: unknown }).quips;
+    } else if (Array.isArray(parsed)) {
+      if (parsed.length > 0 && typeof parsed[0] === 'object' && parsed[0] !== null && 'persons' in parsed[0]) {
+        rawLists = parsed;
+      } else {
+        // Mảng các persons -> gom vào 1 list mới
+        rawLists = [
+          {
+            id: `list-imported-${Date.now()}`,
+            name: 'Danh sách đã nhập',
+            persons: parsed,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+        ];
+      }
+    } else if ('persons' in parsed && Array.isArray((parsed as { persons: unknown }).persons)) {
+      rawLists = [parsed];
+    } else {
+      return {
+        success: false,
+        message: 'Không tìm thấy danh sách người chơi nào trong tệp JSON.',
+        importedListsCount: 0,
+        importedPersonsCount: 0,
+        warnings: ['NO_LISTS_FOUND: Không tìm thấy trường lists hoặc persons hợp lệ'],
+      };
+    }
+
+    const sanitizedLists: NamedList[] = [];
+    let totalPersons = 0;
+
+    for (let lIdx = 0; lIdx < rawLists.length; lIdx++) {
+      const rawList = rawLists[lIdx];
+      if (!rawList || typeof rawList !== 'object') {
+        warnings.push(`Bỏ qua danh sách thứ ${lIdx + 1} do không phải object hợp lệ`);
+        continue;
+      }
+
+      const lObj = rawList as Record<string, unknown>;
+      const listId = typeof lObj.id === 'string' && lObj.id.trim() ? lObj.id.trim() : `list-imported-${Date.now()}-${lIdx}`;
+      const listName = typeof lObj.name === 'string' && lObj.name.trim() ? lObj.name.trim() : `Danh sách nhập ${lIdx + 1}`;
+      const rawPersons = Array.isArray(lObj.persons) ? lObj.persons : [];
+
+      const sanitizedPersons: Person[] = [];
+      for (let pIdx = 0; pIdx < rawPersons.length; pIdx++) {
+        const rawP = rawPersons[pIdx];
+        if (!rawP || typeof rawP !== 'object') continue;
+        const pObj = rawP as Record<string, unknown>;
+
+        const pId = typeof pObj.id === 'string' && pObj.id.trim() ? pObj.id.trim() : `p-imp-${Date.now()}-${lIdx}-${pIdx}`;
+        const pName = typeof pObj.name === 'string' && pObj.name.trim() ? pObj.name.trim().slice(0, 50) : `Thành viên ${pIdx + 1}`;
+        const norm = normalizeGender(pObj.gender);
+        if (norm.isUnknown) {
+          warnings.push(`Thành viên "${pName}" có giới tính không chuẩn ("${String(pObj.gender)}"), đã quy về 'khac'`);
+        }
+
+        const pWeight = sanitizeWeight(pObj.weight);
+        const pAlive = typeof pObj.alive === 'boolean' ? pObj.alive : true;
+
+        let pAvatar: string | undefined;
+        if (typeof pObj.avatar === 'string' && pObj.avatar.trim()) {
+          pAvatar = pObj.avatar.trim();
+          // Nếu là base64 dataUrl, tự động lưu vào IndexedDB
+          if (pAvatar.startsWith('data:image/')) {
+            saveAvatar(pId, pAvatar).catch(() => {});
+          }
+        }
+
+        sanitizedPersons.push({
+          id: pId,
+          name: pName,
+          gender: norm.gender,
+          weight: pWeight,
+          alive: pAlive,
+          ...(pAvatar ? { avatar: pAvatar } : {}),
+          ...(norm.isUnknown ? { genderWarning: true } : {}),
+        });
+      }
+
+      if (sanitizedPersons.length === 0) {
+        warnings.push(`Danh sách "${listName}" không có thành viên nào hợp lệ`);
+      }
+
+      totalPersons += sanitizedPersons.length;
+      sanitizedLists.push({
+        id: listId,
+        name: listName,
+        persons: sanitizedPersons,
+        createdAt: typeof lObj.createdAt === 'number' ? lObj.createdAt : Date.now(),
+        updatedAt: typeof lObj.updatedAt === 'number' ? lObj.updatedAt : Date.now(),
+      });
+    }
+
+    if (sanitizedLists.length === 0) {
+      return {
+        success: false,
+        message: 'Không có danh sách hợp lệ nào được trích xuất từ dữ liệu.',
+        importedListsCount: 0,
+        importedPersonsCount: 0,
+        warnings,
+      };
+    }
+
+    if (mode === 'overwrite') {
+      let nextActiveId = sanitizedLists[0]!.id;
+      if (importedActiveListId && sanitizedLists.some((l) => l.id === importedActiveListId)) {
+        nextActiveId = importedActiveListId;
+      }
+
+      const activeList = sanitizedLists.find((l) => l.id === nextActiveId) || sanitizedLists[0]!;
+
+      let nextConfig = this.state.config;
+      if (importedConfig && typeof importedConfig === 'object') {
+        nextConfig = sanitizeConfig(importedConfig as Partial<Config>);
+      }
+
+      let nextQuips = this.state.quips;
+      if (Array.isArray(importedQuips)) {
+        const filteredQuips = (importedQuips as unknown[]).filter((q): q is string => typeof q === 'string' && q.trim().length > 0);
+        if (filteredQuips.length > 0) nextQuips = filteredQuips;
+      }
+
+      this.state = {
+        ...this.state,
+        lists: sanitizedLists,
+        activeListId: nextActiveId,
+        persons: activeList.persons,
+        config: nextConfig,
+        quips: nextQuips,
+      };
+    } else {
+      // mode === 'merge'
+      const existingListIds = new Set(this.state.lists.map((l) => l.id));
+      const adjustedImportedLists = sanitizedLists.map((l) => {
+        if (existingListIds.has(l.id)) {
+          return {
+            ...l,
+            id: `${l.id}-merged-${Date.now()}`,
+            name: `${l.name} (Nhập)`,
+          };
+        }
+        return l;
+      });
+
+      const mergedLists = [...this.state.lists, ...adjustedImportedLists];
+
+      // Hợp nhất modeWeights nếu có
+      let nextConfig = this.state.config;
+      if (importedConfig && typeof importedConfig === 'object') {
+        const sanitizedImpCfg = sanitizeConfig(importedConfig as Partial<Config>);
+        nextConfig = {
+          ...this.state.config,
+          modeWeights: {
+            ...this.state.config.modeWeights,
+            ...sanitizedImpCfg.modeWeights,
+          },
+        };
+      }
+
+      this.state = {
+        ...this.state,
+        lists: mergedLists,
+        config: nextConfig,
+      };
+    }
+
+    globalEventBus.emit('lists:updated', { lists: this.state.lists, activeListId: this.state.activeListId });
+    globalEventBus.emit('config:updated', { config: this.state.config });
+    this.notify();
+
+    return {
+      success: true,
+      message: mode === 'overwrite' ? 'Ghi đè dữ liệu thành công!' : 'Hợp nhất dữ liệu thành công!',
+      importedListsCount: sanitizedLists.length,
+      importedPersonsCount: totalPersons,
+      warnings,
+    };
+  }
+
+  /**
+   * Tải tệp sao lưu JSON về máy (trên trình duyệt)
+   */
+  public async downloadExportFile(filename: string = 'ai-bi-hut-backup.json'): Promise<void> {
+    const json = await this.exportToJSON();
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+    }
+  }
+}
+
+export interface AppExportData {
+  version: number;
+  appName: string;
+  exportedAt: number;
+  activeListId: string;
+  lists: NamedList[];
+  config: Config;
+  quips?: string[];
+}
+
+export interface ImportResult {
+  success: boolean;
+  message: string;
+  importedListsCount: number;
+  importedPersonsCount: number;
+  warnings: string[];
+}
+
+export async function exportToJSON(
+  options?: { pretty?: boolean },
+  customStore: AppStore = store
+): Promise<string> {
+  return customStore.exportToJSON(options);
+}
+
+export async function importFromJSON(
+  jsonString: string,
+  options?: { mode?: 'overwrite' | 'merge' },
+  customStore: AppStore = store
+): Promise<ImportResult> {
+  return customStore.importFromJSON(jsonString, options);
 }
 
 export const store = new AppStore();
+

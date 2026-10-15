@@ -27,6 +27,45 @@ export const DEFAULT_CONFIG: Config = {
 };
 
 /**
+ * Chuẩn hóa hệ số chế độ (modeWeight): số thực trong khoảng 0-10, bước 0.5, mặc định 1.
+ * 0 = tắt hoàn toàn chế độ đó.
+ */
+export function sanitizeModeWeight(rawWeight: unknown): number {
+  if (typeof rawWeight !== 'number' || !Number.isFinite(rawWeight)) {
+    return 1;
+  }
+  if (rawWeight <= 0) {
+    return 0;
+  }
+  const clamped = Math.max(0, Math.min(10, rawWeight));
+  return Math.round(clamped * 2) / 2;
+}
+
+/**
+ * Lấy trọng số của một mode. Nếu chưa được cấu hình, mặc định trả về 1.
+ */
+export function getModeWeight(modeId: string, modeWeights?: Record<string, number>): number {
+  if (!modeWeights || typeof modeWeights[modeId] !== 'number') {
+    return 1;
+  }
+  return sanitizeModeWeight(modeWeights[modeId]);
+}
+
+/**
+ * Kiểm tra xem một mode có đang bị tắt (hệ số = 0) hay không.
+ */
+export function isModeDisabled(modeId: string, modeWeights?: Record<string, number>): boolean {
+  return getModeWeight(modeId, modeWeights) === 0;
+}
+
+/**
+ * Kiểm tra xem một mode có đang được bật (hệ số > 0) hay không.
+ */
+export function isModeEnabled(modeId: string, modeWeights?: Record<string, number>): boolean {
+  return getModeWeight(modeId, modeWeights) > 0;
+}
+
+/**
  * Chuẩn hóa và làm sạch cấu hình đầu vào, đảm bảo tuân thủ giới hạn an toàn.
  */
 export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config {
@@ -53,15 +92,22 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? Math.max(0, Math.min(1, raw.soundVolume))
     : DEFAULT_CONFIG.soundVolume;
 
+  const sanitizedModeWeights: Record<string, number> = {};
+  if (raw.modeWeights && typeof raw.modeWeights === 'object') {
+    for (const [key, val] of Object.entries(raw.modeWeights)) {
+      if (typeof key === 'string' && key.trim().length > 0) {
+        sanitizedModeWeights[key.trim()] = sanitizeModeWeight(val);
+      }
+    }
+  }
+
   return {
     picksPerRound: picks,
     removeAfterPick: typeof raw.removeAfterPick === 'boolean' ? raw.removeAfterPick : DEFAULT_CONFIG.removeAfterPick,
     modeSelection: typeof raw.modeSelection === 'string' && raw.modeSelection.trim().length > 0
       ? raw.modeSelection.trim()
       : DEFAULT_CONFIG.modeSelection,
-    modeWeights: raw.modeWeights && typeof raw.modeWeights === 'object'
-      ? { ...raw.modeWeights }
-      : { ...DEFAULT_CONFIG.modeWeights },
+    modeWeights: sanitizedModeWeights,
     fillerCount: filler,
     dramaLevel,
     soundOn: typeof raw.soundOn === 'boolean' ? raw.soundOn : DEFAULT_CONFIG.soundOn,
@@ -72,3 +118,4 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     showZeroWeightInScene: typeof raw.showZeroWeightInScene === 'boolean' ? raw.showZeroWeightInScene : DEFAULT_CONFIG.showZeroWeightInScene,
   };
 }
+

@@ -1,9 +1,17 @@
-import type { Person, Config, PickResult, PickModeContext } from './types';
-import { isEligible, pickRandomPersons } from './rng';
+import type { Person, Config, PickResult, PickModeContext, PickMode, EngineMetrics } from './types';
+import { isEligible, pickRandomPersons, secureRandomFloat } from './rng';
 import { globalEventBus } from './event-bus';
+import { store } from './store';
+import { getQuip } from './quips';
+import { getModeWeight, isModeDisabled, isModeEnabled } from './config';
+import { getActiveTimelineCount, getActiveTweensCount } from './choreo';
+import { modeRegistry } from '../modes/registry';
 
 export const NO_ELIGIBLE = 'NO_ELIGIBLE' as const;
 export type NoEligibleCode = typeof NO_ELIGIBLE;
+
+export const NO_MODE_ENABLED = 'NO_MODE_ENABLED' as const;
+export type NoModeEnabledCode = typeof NO_MODE_ENABLED;
 
 /**
  * Lỗi đặc thù khi không còn ai đủ điều kiện để bốc thăm
@@ -18,6 +26,19 @@ export class NoEligibleError extends Error {
   }
 }
 
+/**
+ * Lỗi đặc thù khi không có chế độ bốc thăm nào đang bật
+ * (tất cả các mode đều có modeWeights = 0 hoặc mode được chọn đang bị tắt).
+ */
+export class NoModeEnabledError extends Error {
+  public readonly code: NoModeEnabledCode = NO_MODE_ENABLED;
+
+  constructor(message: string = 'Không có chế độ bốc thăm nào đang bật') {
+    super(message);
+    this.name = 'NoModeEnabledError';
+  }
+}
+
 export interface EnginePickSuccess {
   status: 'SUCCESS';
   chosen: readonly Person[];
@@ -29,6 +50,37 @@ export interface EnginePickNoEligible {
 }
 
 export type EnginePickResult = EnginePickSuccess | EnginePickNoEligible;
+
+export interface RequestRoundOptions {
+  container?: HTMLElement;
+  customRunner?: (ctx: PickModeContext, chosen: Person[]) => Promise<void>;
+}
+
+export type MetricsProvider = () => { registeredActors?: number; speechActiveCount?: number };
+let metricsProvider: MetricsProvider | null = null;
+
+export function registerMetricsProvider(provider: MetricsProvider): void {
+  metricsProvider = provider;
+}
+
+/**
+ * Lấy chỉ số metrics giám sát rò rỉ (leak tracking):
+ * - activeTickers: timelines/tickers đang chạy
+ * - activeTweens: tweens đang thực thi
+ * - activeListeners: listeners đang đăng ký trên globalEventBus
+ * - registeredActors: số lượng diễn viên
+ * - speechActiveCount: số lượng thoại đang hoạt động
+ */
+export function getEngineMetrics(): EngineMetrics {
+  const custom = metricsProvider ? metricsProvider() : {};
+  return {
+    activeTickers: getActiveTimelineCount(),
+    activeTweens: getActiveTweensCount(),
+    activeListeners: globalEventBus.getActiveListenerCount(),
+    registeredActors: custom.registeredActors ?? 0,
+    speechActiveCount: custom.speechActiveCount ?? 0,
+  };
+}
 
 /**
  * Xác định trạng thái hiển thị của nhân vật trong khung cảnh:
@@ -99,6 +151,10 @@ export function createPickModeContext(
  * Engine điều phối luồng bốc thăm và quản lý vòng đời lượt bốc
  */
 export class Engine {
+  private static registeredModes: Map<string, PickMode> = new Map();
+  private static lastPickedModeId: string | null = null;
+  private static containerElement: HTMLElement | undefined = undefined;
+
   public static isEligible(person: Person): boolean {
     return isEligible(person);
   }
@@ -109,6 +165,145 @@ export class Engine {
 
   public static getEligiblePool(pool: readonly Person[]): Person[] {
     return pool.filter(isEligible);
+  }
+
+  public static setContainer(container?: HTMLElement): void {
+    this.containerElement = container;
+  }
+
+  public static registerMode(mode: PickMode): void {
+    this.registeredModes.set(mode.id, mode);
+  }
+
+  public static getMode(id: string): PickMode | undefined {
+    return this.registeredModes.get(id) || modeRegistry.get(id);
+  }
+
+  public static getAllModes(): PickMode[] {
+    const map = new Map<string, PickMode>();
+    for (const m of modeRegistry.getAll()) {
+      map.set(m.id, m);
+    }
+    for (const m of this.registeredModes.values()) {
+      map.set(m.id, m);
+    }
+    return Array.from(map.values());
+  }
+
+  public static getLastPickedModeId(): string | null {
+    return this.lastPickedModeId;
+  }
+
+  public static setLastPickedModeId(id: string | null): void {
+    this.lastPickedModeId = id;
+  }
+
+  public static resetHistory(): void {
+    this.lastPickedModeId = null;
+  }
+
+  public static isModeDisabled(modeId: string, modeWeights?: Record<string, number>): boolean {
+    return isModeDisabled(modeId, modeWeights);
+  }
+
+  public static isModeEnabled(modeId: string, modeWeights?: Record<string, number>): boolean {
+    return isModeEnabled(modeId, modeWeights);
+  }
+
+  public static hasAnyModeEnabled(modes?: PickMode[], modeWeights?: Record<string, number>): boolean {
+    const list = modes && modes.length > 0 ? modes : this.getAllModes();
+    return list.some((m) => isModeEnabled(m.id, modeWeights));
+  }
+
+  public static get metrics(): EngineMetrics {
+    return getEngineMetrics();
+  }
+
+  public static getMetrics(): EngineMetrics {
+    return getEngineMetrics();
+  }
+
+  public get metrics(): EngineMetrics {
+    return getEngineMetrics();
+  }
+
+  public getMetrics(): EngineMetrics {
+    return getEngineMetrics();
+  }
+
+  /**
+   * Chọn chế độ bốc thăm cho lượt hiện tại:
+   * - Nếu selectionId là một ID cụ thể: kiểm tra nếu đang bị tắt (weight = 0) -> ném NoModeEnabledError; nếu bật -> trả về mode đó.
+   * - Nếu là 'surprise': chọn ngẫu nhiên theo modeWeights.
+   *   + Mode có hệ số = 0 TUYỆT ĐỐI không bao giờ được chọn!
+   *   + Quy tắc "không lặp liền mode" được duy trì NHƯNG chỉ khi còn >= 2 mode có hệ số > 0.
+   *   + Nếu tất cả mode có hệ số = 0 -> ném NoModeEnabledError (NO_MODE_ENABLED).
+   */
+  public static selectMode(
+    modes: PickMode[],
+    selectionId: string = 'surprise',
+    modeWeights: Record<string, number> = {},
+    lastModeId?: string | null
+  ): PickMode {
+    if (modes.length === 0) {
+      throw new NoModeEnabledError('Chưa có chế độ bốc thăm nào được đăng ký trong hệ thống!');
+    }
+
+    const officialModes = modes.filter((m) => m.id !== 'placeholder');
+    const pool = officialModes.length > 0 ? officialModes : modes;
+
+    if (selectionId !== 'surprise') {
+      const specific = pool.find((m) => m.id === selectionId) || modes.find((m) => m.id === selectionId);
+      if (!specific) {
+        throw new Error(`Không tìm thấy chế độ với ID "${selectionId}"`);
+      }
+      if (isModeDisabled(specific.id, modeWeights)) {
+        throw new NoModeEnabledError(`Chế độ "${specific.name}" đang bị tắt (hệ số = 0)!`);
+      }
+      this.lastPickedModeId = specific.id;
+      return specific;
+    }
+
+    // Chọn Bất ngờ (surprise) theo modeWeights
+    // Lọc các mode có hệ số > 0. Mode có hệ số = 0 TUYỆT ĐỐI không bao giờ được chọn!
+    const activeCandidates = pool
+      .map((m) => ({
+        mode: m,
+        weight: getModeWeight(m.id, modeWeights),
+      }))
+      .filter((item) => item.weight > 0);
+
+    if (activeCandidates.length === 0) {
+      throw new NoModeEnabledError('Tất cả các chế độ bốc thăm đều đang bị tắt (hệ số = 0)!');
+    }
+
+    // Quy tắc: Không lặp 2 lần liên tiếp cùng một mode, NHƯNG chỉ áp dụng khi còn >= 2 mode có hệ số > 0
+    let eligibleList = activeCandidates;
+    const effectiveLastModeId = lastModeId !== undefined ? lastModeId : this.lastPickedModeId;
+    if (activeCandidates.length >= 2 && effectiveLastModeId) {
+      const nonRepeating = activeCandidates.filter((item) => item.mode.id !== effectiveLastModeId);
+      if (nonRepeating.length > 0) {
+        eligibleList = nonRepeating;
+      }
+    }
+
+    // Bốc ngẫu nhiên có trọng số sử dụng crypto RNG
+    const totalWeight = eligibleList.reduce((sum, item) => sum + item.weight, 0);
+    const target = secureRandomFloat() * totalWeight;
+
+    let accumulated = 0;
+    let chosenMode = eligibleList[0]!.mode;
+
+    for (const item of eligibleList) {
+      accumulated += item.weight;
+      if (accumulated >= target) {
+        chosenMode = item.mode;
+        break;
+      }
+    }
+
+    this.lastPickedModeId = chosenMode.id;
+    return chosenMode;
   }
 
   /**
@@ -153,6 +348,132 @@ export class Engine {
   }
 
   /**
+   * CỔNG BẮT ĐẦU LƯỢT DUY NHẤT: engine.requestRound()
+   * Trình tự bắt buộc:
+   * 1. Đóng popup kết quả cũ nếu có (phát sự kiện 'modal:result:close').
+   * 2. Re-entrancy Guard: Nếu isRunning === true -> lập tức bỏ qua (return null).
+   * 3. Kiểm tra ứng viên hợp lệ -> Nếu không còn ai hợp lệ -> phát cảnh báo NO_ELIGIBLE & ném NoEligibleError.
+   * 4. Kiểm tra chế độ hợp lệ -> Nếu tất cả mode có trọng số 0 -> phát cảnh báo NO_MODE_ENABLED & ném NoModeEnabledError.
+   * 5. Chốt danh sách chosen theo thuật toán Crypto RNG.
+   * 6. Chọn mode theo modeWeights (nếu mode là 'surprise').
+   * 7. Kích hoạt mode hoạt cảnh và cập nhật store.setIsRunning(true).
+   */
+  public static async requestRound(options?: RequestRoundOptions): Promise<PickResult | null> {
+    // 1. Đóng popup kết quả hiện tại nếu có
+    globalEventBus.emit('modal:result:close', undefined);
+
+    // 2. Re-entrancy guard: Chặn bấm trùng / lượt đang diễn ra
+    if (store.getState().isRunning) {
+      return null;
+    }
+
+    const state = store.getState();
+
+    // 3. Kiểm tra ứng viên hợp lệ
+    const eligiblePool = this.getEligiblePool(state.persons);
+    if (eligiblePool.length === 0) {
+      globalEventBus.emit('round:error', {
+        code: NO_ELIGIBLE,
+        message: 'Không còn ai hợp lệ để bốc thăm!',
+      });
+      throw new NoEligibleError('Không còn ai hợp lệ để bốc thăm!');
+    }
+
+    // 4. Kiểm tra chế độ hợp lệ & chọn mode
+    let selectedMode: PickMode;
+    try {
+      selectedMode = this.selectMode(
+        this.getAllModes(),
+        state.config.modeSelection,
+        state.config.modeWeights,
+        this.lastPickedModeId
+      );
+    } catch (err) {
+      if (err instanceof NoModeEnabledError) {
+        globalEventBus.emit('round:error', {
+          code: NO_MODE_ENABLED,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+
+    // 5. Chốt danh sách chosen
+    const countToPick = Math.min(Math.floor(state.config.picksPerRound), eligiblePool.length);
+    const chosen = pickRandomPersons(eligiblePool, countToPick);
+    if (chosen.length === 0) {
+      globalEventBus.emit('round:error', {
+        code: NO_ELIGIBLE,
+        message: 'Không thể chọn người hợp lệ!',
+      });
+      throw new NoEligibleError();
+    }
+
+    // 6. Kích hoạt mode hoạt cảnh
+    store.setIsRunning(true);
+    const round = state.currentRound;
+
+    globalEventBus.emit('round:start', {
+      round,
+      picksRequested: state.config.picksPerRound,
+    });
+    globalEventBus.emit('mode:selected', {
+      modeId: selectedMode.id,
+      modeName: selectedMode.name,
+    });
+    globalEventBus.emit('pick:chosen', {
+      chosen,
+      round,
+      modeId: selectedMode.id,
+    });
+
+    try {
+      const container = options?.container || this.containerElement;
+      const ctx = createPickModeContext(state.config, round, chosen, container);
+
+      if (options?.customRunner) {
+        await options.customRunner(ctx, chosen);
+      } else {
+        await selectedMode.run(ctx, chosen);
+      }
+
+      // 7. Tạo quips cho từng người trúng
+      const quipsMap: Record<string, string> = {};
+      for (const p of chosen) {
+        quipsMap[p.id] = getQuip(state.quips) ?? '';
+      }
+
+      // 8. Lưu kết quả và hoàn tất vòng bốc
+      const result: PickResult = {
+        round,
+        modeId: selectedMode.id,
+        modeName: selectedMode.name,
+        chosen,
+        quips: quipsMap,
+        timestamp: Date.now(),
+      };
+
+      store.addHistory(result);
+
+      if (state.config.removeAfterPick) {
+        store.eliminatePersons(chosen.map((p) => p.id));
+      }
+
+      globalEventBus.emit('pick:completed', { result });
+      globalEventBus.emit('round:end', { round, result });
+
+      store.advanceRound();
+      return result;
+    } finally {
+      store.setIsRunning(false);
+    }
+  }
+
+  public requestRound(options?: RequestRoundOptions): Promise<PickResult | null> {
+    return Engine.requestRound(options);
+  }
+
+  /**
    * Phát sự kiện kết thúc vòng bốc round:end
    */
   public static emitRoundEnd(round: number, result?: PickResult): void {
@@ -160,4 +481,5 @@ export class Engine {
   }
 }
 
+export const engine = new Engine();
 export const PickEngine = Engine;

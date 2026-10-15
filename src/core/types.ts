@@ -60,9 +60,19 @@ export interface PickMode {
   run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
 }
 
+export interface EngineMetrics {
+  activeTickers: number;
+  activeTweens: number;
+  activeListeners: number;
+  registeredActors: number;
+  speechActiveCount: number;
+}
+
 export type CoreEventMap = {
   'round:start': { round: number; picksRequested: number };
   'round:end': { round: number; result?: PickResult };
+  'round:error': { code: string; message: string };
+  'modal:result:close': void;
   'mode:selected': { modeId: string; modeName: string };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string };
   'pick:completed': { result: PickResult };

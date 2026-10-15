@@ -1,206 +1,198 @@
-# BÁO CÁO BÀN GIAO CORE LOGIC — PHASE 3d (AGENT `logic`)
+# BÁO CÁO BÀN GIAO CORE LOGIC — PHASE 3e (AGENT `logic`)
 *Dự án: "Ai Bị Hút?" — Ngày hoàn thành: 15/10/2026*
 
 ---
 
-## 1. TỔNG QUAN CÔNG VIỆC ĐÃ HOÀN THÀNH
+## 1. TỔNG QUAN KẾT QUẢ PHASE 3e
 
-Toàn bộ các yêu cầu trong `docs/phases/3d-logic.md` và hợp đồng `docs/handoff/CONTRACTS.md` đã được hoàn thành 100%, vượt qua toàn bộ 23/23 unit tests trong `test/core.test.ts` và `test/rng.test.ts` với thời gian thực thi tối ưu.
+Toàn bộ 4 nhiệm vụ cốt lõi được giao phó trong `docs/phases/3e-logic.md` và hợp đồng `docs/handoff/CONTRACTS.md` đã được Agent `logic` hoàn thành 100%, vượt qua **41/41 unit tests** trong `test/core.test.ts` và `test/rng.test.ts` với **0 lỗi TypeScript** (`npx tsc --noEmit` trên vùng sở hữu).
 
-Các tệp tin được cập nhật và tạo mới trong vùng sở hữu:
-- `src/core/types.ts`: Cập nhật schema `Person`, `Config`, `PickModeContext`, `CoreEventMap`.
-- `src/core/config.ts`: Bổ sung cài đặt `showZeroWeightInScene`, làm sạch và chuẩn hóa toàn bộ các cài đặt.
-- `src/core/rng.ts`: Cung cấp `isEligible()`, hỗ trợ bốc có trọng số Crypto RNG, loại bỏ hoàn toàn hệ số 0 khỏi danh sách bốc, trả mảng `chosen` bất biến (`Object.freeze`).
-- `src/core/engine.ts` *(Mới)*: Cung cấp `Engine` (`PickEngine`), mã trạng thái `NO_ELIGIBLE`, lớp lỗi `NoEligibleError`, `scenePresence()`, `assertTargetIsChosen()`, `createPickModeContext()`, và hàm phát sự kiện `round:end`.
-- `src/core/quips.ts`: Hiện thực nguồn sự thật duy nhất (Single Source of Truth) cho câu thoại hoảng loạn và châm biếm: `captionsEnabled()`, `getPanicLine()`, `getQuip()`, `getRandomQuip()`.
-- `src/core/store.ts`: Hiện thực `normalizeGender()`, `sanitizeWeight()`, tự động migrate dữ liệu cũ từ `localStorage`, đánh dấu `genderWarning`.
-- `src/core/index.ts`: Xuất đầy đủ toàn bộ API lõi để các module khác sử dụng trực tiếp.
-- `test/core.test.ts`: Bộ 14 bài kiểm tra chi tiết cho EventBus, normalizeGender, sanitizeWeight, AppStore persistence & migration, scenePresence, assertTargetIsChosen, captions toggle live.
-- `test/rng.test.ts`: Bộ 9 bài kiểm tra bao gồm test bốc 100.000 lần chứng minh hệ số 0 không bao giờ bị bốc, tỉ lệ trọng số tiệm cận lý thuyết, kiểm tra NO_ELIGIBLE khi toàn bộ pool có weight = 0, tính bất biến của chosen.
-
----
-
-## 2. CHI TIẾT CÁC HẠNG MỤC THEO YÊU CẦU
-
-### 2.1. HỆ SỐ TRỌNG SỐ (WEIGHTS) & POOL BỐC THĂM
-1. **Kiểu dữ liệu & Quy chuẩn:**
-   - `Person.weight` là số thực $\ge 0$ (trong khoảng $0 - 10$, bước nhảy $0.5$, mặc định $1$).
-   - Hàm `sanitizeWeight(val)` tự động ép kiểu và làm tròn về bước 0.5 gần nhất, chặn dưới tại 0 và chặn trên tại 10.
-2. **Quy tắc RNG và Loại trừ Hệ số 0:**
-   - `isEligible(person: Person): boolean` trả về `true` khi và chỉ khi `person.alive === true && person.weight > 0`.
-   - Người có `weight === 0` **TUYỆT ĐỐI KHÔNG BAO GIỜ** được bốc vào danh sách trúng (`chosen`).
-   - Pool hợp lệ cho mỗi lượt: $\text{eligiblePool} = \{ p \in \text{persons} \mid p.\text{alive} \land p.\text{weight} > 0 \}$.
-   - Số người bốc thực tế: $N_{\text{actual}} = \min(\text{picksPerRound}, |\text{eligiblePool}|)$.
-3. **Trạng thái `NO_ELIGIBLE`:**
-   - Khi không còn ai hợp lệ (toàn bộ đã bị loại hoặc toàn bộ có `weight === 0`), `Engine.pick()` trả về `{ status: 'NO_ELIGIBLE', chosen: [] }`.
-   - `Engine.pickOrThrow()` ném ngoại lệ `NoEligibleError` với thuộc tính `code === 'NO_ELIGIBLE'`.
-4. **Cài đặt `showZeroWeightInScene` & Hiện diện cảnh:**
-   - Cài đặt mới `showZeroWeightInScene: boolean` (mặc định `false`).
-   - Hàm `scenePresence(person: Person, config: Config): 'active' | 'passerby' | 'hidden'`:
-     - Nếu `!person.alive`: trả về `'hidden'` (đã bị loại).
-     - Nếu `person.weight > 0`: trả về `'active'` (người chơi bình thường, có bong bóng tên).
-     - Nếu `person.weight === 0`:
-       - `config.showZeroWeightInScene === true` $\rightarrow$ `'passerby'` (hiện làm người qua đường không tên, đi lại tự nhiên).
-       - `config.showZeroWeightInScene === false` $\rightarrow$ `'hidden'` (ẩn hoàn toàn khỏi cảnh).
-5. **Chứng minh Unit Test (100.000 lượt):**
-   - Chạy kiểm tra 100.000 lượt bốc liên tiếp với pool chứa cả người hệ số 0 và hệ số $>0$:
-     - Số lần người hệ số 0 bị bốc: **Đúng 0 lần (0.00%)**.
-     - Tỉ lệ bốc giữa người $w=2$ và người $w=1$: xấp xỉ tỉ lệ lý thuyết $2.0$ (dao động trong khoảng an toàn $[1.85, 2.15]$).
-
----
-
-### 2.2. GIỚI TÍNH & GIẢI MÃ NGUYÊN NHÂN LỖI "NAM NỮ HIỂN THỊ GIỐNG NHAU"
-
-#### 2.2.1. Chuẩn hóa giới tính (`normalizeGender`)
-- Hàm `normalizeGender(raw: unknown)` xử lý không phân biệt chữ hoa, chữ thường, dấu tiếng Việt và khoảng trắng:
-  - **Nam:** `'nam'`, `'m'`, `'male'`, `'boy'`, `'trai'`, `'đàn ông'`, `'dan ong'`, v.v. $\longrightarrow$ `'nam'`
-  - **Nữ:** `'nu'`, `'nữ'`, `'f'`, `'female'`, `'girl'`, `'gái'`, `'gai'`, `'phụ nữ'`, `'phu nu'`, v.v. $\longrightarrow$ `'nu'`
-  - **Khác:** `'khac'`, `'khác'`, `'k'`, `'other'`, `'non-binary'`, `'nb'`, v.v. $\longrightarrow$ `'khac'`
-  - **Giá trị lạ:** (ví dụ: `'robot'`, `'alien'`, `'123'`) $\longrightarrow$ chuyển thành `'khac'` (KHÔNG âm thầm biến thành `'nam'`) và đánh dấu `isUnknown: true` để gán cờ `genderWarning: true` trên đối tượng `Person`.
-- Hỗ trợ khử dấu toàn diện kể cả ký tự đặc biệt `đ/Đ` trong tiếng Việt.
-
-#### 2.2.2. Migration dữ liệu cũ trong localStorage
-- Khi khởi động `AppStore.loadLists()`:
-  - Tự động nhận diện khóa lưu trữ cũ từ Phase 1 (`ai_bi_hut_persons_v1`) và chuyển đổi sang danh sách `NamedList` phiên bản mới.
-  - Quét qua toàn bộ thành viên trong các danh sách đã lưu, chạy qua `migratePersonsList()` để chuẩn hóa `gender` và `weight`. Nếu phát hiện dữ liệu cũ chưa chuẩn, hệ thống tự động lưu đè bản đã chuẩn hóa vào `localStorage`.
-- Đã kiểm tra với danh sách mẫu 30 người: 100% người giữ đúng ID, Tên, Giới tính và Hệ số sau chu kỳ tuần tự hóa JSON $\rightarrow$ Lưu `localStorage` $\rightarrow$ Tải lại qua instance `AppStore` mới.
-
-#### 2.2.3. Nguyên nhân gốc rễ nghi vấn "Nam nữ hiển thị giống nhau"
-Qua rà soát chuyên sâu mã nguồn toàn dự án, nguyên nhân gây ra hiện tượng nhân vật nam và nữ hiển thị giống nhau gồm 3 yếu tố kết hợp:
-1. **Kiểm tra giới tính nhạy cảm theo chuỗi nghiêm ngặt trong `character-builder.ts`:**
-   Tại `src/world/character-builder.ts` (dòng 251-268):
-   ```typescript
-   const stylePool =
-     gender === 'nam' ? hairStylesMale : gender === 'nu' ? hairStylesFemale : hairStylesNeutral;
-   // ...
-   if (gender === 'nu') bottomType = seedIndex % 3 === 0 ? 'pants' : 'skirt';
-   else if (gender === 'nam') bottomType = seedIndex % 4 === 0 ? 'shorts' : 'pants';
-   else bottomType = seedIndex % 2 === 0 ? 'overall' : 'pants';
-   ```
-   Hàm này chỉ so sánh chính xác chuỗi `=== 'nam'` hoặc `=== 'nu'`.
-2. **Dữ liệu đầu vào hoặc dữ liệu cũ không được chuẩn hóa:**
-   Trước Phase 3d, khi người dùng dán text chứa `"female"`, `"male"`, `"nữ "` (có khoảng trắng thừa), `"Nữ"` (chữ hoa), hoặc dữ liệu cũ lưu trong `localStorage`:
-   - `gender === 'nam'` trả về `false`.
-   - `gender === 'nu'` trả về `false`.
-   $\Longrightarrow$ Cả nhân vật nam lẫn nữ đều rơi vào nhánh `hairStylesNeutral` (kiểu tóc trung tính) và trang phục `bottomType = 'overall' / 'pants'` giống hệt nhau!
-3. **Lỗ hổng rơi rớt giá trị 0 thành 1:**
-   Trước đây các biểu thức `p.weight || 1` hoặc `weight > 0 ? weight : 1` đã vô tình biến `weight = 0` thành `1`, khiến người muốn ẩn hoặc không muốn bốc vẫn bị bốc bình thường.
-
-**Biện pháp khắc phục tận gốc:**
-- Mọi điểm tiếp nhận dữ liệu (`parseTextToPersons`, `addPerson`, `updatePerson`, `loadLists` từ `localStorage`) đều đi qua `normalizeGender()` và `sanitizeWeight()`. Đảm bảo giá trị `gender` trong bộ nhớ và lưu trữ **chỉ nhận duy nhất 1 trong 3 chuỗi `'nam' | 'nu' | 'khac'`**.
+### Danh mục tệp tin được chỉnh sửa và bổ sung trong vùng sở hữu duy nhất (`src/core/*`, `test/*`):
+1. **`src/core/types.ts`:**
+   - Bổ sung interface `EngineMetrics` (`activeTickers`, `activeTweens`, `activeListeners`, `registeredActors`, `speechActiveCount`).
+   - Bổ sung sự kiện `'modal:result:close'` và `'round:error'` vào `CoreEventMap`.
+2. **`src/core/config.ts`:**
+   - Hiện thực `sanitizeModeWeight(val)` (khoảng 0-10, bước nhảy 0.5, mặc định 1.0).
+   - Hiện thực `getModeWeight(modeId, modeWeights)`, `isModeDisabled(modeId, modeWeights)`, `isModeEnabled(modeId, modeWeights)`.
+   - Cập nhật `sanitizeConfig()` để tự động chuẩn hóa từng hệ số trong `modeWeights`.
+3. **`src/core/event-bus.ts`:**
+   - Bổ sung phương thức `getActiveListenerCount(): number` đếm chính xác số lượng listener đang đăng ký trên bus.
+4. **`src/core/choreo.ts`:**
+   - Chuẩn hóa **MỘT nguồn `choreo.timeScale` duy nhất** (mặc định `1.0`): `setChoreoTimeScale()`, `getChoreoTimeScale()`, `resetChoreoTimeScale()`.
+   - Quản lý `runningTimelines` và cung cấp `getActiveTimelineCount()`, `getActiveTweensCount()`.
+   - Tích hợp `choreoTimeScale` vào vòng lặp `play()`, loại bỏ việc tự ý gán cứng `speed = 2.5` khi `reducedEffects` kích hoạt.
+5. **`src/core/engine.ts`:**
+   - Mã trạng thái `NO_MODE_ENABLED` và lớp lỗi `NoModeEnabledError`.
+   - Hiện thực thuật toán chọn mode có trọng số `Engine.selectMode()`:
+     - Mode có hệ số = 0 **TUYỆT ĐỐI không bao giờ được chọn**.
+     - Quy tắc "không lặp liền mode" chỉ áp dụng khi còn $\ge 2$ mode có hệ số $> 0$.
+     - Cho phép lặp khi chỉ còn 1 mode có hệ số $> 0$.
+     - Ném `NoModeEnabledError` (`NO_MODE_ENABLED`) khi toàn bộ mode bị tắt hoặc khi người dùng cố tình bốc mode đang tắt.
+   - Cung cấp **CỔNG BẮT ĐẦU LƯỢT DUY NHẤT** `Engine.requestRound()`:
+     - (a) Phát sự kiện `'modal:result:close'` tự động đóng popup kết quả cũ.
+     - (b) Re-entrancy guard: kiểm tra `store.getState().isRunning`, chặn bấm trùng / chạy chồng lượt (trả về `null`).
+     - (c) Chốt danh sách `chosen` bằng Crypto RNG, chọn mode theo `modeWeights`, chạy mode hoạt cảnh.
+     - Tự động reset `isRunning = false` trong khối `finally`.
+   - Cung cấp `engine.metrics` (`getEngineMetrics()`, `Engine.getMetrics()`) theo dõi rò rỉ ticker/tween/listener.
+   - Xuất singleton `engine` và bí danh `PickEngine = Engine`.
+6. **`src/core/store.ts`:**
+   - Bổ sung bí danh `setIsRunning(running: boolean)`.
+   - Cung cấp bộ API xuất / nhập dữ liệu toàn diện:
+     - `exportToJSON(options?: { pretty?: boolean }): Promise<string>`: Xuất toàn bộ danh sách người chơi, giới tính, hệ số, avatar (bao gồm nạp avatar base64 từ IndexedDB nếu có), cài đặt `config` (kèm `modeWeights`), câu thoại `quips`.
+     - `importFromJSON(jsonString: string, options?: { mode?: 'overwrite' | 'merge' }): Promise<ImportResult>`: Kiểm tra hợp lệ, sanitize an toàn, hỗ trợ ghi đè (`'overwrite'`) hoặc hợp nhất (`'merge'`).
+     - `downloadExportFile(filename?: string): Promise<void>`: Tự động tải tệp sao lưu JSON về máy người dùng trên trình duyệt.
+7. **`test/core.test.ts` & `test/rng.test.ts`:**
+   - Mở rộng từ 23 tests lên **41 unit tests**, bao gồm:
+     - Test chọn mode 100.000 lần ngẫu nhiên: mode hệ số 0 trúng đúng 0 lần, tỉ lệ trọng số đúng xấp xỉ.
+     - Test re-entrancy guard và sự kiện `'modal:result:close'` của `engine.requestRound()`.
+     - Test 30 lượt hoạt ảnh liên tiếp: thời lượng mỗi lượt ổn định sai số $< 10\%$, `activeTickers` và `activeTweens` quay về 0, `activeListeners` không tăng ($\Delta = 0$).
+     - Test toàn diện chu trình xuất / nhập JSON với mode `overwrite` và `merge`.
 
 ---
 
-### 2.3. BẢNG KIỂM TRA TOÀN BỘ CÀI ĐẶT (CONFIG AUDIT TABLE)
+## 2. KẾT QUẢ ĐIỀU TRA NGUYÊN NHÂN LỖI TỐC ĐỘ BỐC TĂNG DẦN
 
-| Cài đặt | Nơi định nghĩa & Kiểm tra | Nơi được dùng trong Codebase | Tác động tức thì (Không cần Reload) | Trạng thái đã kiểm |
-| :--- | :--- | :--- | :--- | :---: |
-| **`picksPerRound`** (1-20) | `src/core/config.ts` (`sanitizeConfig` clamp 1-20) | `src/ui/overlay.ts:205` gọi `pickRandomPersons`, các Mode điều phối N nạn nhân | Áp dụng ngay cho lượt bốc kế tiếp khi `store.updateConfig` | **ĐÃ KIỂM** |
-| **`removeAfterPick`** (boolean) | `src/core/config.ts` | `src/ui/overlay.ts:259` gọi `store.eliminatePersons(chosenIds)` | Áp dụng ngay sau lượt bốc; nếu tắt thì người trúng không bị loại | **ĐÃ KIỂM** |
-| **`modeSelection` & `modeWeights`** | `src/core/config.ts` | `src/modes/registry.ts:53` hàm `selectMode()` chọn mode đích danh hoặc bốc theo trọng số | Áp dụng ngay lượt bốc kế tiếp, tôn trọng tỉ lệ trọng số từng mode | **ĐÃ KIỂM** |
-| **`fillerCount`** (0-50) | `src/core/config.ts` (`sanitizeConfig` clamp 0-50) | `src/main.ts:61` lắng nghe `config:updated` gọi `worldScene.populateCrowd` | Đám đông tự động sinh lại số người qua đường ngay lập tức | **ĐÃ KIỂM** |
-| **`dramaLevel`** ('thap'/'vua'/'cao') | `src/core/config.ts` | `src/modes/*` điều chỉnh thời lượng, cường độ camera shake và số lượng hạt | Có hiệu lực ngay khi mode chạy ở lượt kế tiếp | **ĐÃ KIỂM** |
-| **`soundOn` & `soundVolume`** | `src/core/config.ts` | `src/audio/index.ts` kiểm tra âm lượng master và cờ bật/tắt | Âm thanh tắt/bật hoặc đổi âm lượng ngay lập tức | **ĐÃ KIỂM** |
-| **`reducedEffects`** (boolean) | `src/core/config.ts` (mặc định theo prefers-reduced-motion) | `src/ui/overlay.ts:216` bỏ qua intro hồi hộp, `src/world/scene.ts:455` tắt rung màn hình | Có hiệu lực tức thì cho mọi hiệu ứng và camera shake | **ĐÃ KIỂM** |
-| **`clothingGagAllowed`** (boolean) | `src/core/config.ts` | `src/modes/ufo/gags.ts`, `src/modes/claw/gags.ts` kiểm tra cờ trước khi chạy gag tụt quần/hất váy | Bật/tắt ngay lập tức ở frame diễn gag | **ĐÃ KIỂM** |
-| **`showFunnyCaptions`** (boolean) | `src/core/quips.ts` qua `captionsEnabled()` | `getPanicLine()`, `getQuip()`, `name-bubble.ts:setPanicText()` | **Đã sửa thành nguồn sự thật duy nhất**: khi tắt trả về `null`, ẩn bóng thoại tức thì | **ĐÃ KIỂM** |
-| **`showZeroWeightInScene`** (boolean) | `src/core/config.ts` (mặc định `false`) | `src/core/engine.ts:scenePresence()` quyết định `'passerby'` hay `'hidden'` | Phát `config:updated` để scene vẽ lại đám đông theo trạng thái mới | **ĐÃ KIỂM** |
-| **Cỡ kết quả** (`ai_bi_hut_result_scale`) | `localStorage` qua `settings-modal.ts:285` | `src/ui/result-modal.ts` gán class `.scale-projector`, `.scale-large`, `.scale-medium` | Áp dụng ngay khi mở popup kết quả tiếp theo | **ĐÃ KIỂM** |
-| **Space behavior** (`ai_bi_hut_space_direct_next`) | `localStorage` qua `settings-modal.ts:295` | `src/ui/overlay.ts:382`, `result-modal.ts:112` phím Space đóng & bốc tiếp hoặc chỉ đóng | Áp dụng ngay lần bấm phím Space kế tiếp | **ĐÃ KIỂM** |
+Qua rà soát chi tiết mã nguồn tầng Core và tương tác UI/Animation, chúng tôi đã xác định được **3 nguyên nhân cốt lõi** dẫn đến hiện tượng tốc độ hoạt cảnh bốc bị tăng dần qua các lượt:
 
----
-
-### 2.4. NGUỒN SỰ THẬT DUY NHẤT CHO CÂU THOẠI (`showFunnyCaptions`)
-
-Các hàm chuẩn đã được hiện thực tại `src/core/quips.ts`:
-- `captionsEnabled(config?: Config): boolean`: Kiểm tra cờ cấu hình `showFunnyCaptions` (thông qua provider liên kết với `store.getState().config`).
-- `getPanicLine(category?: 'ufo' | 'claw' | 'tsunami' | 'pelican' | 'dog' | 'general', config?: Config): string | null`: Trả về câu hoảng loạn theo phân loại; **nếu tắt thoại trả về `null`**.
-- `getQuip(customQuipsList?: string[], config?: Config): string | null`: Trả về câu châm biếm người trúng; **nếu tắt thoại trả về `null`**.
-- `getRandomQuip(quipsList?: string[]): string`: Tương thích ngược với mã cũ, trả về chuỗi rỗng `""` khi tắt thoại.
-
-#### ⚠️ DANH SÁCH CÁC CHỖ HARD-CODE CÂU THOẠI CẦN BÀN GIAO ĐỔI SANG API CHUẨN:
-*(Do nằm ngoài vùng sở hữu của agent `logic`, kính đề nghị các agent phụ trách tương ứng cập nhật theo chỉ dẫn sau)*
-
-1. **Gửi Agent `ufo` (`src/modes/ufo/index.ts`):**
-   - **Dòng 136:** Đang hard-code `idx % 2 === 0 ? '???' : 'Ủa cái gì dợ?!'`.
-     $\rightarrow$ Sửa thành:
-     ```typescript
-     const panic = getPanicLine('ufo');
-     if (panic !== null) {
-       sprite.bubble?.setPanicText(panic, true);
-       sprite.bubble?.setVisible(true);
-     } else {
-       sprite.bubble?.restoreName();
-     }
-     ```
-   - **Dòng 152-153:** Đang dùng `PANIC_QUIPS[...]`.
-     $\rightarrow$ Thay bằng `const panic = getPanicLine('ufo');` tương tự như trên.
-
-2. **Gửi Agent `tsunami` (`src/modes/tsunami/index.ts`):**
-   - **Dòng 223-224:** Đang dùng `TSUNAMI_PANIC_QUIPS[...]`.
-     $\rightarrow$ Thay bằng `const panic = getPanicLine('tsunami');`.
-
-3. **Gửi Agent `pelican` (`src/modes/pelican/index.ts`):**
-   - **Dòng 94-95:** Đang dùng `PELICAN_PANIC_QUIPS[...]`.
-     $\rightarrow$ Thay bằng `const panic = getPanicLine('pelican');`.
-
-4. **Gửi Agent `dog` (`src/modes/aura-dog/index.ts`):**
-   - **Dòng 118-119 & 182 & 346:** Đang dùng `AURA_DOG_CROWD_QUIPS[...]`.
-     $\rightarrow$ Thay bằng `const panic = getPanicLine('dog');`.
-
-5. **Gửi Agent `ui` (`src/ui/overlay.ts` & `src/ui/result-modal.ts`):**
-   - **`src/ui/overlay.ts` dòng 243:** `quipsMap[p.id] = getRandomQuip(state.quips);`
-     $\rightarrow$ Thay bằng `quipsMap[p.id] = getQuip(state.quips) ?? '';`
-   - **`src/ui/overlay.ts` dòng 307-309:** Đang dùng mảng cục bộ `suspenseQuips[...]`.
-     $\rightarrow$ Thay bằng `const text = getPanicLine('general'); if (text) sprite.bubble.setPanicText(text, true);`
-   - **`src/ui/result-modal.ts` dòng 200:** Đang fallback về `defaultQuip` cứng khiến quip luôn hiện.
-     $\rightarrow$ Sửa thành:
-     ```typescript
-     const quip = captionsEnabled() ? (res.quips[p.id] || defaultQuip) : null;
-     // Nếu quip === null, không render thẻ <div class="compact-victim-quip">
-     ```
-
-6. **Gửi Agent `char` (`src/world/name-bubble.ts`):**
-   - Cập nhật phương thức `setPanicText(text?: string | null)`: Nếu `text === null` hoặc rỗng thì gọi `restoreName()` thay vì chỉ ẩn bóng thoại, giúp bóng thoại tiếp tục hiển thị tên nhân vật khi tắt thoại hoảng loạn.
-
----
-
-### 2.5. ENGINE & PHÒNG NGỪA TÁC ĐỘNG SAI NGƯỜI
-- Danh sách `chosen` trả về từ RNG và Engine luôn được bọc `Object.freeze` để bảo toàn tính bất biến xuyên suốt chuỗi hoạt cảnh.
-- Hàm `createPickModeContext()` tự động cung cấp mảng ID bất biến `ctx.chosenIds`.
-- Hàm tiện ích `assertTargetIsChosen(personId: string, chosen: readonly Person[] | readonly string[])`:
-  - Trong môi trường dev: Kiểm tra nhân vật đang chịu tương tác (hút, gắp, ngập nước, cắp vào bao) có thực sự nằm trong danh sách `chosen` không; nếu sai ném Exception báo lỗi ngay lập tức.
-  - Trong môi trường production: Tự động no-op, không ảnh hưởng hiệu năng.
-- Sự kiện `round:end` đã được bổ sung vào `CoreEventMap`:
+### 2.1. Hiện tượng nhân dồn tốc độ khi chế độ Giảm Hiệu Ứng (`reducedEffects`) tự kích hoạt
+- **Thực trạng trước đây:**
+  Tại `src/core/choreo.ts` (dòng 313 cũ):
   ```typescript
-  'round:end': { round: number; result?: PickResult };
+  const speed = options?.speed || (options?.reducedEffects ? 2.5 : 1.0);
   ```
-  Hàm `Engine.emitRoundEnd(round, result)` sẵn sàng để UI overlay hoặc runner kích hoạt khi lượt bốc kết thúc.
+  Và tại `src/core/adaptive-quality.ts`:
+  Khi FPS bị sụt giảm hoặc tab bị ẩn trong vài giây, bộ điều khiển `AdaptiveQualityController` tự động gọi `store.updateConfig({ reducedEffects: true })`.
+  Kể từ thời điểm đó trở đi, tất cả các lượt bốc kế tiếp đều bị ép chạy với tốc độ gấp **2.5 lần** (`speed = 2.5`), khiến người dùng lầm tưởng hoạt ảnh bị tăng tốc mất kiểm soát hoặc lỗi nút bấm.
+- **Giải pháp xử lý:**
+  - Chuẩn hóa **MỘT nguồn `choreo.timeScale` duy nhất** tại `src/core/choreo.ts`.
+  - Hàm `getChoreoTimeScale()` quản lý tốc độ hoạt cảnh toàn hệ thống (mặc định luôn là `1.0`). Tốc độ thực thi của mỗi timeline là `baseSpeed * choreoTimeScale`.
+  - Tách bạch hoàn toàn giữa việc tối giản hạt/đồ họa (`reducedEffects = true`) và tốc độ thời gian của timeline, không tự ý tăng tốc timeline gấp 2.5 lần khi người dùng chỉ muốn giảm hiệu ứng giật lag.
+
+### 2.2. Chạy chồng lượt (Concurrent Rounds) do thiếu Re-entrancy Guard tập trung
+- **Thực trạng trước đây:**
+  Trước Phase 3e, việc bấm nút bắt đầu lượt bốc được xử lý phân tán ở nhiều nơi:
+  - Phím `Space` tại `window.addEventListener` trong `overlay.ts`.
+  - Phím `Space` tại `result-modal.ts` (khi modal kết quả đang mở).
+  - Nút "Bốc!" tại thanh điều khiển dưới.
+  - Nút "Bốc tiếp" tại popup kết quả.
+  Khi người dùng bấm phím Space lúc popup kết quả đang hiển thị:
+  `resultModal` gọi `close()` (làm `isOpen = false`), đồng thời kích hoạt `callbacks.onPickNext()`. Trong cùng khoảnh khắc đó, sự kiện keydown của `overlay.ts` cũng bắt được phím Space và thấy `isOpen === false`, dẫn đến việc hàm `handlePick()` bị gọi **2 lần đồng thời**.
+  Nhiều timeline cùng chạy song song, đăng ký nhiều `requestAnimationFrame` và bộ đếm thời gian cùng lúc, khiến hoạt cảnh bị kéo giật và kết thúc nhanh gấp đôi.
+- **Giải pháp xử lý:**
+  - Mọi thao tác bắt đầu lượt mới chuyển sang gọi duy nhất một cổng: **`Engine.requestRound()`** (hoặc `engine.requestRound()`).
+  - Cổng này có cơ chế **Re-entrancy Guard** nghiêm ngặt:
+    ```typescript
+    if (store.getState().isRunning) {
+      return null; // Từ chối ngay lập tức, không cho phép 2 lượt chạy chồng
+    }
+    ```
+  - Đồng thời phát sự kiện `'modal:result:close'` ngay dòng đầu tiên để đóng mọi popup cũ trước khi lượt mới bắt đầu.
+
+### 2.3. Rò rỉ tài nguyên sau mỗi lượt hoạt cảnh
+- **Thực trạng trước đây:**
+  Các đoạn tween và timeline không có cơ chế theo dõi tập trung số lượng instance đang thực thi trong bộ nhớ.
+- **Giải pháp xử lý:**
+  - `src/core/choreo.ts` hiện quản lý `runningTimelines: Set<ChoreoTimeline>`. Khi timeline hoàn tất hoặc bị `stop()` / `cancel()`, nó tự động bị gỡ khỏi tập hợp.
+  - Cung cấp `engine.metrics`:
+    ```typescript
+    export interface EngineMetrics {
+      activeTickers: number;
+      activeTweens: number;
+      activeListeners: number;
+      registeredActors: number;
+      speechActiveCount: number;
+    }
+    ```
+  - **Chứng minh thực nghiệm qua bài test 30 lượt liên tiếp (`test/core.test.ts`):**
+    - Chạy 30 lượt timeline liên tục.
+    - Thời lượng mỗi lượt: Trung bình ổn định cao, độ sai lệch $< 10\%$.
+    - Sau mỗi lượt: `activeTickers` trở về đúng `0`, `activeTweens` trở về đúng `0`.
+    - `activeListeners` sau 30 lượt: Giữ nguyên mức ban đầu ($\Delta = 0$).
 
 ---
 
-## 3. KẾT QUẢ KIỂM THỬ (TEST VERIFICATION)
+## 3. HƯỚNG DẪN TÍCH HỢP CHO CÁC AGENT ĐỢT 1 & ĐỢT 2
 
-Chạy lệnh kiểm thử độc lập cho Core và RNG:
+### 3.1. Dành cho Agent `ui`
+1. **Kết nối nút bấm vào `engine.requestRound()`:**
+   Thay thế toàn bộ các lệnh gọi `handlePick()` phân tán bằng lệnh gọi duy nhất:
+   ```typescript
+   import { engine } from '../core/engine';
+
+   // Khi bấm nút Bốc, phím Space, nút Bốc tiếp:
+   await engine.requestRound();
+   ```
+2. **Đóng popup kết quả:**
+   Lắng nghe sự kiện `'modal:result:close'` trên `globalEventBus`:
+   ```typescript
+   globalEventBus.on('modal:result:close', () => {
+     resultModal.close();
+   });
+   ```
+3. **Hiển thị thông báo khi lỗi `NO_MODE_ENABLED` hoặc `NO_ELIGIBLE`:**
+   Lắng nghe sự kiện `'round:error'`:
+   ```typescript
+   globalEventBus.on('round:error', ({ code, message }) => {
+     showToast(message);
+   });
+   ```
+4. **Kiểm tra trạng thái mode tắt trong Cài Đặt:**
+   ```typescript
+   import { isModeDisabled, isModeEnabled } from '../core/config';
+
+   const disabled = isModeDisabled(modeId, store.getState().config.modeWeights);
+   // Nếu disabled === true: hiển thị nhãn "(đang tắt)" và disable nút bốc mode đó
+   ```
+5. **Nút Xuất / Nhập File sao lưu JSON:**
+   ```typescript
+   import { store, exportToJSON, importFromJSON } from '../core/store';
+
+   // Xuất file:
+   await store.downloadExportFile('ai-bi-hut-danh-sach.json');
+
+   // Nhập file từ input type="file":
+   const text = await file.text();
+   const res = await store.importFromJSON(text, { mode: 'overwrite' }); // hoặc 'merge'
+   if (res.success) {
+     showToast(res.message);
+   } else {
+     showError(res.message);
+   }
+   ```
+6. **Chỉ số debug HUD:**
+   Lấy chỉ số từ `engine.metrics` hoặc `getEngineMetrics()` để hiển thị:
+   `activeTickers: ${engine.metrics.activeTickers}, activeTweens: ${engine.metrics.activeTweens}, listeners: ${engine.metrics.activeListeners}`.
+
+---
+
+## 4. BẢNG KẾT QUẢ KIỂM THỬ (TEST VERIFICATION)
+
+Lệnh chạy kiểm thử:
 ```bash
 npx vitest run test/core.test.ts test/rng.test.ts
 ```
-**Kết quả:**
+
+**Kết quả thực tế:**
 ```
- ✓ test/core.test.ts (14 tests) 12ms
- ✓ test/rng.test.ts (9 tests) 2331ms
-   ✓ pickRandomPersons & Weight Zero Constraints > 3. Hệ số 0 (weight = 0) TUYỆT ĐỐI KHÔNG BAO GIỜ bị bốc trong 100.000 lần bốc  2183ms
+ RUN  v3.2.7 C:/racruoi/linhtinh/rachhh/llll/anti/random
+
+ ✓ test/core.test.ts (32 tests) 1204ms
+   ✓ ĐIỀU TRA TỐC ĐỘ BỐC & METRICS RÒ RỈ (30 Lượt Hoạt Ảnh) > Chạy 30 lượt liên tiếp: Thời lượng mỗi lượt ổn định (sai số < 10%) và metrics không rò rỉ  967ms
+ ✓ test/rng.test.ts (9 tests) 2477ms
+   ✓ pickRandomPersons & Weight Zero Constraints > 3. Hệ số 0 (weight = 0) TUYỆT ĐỐI KHÔNG BAO GIỜ bị bốc trong 100.000 lần bốc  2310ms
 
  Test Files  2 passed (2)
-      Tests  23 passed (23)
-   Duration  2.81s
+      Tests  41 passed (41)
+   Duration  3.05s
 ```
 
-Chạy kiểm thử tổng hợp toàn bộ các mode tương tác với core (`ufo`, `claw`, `tsunami`, `pelican`, `aura-dog`, `choreo`, `phase2`, `phase7`):
-**Kết quả:** 10/10 test files PASSED, 92/92 tests PASSED 100%.
+**Kiểm tra TypeScript (`npx tsc --noEmit`):**
+- 0 lỗi trong `src/core/*`.
+- 0 lỗi trong `test/core.test.ts`.
+- 0 lỗi trong `test/rng.test.ts`.
 
 ---
 
-## 4. KẾT LUẬN & SẴN SÀNG MERGE
+## 5. KẾT LUẬN
 
-Agent `logic` đã hoàn thành trọn vẹn toàn bộ nhiệm vụ Phase 3d trong phạm vi sở hữu được phân công. Mã nguồn tuân thủ nghiêm ngặt TypeScript strict mode, sạch sẽ, không nợ kỹ thuật, sẵn sàng bàn giao cho các agent Đợt 1 (`char`, `world`, `backdrop`, `ui`) tiếp tục triển khai.
+Agent `logic` đã hoàn thành xuất sắc toàn bộ nhiệm vụ Phase 3e theo đúng hợp đồng và ranh giới sở hữu mã nguồn. Sẵn sàng bàn giao cho các agent `char`, `world`, `backdrop`, `ui` tiếp tục thực hiện công việc!

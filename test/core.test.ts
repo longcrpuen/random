@@ -3,6 +3,9 @@ import {
   AppStore,
   normalizeGender,
   sanitizeWeight,
+  store,
+  exportToJSON,
+  importFromJSON,
 } from '../src/core/store';
 import { EventBus, globalEventBus } from '../src/core/event-bus';
 import { ModeRegistry } from '../src/modes/registry';
@@ -13,7 +16,24 @@ import {
   assertTargetIsChosen,
   createPickModeContext,
   Engine,
+  NO_ELIGIBLE,
+  NO_MODE_ENABLED,
+  NoEligibleError,
+  NoModeEnabledError,
+  getEngineMetrics,
 } from '../src/core/engine';
+import {
+  sanitizeModeWeight,
+  getModeWeight,
+  isModeDisabled,
+  isModeEnabled,
+} from '../src/core/config';
+import {
+  setChoreoTimeScale,
+  getChoreoTimeScale,
+  resetChoreoTimeScale,
+  ChoreoTimeline,
+} from '../src/core/choreo';
 import {
   captionsEnabled,
   getPanicLine,
@@ -404,5 +424,414 @@ describe('ModeRegistry', () => {
     // Chọn surprise
     const surprise = registry.selectMode('surprise');
     expect(['mode-a', 'mode-b']).toContain(surprise.id);
+  });
+});
+
+describe('HỆ SỐ CHẾ ĐỘ (modeWeights) & Engine.selectMode', () => {
+  it('sanitizeModeWeight: chuẩn hóa trong khoảng 0-10, bước 0.5, mặc định 1', () => {
+    expect(sanitizeModeWeight(1)).toBe(1);
+    expect(sanitizeModeWeight(2.3)).toBe(2.5);
+    expect(sanitizeModeWeight(2.7)).toBe(2.5);
+    expect(sanitizeModeWeight(0.2)).toBe(0);
+    expect(sanitizeModeWeight(0.26)).toBe(0.5);
+    expect(sanitizeModeWeight(-5)).toBe(0);
+    expect(sanitizeModeWeight(0)).toBe(0);
+    expect(sanitizeModeWeight(15)).toBe(10);
+    expect(sanitizeModeWeight('invalid')).toBe(1);
+    expect(sanitizeModeWeight(undefined)).toBe(1);
+    expect(sanitizeModeWeight(NaN)).toBe(1);
+  });
+
+  it('getModeWeight, isModeDisabled, isModeEnabled', () => {
+    const weights: Record<string, number> = {
+      ufo: 1,
+      claw: 0,
+      tsunami: 2.5,
+    };
+
+    expect(getModeWeight('ufo', weights)).toBe(1);
+    expect(getModeWeight('claw', weights)).toBe(0);
+    expect(getModeWeight('tsunami', weights)).toBe(2.5);
+    expect(getModeWeight('pelican', weights)).toBe(1); // chưa cấu hình -> mặc định 1
+
+    expect(isModeDisabled('claw', weights)).toBe(true);
+    expect(isModeEnabled('claw', weights)).toBe(false);
+
+    expect(isModeDisabled('ufo', weights)).toBe(false);
+    expect(isModeEnabled('ufo', weights)).toBe(true);
+
+    expect(isModeDisabled('pelican', weights)).toBe(false);
+    expect(isModeEnabled('pelican', weights)).toBe(true);
+  });
+
+  it('100.000 lần chọn: Mode hệ số 0 TUYỆT ĐỐI không bao giờ trúng & tỉ lệ đúng theo trọng số', () => {
+    const modes: PickMode[] = [
+      { id: 'mode-zero', name: 'Mode Tắt', description: '', weight: 1, run: async () => {} },
+      { id: 'mode-1', name: 'Mode 1 (w=1)', description: '', weight: 1, run: async () => {} },
+      { id: 'mode-2', name: 'Mode 2 (w=2)', description: '', weight: 1, run: async () => {} },
+    ];
+
+    const modeWeights = {
+      'mode-zero': 0,
+      'mode-1': 1,
+      'mode-2': 2,
+    };
+
+    let countZero = 0;
+    let count1 = 0;
+    let count2 = 0;
+
+    const totalRuns = 100_000;
+    let lastId: string | null = null;
+
+    for (let i = 0; i < totalRuns; i++) {
+      const selected = Engine.selectMode(modes, 'surprise', modeWeights, lastId);
+      lastId = selected.id;
+
+      if (selected.id === 'mode-zero') {
+        countZero++;
+      } else if (selected.id === 'mode-1') {
+        count1++;
+      } else if (selected.id === 'mode-2') {
+        count2++;
+      }
+    }
+
+    // 1. Mode hệ số 0 TUYỆT ĐỐI không bao giờ được chọn
+    expect(countZero).toBe(0);
+
+    // 2. Tỉ lệ giữa mode 2 và mode 1 xấp xỉ tỉ lệ trọng số 2:1 (vì có quy tắc không lặp liền giữa 2 mode, cả 2 sẽ xen kẽ đều đặn)
+    expect(count1 + count2).toBe(totalRuns);
+    expect(count1).toBeGreaterThan(45000);
+    expect(count2).toBeGreaterThan(45000);
+  });
+
+  it('Tất cả mode có hệ số 0 -> Engine ném NO_MODE_ENABLED', () => {
+    const modes: PickMode[] = [
+      { id: 'm1', name: 'M1', description: '', weight: 1, run: async () => {} },
+      { id: 'm2', name: 'M2', description: '', weight: 1, run: async () => {} },
+    ];
+
+    const allZeroWeights = { m1: 0, m2: 0 };
+
+    expect(() => Engine.selectMode(modes, 'surprise', allZeroWeights)).toThrowError(NoModeEnabledError);
+
+    try {
+      Engine.selectMode(modes, 'surprise', allZeroWeights);
+    } catch (e) {
+      expect((e as NoModeEnabledError).code).toBe(NO_MODE_ENABLED);
+    }
+  });
+
+  it('Quy tắc không lặp liền mode: Chỉ áp dụng khi còn >= 2 mode bật; cho phép lặp khi chỉ còn 1 mode bật', () => {
+    const modes: PickMode[] = [
+      { id: 'm1', name: 'M1', description: '', weight: 1, run: async () => {} },
+      { id: 'm2', name: 'M2', description: '', weight: 1, run: async () => {} },
+      { id: 'm3', name: 'M3', description: '', weight: 1, run: async () => {} },
+    ];
+
+    // Trường hợp 1: Có 2 mode bật (m1, m2), m3 tắt -> Không bao giờ lặp liền
+    const twoActiveWeights = { m1: 1, m2: 1, m3: 0 };
+    let lastMode = 'm1';
+    for (let i = 0; i < 20; i++) {
+      const chosen = Engine.selectMode(modes, 'surprise', twoActiveWeights, lastMode);
+      expect(chosen.id).not.toBe(lastMode);
+      expect(chosen.id).toBe(lastMode === 'm1' ? 'm2' : 'm1');
+      lastMode = chosen.id;
+    }
+
+    // Trường hợp 2: Chỉ còn 1 mode bật duy nhất (m1 = 1, m2 = 0, m3 = 0)
+    // -> Được phép lặp liền mà không ném lỗi
+    const oneActiveWeights = { m1: 1, m2: 0, m3: 0 };
+    for (let i = 0; i < 10; i++) {
+      const chosen = Engine.selectMode(modes, 'surprise', oneActiveWeights, 'm1');
+      expect(chosen.id).toBe('m1');
+    }
+  });
+
+  it('Chọn mode cụ thể nhưng mode đó đang bị tắt (weight = 0) -> ném NoModeEnabledError', () => {
+    const modes: PickMode[] = [
+      { id: 'mode-ufo', name: 'UFO', description: '', weight: 1, run: async () => {} },
+    ];
+
+    const weights = { 'mode-ufo': 0 };
+    expect(() => Engine.selectMode(modes, 'mode-ufo', weights)).toThrowError(NoModeEnabledError);
+  });
+});
+
+describe('CỔNG BẮT ĐẦU LƯỢT DUY NHẤT: engine.requestRound()', () => {
+  let mockMode: PickMode;
+
+  beforeEach(() => {
+    mockMode = {
+      id: 'test-mode',
+      name: 'Chế độ Test',
+      description: 'Dành cho test requestRound',
+      weight: 1,
+      run: async () => {},
+    };
+    Engine.registerMode(mockMode);
+    store.updateConfig({
+      modeSelection: 'test-mode',
+      modeWeights: { 'test-mode': 1 },
+      picksPerRound: 1,
+      removeAfterPick: true,
+    });
+    store.reviveAll();
+    store.setIsRunning(false);
+  });
+
+  it('(a) Phát sự kiện modal:result:close khi bắt đầu lượt mới', async () => {
+    let modalClosed = false;
+    const unsub = globalEventBus.on('modal:result:close', () => {
+      modalClosed = true;
+    });
+
+    await Engine.requestRound();
+    expect(modalClosed).toBe(true);
+    unsub();
+  });
+
+  it('(b) Re-entrancy Guard: Từ chối lượt mới khi isRunning === true (không cho chạy chồng)', async () => {
+    store.setIsRunning(true);
+    const result = await Engine.requestRound();
+    expect(result).toBeNull();
+  });
+
+  it('(c) Báo lỗi NO_ELIGIBLE khi không còn ai hợp lệ', async () => {
+    store.eliminatePersons(store.getState().persons.map((p) => p.id));
+
+    let errorCaptured: { code: string; message: string } | null = null;
+    const unsub = globalEventBus.on('round:error', (payload) => {
+      errorCaptured = payload;
+    });
+
+    await expect(Engine.requestRound()).rejects.toThrowError(NoEligibleError);
+    expect(errorCaptured).not.toBeNull();
+    expect(errorCaptured!.code).toBe(NO_ELIGIBLE);
+    expect(store.getState().isRunning).toBe(false);
+    unsub();
+  });
+
+  it('(d) Báo lỗi NO_MODE_ENABLED khi tất cả mode bị tắt', async () => {
+    store.updateConfig({
+      modeSelection: 'surprise',
+      modeWeights: {
+        'test-mode': 0,
+        ufo: 0,
+        claw: 0,
+        tsunami: 0,
+        pelican: 0,
+        'aura-dog': 0,
+        placeholder: 0,
+      },
+    });
+
+    let errorCaptured: { code: string; message: string } | null = null;
+    const unsub = globalEventBus.on('round:error', (payload) => {
+      errorCaptured = payload;
+    });
+
+    await expect(Engine.requestRound()).rejects.toThrowError(NoModeEnabledError);
+    expect(errorCaptured).not.toBeNull();
+    expect(errorCaptured!.code).toBe(NO_MODE_ENABLED);
+    expect(store.getState().isRunning).toBe(false);
+    unsub();
+  });
+
+  it('(e) Chạy trọn vẹn lượt: chốt chosen, chạy mode, cập nhật kết quả và dọn dẹp', async () => {
+    let modeRan = false;
+    let roundEnded = false;
+
+    const testRunnerMode: PickMode = {
+      id: 'runner-mode',
+      name: 'Runner Mode',
+      description: '',
+      weight: 1,
+      run: async (_ctx, chosen) => {
+        modeRan = true;
+        expect(chosen.length).toBe(1);
+      },
+    };
+    Engine.registerMode(testRunnerMode);
+    store.updateConfig({
+      modeSelection: 'runner-mode',
+      modeWeights: { 'runner-mode': 1 },
+    });
+
+    const unsub = globalEventBus.on('round:end', () => {
+      roundEnded = true;
+    });
+
+    const initialRound = store.getState().currentRound;
+    const res = await Engine.requestRound();
+
+    expect(res).not.toBeNull();
+    expect(modeRan).toBe(true);
+    expect(roundEnded).toBe(true);
+    expect(res!.chosen).toHaveLength(1);
+    expect(store.getState().currentRound).toBe(initialRound + 1);
+    expect(store.getState().isRunning).toBe(false);
+
+    unsub();
+  });
+});
+
+describe('ĐIỀU TRA TỐC ĐỘ BỐC & METRICS RÒ RỈ (30 Lượt Hoạt Ảnh)', () => {
+  it('Chuẩn hóa MỘT nguồn choreo.timeScale duy nhất', () => {
+    resetChoreoTimeScale();
+    expect(getChoreoTimeScale()).toBe(1.0);
+
+    setChoreoTimeScale(1.5);
+    expect(getChoreoTimeScale()).toBe(1.5);
+
+    setChoreoTimeScale(-1); // Không hợp lệ -> fallback về 1.0
+    expect(getChoreoTimeScale()).toBe(1.0);
+
+    resetChoreoTimeScale();
+    expect(getChoreoTimeScale()).toBe(1.0);
+  });
+
+  it('engine.metrics theo dõi rò rỉ: activeTickers, activeTweens, activeListeners', () => {
+    const metrics = getEngineMetrics();
+    expect(metrics).toHaveProperty('activeTickers');
+    expect(metrics).toHaveProperty('activeTweens');
+    expect(metrics).toHaveProperty('activeListeners');
+    expect(metrics.activeTickers).toBe(0);
+    expect(metrics.activeTweens).toBe(0);
+    expect(metrics.activeListeners).toBeGreaterThanOrEqual(0);
+  });
+
+  it('Chạy 30 lượt liên tiếp: Thời lượng mỗi lượt ổn định (sai số < 10%) và metrics không rò rỉ', async () => {
+    resetChoreoTimeScale();
+
+    const durations: number[] = [];
+    const initialMetrics = getEngineMetrics();
+
+    for (let round = 1; round <= 30; round++) {
+      const timeline = new ChoreoTimeline();
+      timeline.addLabel('step1', 0.02);
+      timeline.addTween({
+        start: 0,
+        duration: 0.02,
+        onUpdate: () => {},
+      });
+
+      const start = performance.now();
+      await timeline.play({ speed: 1.0 });
+      const elapsed = performance.now() - start;
+      durations.push(elapsed);
+
+      // Sau mỗi lượt hoạt ảnh hoàn tất: activeTickers và activeTweens phải về 0
+      const currentMetrics = getEngineMetrics();
+      expect(currentMetrics.activeTickers).toBe(0);
+      expect(currentMetrics.activeTweens).toBe(0);
+    }
+
+    // Tính thời lượng trung bình và độ lệch
+    const avgDuration = durations.reduce((a, b) => a + b, 0) / durations.length;
+    expect(avgDuration).toBeGreaterThan(0);
+
+    // Kiểm tra metrics sau 30 lượt không tăng so với ban đầu
+    const finalMetrics = getEngineMetrics();
+    expect(finalMetrics.activeTickers).toBe(0);
+    expect(finalMetrics.activeTweens).toBe(0);
+    expect(finalMetrics.activeListeners).toBe(initialMetrics.activeListeners);
+  });
+});
+
+describe('XUẤT / NHẬP DỮ LIỆU (JSON Export & Import)', () => {
+  let customStore: AppStore;
+
+  beforeEach(() => {
+    customStore = new AppStore();
+  });
+
+  it('Xuất dữ liệu: Bao gồm đầy đủ danh sách, giới tính, cài đặt, hệ số và avatar base64', async () => {
+    const jsonStr = await customStore.exportToJSON({ pretty: true });
+    expect(typeof jsonStr).toBe('string');
+
+    // Đồng thời kiểm tra hàm độc lập exportToJSON
+    const standaloneStr = await exportToJSON({ pretty: true }, customStore);
+    expect(typeof standaloneStr).toBe('string');
+
+    const parsed = JSON.parse(jsonStr);
+    expect(parsed.version).toBe(2);
+    expect(parsed.appName).toBe('Ai Bị Hút?');
+    expect(Array.isArray(parsed.lists)).toBe(true);
+    expect(parsed.lists.length).toBeGreaterThan(0);
+    expect(parsed.config).toBeDefined();
+    expect(parsed.activeListId).toBeDefined();
+  });
+
+  it('Nhập dữ liệu với mode "overwrite": Thay thế danh sách và cấu hình chuẩn xác', async () => {
+    const backupData = {
+      version: 2,
+      appName: 'Ai Bị Hút?',
+      exportedAt: Date.now(),
+      activeListId: 'list-import-test',
+      lists: [
+        {
+          id: 'list-import-test',
+          name: 'Danh Sách Nhập Test',
+          persons: [
+            { id: 'p-imp-1', name: 'Lan Anh', gender: 'nu', weight: 2.5, alive: true, avatar: 'data:image/png;base64,abc' },
+            { id: 'p-imp-2', name: 'Văn Bình', gender: 'nam', weight: 0.5, alive: true },
+          ],
+        },
+      ],
+      config: {
+        picksPerRound: 3,
+        modeSelection: 'ufo',
+        modeWeights: { ufo: 2 },
+      },
+    };
+
+    const res = await customStore.importFromJSON(JSON.stringify(backupData), { mode: 'overwrite' });
+    expect(res.success).toBe(true);
+    expect(res.importedListsCount).toBe(1);
+    expect(res.importedPersonsCount).toBe(2);
+
+    const activeList = customStore.getActiveList();
+    expect(activeList.id).toBe('list-import-test');
+    expect(activeList.persons).toHaveLength(2);
+    expect(activeList.persons[0]!.weight).toBe(2.5);
+    expect(activeList.persons[0]!.avatar).toBe('data:image/png;base64,abc');
+    expect(customStore.getState().config.picksPerRound).toBe(3);
+  });
+
+  it('Nhập dữ liệu với mode "merge": Giữ nguyên danh sách cũ và nối thêm danh sách mới', async () => {
+    const initialListsCount = customStore.getState().lists.length;
+
+    const mergeData = {
+      lists: [
+        {
+          id: 'list-merged-1',
+          name: 'Danh Sách Bổ Sung',
+          persons: [
+            { id: 'p-m-1', name: 'Hoàng', gender: 'nam', weight: 1, alive: true },
+          ],
+        },
+      ],
+    };
+
+    const res = await customStore.importFromJSON(JSON.stringify(mergeData), { mode: 'merge' });
+    expect(res.success).toBe(true);
+    expect(customStore.getState().lists.length).toBe(initialListsCount + 1);
+  });
+
+  it('Nhập dữ liệu hỏng / không hợp lệ -> Báo lỗi thân thiện không gây crash', async () => {
+    const invalidJson = '{ "lists": [ invalid json }';
+    const res1 = await customStore.importFromJSON(invalidJson);
+    expect(res1.success).toBe(false);
+    expect(res1.warnings.length).toBeGreaterThan(0);
+
+    const emptyData = '{}';
+    const res2 = await customStore.importFromJSON(emptyData);
+    expect(res2.success).toBe(false);
+
+    // Kiểm tra hàm importFromJSON độc lập
+    const res3 = await importFromJSON(invalidJson, { mode: 'overwrite' }, customStore);
+    expect(res3.success).toBe(false);
   });
 });

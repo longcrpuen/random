@@ -69,6 +69,17 @@ export class EventBus {
   }
 
   /**
+   * Đếm tổng số listeners đang hoạt động trên bus (phục vụ engine.metrics).
+   */
+  getActiveListenerCount(): number {
+    let count = 0;
+    for (const set of this.listeners.values()) {
+      count += set.size;
+    }
+    return count;
+  }
+
+  /**
    * Xóa toàn bộ listeners (dùng cho test hoặc cleanup).
    */
   clear(): void {

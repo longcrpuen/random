@@ -300,6 +300,11 @@ export class ChoreoTimeline {
     }
   }
 
+  public getActiveTweenCount(): number {
+    if (!this.isRunning || this.isCancelled) return 0;
+    return this.tweens.filter((t) => t.started && !t.completed).length;
+  }
+
   /**
    * Chạy timeline như một Promise duy nhất đến khi hoàn tất mọi hoạt ảnh & âm thanh.
    * Đảm bảo mode kết thúc chuẩn xác, không còn timer/tween rò rỉ.
@@ -309,12 +314,29 @@ export class ChoreoTimeline {
       this.reset();
       this.isRunning = true;
       this.isCancelled = false;
+      runningTimelines.add(this);
 
-      const speed = options?.speed || (options?.reducedEffects ? 2.5 : 1.0);
+      // MỘT nguồn timeScale duy nhất: getChoreoTimeScale() (mặc định 1.0)
+      const baseSpeed = typeof options?.speed === 'number' && options.speed > 0 ? options.speed : 1.0;
+      const speed = baseSpeed * choreoTimeScale;
       let lastTimestamp = performance.now();
+
+      const cleanupRunning = () => {
+        this.isRunning = false;
+        if (this.animFrameId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(this.animFrameId);
+          this.animFrameId = null;
+        }
+        if (this.timerId !== null) {
+          clearTimeout(this.timerId);
+          this.timerId = null;
+        }
+        runningTimelines.delete(this);
+      };
 
       const step = () => {
         if (!this.isRunning || this.isCancelled) {
+          cleanupRunning();
           resolve();
           return;
         }
@@ -327,7 +349,7 @@ export class ChoreoTimeline {
         this.update(Math.min(0.1, dt));
 
         if (this.currentTime >= this.totalDuration && this.areAllTweensFinished()) {
-          this.isRunning = false;
+          cleanupRunning();
           resolve();
           return;
         }
@@ -361,6 +383,7 @@ export class ChoreoTimeline {
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    runningTimelines.delete(this);
   }
 
   /**
@@ -380,6 +403,7 @@ export class ChoreoTimeline {
       t.started = false;
       t.completed = false;
     });
+    runningTimelines.delete(this);
   }
 
   private areAllTweensFinished(): boolean {
@@ -389,4 +413,55 @@ export class ChoreoTimeline {
   public getCurrentTime(): number {
     return this.currentTime;
   }
+}
+
+// ==========================================
+// QUẢN LÝ TIMESCALE DUY NHẤT & METRICS RÒ RỈ
+// ==========================================
+
+let choreoTimeScale = 1.0;
+const runningTimelines = new Set<ChoreoTimeline>();
+
+/**
+ * Đặt hệ số thời gian (timeScale) hoạt ảnh toàn cục.
+ * Mặc định luôn là 1.0.
+ */
+export function setChoreoTimeScale(scale: number): void {
+  if (typeof scale === 'number' && Number.isFinite(scale) && scale > 0) {
+    choreoTimeScale = scale;
+  } else {
+    choreoTimeScale = 1.0;
+  }
+}
+
+/**
+ * Lấy hệ số thời gian (timeScale) hoạt ảnh toàn cục hiện tại.
+ */
+export function getChoreoTimeScale(): number {
+  return choreoTimeScale;
+}
+
+/**
+ * Khôi phục hệ số thời gian về mức mặc định 1.0.
+ */
+export function resetChoreoTimeScale(): void {
+  choreoTimeScale = 1.0;
+}
+
+/**
+ * Lấy số lượng timelines/tickers đang hoạt động.
+ */
+export function getActiveTimelineCount(): number {
+  return runningTimelines.size;
+}
+
+/**
+ * Lấy số lượng tweens đang thực thi trong các timeline đang chạy.
+ */
+export function getActiveTweensCount(): number {
+  let count = 0;
+  for (const tl of runningTimelines) {
+    count += tl.getActiveTweenCount();
+  }
+  return count;
 }

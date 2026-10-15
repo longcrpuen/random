@@ -22,6 +22,10 @@ export type DramaLevel = 'thap' | 'vua' | 'cao';
 
 export type QualityLevel = 'auto' | 'cao' | 'vua' | 'thap';
 
+export type ActorScaleSetting = 'vua' | 'lon' | 'rat_lon';
+
+export type ClawSpeedSetting = 'cham' | 'vua' | 'nhanh';
+
 export interface Config {
   picksPerRound: number; // 1-20, mặc định 1
   removeAfterPick: boolean; // Loại người trúng sau mỗi lượt
@@ -36,6 +40,13 @@ export interface Config {
   showFunnyCaptions: boolean; // Hiện câu thoại dí dỏm
   clothingGagAllowed: boolean; // Bật / tắt trò đùa trang phục (luôn có đồ bảo hộ)
   showZeroWeightInScene?: boolean; // Người hệ số 0 vẫn hiện trong cảnh (không tên)
+
+  // PHASE 3f: CẤU HÌNH MỚI
+  actorScale?: ActorScaleSetting; // 'vua' (1.0) | 'lon' (1.35, MẶC ĐỊNH) | 'rat_lon' (1.7)
+  clawSpeed?: ClawSpeedSetting; // 'cham' (0.6, MẶC ĐỊNH) | 'vua' (0.85) | 'nhanh' (1.1)
+  cameraFocus?: boolean; // MẶC ĐỊNH true
+  showTributeBanner?: boolean; // MẶC ĐỊNH true (Băng rôn tri ân phụ nữ 20/10)
+  [key: string]: unknown;
 }
 
 export interface PickResult {
@@ -61,6 +72,7 @@ export interface PickMode {
   description: string;
   weight: number; // Trọng số mặc định
   run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
+  abort?(reason?: string): void;
 }
 
 export interface EngineMetrics {
@@ -75,6 +87,18 @@ export type CoreEventMap = {
   'round:start': { round: number; picksRequested: number };
   'round:end': { round: number; result?: PickResult };
   'round:error': { code: string; message: string };
+  'round:timeout': {
+    round: number;
+    modeId: string;
+    modeName: string;
+    budgetMs: number;
+    reason: string;
+  };
+  'debug:warning': {
+    timestamp: number;
+    message: string;
+    round?: number;
+  };
   'modal:result:close': void;
   'mode:selected': { modeId: string; modeName: string };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string };

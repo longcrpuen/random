@@ -413,6 +413,20 @@ export class ChoreoTimeline {
   public getCurrentTime(): number {
     return this.currentTime;
   }
+
+  /**
+   * Bảo vệ từng bước diễn xuất chống treo: nếu quá maxMs tự động gọi onTimeout để chuyển bước.
+   */
+  public step<T = void>(
+    name: string,
+    options: ChoreoStepOptions,
+    action?: () => Promise<T> | T
+  ): Promise<T | void> | ChoreoStepHandle {
+    if (action) {
+      return step(name, options, action);
+    }
+    return step(name, options);
+  }
 }
 
 // ==========================================
@@ -465,3 +479,140 @@ export function getActiveTweensCount(): number {
   }
   return count;
 }
+
+/**
+ * Dừng khẩn cấp toàn bộ các timelines đang chạy và giải phóng tài nguyên.
+ */
+export function stopAllTimelines(): void {
+  for (const tl of Array.from(runningTimelines)) {
+    tl.stop();
+  }
+  runningTimelines.clear();
+}
+
+// ==========================================
+// CHỐT CHẶN BƯỚC DIỄN HOẠT: choreo.step()
+// ==========================================
+
+export interface ChoreoStepOptions {
+  maxMs: number;
+  onTimeout?: (stepName: string) => void;
+}
+
+export interface ChoreoStepHandle extends PromiseLike<void> {
+  readonly name: string;
+  readonly maxMs: number;
+  readonly isTimedOut: boolean;
+  readonly isFinished: boolean;
+  finish: () => void;
+  run: <T>(action: () => Promise<T> | T) => Promise<T | void>;
+}
+
+/**
+ * Bảo vệ từng bước diễn xuất (animation step) chống treo:
+ * Nếu bước vượt quá maxMs, tự động kích hoạt callback onTimeout để chuyển bước kế tiếp.
+ */
+export function step<T = void>(
+  name: string,
+  options: ChoreoStepOptions,
+  action: () => Promise<T> | T
+): Promise<T | void>;
+export function step(
+  name: string,
+  options: ChoreoStepOptions
+): ChoreoStepHandle;
+export function step<T = void>(
+  name: string,
+  options: ChoreoStepOptions,
+  action?: () => Promise<T> | T
+): Promise<T | void> | ChoreoStepHandle {
+  let isFinished = false;
+  let isTimedOut = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let resolvePromise: () => void;
+
+  const promise = new Promise<void>((resolve) => {
+    resolvePromise = resolve;
+  });
+
+  const finish = () => {
+    if (isFinished || isTimedOut) return;
+    isFinished = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    resolvePromise();
+  };
+
+  const handleTimeout = () => {
+    if (isFinished || isTimedOut) return;
+    isTimedOut = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    try {
+      options.onTimeout?.(name);
+    } catch (err) {
+      console.error(`[choreo.step] Lỗi trong callback onTimeout của bước "${name}":`, err);
+    }
+    resolvePromise();
+  };
+
+  const maxMs = Math.max(1, options.maxMs);
+  timer = setTimeout(handleTimeout, maxMs);
+
+  const handle: ChoreoStepHandle = {
+    name,
+    maxMs,
+    get isTimedOut() {
+      return isTimedOut;
+    },
+    get isFinished() {
+      return isFinished;
+    },
+    finish,
+    run: async <R>(act: () => Promise<R> | R): Promise<R | void> => {
+      try {
+        const actPromise = Promise.resolve().then(() => act());
+        const result = await Promise.race([
+          actPromise,
+          promise.then(() => undefined),
+        ]);
+        finish();
+        return result as R;
+      } catch (err) {
+        finish();
+        throw err;
+      }
+    },
+    then(onfulfilled, onrejected) {
+      return promise.then(onfulfilled, onrejected);
+    },
+  };
+
+  if (action) {
+    return handle.run(action);
+  }
+
+  return handle;
+}
+
+/**
+ * Namespace choreo chính để các mode và tests sử dụng thuận tiện:
+ * choreo.step(name, options, action?)
+ * choreo.timeline()
+ * choreo.stopAll()
+ */
+export const choreo = {
+  step,
+  timeline: () => new ChoreoTimeline(),
+  Timeline: ChoreoTimeline,
+  Ease: ChoreoEase,
+  setTimeScale: setChoreoTimeScale,
+  getTimeScale: getChoreoTimeScale,
+  resetTimeScale: resetChoreoTimeScale,
+  stopAll: stopAllTimelines,
+};
+

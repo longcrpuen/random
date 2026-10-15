@@ -1,4 +1,4 @@
-import type { Config, DramaLevel, QualityLevel } from './types';
+import type { Config, DramaLevel, QualityLevel, ActorScaleSetting, ClawSpeedSetting } from './types';
 
 function detectPrefersReducedMotion(): boolean {
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -9,6 +9,26 @@ function detectPrefersReducedMotion(): boolean {
     }
   }
   return false;
+}
+
+export const ACTOR_SCALE_VALUES: Record<ActorScaleSetting, number> = {
+  vua: 1.0,
+  lon: 1.35,
+  rat_lon: 1.7,
+};
+
+export const CLAW_SPEED_VALUES: Record<ClawSpeedSetting, number> = {
+  cham: 0.6,
+  vua: 0.85,
+  nhanh: 1.1,
+};
+
+export function getActorScaleMultiplier(setting?: ActorScaleSetting): number {
+  return ACTOR_SCALE_VALUES[setting || 'lon'] ?? 1.35;
+}
+
+export function getClawSpeedMultiplier(setting?: ClawSpeedSetting): number {
+  return CLAW_SPEED_VALUES[setting || 'cham'] ?? 0.6;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -25,6 +45,12 @@ export const DEFAULT_CONFIG: Config = {
   showFunnyCaptions: true,
   clothingGagAllowed: true,
   showZeroWeightInScene: false,
+
+  // PHASE 3f: CẤU HÌNH MỚI
+  actorScale: 'lon',
+  clawSpeed: 'cham',
+  cameraFocus: true,
+  showTributeBanner: true,
 };
 
 /**
@@ -107,6 +133,25 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? (raw.qualityLevel as QualityLevel)
     : DEFAULT_CONFIG.qualityLevel ?? 'auto';
 
+  // PHASE 3f: CẤU HÌNH MỚI
+  const validActorScale: ActorScaleSetting[] = ['vua', 'lon', 'rat_lon'];
+  const actorScale = validActorScale.includes(raw.actorScale as ActorScaleSetting)
+    ? (raw.actorScale as ActorScaleSetting)
+    : DEFAULT_CONFIG.actorScale;
+
+  const validClawSpeed: ClawSpeedSetting[] = ['cham', 'vua', 'nhanh'];
+  const clawSpeed = validClawSpeed.includes(raw.clawSpeed as ClawSpeedSetting)
+    ? (raw.clawSpeed as ClawSpeedSetting)
+    : DEFAULT_CONFIG.clawSpeed;
+
+  const cameraFocus = typeof raw.cameraFocus === 'boolean'
+    ? raw.cameraFocus
+    : DEFAULT_CONFIG.cameraFocus;
+
+  const showTributeBanner = typeof raw.showTributeBanner === 'boolean'
+    ? raw.showTributeBanner
+    : DEFAULT_CONFIG.showTributeBanner;
+
   return {
     picksPerRound: picks,
     removeAfterPick: typeof raw.removeAfterPick === 'boolean' ? raw.removeAfterPick : DEFAULT_CONFIG.removeAfterPick,
@@ -123,6 +168,10 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     showFunnyCaptions: typeof raw.showFunnyCaptions === 'boolean' ? raw.showFunnyCaptions : DEFAULT_CONFIG.showFunnyCaptions,
     clothingGagAllowed: typeof raw.clothingGagAllowed === 'boolean' ? raw.clothingGagAllowed : DEFAULT_CONFIG.clothingGagAllowed,
     showZeroWeightInScene: typeof raw.showZeroWeightInScene === 'boolean' ? raw.showZeroWeightInScene : DEFAULT_CONFIG.showZeroWeightInScene,
+    actorScale,
+    clawSpeed,
+    cameraFocus,
+    showTributeBanner,
   };
 }
 

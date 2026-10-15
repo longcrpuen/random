@@ -937,12 +937,17 @@ export class AppStore {
 
       const mergedLists = [...this.state.lists, ...adjustedImportedLists];
 
-      // Hợp nhất modeWeights nếu có
+      // Hợp nhất modeWeights và các cài đặt mới nếu có
       let nextConfig = this.state.config;
       if (importedConfig && typeof importedConfig === 'object') {
+        const impObj = importedConfig as Record<string, unknown>;
         const sanitizedImpCfg = sanitizeConfig(importedConfig as Partial<Config>);
         nextConfig = {
           ...this.state.config,
+          ...(impObj.actorScale !== undefined ? { actorScale: sanitizedImpCfg.actorScale } : {}),
+          ...(impObj.clawSpeed !== undefined ? { clawSpeed: sanitizedImpCfg.clawSpeed } : {}),
+          ...(typeof impObj.cameraFocus === 'boolean' ? { cameraFocus: sanitizedImpCfg.cameraFocus } : {}),
+          ...(typeof impObj.showTributeBanner === 'boolean' ? { showTributeBanner: sanitizedImpCfg.showTributeBanner } : {}),
           modeWeights: {
             ...this.state.config.modeWeights,
             ...sanitizedImpCfg.modeWeights,
@@ -1025,4 +1030,5 @@ export async function importFromJSON(
 }
 
 export const store = new AppStore();
+export { DEFAULT_CONFIG } from './config';
 

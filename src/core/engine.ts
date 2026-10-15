@@ -4,7 +4,7 @@ import { globalEventBus } from './event-bus';
 import { store } from './store';
 import { getQuip } from './quips';
 import { getModeWeight, isModeDisabled, isModeEnabled } from './config';
-import { getActiveTimelineCount, getActiveTweensCount } from './choreo';
+import { getActiveTimelineCount, getActiveTweensCount, stopAllTimelines } from './choreo';
 import { modeRegistry } from '../modes/registry';
 
 export const NO_ELIGIBLE = 'NO_ELIGIBLE' as const;
@@ -54,6 +54,48 @@ export type EnginePickResult = EnginePickSuccess | EnginePickNoEligible;
 export interface RequestRoundOptions {
   container?: HTMLElement;
   customRunner?: (ctx: PickModeContext, chosen: Person[]) => Promise<void>;
+  budgetMs?: number;
+}
+
+/**
+ * Tính toán ngân sách thời gian tối đa (ms) cho lượt bốc tùy theo số người N:
+ * Ngân sách = 4500 + N * 850 (ms), kẹp tối đa 22000ms.
+ */
+export function calculateModeBudget(n: number): number {
+  const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+  const raw = 4500 + count * 850;
+  return Math.min(22000, Math.max(4500, raw));
+}
+
+export type CleanupHandler = (reason: string) => void;
+let cleanupHandler: CleanupHandler | null = null;
+
+export function registerCleanupHandler(handler: CleanupHandler | null): void {
+  cleanupHandler = handler;
+}
+
+export interface DebugWarningEntry {
+  timestamp: number;
+  message: string;
+  round?: number;
+}
+const debugWarnings: DebugWarningEntry[] = [];
+
+export function logDebugWarning(message: string, round?: number): void {
+  const entry: DebugWarningEntry = { timestamp: Date.now(), message, round };
+  debugWarnings.push(entry);
+  if (debugWarnings.length > 50) {
+    debugWarnings.shift();
+  }
+  globalEventBus.emit('debug:warning', entry);
+}
+
+export function getDebugWarnings(): DebugWarningEntry[] {
+  return [...debugWarnings];
+}
+
+export function clearDebugWarnings(): void {
+  debugWarnings.length = 0;
 }
 
 export type MetricsProvider = () => { registeredActors?: number; speechActiveCount?: number };
@@ -213,6 +255,34 @@ export class Engine {
   public static hasAnyModeEnabled(modes?: PickMode[], modeWeights?: Record<string, number>): boolean {
     const list = modes && modes.length > 0 ? modes : this.getAllModes();
     return list.some((m) => isModeEnabled(m.id, modeWeights));
+  }
+
+  public static modeBudget(n: number): number {
+    return calculateModeBudget(n);
+  }
+
+  public modeBudget(n: number): number {
+    return Engine.modeBudget(n);
+  }
+
+  public static registerCleanupHandler(handler: CleanupHandler | null): void {
+    registerCleanupHandler(handler);
+  }
+
+  public static get cleanupHandler(): CleanupHandler | null {
+    return cleanupHandler;
+  }
+
+  public static logDebugWarning(message: string, round?: number): void {
+    logDebugWarning(message, round);
+  }
+
+  public static getDebugWarnings(): DebugWarningEntry[] {
+    return getDebugWarnings();
+  }
+
+  public static clearDebugWarnings(): void {
+    clearDebugWarnings();
   }
 
   public static get metrics(): EngineMetrics {
@@ -409,7 +479,7 @@ export class Engine {
       throw new NoEligibleError();
     }
 
-    // 6. Kích hoạt mode hoạt cảnh
+    // 6. Kích hoạt mode hoạt cảnh với chốt chặn thời gian modeBudget(N)
     store.setIsRunning(true);
     const round = state.currentRound;
 
@@ -427,14 +497,75 @@ export class Engine {
       modeId: selectedMode.id,
     });
 
+    const budget = options?.budgetMs ?? this.modeBudget(chosen.length);
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+
     try {
       const container = options?.container || this.containerElement;
       const ctx = createPickModeContext(state.config, round, chosen, container);
 
-      if (options?.customRunner) {
-        await options.customRunner(ctx, chosen);
-      } else {
-        await selectedMode.run(ctx, chosen);
+      const runnerPromise = (async () => {
+        if (options?.customRunner) {
+          await options.customRunner(ctx, chosen);
+        } else {
+          await selectedMode.run(ctx, chosen);
+        }
+      })();
+
+      const timeoutPromise = new Promise<'TIMEOUT'>((resolve) => {
+        timeoutTimer = setTimeout(() => {
+          resolve('TIMEOUT');
+        }, budget);
+      });
+
+      const outcome = await Promise.race([
+        runnerPromise.then(() => 'COMPLETED' as const),
+        timeoutPromise,
+      ]);
+
+      if (timeoutTimer !== null) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
+
+      if (outcome === 'TIMEOUT') {
+        const reason = `TIMEOUT: Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá ngân sách ${budget}ms cho ${chosen.length} người.`;
+        console.warn(`[Engine] ${reason}`);
+
+        // 1. Gọi mode.abort(reason) nếu có
+        try {
+          if (typeof selectedMode.abort === 'function') {
+            selectedMode.abort(reason);
+          }
+          const runnerWithAbort = options?.customRunner as unknown as { abort?: (r: string) => void };
+          if (runnerWithAbort && typeof runnerWithAbort.abort === 'function') {
+            runnerWithAbort.abort(reason);
+          }
+        } catch (abortErr) {
+          console.error('[Engine] Lỗi trong mode.abort:', abortErr);
+        }
+
+        // 2. Dừng khẩn cấp toàn bộ các timelines hoạt ảnh đang chạy để chống rò rỉ tickers/tweens
+        stopAllTimelines();
+
+        // 3. Ép kết thúc: gọi cleanupHandler nếu đã đăng ký (đưa diễn viên về trạng thái cuối, dọn hiệu ứng nền)
+        if (cleanupHandler) {
+          try {
+            cleanupHandler(reason);
+          } catch (cleanErr) {
+            console.error('[Engine] Lỗi trong cleanupHandler:', cleanErr);
+          }
+        }
+
+        // 4. Ghi log cảnh báo vào overlay debug và phát sự kiện
+        this.logDebugWarning(reason, round);
+        globalEventBus.emit('round:timeout', {
+          round,
+          modeId: selectedMode.id,
+          modeName: selectedMode.name,
+          budgetMs: budget,
+          reason,
+        });
       }
 
       // 7. Tạo quips cho từng người trúng
@@ -443,7 +574,7 @@ export class Engine {
         quipsMap[p.id] = getQuip(state.quips) ?? '';
       }
 
-      // 8. Lưu kết quả và hoàn tất vòng bốc
+      // 8. Lưu kết quả và hoàn tất vòng bốc cho danh sách chosen đã chốt
       const result: PickResult = {
         round,
         modeId: selectedMode.id,
@@ -465,6 +596,10 @@ export class Engine {
       store.advanceRound();
       return result;
     } finally {
+      if (timeoutTimer !== null) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
       store.setIsRunning(false);
     }
   }

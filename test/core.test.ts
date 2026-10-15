@@ -10,29 +10,46 @@ import {
 import { EventBus, globalEventBus } from '../src/core/event-bus';
 import { ModeRegistry } from '../src/modes/registry';
 import type { PickMode } from '../src/modes/types';
-import type { Person, Config, PickResult } from '../src/core/types';
+import type {
+  Person,
+  Config,
+  PickResult,
+  ActorScaleSetting,
+  ClawSpeedSetting,
+} from '../src/core/types';
 import {
   scenePresence,
   assertTargetIsChosen,
   createPickModeContext,
   Engine,
+  engine,
   NO_ELIGIBLE,
   NO_MODE_ENABLED,
   NoEligibleError,
   NoModeEnabledError,
   getEngineMetrics,
+  calculateModeBudget,
 } from '../src/core/engine';
 import {
+  DEFAULT_CONFIG,
+  sanitizeConfig,
   sanitizeModeWeight,
   getModeWeight,
   isModeDisabled,
   isModeEnabled,
+  ACTOR_SCALE_VALUES,
+  CLAW_SPEED_VALUES,
+  getActorScaleMultiplier,
+  getClawSpeedMultiplier,
 } from '../src/core/config';
 import {
   setChoreoTimeScale,
   getChoreoTimeScale,
   resetChoreoTimeScale,
   ChoreoTimeline,
+  choreo,
+  step,
+  stopAllTimelines,
 } from '../src/core/choreo';
 import {
   captionsEnabled,
@@ -301,6 +318,10 @@ describe('scenePresence, assertTargetIsChosen, PickModeContext', () => {
     showFunnyCaptions: true,
     clothingGagAllowed: true,
     showZeroWeightInScene: false,
+    actorScale: 'lon',
+    clawSpeed: 'cham',
+    cameraFocus: true,
+    showTributeBanner: true,
   };
 
   it('scenePresence: xác định chính xác active, passerby hoặc hidden', () => {
@@ -835,3 +856,414 @@ describe('XUẤT / NHẬP DỮ LIỆU (JSON Export & Import)', () => {
     expect(res3.success).toBe(false);
   });
 });
+
+describe('CHỐT CHẶN THỜI GIAN: modeBudget(N) & choreo.step & Engine Timeout Guard', () => {
+  it('engine.modeBudget(N) tính toán ngân sách = 4500 + N * 850 (ms), kẹp tối đa 22000ms', () => {
+    // Formula check
+    expect(calculateModeBudget(1)).toBe(4500 + 1 * 850); // 5350
+    expect(calculateModeBudget(2)).toBe(4500 + 2 * 850); // 6200
+    expect(calculateModeBudget(5)).toBe(4500 + 5 * 850); // 8750
+    expect(calculateModeBudget(10)).toBe(4500 + 10 * 850); // 13000
+    expect(calculateModeBudget(20)).toBe(4500 + 20 * 850); // 21500
+    expect(calculateModeBudget(21)).toBe(22000); // 4500 + 21*850 = 22350 -> clamped to 22000
+    expect(calculateModeBudget(50)).toBe(22000); // clamped to 22000
+    expect(calculateModeBudget(0)).toBe(5350); // Fallback to N=1
+
+    // Engine static & instance methods
+    expect(Engine.modeBudget(1)).toBe(5350);
+    expect(Engine.modeBudget(20)).toBe(21500);
+    expect(Engine.modeBudget(25)).toBe(22000);
+    expect(engine.modeBudget(1)).toBe(5350);
+    expect(engine.modeBudget(20)).toBe(21500);
+    expect(engine.modeBudget(30)).toBe(22000);
+  });
+
+  it('choreo.step: Hoàn thành trong ngân sách maxMs không gọi onTimeout', async () => {
+    let timeoutCalled = false;
+    const result = await choreo.step(
+      'quick_step',
+      {
+        maxMs: 150,
+        onTimeout: () => {
+          timeoutCalled = true;
+        },
+      },
+      async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        return 'success';
+      }
+    );
+
+    expect(result).toBe('success');
+    expect(timeoutCalled).toBe(false);
+  });
+
+  it('choreo.step: Quá maxMs tự động gọi onTimeout và unblock để chuyển bước kế tiếp', async () => {
+    let timeoutStepName = '';
+    const start = performance.now();
+
+    const result = await choreo.step(
+      'hanging_step',
+      {
+        maxMs: 40,
+        onTimeout: (name) => {
+          timeoutStepName = name;
+        },
+      },
+      async () => {
+        // Mô phỏng tác vụ bị kẹt 5000ms
+        await new Promise((r) => setTimeout(r, 5000));
+        return 'never_reached';
+      }
+    );
+
+    const elapsed = performance.now() - start;
+    expect(timeoutStepName).toBe('hanging_step');
+    expect(elapsed).toBeLessThan(300); // Giải phóng ngay sau ~40ms
+    expect(result).toBeUndefined();
+  });
+
+  it('choreo.step handle pattern: finish() hủy timer; timeout kích hoạt nếu không finish kịp', async () => {
+    // 1. finish kịp thời
+    let timedOut1 = false;
+    const handle1 = choreo.step('manual_step_ok', {
+      maxMs: 100,
+      onTimeout: () => {
+        timedOut1 = true;
+      },
+    });
+    expect(handle1.name).toBe('manual_step_ok');
+    expect(handle1.isFinished).toBe(false);
+    expect(handle1.isTimedOut).toBe(false);
+    handle1.finish();
+    expect(handle1.isFinished).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 120));
+    expect(timedOut1).toBe(false);
+
+    // 2. Không finish kịp -> timeout
+    let timedOut2 = false;
+    const handle2 = choreo.step('manual_step_hang', {
+      maxMs: 30,
+      onTimeout: () => {
+        timedOut2 = true;
+      },
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(timedOut2).toBe(true);
+    expect(handle2.isTimedOut).toBe(true);
+  });
+
+  it('ChoreoTimeline.step: Tích hợp trực tiếp trên timeline bảo vệ từng bước hoạt ảnh', async () => {
+    const tl = new ChoreoTimeline();
+    let timeoutRecorded = false;
+
+    await tl.step(
+      'timeline_step_guard',
+      {
+        maxMs: 30,
+        onTimeout: () => {
+          timeoutRecorded = true;
+        },
+      },
+      async () => {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    );
+
+    expect(timeoutRecorded).toBe(true);
+
+    // Kiểm tra trực tiếp hàm step độc lập
+    const directHandle = step('standalone_step', { maxMs: 100 });
+    expect(directHandle.name).toBe('standalone_step');
+    directHandle.finish();
+
+    // Kiểm tra stopAllTimelines
+    const tlTest = new ChoreoTimeline();
+    tlTest.addTween({ start: 0, duration: 10, onUpdate: () => {} });
+    tlTest.play();
+    expect(getEngineMetrics().activeTickers).toBeGreaterThan(0);
+    stopAllTimelines();
+    expect(getEngineMetrics().activeTickers).toBe(0);
+  });
+
+  it('Engine timeout guard: Quá ngân sách modeBudget, Engine gọi mode.abort(), dọn dẹp và vẫn công bố kết quả', async () => {
+    let abortCalledWith = '';
+    let cleanupCalledWith = '';
+
+    Engine.registerCleanupHandler((reason) => {
+      cleanupCalledWith = reason;
+    });
+
+    const stuckMode: PickMode = {
+      id: 'test-stuck-mode',
+      name: 'Chế Độ Giả Kẹt',
+      description: 'Test mode that hangs',
+      weight: 1,
+      run: async () => {
+        // Treo vô hạn
+        await new Promise(() => {});
+      },
+      abort: (reason) => {
+        abortCalledWith = reason || '';
+      },
+    };
+
+    Engine.registerMode(stuckMode);
+
+    store.updateConfig({
+      modeSelection: 'test-stuck-mode',
+      picksPerRound: 2,
+    });
+
+    Engine.clearDebugWarnings();
+
+    // Chạy với ngân sách nhỏ budgetMs = 40ms để kiểm tra nhanh
+    const res = await Engine.requestRound({
+      budgetMs: 40,
+    });
+
+    expect(res).not.toBeNull();
+    expect(res!.chosen).toHaveLength(2);
+    expect(res!.modeId).toBe('test-stuck-mode');
+    expect(abortCalledWith).toContain('TIMEOUT');
+    expect(cleanupCalledWith).toContain('TIMEOUT');
+
+    // Kiểm tra log cảnh báo debug
+    const warnings = Engine.getDebugWarnings();
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings[0]!.message).toContain('TIMEOUT');
+
+    // isRunning phải được trả về false
+    expect(store.getState().isRunning).toBe(false);
+
+    // Dọn dẹp handler
+    Engine.registerCleanupHandler(null);
+  });
+});
+
+describe('CẤU HÌNH MỚI: actorScale, clawSpeed, cameraFocus, showTributeBanner', () => {
+  it('Cấu hình mặc định đúng chuẩn: actorScale="lon" (1.35), clawSpeed="cham" (0.6), cameraFocus=true, showTributeBanner=true', () => {
+    expect(DEFAULT_CONFIG.actorScale).toBe('lon');
+    expect(DEFAULT_CONFIG.clawSpeed).toBe('cham');
+    expect(DEFAULT_CONFIG.cameraFocus).toBe(true);
+    expect(DEFAULT_CONFIG.showTributeBanner).toBe(true);
+  });
+
+  it('Hệ số tỉ lệ nhân vật và tốc độ càng: ACTOR_SCALE_VALUES & CLAW_SPEED_VALUES', () => {
+    const testScale: ActorScaleSetting = 'lon';
+    const testClaw: ClawSpeedSetting = 'cham';
+    expect(ACTOR_SCALE_VALUES[testScale]).toBe(1.35);
+    expect(CLAW_SPEED_VALUES[testClaw]).toBe(0.6);
+
+    expect(ACTOR_SCALE_VALUES.vua).toBe(1.0);
+    expect(ACTOR_SCALE_VALUES.lon).toBe(1.35);
+    expect(ACTOR_SCALE_VALUES.rat_lon).toBe(1.7);
+
+    expect(CLAW_SPEED_VALUES.cham).toBe(0.6);
+    expect(CLAW_SPEED_VALUES.vua).toBe(0.85);
+    expect(CLAW_SPEED_VALUES.nhanh).toBe(1.1);
+
+    expect(getActorScaleMultiplier('vua')).toBe(1.0);
+    expect(getActorScaleMultiplier('lon')).toBe(1.35);
+    expect(getActorScaleMultiplier('rat_lon')).toBe(1.7);
+    expect(getActorScaleMultiplier(undefined)).toBe(1.35);
+
+    expect(getClawSpeedMultiplier('cham')).toBe(0.6);
+    expect(getClawSpeedMultiplier('vua')).toBe(0.85);
+    expect(getClawSpeedMultiplier('nhanh')).toBe(1.1);
+    expect(getClawSpeedMultiplier(undefined)).toBe(0.6);
+  });
+
+  it('sanitizeConfig: chuẩn hóa các cài đặt mới an toàn và fallback khi giá trị không hợp lệ', () => {
+    // Giá trị hợp lệ
+    const cfg1 = sanitizeConfig({
+      actorScale: 'rat_lon',
+      clawSpeed: 'nhanh',
+      cameraFocus: false,
+      showTributeBanner: false,
+    });
+    expect(cfg1.actorScale).toBe('rat_lon');
+    expect(cfg1.clawSpeed).toBe('nhanh');
+    expect(cfg1.cameraFocus).toBe(false);
+    expect(cfg1.showTributeBanner).toBe(false);
+
+    // Giá trị lạ / không hợp lệ -> fallback về mặc định
+    const cfg2 = sanitizeConfig({
+      actorScale: 'sieu_to' as unknown as ActorScaleSetting,
+      clawSpeed: 'turbo' as unknown as ClawSpeedSetting,
+      cameraFocus: 'invalid' as unknown as boolean,
+      showTributeBanner: 123 as unknown as boolean,
+    });
+    expect(cfg2.actorScale).toBe('lon');
+    expect(cfg2.clawSpeed).toBe('cham');
+    expect(cfg2.cameraFocus).toBe(true);
+    expect(cfg2.showTributeBanner).toBe(true);
+  });
+
+  it('store.updateConfig cập nhật cài đặt mới và phát sự kiện config:updated', () => {
+    let emittedConfig: Config | null = null;
+    const unsub = globalEventBus.on('config:updated', (payload) => {
+      emittedConfig = payload.config;
+    });
+
+    store.updateConfig({
+      actorScale: 'vua',
+      clawSpeed: 'vua',
+      cameraFocus: false,
+      showTributeBanner: false,
+    });
+
+    const state = store.getState();
+    expect(state.config.actorScale).toBe('vua');
+    expect(state.config.clawSpeed).toBe('vua');
+    expect(state.config.cameraFocus).toBe(false);
+    expect(state.config.showTributeBanner).toBe(false);
+    expect(emittedConfig).not.toBeNull();
+    expect(emittedConfig!.actorScale).toBe('vua');
+
+    // Khôi phục về mặc định
+    store.updateConfig({
+      actorScale: 'lon',
+      clawSpeed: 'cham',
+      cameraFocus: true,
+      showTributeBanner: true,
+    });
+    unsub();
+  });
+
+  it('Xuất / Nhập JSON bao gồm trọn vẹn actorScale, clawSpeed, cameraFocus, showTributeBanner', async () => {
+    const customStore = new AppStore();
+    customStore.updateConfig({
+      actorScale: 'rat_lon',
+      clawSpeed: 'nhanh',
+      cameraFocus: false,
+      showTributeBanner: false,
+    });
+
+    const exported = await customStore.exportToJSON();
+    const parsed = JSON.parse(exported);
+    expect(parsed.config.actorScale).toBe('rat_lon');
+    expect(parsed.config.clawSpeed).toBe('nhanh');
+    expect(parsed.config.cameraFocus).toBe(false);
+    expect(parsed.config.showTributeBanner).toBe(false);
+
+    // Nhập vào store mới với overwrite
+    const importStore = new AppStore();
+    const res = await importStore.importFromJSON(exported, { mode: 'overwrite' });
+    expect(res.success).toBe(true);
+    expect(importStore.getState().config.actorScale).toBe('rat_lon');
+    expect(importStore.getState().config.clawSpeed).toBe('nhanh');
+    expect(importStore.getState().config.cameraFocus).toBe(false);
+    expect(importStore.getState().config.showTributeBanner).toBe(false);
+
+    // Nhập với merge mode
+    const mergeStore = new AppStore();
+    await mergeStore.importFromJSON(exported, { mode: 'merge' });
+    expect(mergeStore.getState().config.actorScale).toBe('rat_lon');
+    expect(mergeStore.getState().config.clawSpeed).toBe('nhanh');
+  });
+});
+
+describe('BẢO VỆ ĐƠN CỔNG ENGINE & CHỐNG RÒ RỈ (30 LƯỢT LIÊN TIẾP KÈM ABORT)', () => {
+  it('Chạy 30 lượt liên tiếp qua engine.requestRound() (kể cả có mode giả bị kẹt kích hoạt abort): thời lượng ổn định và không rò rỉ tickers/tweens/listeners', async () => {
+    resetChoreoTimeScale();
+    Engine.clearDebugWarnings();
+
+    let stuckAbortCount = 0;
+    const stuckMode: PickMode = {
+      id: 'stuck-sim-mode',
+      name: 'Mode Giả Treo',
+      description: 'Mô phỏng treo hoạt cảnh',
+      weight: 1,
+      run: async () => {
+        // Khởi động một timeline kéo dài trong background
+        const hangingTl = new ChoreoTimeline();
+        hangingTl.addTween({
+          start: 0,
+          duration: 9999,
+          onUpdate: () => {},
+        });
+        hangingTl.play();
+        // Và treo vĩnh viễn
+        await new Promise(() => {});
+      },
+      abort: () => {
+        stuckAbortCount++;
+      },
+    };
+
+    const normalMode: PickMode = {
+      id: 'normal-sim-mode',
+      name: 'Mode Nhanh',
+      description: 'Hoạt cảnh nhanh ổn định',
+      weight: 1,
+      run: async () => {
+        const tl = new ChoreoTimeline();
+        tl.addTween({
+          start: 0,
+          duration: 0.015,
+          onUpdate: () => {},
+        });
+        await tl.play();
+      },
+    };
+
+    Engine.registerMode(stuckMode);
+    Engine.registerMode(normalMode);
+
+    // Cấu hình store không loại người trúng để đủ người bốc cả 30 lượt
+    store.updateConfig({
+      removeAfterPick: false,
+      picksPerRound: 1,
+    });
+
+    const initialMetrics = getEngineMetrics();
+    const durations: number[] = [];
+
+    for (let round = 1; round <= 30; round++) {
+      // Mỗi 6 lượt (round 6, 12, 18, 24, 30) cố tình chuyển sang stuckMode để kích hoạt chốt chặn abort
+      const isStuckRound = round % 6 === 0;
+      store.updateConfig({
+        modeSelection: isStuckRound ? 'stuck-sim-mode' : 'normal-sim-mode',
+      });
+
+      const start = performance.now();
+      // Với stuck round cho budget = 25ms để test kích hoạt abort tức thì
+      const result = await Engine.requestRound({
+        budgetMs: isStuckRound ? 25 : 35,
+      });
+      const elapsed = performance.now() - start;
+      durations.push(elapsed);
+
+      // Kết quả phải luôn hợp lệ cho chosen đã chốt
+      expect(result).not.toBeNull();
+      expect(result!.chosen).toHaveLength(1);
+      expect(store.getState().isRunning).toBe(false);
+
+      // SAU MỖI LƯỢT: Không rò rỉ tickers và tweens (phải luôn về 0)
+      const currentMetrics = getEngineMetrics();
+      expect(currentMetrics.activeTickers).toBe(0);
+      expect(currentMetrics.activeTweens).toBe(0);
+    }
+
+    // 5 lượt bị kẹt (6, 12, 18, 24, 30) phải kích hoạt đúng 5 lần mode.abort
+    expect(stuckAbortCount).toBe(5);
+
+    // Cảnh báo debug đã được ghi nhận
+    const debugWarnings = Engine.getDebugWarnings();
+    expect(debugWarnings.length).toBeGreaterThanOrEqual(5);
+
+    // Thời lượng ổn định
+    const avgDuration = durations.reduce((a, b) => a + b, 0) / durations.length;
+    expect(avgDuration).toBeGreaterThan(0);
+    expect(avgDuration).toBeLessThan(150); // Mỗi lượt trung bình < 150ms
+
+    // Cuối cùng: metrics sau 30 lượt tuyệt đối KHÔNG rò rỉ listener, ticker, tween
+    const finalMetrics = getEngineMetrics();
+    expect(finalMetrics.activeTickers).toBe(0);
+    expect(finalMetrics.activeTweens).toBe(0);
+    expect(finalMetrics.activeListeners).toBe(initialMetrics.activeListeners);
+  });
+});
+

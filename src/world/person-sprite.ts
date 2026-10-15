@@ -8,23 +8,17 @@ import {
 import { NameBubble } from './name-bubble';
 import { WORLD_COLORS, type Personality, type GroundEntityContainer } from './types';
 import type { Actor, ActorKind, ActorEffectName, ActorEffectOptions } from './character/creature';
+import { StyleKit } from './style/stylekit';
+import {
+  type PoseType,
+  type PoseOptions,
+  type ActorScaleSetting,
+  type RigBoneAngles,
+  solvePoseAngles,
+  getActorScaleFactor,
+} from './character/rig';
 
-export type PoseType =
-  | 'walk'          // Đi bộ bình thường (nhún nhẹ 2 chân)
-  | 'panicRun'      // Chạy hoảng loạn (2 tay vẫy loạn xạ, chân sải rộng, miệng há to)
-  | 'armsUp'        // Giơ hai tay đầu hàng / hốt hoảng nhìn lên trời
-  | 'holdSkirt'     // Hai tay đè giữ váy tránh gió cuốn (cho nữ / mặc váy)
-  | 'coverBoxers'   // Hai tay che quần đùi bảo hộ chấm bi (cho nam / mặc quần)
-  | 'dangle'        // Thả lỏng chân tay đung đưa khi bị nhấc bổng lên không
-  | 'flail';        // Vùng vẫy đạp chân quẫy tay dữ dội trên không / trong nước
-
-export interface PoseOptions {
-  armPhase?: number;     // Pha vẫy tay (dùng trong ticker hoặc choreo)
-  legPhase?: number;     // Pha đạp chân
-  direction?: number;    // -1 (quay trái) hoặc 1 (quay phải)
-  keepGag?: boolean;     // Giữ lớp quần đùi bảo hộ / váy khi đổi pose
-  blend?: number;        // Tỉ lệ hòa trộn (0-1)
-}
+export type { PoseType, PoseOptions, ActorScaleSetting, RigBoneAngles };
 
 export class PersonSprite implements Actor {
   public root: Container;
@@ -37,9 +31,14 @@ export class PersonSprite implements Actor {
   public avatarUrl?: string;
   public person?: Person;
 
-  // Thuộc tính tư thế Pose API
+  // Thuộc tính tư thế Pose API & Khóa tư thế (Locked Pose)
   public currentPose: PoseType = 'walk';
   public poseOptions: PoseOptions = {};
+  public isPoseLocked: boolean = false;
+  public lockTimer: number = 0;
+
+  // Thuộc tính tỉ lệ nhân vật (Actor Scale: 1.0 / 1.35 mặc định / 1.7)
+  public actorScaleMultiplier: number = 1.0;
 
   // Góc khớp hiện tại phục vụ blend hoạt ảnh mượt mà
   private curLeftArmRot: number = 0;
@@ -97,11 +96,15 @@ export class PersonSprite implements Actor {
     this.avatarUrl = personData?.avatar;
     if (personData && !isFiller) {
       this.person = personData as Person;
+      (this.person as unknown as { __sprite?: PersonSprite }).__sprite = this;
     }
+
+    // Thiết lập tỉ lệ diễn viên (Actor Scale) mặc định là 1.0, hỗ trợ setActorScale() khi cần
+    this.actorScaleMultiplier = 1.0;
 
     // Thiết lập đường chân (foot point) phục vụ sắp xếp độ sâu chính xác (Z-order)
     const entity = this.root as unknown as GroundEntityContainer;
-    entity.getFootY = () => this.y + 48;
+    entity.getFootY = () => this.getFootY();
     entity.entityType = 'person';
     entity.isPet = false;
     entity.personSprite = this;
@@ -127,10 +130,22 @@ export class PersonSprite implements Actor {
     // Gắn điện thoại xinh xắn vào tay cho người có cá tính nghe điện thoại
     if (this.isPhoneCalling && !this.built.isCustomAvatar) {
       const phone = new Graphics();
-      phone.roundRect(1, 15, 6, 10, 1.5).fill(WORLD_COLORS.mint).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+      phone.roundRect(1, 15, 6, 10, 1.5).fill(WORLD_COLORS.mint).stroke(StyleKit.getInnerStrokeOptions(120));
       phone.roundRect(2, 17, 4, 6, 1).fill(WORLD_COLORS.bgCream);
       this.built.rightArm.addChild(phone);
     }
+  }
+
+  public getEffectiveScaleY(): number {
+    return this.baseScale * this.actorScaleMultiplier;
+  }
+
+  public getFootY(): number {
+    return this.y + 48 * this.getEffectiveScaleY();
+  }
+
+  public setActorScale(scale: ActorScaleSetting | number): void {
+    this.actorScaleMultiplier = getActorScaleFactor(scale);
   }
 
   // Thuộc tính hoảng loạn & Gag phản ứng
@@ -168,10 +183,6 @@ export class PersonSprite implements Actor {
 
   public get isBlushing(): boolean {
     return this.blushG ? this.blushG.visible : false;
-  }
-
-  public getFootY(): number {
-    return this.y + 48;
   }
 
   public getCollarPosition(): { x: number; y: number } {
@@ -234,8 +245,18 @@ export class PersonSprite implements Actor {
   /**
    * Thiết lập tư thế hoạt cảnh chuẩn hóa (Pose API theo CONTRACTS.md)
    * Các tư thế: 'walk' | 'panicRun' | 'armsUp' | 'holdSkirt' | 'coverBoxers' | 'dangle' | 'flail'
+   * Hỗ trợ options.lock: Khóa tư thế tuyệt đối, không bị walk cycle hay steering ghi đè cho tới khi clearPose.
    */
-  public setPose(pose: PoseType, opts?: PoseOptions): void {
+  public setPose(pose: PoseType, opts?: PoseOptions & { lock?: boolean; duration?: number; force?: boolean }): void {
+    if (this.isPoseLocked && !opts?.force && !opts?.lock) {
+      return;
+    }
+
+    if (opts?.lock) {
+      this.isPoseLocked = true;
+      this.lockTimer = opts.duration ? opts.duration * 1000 : 0;
+    }
+
     this.currentPose = pose;
     this.poseOptions = opts || {};
     if (opts?.direction !== undefined) {
@@ -290,10 +311,22 @@ export class PersonSprite implements Actor {
     }
   }
 
+  public unlockPose(): void {
+    this.isPoseLocked = false;
+    this.lockTimer = 0;
+  }
+
+  public clearPose(): void {
+    this.isPoseLocked = false;
+    this.lockTimer = 0;
+    this.resetPose();
+  }
+
   /**
    * Bật chế độ chạy hoảng loạn (tốc độ cao, tay vung la hét, hướng chạy ngẫu nhiên)
    */
   public setPanic(enable: boolean, direction?: number): void {
+    if (this.isPoseLocked) return;
     this.isPanicking = enable;
     if (enable) {
       this.isPaused = false;
@@ -455,13 +488,13 @@ export class PersonSprite implements Actor {
         c.playWalk(delta);
       }
 
-      this.built.root.scale.x = this.direction * this.baseScale;
-      this.built.root.scale.y = this.baseScale;
+      this.built.root.scale.x = this.direction * this.baseScale * this.actorScaleMultiplier;
+      this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier;
       if (this.isControlled) {
         this.built.root.y = this.floatOffsetY;
         this.built.root.rotation = this.floatRotation;
-        this.built.root.scale.x = this.direction * this.baseScale * this.floatScaleX;
-        this.built.root.scale.y = this.baseScale * this.floatScaleY;
+        this.built.root.scale.x = this.direction * this.baseScale * this.actorScaleMultiplier * this.floatScaleX;
+        this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier * this.floatScaleY;
       } else {
         this.built.root.y = 0;
         this.built.root.rotation = 0;
@@ -521,19 +554,29 @@ export class PersonSprite implements Actor {
       }
     }
 
-    // Suy luận tư thế hiệu dụng
-    const effectivePose: PoseType =
-      this.currentPose !== 'walk'
-        ? this.currentPose
-        : this.isStrugglingFloating
-        ? 'flail'
-        : this.maleGagPose
-        ? 'coverBoxers'
-        : this.femaleHoldingSkirt
-        ? 'holdSkirt'
-        : this.isPanicking
-        ? 'panicRun'
-        : 'walk';
+    // Xử lý đếm ngược thời gian khóa tư thế nếu có duration
+    if (this.isPoseLocked && this.lockTimer > 0) {
+      this.lockTimer -= delta * 16.666;
+      if (this.lockTimer <= 0) {
+        this.isPoseLocked = false;
+        this.lockTimer = 0;
+      }
+    }
+
+    // Suy luận tư thế hiệu dụng: Nếu bị khóa (lock) thì TUYỆT ĐỐI không bị walk cycle hay steering ghi đè
+    const effectivePose: PoseType = this.isPoseLocked
+      ? this.currentPose
+      : this.currentPose !== 'walk'
+      ? this.currentPose
+      : this.isStrugglingFloating
+      ? 'flail'
+      : this.maleGagPose
+      ? 'coverBoxers'
+      : this.femaleHoldingSkirt
+      ? 'holdSkirt'
+      : this.isPanicking
+      ? 'panicRun'
+      : 'walk';
 
     // Di chuyển vị trí x (dangle không di chuyển trên mặt đất)
     if (this.isPanicking && !this.isControlled) {
@@ -565,153 +608,29 @@ export class PersonSprite implements Actor {
     const armPhase = this.poseOptions.armPhase !== undefined ? this.poseOptions.armPhase : wp;
     const legPhase = this.poseOptions.legPhase !== undefined ? this.poseOptions.legPhase : wp;
 
-    let targetLeftLegRot = 0;
-    let targetRightLegRot = 0;
-    let targetLeftArmRot = 0;
-    let targetRightArmRot = 0;
-    let targetHeadRot = 0;
-    let targetBodyRot = 0;
-    let targetBodyY = 0;
-    let targetCustomScaleX = 1;
-    let targetCustomScaleY = 1;
-    let targetCustomRot = 0;
-    let targetCustomY = 0;
+    // Tính toán góc khớp qua Bone Rig Solver (thống nhất tuyệt đối động học)
+    const angles = solvePoseAngles(effectivePose, {
+      phase: wp,
+      armPhase,
+      legPhase,
+      isPanicking: this.isPanicking,
+      isPaused: this.isPaused,
+      isPhoneCalling: this.isPhoneCalling,
+    });
 
-    switch (effectivePose) {
-      case 'panicRun':
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase * 1.5) * 1.1;
-        targetRightLegRot = -Math.sin(legPhase * 1.5) * 1.1;
-        targetLeftArmRot = -2.2 + Math.sin(armPhase * 1.8) * 0.7;
-        targetRightArmRot = -2.2 - Math.sin(armPhase * 1.8) * 0.7;
-        targetHeadRot = Math.sin(armPhase * 2.2) * 0.25;
-        targetBodyRot = Math.sin(legPhase * 1.5) * 0.12;
-        targetBodyY = -Math.abs(Math.sin(legPhase * 3)) * 5.8;
-        targetCustomRot = Math.sin(armPhase * 2) * 0.25;
-        targetCustomY = -Math.abs(Math.sin(armPhase * 3)) * 12;
-        targetCustomScaleX = 1 + Math.sin(armPhase * 3) * 0.14;
-        targetCustomScaleY = 1 - Math.sin(armPhase * 3) * 0.14;
-        break;
+    this.built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
 
-      case 'armsUp':
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase) * 0.35;
-        targetRightLegRot = -Math.sin(legPhase) * 0.35;
-        targetLeftArmRot = -2.4 + Math.sin(armPhase * 2) * 0.35;
-        targetRightArmRot = -2.4 - Math.sin(armPhase * 2) * 0.35;
-        targetHeadRot = -0.38; // Ngẩng đầu nhìn lên trời
-        targetBodyRot = 0;
-        targetBodyY = -Math.abs(Math.sin(legPhase * 2)) * 2;
-        targetCustomRot = Math.sin(armPhase * 1.5) * 0.1;
-        targetCustomScaleY = 1.12;
-        targetCustomScaleX = 0.92;
-        targetCustomY = -Math.abs(Math.sin(armPhase * 2)) * 5;
-        break;
-
-      case 'holdSkirt':
-        // NỮ: 1 tay trước thân ghì váy phía trước, 1 tay sau thân ghì váy phía sau, váy phấp phới, chân đạp
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase * 2.5) * 0.45;
-        targetRightLegRot = -Math.sin(legPhase * 2.5) * 0.45;
-        targetLeftArmRot = 0.85 - Math.sin(armPhase * 2) * 0.08; // 1 tay sau ghì váy phía sau (z=20)
-        targetRightArmRot = -0.85 + Math.sin(armPhase * 2) * 0.08; // 1 tay trước ghì váy phía trước (z=70)
-        targetHeadRot = 0.18; // E thẹn
-        targetBodyRot = 0.08;
-        targetBodyY = -Math.abs(Math.sin(legPhase * 2)) * 3;
-        targetCustomRot = 0.06;
-        targetCustomScaleX = 1.08;
-        targetCustomScaleY = 0.9;
-        targetCustomY = 3;
-        if (this.built.bottomsContainer.visible) {
-          this.built.bottomsContainer.skew.x = Math.sin(armPhase * 5) * 0.22;
-          this.built.bottomsContainer.scale.y = 1 + Math.sin(armPhase * 4) * 0.14;
-        }
-        break;
-
-      case 'coverBoxers':
-        // NAM: 1 tay trước, 1 tay sau che quần đùi chấm bi, hơi khom người, vẻ mặt ngại ngùng
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase * 1.8) * 0.3 + 0.12;
-        targetRightLegRot = -Math.sin(legPhase * 1.8) * 0.3 - 0.12;
-        targetLeftArmRot = 0.95 - Math.sin(armPhase * 1.5) * 0.05; // 1 tay sau
-        targetRightArmRot = -0.95 + Math.sin(armPhase * 1.5) * 0.05; // 1 tay trước
-        targetHeadRot = -0.14;
-        targetBodyRot = 0.24; // Hơi khom người che kín
-        targetBodyY = 2;
-        targetCustomRot = 0.12;
-        targetCustomScaleX = 1.08;
-        targetCustomScaleY = 0.92;
-        targetCustomY = 2;
-        break;
-
-      case 'dangle':
-        // Bị túm cổ áo/gáy, tay buông thõng, chân đung đưa lơ lửng; điểm móc là cổ áo sau gáy
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase * 0.8) * 0.28;
-        targetRightLegRot = Math.sin(legPhase * 0.8 + 0.4) * 0.28;
-        targetLeftArmRot = 0.14 + Math.sin(armPhase * 0.8) * 0.1; // Tay buông thõng đung đưa
-        targetRightArmRot = -0.14 - Math.sin(armPhase * 0.8) * 0.1;
-        targetHeadRot = 0.2;
-        targetBodyRot = Math.sin(legPhase * 0.6) * 0.08;
-        targetBodyY = 6;
-        targetCustomRot = Math.sin(legPhase * 0.8) * 0.15;
-        targetCustomY = 6;
-        targetCustomScaleX = 0.96;
-        targetCustomScaleY = 1.04;
-        break;
-
-      case 'flail':
-        this.built.setArmLayers?.('back', 'front');
-        targetLeftLegRot = Math.sin(legPhase * 2.8) * 0.92;
-        targetRightLegRot = -Math.sin(legPhase * 2.8) * 0.92;
-        targetLeftArmRot = -1.7 + Math.sin(armPhase * 2.2) * 0.75;
-        targetRightArmRot = 1.7 + Math.sin(armPhase * 2.2 + 1) * 0.75;
-        targetHeadRot = Math.sin(armPhase * 2.5) * 0.28;
-        targetBodyRot = Math.sin(legPhase * 1.8) * 0.16;
-        targetBodyY = Math.sin(legPhase * 2) * 5;
-        targetCustomRot = Math.sin(armPhase * 3.5) * 0.22;
-        targetCustomScaleX = 1 + Math.sin(armPhase * 3) * 0.14;
-        targetCustomScaleY = 1 - Math.sin(armPhase * 3) * 0.14;
-        targetCustomY = Math.sin(armPhase * 2) * 6;
-        break;
-
-      case 'walk':
-      default:
-        this.built.setArmLayers?.('back', 'front');
-        if (this.isPaused) {
-          targetLeftLegRot = 0;
-          targetRightLegRot = 0;
-          targetLeftArmRot = 0;
-          targetRightArmRot = 0;
-          targetHeadRot = Math.sin(wp * 2) * 0.2;
-          targetBodyRot = 0;
-          targetBodyY = 0;
-          targetCustomRot = 0;
-          targetCustomScaleX = 1;
-          targetCustomScaleY = 1;
-          targetCustomY = 0;
-        } else {
-          targetLeftLegRot = Math.sin(legPhase) * 0.48;
-          targetRightLegRot = -Math.sin(legPhase) * 0.48;
-          if (this.isPhoneCalling) {
-            targetRightArmRot = -2.1;
-            targetLeftArmRot = -Math.sin(legPhase) * 0.35;
-            targetHeadRot = 0.12;
-          } else {
-            targetLeftArmRot = -Math.sin(armPhase) * 0.45;
-            targetRightArmRot = Math.sin(armPhase) * 0.45;
-            targetHeadRot = 0;
-          }
-          targetBodyRot = Math.sin(legPhase) * 0.055;
-          targetBodyY = -Math.abs(Math.sin(legPhase * 2)) * 3.4;
-          targetCustomRot = Math.sin(legPhase) * 0.12;
-          targetCustomY = -Math.abs(Math.sin(legPhase * 2)) * 6.5;
-          const squash = Math.sin(legPhase * 2) * 0.06;
-          targetCustomScaleX = 1 + squash;
-          targetCustomScaleY = 1 - squash;
-        }
-        break;
-    }
+    const targetLeftLegRot = angles.leftLegRot;
+    const targetRightLegRot = angles.rightLegRot;
+    const targetLeftArmRot = angles.leftArmRot;
+    const targetRightArmRot = angles.rightArmRot;
+    const targetHeadRot = angles.headRot;
+    const targetBodyRot = angles.bodyRot;
+    const targetBodyY = angles.bodyY;
+    const targetCustomScaleX = angles.customScaleX;
+    const targetCustomScaleY = angles.customScaleY;
+    const targetCustomRot = angles.customRot;
+    const targetCustomY = angles.customY;
 
     // Blend / Lerp mượt mà qua các frame
     const blendRate = this.poseOptions.blend !== undefined ? this.poseOptions.blend : Math.min(1, 0.32 * delta);
@@ -727,21 +646,33 @@ export class PersonSprite implements Actor {
     this.curCustomRot += (targetCustomRot - this.curCustomRot) * blendRate;
     this.curCustomY += (targetCustomY - this.curCustomY) * blendRate;
 
+    const totalScaleX = this.direction * this.baseScale * this.actorScaleMultiplier;
+    const totalScaleY = this.baseScale * this.actorScaleMultiplier;
+
     if (this.built.isCustomAvatar) {
       body.y = this.curCustomY;
       body.rotation = this.curCustomRot;
       if (!this.isControlled) {
-        this.built.root.scale.x = this.direction * this.baseScale * this.curCustomScaleX;
-        this.built.root.scale.y = this.baseScale * this.curCustomScaleY;
+        this.built.root.scale.x = totalScaleX * this.curCustomScaleX;
+        this.built.root.scale.y = totalScaleY * this.curCustomScaleY;
       }
     } else {
       this.built.leftLeg.rotation = this.curLeftLegRot;
       this.built.rightLeg.rotation = this.curRightLegRot;
+      // Ống quần nam xoay theo chân, hơi co giãn ở khớp gối
       if (this.built.leftPantLeg) {
         this.built.leftPantLeg.rotation = this.curLeftLegRot;
+        this.built.leftPantLeg.scale.y = angles.pantLegStretch;
       }
       if (this.built.rightPantLeg) {
         this.built.rightPantLeg.rotation = this.curRightLegRot;
+        this.built.rightPantLeg.scale.y = angles.pantLegStretch;
+      }
+      // Váy nữ lắc ngược pha và trễ theo nhịp bước chạy
+      if (this.built.config.bottomType === 'skirt' && this.built.bottomsContainer.visible) {
+        this.built.bottomsContainer.rotation = angles.skirtSway;
+        this.built.bottomsContainer.skew.x = angles.skirtSkew;
+        this.built.bottomsContainer.scale.y = angles.skirtScaleY;
       }
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
@@ -749,16 +680,16 @@ export class PersonSprite implements Actor {
       body.rotation = this.curBodyRot;
       body.y = this.curBodyY;
       if (!this.isControlled) {
-        this.built.root.scale.x = this.direction * this.baseScale;
-        this.built.root.scale.y = this.baseScale;
+        this.built.root.scale.x = totalScaleX;
+        this.built.root.scale.y = totalScaleY;
       }
     }
 
     if (this.isControlled) {
       this.built.root.y = this.floatOffsetY;
       this.built.root.rotation = this.floatRotation;
-      this.built.root.scale.x = this.direction * this.baseScale * this.floatScaleX * (this.built.isCustomAvatar ? this.curCustomScaleX : 1);
-      this.built.root.scale.y = this.baseScale * this.floatScaleY * (this.built.isCustomAvatar ? this.curCustomScaleY : 1);
+      this.built.root.scale.x = totalScaleX * this.floatScaleX * (this.built.isCustomAvatar ? this.curCustomScaleX : 1);
+      this.built.root.scale.y = totalScaleY * this.floatScaleY * (this.built.isCustomAvatar ? this.curCustomScaleY : 1);
     } else {
       this.built.root.y = 0;
       this.built.root.rotation = 0;
@@ -774,7 +705,7 @@ export class PersonSprite implements Actor {
   }
 
   public getHeadOffsetY(): number {
-    return (this.built.isCustomAvatar ? -70 : -52) + this.floatOffsetY;
+    return ((this.built.isCustomAvatar ? -70 : -52) + this.floatOffsetY) * this.actorScaleMultiplier;
   }
 
   /**
@@ -868,8 +799,8 @@ export class PersonSprite implements Actor {
     // Vẽ lại quần đùi chấm bi với màu token được chỉ định
     const underwearGraphics = this.built.underwearContainer.children[0] as Graphics | undefined;
     if (underwearGraphics) {
-      const strokeThick = { width: 2.5, color: WORLD_COLORS.strokePlum };
-      const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+      const strokeThick = StyleKit.getOuterStrokeOptions(120);
+      const strokeThin = StyleKit.getInnerStrokeOptions(120);
       underwearGraphics.clear();
       underwearGraphics
         .roundRect(-11, 0, 22, 14, 5)
@@ -884,21 +815,21 @@ export class PersonSprite implements Actor {
       underwearGraphics.circle(6, 11, 1.8).fill(chosenColor);
     }
 
-    // Tạo chiếc quần bay tách rời có 2 ống quần và cạp đũng rõ ràng
+    // Tạo chiếc quần bay tách rời có 2 ống quần và cạp đũng rõ ràng chuẩn StyleKit
     const flyingPants = new Container();
     const g = new Graphics();
     g.roundRect(-11, 0, 22, 9, 3)
       .fill(this.built.config.bottomColor)
-      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
-    g.moveTo(0, 1).lineTo(0, 9).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+      .stroke(StyleKit.getOuterStrokeOptions(120));
+    g.moveTo(0, 1).lineTo(0, 9).stroke(StyleKit.getInnerStrokeOptions(120));
 
     const legLen = this.built.config.bottomType === 'shorts' ? 10 : 20;
     g.roundRect(-10.5, 9, 9, legLen, 3)
       .fill(this.built.config.bottomColor)
-      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+      .stroke(StyleKit.getOuterStrokeOptions(120));
     g.roundRect(1.5, 9, 9, legLen, 3)
       .fill(this.built.config.bottomColor)
-      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+      .stroke(StyleKit.getOuterStrokeOptions(120));
 
     flyingPants.addChild(g);
     flyingPants.position.set(this.root.x, this.root.y + 16);
@@ -952,6 +883,8 @@ export class PersonSprite implements Actor {
    * Khôi phục tư thế bình thường sau khi UFO rời đi
    */
   public resetPose(): void {
+    this.isPoseLocked = false;
+    this.lockTimer = 0;
     this.isControlled = false;
     this.lookUpState = false;
     this.isPanicking = false;
@@ -991,6 +924,14 @@ export class PersonSprite implements Actor {
     this.built.rightArm.rotation = 0;
     this.built.leftLeg.rotation = 0;
     this.built.rightLeg.rotation = 0;
+    if (this.built.leftPantLeg) {
+      this.built.leftPantLeg.rotation = 0;
+      this.built.leftPantLeg.scale.y = 1;
+    }
+    if (this.built.rightPantLeg) {
+      this.built.rightPantLeg.rotation = 0;
+      this.built.rightPantLeg.scale.y = 1;
+    }
 
     // Khôi phục váy về vị trí ban đầu
     const bottoms = this.built.bottomsContainer;
@@ -1054,10 +995,10 @@ export class PersonSprite implements Actor {
     for (let i = 0; i < 6; i++) {
       const g = new Graphics();
       const color = starColors[i % starColors.length]!;
-      // Vẽ ngôi sao 4 cánh cute
+      // Vẽ ngôi sao 4 cánh cute chuẩn StyleKit
       g.poly([0, -6, 2, -2, 6, 0, 2, 2, 0, 6, -2, 2, -6, 0, -2, -2])
         .fill(color)
-        .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+        .stroke(StyleKit.getInnerStrokeOptions(60));
       poofContainer.addChild(g);
 
       const angle = (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
@@ -1118,6 +1059,36 @@ export class PersonSprite implements Actor {
 /**
  * Hàm tiện ích thiết lập tư thế chuẩn hóa theo Hợp đồng Pose API (CONTRACTS.md)
  */
-export function setPose(person: PersonSprite, pose: PoseType, opts?: PoseOptions): void {
-  person.setPose(pose, opts);
+export function setPose(
+  person: PersonSprite | Person,
+  pose: PoseType,
+  opts?: PoseOptions & { lock?: boolean; duration?: number; force?: boolean }
+): void {
+  if (person instanceof PersonSprite) {
+    person.setPose(pose, opts);
+  } else if ((person as unknown as { __sprite?: PersonSprite }).__sprite) {
+    (person as unknown as { __sprite: PersonSprite }).__sprite.setPose(pose, opts);
+  } else if ((person as unknown as { setPose?: (p: PoseType, o?: unknown) => void }).setPose) {
+    (person as unknown as { setPose: (p: PoseType, o?: unknown) => void }).setPose(pose, opts);
+  }
+}
+
+export function unlockPose(person: PersonSprite | Person): void {
+  if (person instanceof PersonSprite) {
+    person.unlockPose();
+  } else if ((person as unknown as { __sprite?: PersonSprite }).__sprite) {
+    (person as unknown as { __sprite: PersonSprite }).__sprite.unlockPose();
+  } else if ((person as unknown as { unlockPose?: () => void }).unlockPose) {
+    (person as unknown as { unlockPose: () => void }).unlockPose();
+  }
+}
+
+export function clearPose(person: PersonSprite | Person): void {
+  if (person instanceof PersonSprite) {
+    person.clearPose();
+  } else if ((person as unknown as { __sprite?: PersonSprite }).__sprite) {
+    (person as unknown as { __sprite: PersonSprite }).__sprite.clearPose();
+  } else if ((person as unknown as { clearPose?: () => void }).clearPose) {
+    (person as unknown as { clearPose: () => void }).clearPose();
+  }
 }

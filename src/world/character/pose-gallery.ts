@@ -7,6 +7,8 @@ import {
 import { buildCreature, type CreatureKind, type CreatureActor } from './creature';
 import { WORLD_COLORS, type Gender, type HairStyle, type BottomType } from '../types';
 import type { PoseType } from '../person-sprite';
+import { StyleKit } from '../style/stylekit';
+import { solvePoseAngles } from './rig';
 
 export interface GalleryItem {
   id: string;
@@ -301,7 +303,7 @@ export class PoseGalleryModal {
         cardBg
           .roundRect(-cardWidth / 2 + 5, -80, cardWidth - 10, cardHeight - 10, 12)
           .fill(0xfff7f2)
-          .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+          .stroke(StyleKit.getOuterStrokeOptions(120));
         card.addChild(cardBg);
 
         // Header: Badge tư thế & Giới tính
@@ -403,93 +405,33 @@ export class PoseGalleryModal {
       if (!item.built) return;
       const b = item.built;
 
-      switch (p) {
-        case 'walk':
-          b.setArmLayers?.('back', 'front');
-          b.leftLeg.rotation = Math.sin(t * 3) * 0.45;
-          b.rightLeg.rotation = -Math.sin(t * 3) * 0.45;
-          if (b.leftPantLeg) b.leftPantLeg.rotation = b.leftLeg.rotation;
-          if (b.rightPantLeg) b.rightPantLeg.rotation = b.rightLeg.rotation;
-          b.leftArm.rotation = -Math.sin(t * 3) * 0.4;
-          b.rightArm.rotation = Math.sin(t * 3) * 0.4;
-          b.bodyContainer.y = -Math.abs(Math.sin(t * 6)) * 2.8;
-          b.headContainer.rotation = 0;
-          break;
+      const angles = solvePoseAngles(p, {
+        phase: t * 2.8,
+        armPhase: t * 2.8,
+        legPhase: t * 2.8,
+      });
 
-        case 'holdSkirt':
-          // Nữ ghì váy: Tay phải trước thân ghì mép váy trước (z=70), tay trái sau thân ghì váy sau (z=20)
-          b.setArmLayers?.('back', 'front');
-          b.rightArm.rotation = -0.85 + Math.sin(t * 2) * 0.06;
-          b.leftArm.rotation = 0.85 - Math.sin(t * 2) * 0.06;
-          b.leftLeg.rotation = Math.sin(t * 4) * 0.45;
-          b.rightLeg.rotation = -Math.sin(t * 4) * 0.45;
-          b.bottomsContainer.skew.x = Math.sin(t * 6) * 0.22;
-          b.bottomsContainer.scale.y = 1 + Math.sin(t * 5) * 0.14;
-          b.headContainer.rotation = 0.16;
-          b.bodyContainer.rotation = 0.06;
-          break;
-
-        case 'coverBoxers':
-          // Nam che sịp: Tay phải trước che sịp (z=70), tay trái sau (z=20), hơi khom người
-          b.setArmLayers?.('back', 'front');
-          b.rightArm.rotation = -0.95 + Math.sin(t * 2) * 0.05;
-          b.leftArm.rotation = 0.95 - Math.sin(t * 2) * 0.05;
-          b.leftLeg.rotation = Math.sin(t * 3) * 0.28 + 0.12;
-          b.rightLeg.rotation = -Math.sin(t * 3) * 0.28 - 0.12;
-          b.bodyContainer.rotation = 0.24;
-          b.bodyContainer.y = 2;
-          b.headContainer.rotation = -0.14;
-          break;
-
-        case 'dangle':
-          // Bị túm cổ áo sau gáy: Tay buông thõng, chân lơ lửng đung đưa
-          b.setArmLayers?.('back', 'front');
-          b.leftArm.rotation = 0.14 + Math.sin(t * 1.5) * 0.1;
-          b.rightArm.rotation = -0.14 - Math.sin(t * 1.5) * 0.1;
-          b.leftLeg.rotation = Math.sin(t * 1.5) * 0.28;
-          b.rightLeg.rotation = Math.sin(t * 1.5 + 0.4) * 0.28;
-          if (b.leftPantLeg) b.leftPantLeg.rotation = b.leftLeg.rotation;
-          if (b.rightPantLeg) b.rightPantLeg.rotation = b.rightLeg.rotation;
-          b.bodyContainer.rotation = Math.sin(t * 1.2) * 0.08;
-          b.bodyContainer.y = 5;
-          b.headContainer.rotation = 0.2;
-          break;
-
-        case 'armsUp':
-          b.setArmLayers?.('front', 'front');
-          b.leftArm.rotation = -2.4 + Math.sin(t * 3) * 0.25;
-          b.rightArm.rotation = -2.4 - Math.sin(t * 3) * 0.25;
-          b.leftLeg.rotation = Math.sin(t * 2) * 0.3;
-          b.rightLeg.rotation = -Math.sin(t * 2) * 0.3;
-          if (b.leftPantLeg) b.leftPantLeg.rotation = b.leftLeg.rotation;
-          if (b.rightPantLeg) b.rightPantLeg.rotation = b.rightLeg.rotation;
-          b.headContainer.rotation = -0.36;
-          break;
-
-        case 'panicRun':
-          b.setArmLayers?.('back', 'front');
-          b.leftArm.rotation = -2.2 + Math.sin(t * 4) * 0.6;
-          b.rightArm.rotation = -2.2 - Math.sin(t * 4) * 0.6;
-          b.leftLeg.rotation = Math.sin(t * 4) * 0.9;
-          b.rightLeg.rotation = -Math.sin(t * 4) * 0.9;
-          if (b.leftPantLeg) b.leftPantLeg.rotation = b.leftLeg.rotation;
-          if (b.rightPantLeg) b.rightPantLeg.rotation = b.rightLeg.rotation;
-          b.bodyContainer.y = -Math.abs(Math.sin(t * 8)) * 4.5;
-          b.headContainer.rotation = Math.sin(t * 5) * 0.2;
-          break;
-
-        case 'flail':
-          b.setArmLayers?.('back', 'front');
-          b.leftArm.rotation = -1.8 + Math.sin(t * 5) * 0.7;
-          b.rightArm.rotation = 1.8 + Math.sin(t * 5 + 1) * 0.7;
-          b.leftLeg.rotation = Math.sin(t * 5) * 0.85;
-          b.rightLeg.rotation = -Math.sin(t * 5) * 0.85;
-          if (b.leftPantLeg) b.leftPantLeg.rotation = b.leftLeg.rotation;
-          if (b.rightPantLeg) b.rightPantLeg.rotation = b.rightLeg.rotation;
-          b.bodyContainer.rotation = Math.sin(t * 4) * 0.16;
-          b.headContainer.rotation = Math.sin(t * 4.5) * 0.25;
-          break;
+      b.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
+      b.leftLeg.rotation = angles.leftLegRot;
+      b.rightLeg.rotation = angles.rightLegRot;
+      if (b.leftPantLeg) {
+        b.leftPantLeg.rotation = angles.leftPantLegRot;
+        b.leftPantLeg.scale.y = angles.pantLegStretch;
       }
+      if (b.rightPantLeg) {
+        b.rightPantLeg.rotation = angles.rightPantLegRot;
+        b.rightPantLeg.scale.y = angles.pantLegStretch;
+      }
+      if (b.bottomsContainer.visible) {
+        b.bottomsContainer.rotation = angles.skirtSway;
+        b.bottomsContainer.skew.x = angles.skirtSkew;
+        b.bottomsContainer.scale.y = angles.skirtScaleY;
+      }
+      b.leftArm.rotation = angles.leftArmRot;
+      b.rightArm.rotation = angles.rightArmRot;
+      b.headContainer.rotation = angles.headRot;
+      b.bodyContainer.rotation = angles.bodyRot;
+      b.bodyContainer.y = angles.bodyY;
     });
   }
 }

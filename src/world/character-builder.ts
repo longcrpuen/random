@@ -4,6 +4,7 @@ import { saveAvatar, deleteAvatar } from '../core/db';
 import { store } from '../core/store';
 import type { Person } from '../core/types';
 import { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
+import { StyleKit } from './style/stylekit';
 
 export { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
 
@@ -408,25 +409,25 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
 
   // 1. Bóng đổ hoạt hình mận đậm dưới chân
   const shadow = new Graphics();
-  shadow.ellipse(0, 36, 22, 7).fill({ color: WORLD_COLORS.strokePlum, alpha: 0.22 });
+  shadow.ellipse(0, 36, 22, 7).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.22 });
   root.addChild(shadow);
 
   // Chân nhỏ hoạt hình bên dưới sticker để nhún nhảy khi đi bộ
   const stubLegLeft = new Graphics();
-  stubLegLeft.roundRect(-12, 10, 8, 12, 4).fill(config.shoeColor).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+  stubLegLeft.roundRect(-12, 10, 8, 12, 4).fill(config.shoeColor).stroke(StyleKit.getOuterStrokeOptions(120));
   leftLeg.addChild(stubLegLeft);
 
   const stubLegRight = new Graphics();
-  stubLegRight.roundRect(4, 10, 8, 12, 4).fill(config.shoeColor).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+  stubLegRight.roundRect(4, 10, 8, 12, 4).fill(config.shoeColor).stroke(StyleKit.getOuterStrokeOptions(120));
   rightLeg.addChild(stubLegRight);
   bodyContainer.addChild(leftLeg, rightLeg);
 
-  // 2. Viền sticker die-cut chuẩn hoạt hình với nền trắng và viền mận đậm 3px
+  // 2. Viền sticker die-cut chuẩn hoạt hình với nền trắng và viền mận đậm StyleKit
   const stickerBacking = new Graphics();
   stickerBacking
     .roundRect(-34, -58, 68, 68, 18)
     .fill(0xffffff)
-    .stroke({ width: 3, color: WORLD_COLORS.strokePlum });
+    .stroke(StyleKit.getOuterStrokeOptions(120));
   bodyContainer.addChild(stickerBacking);
 
   // 3. Nạp ảnh Sticker vào Sprite
@@ -527,12 +528,12 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   }
 
   const root = new Container();
-  const strokeThick = { width: 2.5, color: WORLD_COLORS.strokePlum };
-  const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+  const strokeThick = StyleKit.getOuterStrokeOptions(120);
+  const strokeThin = StyleKit.getInnerStrokeOptions(120);
 
   // 1. Bóng đổ hoạt hình dưới chân
   const shadow = new Graphics();
-  shadow.ellipse(0, 48, 18, 6).fill({ color: WORLD_COLORS.strokePlum, alpha: 0.18 });
+  shadow.ellipse(0, 48, 18, 6).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.18 });
   shadow.zIndex = CHARACTER_Z_LAYERS.SHADOW;
   root.addChild(shadow);
 
@@ -593,8 +594,8 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     g.roundRect(-4, 0, 8, 24, 3).fill(config.skinColor).stroke(strokeThick);
     // Giày bo tròn hoạt hình
     g.roundRect(-6, 20, 12, 8, 4).fill(config.shoeColor).stroke(strokeThick);
-    // Đế giày mận đậm
-    g.roundRect(-6, 25, 12, 3, 1.5).fill(WORLD_COLORS.strokePlum);
+    // Đế giày mận đậm StyleKit
+    g.roundRect(-6, 25, 12, 3, 1.5).fill(StyleKit.STROKE_COLOR);
     leg.addChild(g);
   };
   drawLeg(leftLeg);
@@ -709,7 +710,7 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
     const pelvisG = new Graphics();
     pelvisG.roundRect(-11, 0, 22, 9, 3).fill(config.bottomColor).stroke(strokeThick);
     // Đường may cạp / đũng quần (crotch fly seam) rõ ràng ở giữa
-    pelvisG.moveTo(0, 1).lineTo(0, 9).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+    pelvisG.moveTo(0, 1).lineTo(0, 9).stroke(strokeThin);
     bottomsContainer.addChild(pelvisG);
 
     // 2. Hai ống quần riêng biệt (trái / phải) để khi đi bộ bước lệch nhau đúng
@@ -801,9 +802,9 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
   headGraphics.circle(-9, -7, 3.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
   headGraphics.circle(9, -7, 3.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
 
-  // Mắt đen tròn hoạt hình có đốm sáng long lanh
-  headGraphics.circle(-6, -10, 2.8).fill(WORLD_COLORS.strokePlum);
-  headGraphics.circle(6, -10, 2.8).fill(WORLD_COLORS.strokePlum);
+  // Mắt tròn hoạt hình có đốm sáng long lanh chuẩn StyleKit
+  headGraphics.circle(-6, -10, 2.8).fill(StyleKit.STROKE_COLOR);
+  headGraphics.circle(6, -10, 2.8).fill(StyleKit.STROKE_COLOR);
   headGraphics.circle(-7, -11.2, 1.1).fill(0xffffff);
   headGraphics.circle(5, -11.2, 1.1).fill(0xffffff);
 
@@ -968,7 +969,7 @@ export function renderPortrait(person: Person, size: number = 96): Container {
   const bgColor = person.gender === 'nu' ? 0xfff0ea : person.gender === 'nam' ? 0xf0f7ff : 0xf7f0ff;
   bg.circle(centerX, centerY, radius)
     .fill(bgColor)
-    .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+    .stroke(StyleKit.getOuterStrokeOptions(size));
   container.addChild(bg);
 
   // 2. Nội dung: Sticker nếu là custom avatar / preset
@@ -1029,7 +1030,7 @@ export function renderPortraitDataUrl(person: Person, size: number = 96): string
   const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
   const bgColor = person.gender === 'nu' ? '#FFF0EA' : person.gender === 'nam' ? '#F0F7FF' : '#F7F0FF';
-  const strokeColor = hex(WORLD_COLORS.strokePlum);
+  const strokeColor = StyleKit.STROKE_COLOR_HEX;
   const skinColor = hex(cfg.skinColor);
   const hairColor = hex(cfg.hairColor);
   const shirtColor = hex(cfg.shirtColor);

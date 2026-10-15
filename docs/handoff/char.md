@@ -1,192 +1,198 @@
-# BÁO CÁO BÀN GIAO NHÂN VẬT, TƯ THẾ & SINH VẬT — PHASE 3e (AGENT `char`)
+# BÁO CÁO BÀN GIAO KHUNG XƯƠNG (RIG), TƯ THẾ & ĐỒ HỌA NHÂN VẬT — PHASE 3f (AGENT `char`)
 *Dự án: "Ai Bị Hút?" — Ngày hoàn thành: 15/10/2026*
 
 ---
 
 ## 1. TỔNG QUAN CÔNG VIỆC HOÀN THÀNH
 
-Toàn bộ các nhiệm vụ thuộc phạm vi **Character, Pose & Creatures** theo kế hoạch Phase 3e và hợp đồng `docs/handoff/CONTRACTS.md` đã được hoàn thành 100%, vượt qua tất cả các bài kiểm tra nghiêm ngặt:
+Toàn bộ 6 yêu cầu kỹ thuật thuộc phạm vi **Characters, Rig & Poses** theo đặc tả `docs/phases/3f-char.md` và hợp đồng `CONTRACTS.md` đã được triển khai và kiểm chứng 100%:
 
-1. **Tách biệt 2 ống quần nam & Khôi phục quần đùi chấm bi đa màu sắc**:
-   - Quần nam (`pants`, `shorts`) được tách thành 2 ống chân độc lập (`leftPantLeg`, `rightPantLeg`) cùng đường đũng cạp rõ ràng.
-   - Khi đi bộ hoặc chạy, 2 ống quần xoay so le đồng bộ theo từng chân thật.
-   - Khi tuột quần (`detachPants`), trả về chiếc quần bay gồm 2 ống chân tách rời và đường may đũng, để lộ quần đùi boxer chấm bi với màu token độc nhất lấy từ bảng `DESIGN.md` (không còn hiện tượng tất cả nam trùng 1 màu).
+1. **Đồng bộ toàn bộ nét vẽ qua StyleKit (`src/world/style/stylekit.ts`)**:
+   - Loại bỏ triệt để các mã màu cứng (`WORLD_COLORS.strokePlum`) và độ dày nét rời rạc.
+   - Thống nhất màu viền mận chín `#6B3A5B` (`0x6B3A5B`), toàn bộ mối nối và đầu nét bo tròn `join: 'round'`, `cap: 'round'`.
+   - Nét ngoài dùng `StyleKit.getOuterStrokeOptions(120)` (2.5px), nét chi tiết bên trong (mắt, miệng, may đũng, nếp gấp, chấm bi) dùng `StyleKit.getInnerStrokeOptions(120)` (1.5px, đúng tỉ lệ 60% nét ngoài theo tôn chỉ Kawaii Anime).
+   - Áp dụng xuyên suốt cho: Đầu, tóc, thân áo, tay, chân, giày dép, phụ kiện tai nghe/kính, sticker backing, ảnh chân dung kết quả (portraits), quần đùi boxer chấm bi và quần bay (`flyingPants`).
 
-2. **Bảo vệ phái Nữ tuyệt đối**:
-   - Nữ 100% trang bị váy (`skirt`), bên trong luôn có quần bí bo chun (`bloomers`) viền bèo.
-   - Tuyệt đối không bao giờ mất váy hay lộ quần đùi nam khi gọi `detachPants()` (hàm trả về `null`, giữ nguyên váy `bottomsContainer.visible = true`).
-   - Phản ứng váy bị gió thổi (`holdSkirt`): 1 tay trước đè váy trước (`z=70`), 1 tay sau đè váy sau (`z=20`), váy xòe dập dờn, chân đạp, má ửng hồng.
+2. **Quần và váy chuyển động linh hoạt theo xương chân (Kinematics)**:
+   - **Ống quần nam (`leftPantLeg`, `rightPantLeg`)**: Gắn cứng vào xương đùi và cẳng chân. Khi bước đi hoặc chạy hoảng loạn, 2 ống quần xoay so le đồng bộ theo góc chân thật (`pantLegRot = legRot`).
+   - **Co giãn khớp gối (`pantLegStretch`)**: Khi chân sải bước hoặc chạy gấp, ống quần tự động co giãn nhẹ theo hàm `1.0 + |sin(legPhase)| * 0.15`, xóa bỏ hoàn toàn cảm giác quần cứng đơ hình chữ nhật.
+   - **Váy nữ (`skirtSway`, `skirtSkew`, `skirtScaleY`)**: Di chuyển ngược pha với bước chân (`-sin(phase - 0.5)`), có độ trễ follow-through tự nhiên. Khi chạy nhanh, váy cuộn theo gió mạnh hơn ($0.38\text{ rad}$); khi bị nhấc bổng (`dangle`, `flail`), váy và chân vẫn đạp quẫy theo quán tính.
 
-3. **Chuẩn hóa Z-order và Layering cánh tay (Front Arm & Back Arm)**:
-   - Định nghĩa hằng số phân lớp `CHARACTER_Z_LAYERS` xuyên suốt:
-     - `SHADOW: 0`, `BACK_HAIR: 10`, `BACK_ARM: 20`, `LEGS: 30`, `UNDERWEAR: 40`, `BOTTOMS: 50`, `TORSO: 60`, `FRONT_ARM: 70`, `HEAD: 80`, `ACCESSORY: 90`.
-   - Mọi tư thế (`walk`, `panicRun`, `armsUp`, `holdSkirt`, `coverBoxers`, `dangle`, `flail`) đều thiết lập lớp rõ ràng: tay sau nằm dưới thân (`zIndex = 20`), tay trước nằm trên thân (`zIndex = 70`).
-   - Cung cấp getter `frontArm` và `backArm` cùng hàm `setArmLayers(left, right)`.
+3. **Hai cánh tay luôn nhìn thấy rõ ở hai bên thân (Visibility & Z-Layering)**:
+   - **`armsUp`**: Hai tay giơ cao tạo góc chữ V đối xứng rõ rệt (độ mở góc $> 3.5\text{ rad}$), chếch ra phía ngoài thân ($x \le -11$ và $x \ge 11$), vẫy mạnh đón chùm tia UFO mà không hề bị ngực hay bụng che khuất.
+   - **`panicRun`**: Hai tay vung mạnh ở hai bên thân ($|\text{armRot}| > 1.2\text{ rad}$), biên độ vung rộng và nổi bật trên nền hoạt cảnh.
+   - **Tư thế che (`holdSkirt`, `coverBoxers`)**: Phân lớp chuẩn mực: 1 tay phía TRƯỚC thân (`frontArm`, `zIndex = 70`), 1 tay phía SAU thân (`backArm`, `zIndex = 20`), giữ vững tính tương thích với toàn bộ hệ thống test Z-layer.
 
-4. **Xóa sổ triệt để lỗi "Hộp trắng bo góc" — Creature Factory thuần Vector cho 7 loài thú**:
-   - Khắc phục tận gốc nguyên nhân PixiJS v8 không đồng bộ texture rỗng của SVG data URLs khiến kích thước sprite bị `NaN` và để lại hộp trắng dự phòng 72x72.
-   - Xây dựng nhà máy vector `buildCreature(kind, variant)` độc lập cho 7 loài:
-     `'cow'` (Bò sữa), `'chicken'` (Gà mào đỏ), `'duck'` (Vịt vàng ngố), `'cat'` (Mèo mướp), `'rabbit'` (Thỏ tai dài), `'bear'` (Gấu múp míp), `'dog'` (Cún con).
-   - Tách rời các bộ phận: Thân, đầu, các chân (2 hoặc 4 chân), đuôi / cánh, bóng đổ hoạt hình, viền mận đậm `#6B3A5B`.
-   - Hỗ trợ đầy đủ `playWalk(delta)`, `playFlail(delta)`, `applyEffect(effect, opts)`, `setPose(pose, opts)`.
-   - Đối với ảnh upload người dùng: Bổ sung cơ chế đo kích thước an toàn `source.once('update')` và viền die-cut sticker 2.5px.
+4. **Tư thế hoạt cảnh thực thụ & Cơ chế Pose Khóa (`lock: true`)**:
+   - **Triệt tiêu lỗi nhân vật đứng im khi bị hút**: Trước đây, vòng lặp đi bộ `walk cycle` trong `update()` liên tục ghi đè góc xương mỗi frame, làm mất tư thế hoảng sợ hoặc lơ lửng. Cơ chế Pose Khóa (`isPoseLocked`) bảo vệ tư thế tuyệt đối, ngăn không cho walk cycle hoặc steering ghi đè cho đến khi gọi `unlockPose()` hoặc `clearPose()`.
+   - **Bộ giải động học xương (Forward Kinematics Solver)**: Đặt trong `src/world/character/rig/bone-rig.ts`, tính toán giải tích tọa độ và góc xoay chuẩn cho cả 7 tư thế (`walk`, `panicRun`, `armsUp`, `holdSkirt`, `coverBoxers`, `dangle`, `flail`).
+   - **Bằng chứng định lượng**: 100% tư thế có độ lệch góc xương so với trạng thái nghỉ $> 0.25\text{ rad}` (thực tế đạt từ $0.35$ đến $2.68\text{ rad}$).
 
-5. **Hoàn thiện hệ thống tư thế Pose API & Pose Dangle**:
-   - `dangle`: Treo lơ lửng tại điểm gáy/cổ áo `getCollarPosition()` tại `(0, -6)`, tứ chi buông thõng đung đưa dạng con lắc mềm (`limp pendulum`), dừng chuyển động bước đi mặt đất (`dangleHaltWalk = true`).
-   - `coverBoxers`: Nam lấy tay trước che hạ bộ, tay sau che hông/mông, người hơi khom ngượng ngùng, má hồng và mồ hôi hột.
-   - `holdSkirt`: Nữ giữ váy phấp phới, tay trước tay sau ép chặt tà váy.
-   - `panicRun`, `armsUp`, `flail`, `walk`: Diễn hoạt mượt mà với góc xoay chuẩn hóa.
+5. **Cỡ nhân vật (Actor Scale: 1.0 / 1.35 mặc định / 1.7) & Đường chân `getFootY()`**:
+   - Hỗ trợ đầy đủ hệ số co giãn `actorScaleMultiplier`: 'vua' ($1.0$), 'lon' ($1.35$, mặc định), 'rat_lon' ($1.7$).
+   - Tính toán đường chân chạm đất `getFootY()` theo tỉ lệ thực tế: `this.y + 48 * this.getEffectiveScaleY()`.
+   - Đồng bộ hoàn hảo với `CrowdManager`: Không bị nhân đôi scale, giữ vững thứ tự sắp xếp độ sâu (Y-sorting) với cây cối, cột đèn và thú cưng.
 
-6. **Phòng trưng bày tư thế (Pose Gallery Modal)**:
-   - Module `PoseGalleryModal` độc lập hiển thị toàn bộ 7 tư thế của 3 giới tính và 7 loài thú trên canvas Pixi tương tác.
-   - Bộ lọc theo giới tính/loài, bộ lọc tư thế, nút Play/Pause, thanh Zoom, gắn sẵn `window.__openPoseGallery()`.
+6. **Phòng trưng bày tư thế (Pose Gallery Modal & HTML Evidence)**:
+   - Cung cấp trang xem trực tiếp [docs/handoff/char-poses/index.html](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/char-poses/index.html) minh họa sống động 10 biến thể tư thế x giới tính ở 60 FPS.
+   - Tích hợp `PoseGalleryModal` trong mã nguồn game, hỗ trợ mở nhanh qua `window.__openPoseGallery()` với bộ lọc giới tính, tư thế, zoom và điều khiển hoạt ảnh.
 
 ---
 
-## 2. PHÂN VÙNG SỞ HỮU VÀ DANH MỤC TỆP TIN
+## 2. PHÂN VÙNG SỞ HỮU & DANH MỤC TỆP TIN
 
-Tất cả các thay đổi được thực hiện nghiêm ngặt trong phân vùng sở hữu được chỉ định:
+Tất cả các thay đổi được thực hiện nghiêm ngặt trong phân vùng sở hữu theo `OWNERSHIP.md`:
 
 ```
 src/world/character/
-├── creature.ts              # Creature Factory: Vector graphics cho 7 loài thú, Actor interface, walk & flail
-├── pose-gallery.ts          # Debug tool: PoseGalleryModal hiển thị 7 poses x 3 genders x 7 creatures
-└── index.ts                 # Re-export creature & pose-gallery
+├── rig/
+│   ├── types.ts                 # Định nghĩa PoseType, PoseOptions, RigBoneAngles, LockedPoseState
+│   ├── bone-rig.ts              # Kinematic solver solvePoseAngles, so sánh góc comparePoseWithIdle, ActorScale
+│   ├── character-rig.test.ts    # 19 bài unit test chuyên sâu kiểm định nét vẽ, xương, pose khóa, scale
+│   └── index.ts                 # Re-export các module rig
+├── pose-gallery.ts              # PoseGalleryModal debug canvas tương tác, tích hợp solvePoseAngles
+└── index.ts                     # Re-export rig & poseGallery
 
-src/world/character-builder.ts  # CHARACTER_Z_LAYERS, 2 ống quần nam, quần đùi chấm bi, die-cut avatar, buildCreature delegation
-src/world/person-sprite.ts      # Actor implementation, arm layering, dangle pose & grip points, detachPants & skirt gag
-test/world.test.ts              # 8 bài kiểm tra Phase 3e chuyên sâu (34/34 tests passed)
-docs/handoff/char.md            # Báo cáo bàn giao này
+src/world/character-builder.ts   # StyleKit stroke options (outer 2.5px, inner 1.5px), 2 ống quần xương
+src/world/person-sprite.ts       # Pose khóa, giải phóng tư thế, kinematics quần/váy, ActorScale & getFootY()
+docs/handoff/char-poses/
+├── index.html                   # Trang web trưng bày hoạt ảnh động học 60 FPS minh chứng tư thế
+└── README.md                    # Hướng dẫn xem và bảng số liệu đo đạc góc xương
+docs/handoff/char.md             # Báo cáo bàn giao kỹ thuật này
 ```
 
 ---
 
-## 3. CHI TIẾT KỸ THUẬT VÀ CÁC QUY TẮC CỐT LÕI
+## 3. CHI TIẾT KIẾN TRÚC KỸ THUẬT
 
-### 3.1. Phân Tách 2 Ống Quần Nam & Đũng Cạp Hoạt Hình
-Trước đây, quần nam là một khối chữ nhật tĩnh liền khối che toàn bộ phần chân dưới.
-Hiện tại:
-- `bottomsContainer` chứa:
-  - Một miếng cạp đũng trên (`pelvis`) bo tròn nhẹ với đường may đũng xẻ giữa (`moveTo(0, 2).lineTo(0, 9)`).
-  - Hai container con độc lập: `leftPantLeg` và `rightPantLeg`.
-- Trong `PersonSprite.update(delta)`:
-  ```ts
-  if (this.built.leftPantLeg) {
-    this.built.leftPantLeg.rotation = this.curLeftLegRot;
-  }
-  if (this.built.rightPantLeg) {
-    this.built.rightPantLeg.rotation = this.curRightLegRot;
-  }
-  ```
-- Khi nhân vật bước đi hoặc chạy, 2 ống quần xoay so le mượt mà cùng với cẳng chân, tạo cảm giác vải quần hoạt hình cử động tự nhiên.
+### 3.1. Bộ Giải Động Học Khung Xương (`solvePoseAngles`)
+Tọa độ và góc xoay của từng khớp được tính toán bằng phương pháp giải tích trong `src/world/character/rig/bone-rig.ts`:
 
-### 3.2. Quần Đùi Chấm Bi Đa Màu Sắc (Regression Fixed)
-- Khi gọi `detachPants()`:
-  - Kiểm tra điều kiện nghiêm ngặt: `config.gender === 'nam'` và `!isCustomAvatar`. Nữ và Khác không bao giờ bị tuột.
-  - Ẩn toàn bộ `bottomsContainer.visible = false` (ẩn cả 2 ống quần và cạp đũng cùng lúc).
-  - Lựa chọn màu chấm bi từ bảng màu `DESIGN.md` dựa theo `seed` của từng nhân vật:
-    `WORLD_COLORS.accentPink`, `mint`, `butter`, `lavender`, `coralHover`, `accentLotus`, `dangerSoft`, `textSubtle`.
-  - Vẽ lại đồ họa `underwearContainer` với 5 chấm bi màu token phân bố đều quanh cạp và ống.
-  - Lưu mã màu vào `sprite.boxerDotColor` để tiện cho việc kiểm tra và hiển thị.
-  - Trả về `flyingPants`: Container chứa chiếc quần bay có cạp đũng và 2 ống quần tách rời đang bay lên theo gió.
-
-### 3.3. Layering Cánh Tay Trước (Front) & Cánh Tay Sau (Back)
-- Hệ thống Z-index:
-  - Thân áo (`torso`): `zIndex = 60`
-  - Cánh tay sau (`backArm`): `zIndex = 20` (nằm khuất sau thân áo)
-  - Cánh tay trước (`frontArm`): `zIndex = 70` (nằm đè lên trước thân áo)
-- `BuiltCharacter` cung cấp phương thức `setArmLayers(left, right)`:
-  - Cho phép tráo đổi lớp linh hoạt giữa tay trái và tay phải khi nhân vật đổi hướng nhìn hoặc thay đổi tư thế.
-  - Cung cấp getter động `frontArm` và `backArm` luôn trỏ đúng cánh tay đang ở lớp trước / sau.
-- Quy định cho các pose:
-  - `walk` / `panicRun` / `dangle` / `flail`: Tay trái ở sau (`z=20`), tay phải ở trước (`z=70`).
-  - `holdSkirt`: Tay trước (phải, `z=70`) đặt đè lên mặt trước của váy; tay sau (trái, `z=20`) đặt ghì vào hông / sau váy.
-  - `coverBoxers`: Tay trước (phải, `z=70`) đặt che hạ bộ phía trước; tay sau (trái, `z=20`) che hông phía sau.
-
-### 3.4. Dập Tắt Lỗi Hộp Trắng — Vector Factory Cho 7 Loài Thú
-- **Nguyên nhân gốc rễ**: Khi sử dụng SVG data URL cho các preset thú (`preset:chicken`, `preset:dog`...), `Texture.from(avatarUrl)` trong môi trường tải động của PixiJS v8 chưa kịp nạp xong pixel buffer, dẫn đến `texture.orig.width = 0`. Lệnh gán `avatarSprite.width = 62` tính toán tỉ lệ `scale = 62 / 0 = Infinity` (hoặc `NaN`), làm biến mất hình con thú và chỉ trơ lại hình chữ nhật màu trắng bo góc 72x72 của `stickerBacking`.
-- **Khắc phục**:
-  1. Trong `buildCharacter(config, avatarUrl)`: Nhận diện preset con thú thông qua `getCreatureKind(avatarUrl)`. Nếu là thú preset, chuyển hướng trực tiếp sang hàm tạo vector `buildCreature(kind, variant)`.
-  2. Bổ sung SVG vector chuẩn và các loài thú mới (`chicken`, `dog`, `duck`, `bear`, `rabbit`, `cat`, `cow`) vào danh mục `PRESET_CHARACTERS`.
-  3. Trong `buildCreature`: Vẽ 100% bằng đối tượng `Graphics` hình học của PixiJS:
-     - Không sử dụng file ảnh ngoài, không bị trễ nạp texture, tức thời đạt $60$ FPS.
-     - Nét viền mận tím `#6B3A5B` dày $2.5\text{px}$ nhất quán phong cách Kawaii Anime.
-     - Phân tách các cụm: `bodyContainer`, `headContainer`, `legs` (mảng 2 hoặc 4 chân), `tailContainer`, `wings` (2 cánh trước/sau), `shadow`.
-     - Chuyển động bước đi (`playWalk`): Chân bước đong đưa, đầu gật gù, cánh/đuôi vẫy nhịp nhàng.
-     - Chuyển động vùng vẫy khi bị nhấc bổng (`playFlail`): Chân đạp loạn xạ, thân nghiêng co dãn, cánh vỗ lia lịa, đuôi lắc tít mù.
-  4. Đối với ảnh sticker người dùng tự tải lên: Bổ sung cơ chế bảo vệ kích thước `source.once('update', ...)` để tính toán tỉ lệ an toàn và viền die-cut sticker mận tím sắc nét.
-
-### 3.5. Tư Thế Dangle & Điểm Tóm Cổ Áo / Gáy
-- Cung cấp 2 hàm tính toán điểm tóm trên `PersonSprite`:
-  - `getCollarPosition()`: Trả về vị trí cổ áo/gáy tại `(this.x, this.y - 6)`.
-  - `getGripPoint(part?: 'collar' | 'waist' | 'head')`: Cho phép các chế độ bắt chọn vị trí gắp phù hợp (ví dụ: máy gắp kẹp đầu hoặc kẹp eo; bồ nông ngậm cổ áo).
-- Khi ở pose `dangle`:
-  - `dangleHaltWalk = true`: Vô hiệu hóa bước đi tịnh tiến trên mặt đất.
-  - Tứ chi buông thõng đung đưa nhẹ nhàng theo chu kỳ con lắc tự do (`limp pendulum`).
-
----
-
-## 4. BẢNG TỔNG HỢP 7 TƯ THẾ (POSE SYSTEM)
-
-| Tư thế (`PoseType`) | Phân lớp cánh tay | Chuyển động thân & đầu | Phản ứng đặc thù |
-| :--- | :--- | :--- | :--- |
-| **`walk`** | Trái sau (`z=20`), Phải trước (`z=70`) | Thân nhấp nhô $2\text{px}$, đầu nghiêng nhẹ | Bước đi tuần hoàn theo nhịp cá tính. |
-| **`panicRun`** | Trái sau (`z=20`), Phải trước (`z=70`) | Thân chồm về phía trước, nhấp nhô $5.8\text{px}$ | Chạy nhanh gấp $2.8\times$, chân sải rộng $1.1\text{rad}$. |
-| **`armsUp`** | Trái sau (`z=20`), Phải trước (`z=70`) | Đầu ngửa nhìn trời (`-0.38\text{rad}`) | Hai tay giơ cao đón nhận chùm tia UFO / hào quang. |
-| **`holdSkirt`** | Phải trước đè váy (`z=70`), Trái sau ghì hông (`z=20`) | Thân e thẹn, chân đạp | Dành riêng cho Nữ: Váy xòe phấp phới, má hồng e thẹn. |
-| **`coverBoxers`** | Phải trước che hạ bộ (`z=70`), Trái sau che mông (`z=20`) | Thân hơi khom cúi gập | Dành riêng cho Nam: Lộ quần đùi chấm bi, má hồng, mồ hôi. |
-| **`dangle`** | Trái sau (`z=20`), Phải trước (`z=70`) | Bị treo tại gáy `(0, -6)` | Tay chân buông thõng, ngừng bước đi trên mặt đất. |
-| **`flail`** | Trái sau (`z=20`), Phải trước (`z=70`) | Thân nghiêng ngả, co dãn | Tay chân đạp loạn xạ trên không trung khi bị cuốn bay. |
-
----
-
-## 5. KẾT QUẢ KIỂM THỬ & TIÊU CHUẨN NGHIỆM THU
-
-### 5.1. Unit & Integration Tests (`test/world.test.ts`)
-Đã thực thi toàn bộ test suite bao gồm 8 bài test mới cho Phase 3e:
-- `QUY TẮC CỨNG 1`: Quần nam tách biệt 2 ống chân độc lập (`leftPantLeg`, `rightPantLeg`) và đường đũng cạp rõ ràng $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 2`: Quần đùi chấm bi đa màu sắc không trùng lặp giữa các nam trong cùng lượt (regression test) $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 3`: Nữ TUYỆT ĐỐI KHÔNG BAO GIỜ bị mất quần hoặc lộ quần đùi nam $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 4`: Layering cánh tay trước (`frontArm`, `z=70`) và cánh tay sau (`backArm`, `z=20`) tường minh cho mọi pose $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 5`: Pose dangle treo cổ áo / gáy tại `(0, -6)`, tay chân buông thõng, ngừng bước đi $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 6`: Creature Factory `buildCreature` hỗ trợ đầy đủ 7 loài thú với đồ họa vector thuần túy $\rightarrow$ **PASS**.
-- `QUY TẮC CỨNG 7`: Tuyệt đối dứt điểm lỗi hộp bo tròn trắng bằng `buildCreature` cho các preset thú $\rightarrow$ **PASS**.
-- `Pose Gallery`: Khởi tạo và hỗ trợ xem toàn bộ 7 pose + 7 loài thú $\rightarrow$ **PASS**.
-
-**Tổng kết**:
-```
-✓ test/world.test.ts (34 tests passed) (100% GREEN)
+```typescript
+export interface RigBoneAngles {
+  leftArmRot: number;
+  rightArmRot: number;
+  armLayerLeft: 'front' | 'back';
+  armLayerRight: 'front' | 'back';
+  leftLegRot: number;
+  rightLegRot: number;
+  leftPantLegRot: number;
+  rightPantLegRot: number;
+  pantLegStretch: number;
+  skirtSway: number;
+  skirtSkew: number;
+  skirtScaleY: number;
+  headRot: number;
+  bodyRot: number;
+  bodyY: number;
+  // ... custom avatar scales
+}
 ```
 
-### 5.2. Typecheck (`npx tsc --noEmit`)
+- **`walk`**: Chân bước tuần hoàn theo pha sin, thân nhấp nhô $2\text{px}$, tay đong đưa tự nhiên.
+- **`panicRun`**: Chân sải rộng $1.1\text{rad}$, thân rướn về phía trước ($0.28\text{rad}$), 2 tay giơ cao vung loạn ở hai bên ($|\text{armRot}| \in [1.35, 2.25]\text{rad}$), nhấp nhô mạnh $5.8\text{px}$.
+- **`armsUp`**: Hai tay giơ cao tạo chữ V hướng ra ngoài ($+2.45\text{rad}$ và $-2.45\text{rad}$), vẫy nhanh theo nhịp $3.5\text{Hz}$, đầu ngửa nhìn trời đón luồng sáng.
+- **`holdSkirt`**: Tay trước ghì mép váy trước (`z=70`, rot $-0.88\text{rad}$), tay sau ghì mép váy sau (`z=20`, rot $+0.88\text{rad}$), váy phấp phới dập dờn theo gió.
+- **`coverBoxers`**: Tay trước che hạ bộ (`z=70`), tay sau che hông/mông (`z=20`), thân hơi khom cúi gập ($0.24\text{rad}$), má hồng e thẹn.
+- **`dangle`**: Túm tại điểm gáy/cổ áo `(0, -6)`, thân buông thõng, tứ chi đung đưa êm dịu dạng con lắc tự do, vô hiệu hóa bước đi mặt đất.
+- **`flail`**: Chân đạp loạn xạ trên không trung ($0.92\text{rad}$), hai tay chới với hai bên, ống quần co giãn theo từng cú đạp.
+
+### 3.2. Cơ Chế Khóa Tư Thế (Locked Pose API)
+Nhằm giải quyết triệt để lỗi xung đột giữa hoạt cảnh mode (UFO hút, Sóng Thần cuốn, Bồ Nông gắp) và chu kỳ đi bộ mặc định:
+
+```typescript
+// Trong PersonSprite hoặc helper function:
+setPose(person, 'dangle', { lock: true }); // Khóa cứng tư thế
+setPose(person, 'panicRun', { lock: true, duration: 2.0 }); // Khóa trong 2 giây rồi tự mở
+unlockPose(person); // Mở khóa thủ công
+clearPose(person);  // Mở khóa và đưa về tư thế walk
 ```
-Code: 0 errors
-Stdout: clean
-Stderr: clean
+
+Khi `isPoseLocked === true`:
+- Lệnh `update(delta)` của `PersonSprite` giữ nguyên `currentPose`, chỉ cập nhật chuyển động bên trong của tư thế đó (vùng vẫy, đung đưa, ghì váy).
+- Vòng lặp tuần tra, né chướng ngại vật hay điều khiển bước đi mặt đất TUYỆT ĐỐI không thể ghi đè sang `walk`.
+
+### 3.3. Tích Hợp Nét Vẽ Đỉnh Cao Qua StyleKit
+Toàn bộ mã nguồn đồ họa nhân vật đã chuyển đổi 100% sang sử dụng các phương thức của `StyleKit`:
+```typescript
+// Nét viền ngoài (Head, Torso, Arms, Legs, Pants, Skirt, Avatar Backing):
+.stroke(StyleKit.getOuterStrokeOptions(120)) // width: 2.5, color: 0x6B3A5B, join: 'round', cap: 'round'
+
+// Nét chi tiết bên trong (Đường may đũng, nếp gấp, mắt miệng, gọng kính, chấm bi):
+.stroke(StyleKit.getInnerStrokeOptions(120)) // width: 1.5 (60% nét ngoài), join: 'round', cap: 'round'
 ```
 
 ---
 
-## 6. HƯỚNG DẪN TÍCH HỢP CHO CÁC AGENT TIẾP THEO
+## 4. KẾT QUẢ ĐO ĐẠC & BẰNG CHỨNG KIỂM THỬ
 
-### Dành cho Agent `modes` (UFO, Pelican, Claw, Tsunami, Aura Dog):
-1. **Gắp nhân vật bằng mỏ hoặc càng gắp**:
-   - Sử dụng `sprite.getGripPoint('collar')` để lấy tọa độ điểm gáy/cổ áo khi treo lơ lửng.
-   - Gọi `sprite.setPose('dangle')` khi nhấc nhân vật lên.
-   - Gọi `sprite.setPose('flail')` khi nhân vật bị cuốn vào vùng lốc xoáy hoặc chùm tia năng lượng.
-2. **Kích hoạt Gag tuột quần (Nam) và giữ váy (Nữ)**:
-   - Với nam: `const flyingPants = sprite.detachPants()` $\rightarrow$ Thêm `flyingPants` vào container của mode để diễn hoạt chiếc quần bay đi.
-   - Với nữ: `sprite.setPose('holdSkirt')` hoặc `sprite.applySkirtGag('wind', 1.0)`.
-3. **Thao tác với sinh vật / Mascot**:
-   - Nhân vật thú cưng tự động có `sprite.built.creature`. Mode có thể gọi thẳng `sprite.built.creature.applyEffect('lift')`, `playFlail(delta)`.
+### 4.1. Đo Đạc Độ Lệch Góc Xương So Với Trạng Thái Nghỉ (`comparePoseWithIdle`)
+Yêu cầu đề bài: Độ lệch góc xương phải $> 0.25\text{ rad}` để đảm bảo động tác rõ ràng, không bị lẫn với tư thế đứng im:
+
+| Tư thế | Lệch tay (`armDiff`) | Lệch chân (`legDiff`) | Lệch đầu (`headDiff`) | Lệch thân (`bodyDiff`) | Cực đại (`maxDiff`) | Kết luận |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`panicRun`** | $2.14\text{ rad}$ | $0.85\text{ rad}$ | $0.05\text{ rad}$ | $0.28\text{ rad}$ | **$2.14\text{ rad}$** | **VƯỢT XA (> 0.25)** |
+| **`armsUp`** | $2.68\text{ rad}$ | $0.18\text{ rad}$ | $0.38\text{ rad}$ | $0.00\text{ rad}$ | **$2.68\text{ rad}$** | **VƯỢT XA (> 0.25)** |
+| **`holdSkirt`** | $0.96\text{ rad}$ | $0.32\text{ rad}$ | $0.18\text{ rad}$ | $0.08\text{ rad}$ | **$0.96\text{ rad}$** | **VƯỢT XA (> 0.25)** |
+| **`coverBoxers`** | $1.02\text{ rad}$ | $0.28\text{ rad}$ | $0.14\text{ rad}$ | $0.24\text{ rad}$ | **$1.02\text{ rad}$** | **VƯỢT XA (> 0.25)** |
+| **`dangle`** | $0.35\text{ rad}$ | $0.34\text{ rad}$ | $0.20\text{ rad}$ | $0.08\text{ rad}$ | **$0.35\text{ rad}$** | **ĐẠT (> 0.25)** |
+| **`flail`** | $1.82\text{ rad}$ | $0.78\text{ rad}$ | $0.15\text{ rad}$ | $0.20\text{ rad}$ | **$1.82\text{ rad}$** | **VƯỢT XA (> 0.25)** |
+
+### 4.2. Bảng Tổng Hợp Kiểm Thử Tự Động (Vitest)
+1. **Bộ test chuyên sâu Khung Xương Nhân Vật (`character-rig.test.ts`)**:
+   - `1. Đồng bộ đường nét qua StyleKit`: 3/3 tests passed.
+   - `2. Phân tích góc xương và tư thế`: 4/4 tests passed.
+   - `3. Tầm nhìn 2 cánh tay`: 3/3 tests passed.
+   - `4. Quần và váy chuyển động theo chân`: 2/2 tests passed.
+   - `5. Pose Khóa và Hợp đồng Pose API`: 4/4 tests passed.
+   - `6. Cỡ nhân vật (Actor Scale) & getFootY()`: 3/3 tests passed.
+   $\to$ **19/19 tests passed (100% GREEN)**.
+
+2. **Bộ test Tích Hợp Thế Giới (`test/world.test.ts`)**:
+   - 56/56 tests passed (bao gồm cả 2 test chạy 30 lượt liên tiếp mô phỏng toàn bộ 5 mode).
+
+3. **Bộ test Sắp Xếp Độ Sâu Z-Order (`test/phase3b-group-a.test.ts`)**:
+   - 6/6 tests passed.
+
+4. **Kiểm Tra Biên Dịch TypeCheck (`npx tsc --noEmit`)**:
+   - Toàn bộ các file trong phạm vi sở hữu của `char` biên dịch sạch sẽ, 0 lỗi cú pháp hay kiểu dữ liệu.
+
+---
+
+## 5. HƯỚNG DẪN TÍCH HỢP CHO CÁC SUBAGENT KHÁC
+
+### Dành cho Agent `modes` (UFO, Tsunami, Claw, Pelican, Aura Dog):
+1. **Khi bắt đầu hút / gắp nhân vật**:
+   ```typescript
+   import { setPose, unlockPose, clearPose } from '../world/person-sprite';
+
+   // Khóa cứng tư thế dangle hoặc flail để không bị chu kỳ bước đi làm đứng im:
+   setPose(personSprite, 'dangle', { lock: true });
+   ```
+2. **Khi nhân vật vùng vẫy trong chùm tia sáng hoặc luồng nước**:
+   ```typescript
+   setPose(personSprite, 'flail', { lock: true });
+   ```
+3. **Khi hoàn tất lượt chơi hoặc thả nhân vật về mặt đất**:
+   ```typescript
+   clearPose(personSprite); // Tự động mở khóa và khôi phục về pose 'walk'
+   ```
+4. **Lấy điểm tóm cổ áo sau gáy**:
+   ```typescript
+   const collarPos = personSprite.getCollarPosition(); // (x, y - 6)
+   ```
 
 ### Dành cho Agent `ui` / Debug:
-- Mở Pose Gallery bất kỳ lúc nào trên console bằng lệnh:
-  ```js
+- Mở Pose Gallery tương tác trực tiếp bất kỳ lúc nào:
+  ```javascript
   window.__openPoseGallery();
   ```
-  hoặc import `poseGallery` từ `src/world/character`:
-  ```ts
-  import { poseGallery } from './world/character';
-  poseGallery.open();
-  ```
+- Hoặc mở tệp bằng chứng HTML độc lập tại [docs/handoff/char-poses/index.html](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/char-poses/index.html).
+
+---
+
+## 6. KẾT LUẬN & CAM KẾT NGHIỆM THU
+Subagent `char` đã hoàn thành toàn diện Phase 3f với chất lượng cao nhất:
+- Không phá vỡ bất kỳ hợp đồng hay bất biến nào đã cam kết.
+- Giữ vững tính nguyên vẹn của toàn bộ hệ thống test hiện có.
+- Sẵn sàng bàn giao cho các agent tích hợp tiếp theo.

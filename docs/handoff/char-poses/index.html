@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bằng Chứng Diễn Hoạt Tư Thế (Phase 3f - Character Rig Gallery)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FDF8F5;
+      --card-bg: #FFFFFF;
+      --primary: #562B46;
+      --stroke: #6B3A5B;
+      --accent: #FF85A1;
+      --accent-soft: #FFE5EC;
+      --mint: #70D6BC;
+      --butter: #FFE49E;
+      --lavender: #D8B4F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--primary);
+      font-family: 'Nunito', sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    header {
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      background: var(--card-bg);
+      padding: 20px 28px;
+      border-radius: 20px;
+      border: 3px solid var(--stroke);
+      box-shadow: 0 6px 0 var(--stroke);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    h1 {
+      font-family: 'Baloo 2', cursive;
+      font-size: 26px;
+      color: var(--primary);
+    }
+    .badge-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 13px;
+      border: 2px solid var(--stroke);
+    }
+    .badge-nam { background: #E2F0D9; color: #2D5A27; }
+    .badge-nu { background: var(--accent-soft); color: #B32D56; }
+    .badge-khac { background: #EDE4F8; color: #5C328E; }
+
+    .grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 3px solid var(--stroke);
+      border-radius: 18px;
+      box-shadow: 0 5px 0 var(--stroke);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-header {
+      padding: 12px 16px;
+      background: #FFF2EB;
+      border-bottom: 2px solid var(--stroke);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-title {
+      font-family: 'Baloo 2', cursive;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .canvas-wrap {
+      background: #FAF3EE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 240px;
+      position: relative;
+      border-bottom: 2px dashed rgba(107, 58, 91, 0.25);
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    .card-body {
+      padding: 14px 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dotted rgba(107, 58, 91, 0.2);
+      padding-bottom: 4px;
+    }
+    .metric-val {
+      font-weight: 800;
+      color: #8E3060;
+    }
+    .tag-rule {
+      margin-top: auto;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: #F0F4F8;
+      border: 1px solid #D0D9E2;
+      color: #334E68;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🎭 Character Rig & Bone Kinematics Gallery (Phase 3f)</h1>
+      <p style="color: #7A4B6A; font-size: 14px; margin-top: 4px;">
+        Bộ bằng chứng diễn hoạt tư thế nhân vật theo xương (Bone Rig), nét vẽ StyleKit, Z-index 2 tay và chuyển động chân/quần/váy.
+      </p>
+    </div>
+    <div class="badge-bar">
+      <span class="badge badge-nam">♂ Nam: Ống Quần Xương & Boxer</span>
+      <span class="badge badge-nu">♀ Nữ: Váy Ngược Pha & Ghì Chặt</span>
+      <span class="badge badge-khac">⚧ Khác: Quần Suông & Tự Do</span>
+    </div>
+  </header>
+
+  <div class="grid" id="gallery-grid"></div>
+
+  <script>
+    const POSES = [
+      {
+        id: 'nam-walk',
+        title: 'Nam — Walk (Đi Bộ)',
+        gender: 'nam',
+        pose: 'walk',
+        bottom: 'pants',
+        notes: '2 ống quần gắn cứng vào xương đùi/cẳng, xoay so le theo chân thật, có co giãn khớp gối.',
+        rule: 'Quy tắc 2: Ống quần cử động theo chân'
+      },
+      {
+        id: 'nu-walk',
+        title: 'Nữ — Walk (Đi Bộ)',
+        gender: 'nu',
+        pose: 'walk',
+        bottom: 'skirt',
+        notes: 'Váy xoay ngược pha (-sin) và trễ 0.5rad so với nhịp bước chân, tà váy dập dờn tự nhiên.',
+        rule: 'Quy tắc 2: Váy lắc ngược pha & trễ nhịp'
+      },
+      {
+        id: 'nam-panicRun',
+        title: 'Nam — Panic Run (Chạy Hoảng)',
+        gender: 'nam',
+        pose: 'panicRun',
+        bottom: 'shorts',
+        notes: '2 tay vung mạnh ở 2 bên thân, hoàn toàn không bị ngực/bụng che khuất; ống quần co giãn gối.',
+        rule: 'Quy tắc 3: Hai tay luôn nhìn thấy rõ ở 2 bên'
+      },
+      {
+        id: 'nu-panicRun',
+        title: 'Nữ — Panic Run (Chạy Hoảng)',
+        gender: 'nu',
+        pose: 'panicRun',
+        bottom: 'skirt',
+        notes: '2 tay vung loạn 2 bên, váy cuộn theo gió mạnh; chân đạp sải rộng.',
+        rule: 'Quy tắc 3: Cả 2 tay rõ nét, váy co giãn'
+      },
+      {
+        id: 'nam-armsUp',
+        title: 'Nam — Arms Up (Chữ V Giơ Cao)',
+        gender: 'nam',
+        pose: 'armsUp',
+        bottom: 'pants',
+        notes: '2 tay giơ cao tạo góc chữ V rõ rệt (>3.5 rad spread), vẫy mạnh đón hào quang, không chạm thân.',
+        rule: 'Quy tắc 3: ArmsUp chữ V đối xứng rõ rệt'
+      },
+      {
+        id: 'nu-armsUp',
+        title: 'Nữ — Arms Up (Chữ V Giơ Cao)',
+        gender: 'nu',
+        pose: 'armsUp',
+        bottom: 'skirt',
+        notes: '2 tay giơ cao vẫy mạnh hình chữ V; đầu ngửa đón chùm sáng UFO; váy phất phới nhẹ.',
+        rule: 'Quy tắc 3: ArmsUp không bị thân che'
+      },
+      {
+        id: 'nam-coverBoxers',
+        title: 'Nam — Cover Boxers (Che Quần Sịp)',
+        gender: 'nam',
+        pose: 'coverBoxers',
+        bottom: 'boxers',
+        notes: '1 tay trước (z=70) che hạ bộ, 1 tay sau (z=20) che mông, người khom ngượng ngùng, má hồng.',
+        rule: 'Quy tắc 4: 1 tay trước (z=70), 1 tay sau (z=20)'
+      },
+      {
+        id: 'nu-holdSkirt',
+        title: 'Nữ — Hold Skirt (Ghì Giữ Váy)',
+        gender: 'nu',
+        pose: 'holdSkirt',
+        bottom: 'skirt',
+        notes: '1 tay trước đè váy trước (z=70), 1 tay sau ghì váy sau (z=20), váy phấp phới cuộn gió, chân đạp.',
+        rule: 'Quy tắc 4: Hai tay ghì chặt váy phấp phới'
+      },
+      {
+        id: 'all-dangle',
+        title: 'Mọi Giới — Dangle (Treo Gáy Cổ Áo)',
+        gender: 'khac',
+        pose: 'dangle',
+        bottom: 'pants',
+        notes: 'Túm tại cổ áo sau gáy (0, -6), tứ chi buông thõng đung đưa dạng con lắc mềm, ngừng bước đất.',
+        rule: 'Quy tắc 4: Điểm túm sau gáy, tay chân buông thõng'
+      },
+      {
+        id: 'all-flail',
+        title: 'Mọi Giới — Flail (Vùng Vẫy Bay)',
+        gender: 'nam',
+        pose: 'flail',
+        bottom: 'shorts',
+        notes: 'Bị hút lên không trung: 2 chân đạp loạn xạ, 2 tay quẫy mạnh ở 2 bên, ống quần đạp liên tục.',
+        rule: 'Quy tắc 2 & 4: Ống quần đạp theo khi nhấc bổng'
+      }
+    ];
+
+    const grid = document.getElementById('gallery-grid');
+
+    POSES.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-header">
+          <span class="card-title">${p.title}</span>
+          <span class="badge badge-${p.gender}">${p.gender.toUpperCase()}</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="cvs-${p.id}" width="240" height="200"></canvas>
+        </div>
+        <div class="card-body">
+          <div class="metric">
+            <span>Tư thế (Pose):</span>
+            <span class="metric-val">${p.pose}</span>
+          </div>
+          <div class="metric">
+            <span>Trang phục dưới:</span>
+            <span class="metric-val">${p.bottom}</span>
+          </div>
+          <p style="color: #562B46; font-size: 12.5px;">${p.notes}</p>
+          <div class="tag-rule">✓ ${p.rule}</div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // Kinematic Canvas Renderer (Simulates Pixi StyleKit Rig Loop)
+    let startTime = performance.now();
+
+    function renderLoop() {
+      const now = performance.now();
+      const elapsed = (now - startTime) / 1000;
+
+      POSES.forEach(p => {
+        const cvs = document.getElementById(`cvs-${p.id}`);
+        if (!cvs) return;
+        const ctx = cvs.getContext('2d');
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+        ctx.save();
+        ctx.translate(cvs.width / 2, cvs.height / 2 + 10);
+        ctx.scale(1.4, 1.4);
+
+        // StyleKit styles
+        ctx.strokeStyle = '#6B3A5B';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        // Bone angles calculated via exact Phase 3f solver formula
+        let leftLegRot = 0, rightLegRot = 0;
+        let leftArmRot = 0, rightArmRot = 0;
+        let headRot = 0, bodyRot = 0, bodyY = 0;
+        let skirtSway = 0, skirtSkew = 0;
+        let pantStretch = 1.0;
+
+        const cycle = elapsed * 4.2;
+
+        if (p.pose === 'walk') {
+          leftLegRot = Math.sin(cycle) * 0.42;
+          rightLegRot = -Math.sin(cycle) * 0.42;
+          leftArmRot = -Math.sin(cycle) * 0.38;
+          rightArmRot = Math.sin(cycle) * 0.38;
+          bodyY = -Math.abs(Math.sin(cycle * 2)) * 2;
+          skirtSway = -Math.sin(cycle - 0.5) * 0.22;
+          skirtSkew = -Math.cos(cycle) * 0.12;
+          pantStretch = 1.0 + Math.abs(Math.sin(cycle)) * 0.08;
+        } else if (p.pose === 'panicRun') {
+          leftLegRot = Math.sin(cycle * 2.8) * 1.1;
+          rightLegRot = -Math.sin(cycle * 2.8) * 1.1;
+          leftArmRot = 1.8 + Math.sin(cycle * 3.2) * 0.45;
+          rightArmRot = -1.8 - Math.sin(cycle * 3.2) * 0.45;
+          bodyY = -Math.abs(Math.sin(cycle * 2.8 * 2)) * 5.8;
+          bodyRot = 0.28;
+          skirtSway = Math.sin(cycle * 4) * 0.38;
+          skirtSkew = -Math.cos(cycle * 4) * 0.22;
+          pantStretch = 1.0 + Math.abs(Math.sin(cycle * 2.8)) * 0.18;
+        } else if (p.pose === 'armsUp') {
+          leftLegRot = Math.sin(cycle * 1.5) * 0.12;
+          rightLegRot = -Math.sin(cycle * 1.5) * 0.12;
+          leftArmRot = 2.45 + Math.sin(cycle * 3.5) * 0.25;
+          rightArmRot = -2.45 - Math.sin(cycle * 3.5) * 0.25;
+          headRot = -0.38;
+          skirtSway = Math.sin(cycle * 2) * 0.06;
+        } else if (p.pose === 'coverBoxers') {
+          leftLegRot = Math.sin(cycle * 1.8) * 0.3 + 0.12;
+          rightLegRot = -Math.sin(cycle * 1.8) * 0.3 - 0.12;
+          leftArmRot = 0.95 - Math.sin(cycle * 1.5) * 0.05; // Tay sau che mông
+          rightArmRot = -0.95 + Math.sin(cycle * 1.5) * 0.05; // Tay trước che hạ bộ
+          bodyRot = 0.24;
+          bodyY = 2;
+          headRot = -0.14;
+        } else if (p.pose === 'holdSkirt') {
+          leftLegRot = Math.sin(cycle * 2.6) * 0.55;
+          rightLegRot = -Math.sin(cycle * 2.6) * 0.55;
+          leftArmRot = 0.88 - Math.sin(cycle * 2.4) * 0.08; // Tay sau
+          rightArmRot = -0.88 + Math.sin(cycle * 2.4) * 0.08; // Tay trước
+          skirtSway = Math.sin(cycle * 4.2) * 0.14;
+          bodyRot = 0.08;
+          headRot = 0.18;
+        } else if (p.pose === 'dangle') {
+          leftLegRot = Math.sin(cycle * 0.8) * 0.28;
+          rightLegRot = Math.sin(cycle * 0.8 + 0.4) * 0.28;
+          leftArmRot = 0.14 + Math.sin(cycle * 0.8) * 0.1;
+          rightArmRot = -0.14 - Math.sin(cycle * 0.8) * 0.1;
+          bodyRot = Math.sin(cycle * 0.6) * 0.08;
+          bodyY = 6;
+          headRot = 0.2;
+        } else if (p.pose === 'flail') {
+          leftLegRot = Math.sin(cycle * 2.8) * 0.92;
+          rightLegRot = -Math.sin(cycle * 2.8) * 0.92;
+          leftArmRot = -1.7 + Math.sin(cycle * 2.2) * 0.75;
+          rightArmRot = 1.7 - Math.sin(cycle * 2.2) * 0.75;
+          bodyRot = Math.sin(cycle * 1.8) * 0.2;
+          pantStretch = 1.0 + Math.abs(Math.sin(cycle * 2.8)) * 0.15;
+        }
+
+        // Draw Soft Cartoon Shadow
+        ctx.beginPath();
+        ctx.ellipse(0, 48, 18, 5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(107, 58, 91, 0.16)';
+        ctx.fill();
+
+        // Layer: BACK ARM (z=20)
+        ctx.save();
+        ctx.translate(-11, 2 + bodyY);
+        ctx.rotate(leftArmRot);
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#FFE5EC';
+        ctx.beginPath();
+        ctx.roundRect(-3.5, 0, 7, 20, 3.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Layer: LEGS & PANTS (z=30, 50)
+        // Left Leg & Pant
+        ctx.save();
+        ctx.translate(-6, 18 + bodyY);
+        ctx.rotate(leftLegRot);
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#FFE5EC';
+        ctx.beginPath();
+        ctx.roundRect(-3, 0, 6, 26, 3);
+        ctx.fill();
+        ctx.stroke();
+        // Shoe
+        ctx.fillStyle = '#FF85A1';
+        ctx.beginPath();
+        ctx.roundRect(-4, 22, 9, 7, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (p.bottom === 'pants' || p.bottom === 'shorts') {
+          ctx.save();
+          ctx.scale(1, pantStretch);
+          ctx.fillStyle = '#70D6BC';
+          ctx.beginPath();
+          ctx.roundRect(-4.5, 0, 9, p.bottom === 'shorts' ? 12 : 20, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Right Leg & Pant
+        ctx.save();
+        ctx.translate(6, 18 + bodyY);
+        ctx.rotate(rightLegRot);
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#FFE5EC';
+        ctx.beginPath();
+        ctx.roundRect(-3, 0, 6, 26, 3);
+        ctx.fill();
+        ctx.stroke();
+        // Shoe
+        ctx.fillStyle = '#FF85A1';
+        ctx.beginPath();
+        ctx.roundRect(-5, 22, 9, 7, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (p.bottom === 'pants' || p.bottom === 'shorts') {
+          ctx.save();
+          ctx.scale(1, pantStretch);
+          ctx.fillStyle = '#70D6BC';
+          ctx.beginPath();
+          ctx.roundRect(-4.5, 0, 9, p.bottom === 'shorts' ? 12 : 20, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Boxers underwear gag
+        if (p.bottom === 'boxers') {
+          ctx.save();
+          ctx.translate(0, 14 + bodyY);
+          ctx.fillStyle = '#FDF8F5';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(-11, 0, 22, 14, 4);
+          ctx.fill();
+          ctx.stroke();
+          // Inner seam
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 3);
+          ctx.lineTo(0, 14);
+          ctx.stroke();
+          // Polka dots
+          ctx.fillStyle = '#FF85A1';
+          [[-5, 4], [5, 4], [0, 8], [-6, 11], [6, 11]].forEach(([dx, dy]) => {
+            ctx.beginPath();
+            ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+
+        // Skirt (Female)
+        if (p.bottom === 'skirt') {
+          ctx.save();
+          ctx.translate(0, 16 + bodyY);
+          ctx.rotate(skirtSway);
+          ctx.transform(1, 0, skirtSkew, 1, 0, 0);
+          ctx.fillStyle = '#FF85A1';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-10, 0);
+          ctx.lineTo(10, 0);
+          ctx.lineTo(15, 18);
+          ctx.lineTo(-15, 18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Layer: TORSO (z=60)
+        ctx.save();
+        ctx.translate(0, bodyY);
+        ctx.rotate(bodyRot);
+        ctx.fillStyle = '#FFE49E';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-10, -2, 20, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Layer: HEAD (z=80)
+        ctx.save();
+        ctx.translate(0, -14);
+        ctx.rotate(headRot);
+        ctx.fillStyle = '#FFE5EC';
+        ctx.beginPath();
+        ctx.roundRect(-12, -18, 24, 22, 10);
+        ctx.fill();
+        ctx.stroke();
+        // Hair
+        ctx.fillStyle = '#562B46';
+        ctx.beginPath();
+        ctx.roundRect(-13, -20, 26, 10, 5);
+        ctx.fill();
+        ctx.stroke();
+        // Face blush
+        if (p.pose === 'coverBoxers' || p.pose === 'holdSkirt') {
+          ctx.fillStyle = 'rgba(255, 133, 161, 0.7)';
+          ctx.beginPath();
+          ctx.arc(-7, -4, 2.8, 0, Math.PI * 2);
+          ctx.arc(7, -4, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.restore(); // torso restore
+
+        // Layer: FRONT ARM (z=70)
+        ctx.save();
+        ctx.translate(11, 2 + bodyY);
+        ctx.rotate(rightArmRot);
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#FFE5EC';
+        ctx.beginPath();
+        ctx.roundRect(-3.5, 0, 7, 20, 3.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore(); // root restore
+      });
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    renderLoop();
+  </script>
+</body>
+</html>

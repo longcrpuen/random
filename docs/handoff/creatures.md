@@ -1,88 +1,123 @@
-# Báo Cáo Handoff: Agent Creatures (Phase 3c: Mode Bồ Nông & Cụ Chó)
-
-## 1. Vùng sở hữu & Tệp thay đổi
-- **Tệp thay đổi**:
-  - `src/modes/pelican/pelican-actor.ts`: Tái thiết kế Bồ Nông vector nguyên bản cute mập mạp, viền mận `#6B3A5B` dày 3px; sải cánh phóng to 50-60% chiều rộng màn hình (`setTargetWingspan`), túi mỏ đàn hồi phồng to rõ rệt theo số người nuốt vào kèm nhún nảy đàn hồi (pouch jiggle), hiển thị bóng chibi cựa quậy và bong bóng tên bên trong túi mỏ.
-  - `src/modes/pelican/index.ts`: Tái cấu trúc toàn diện theo `ChoreoTimeline` và hệ thống âm thanh Audio API (`pelican_swoop`, `pelican_gulp`, `result_pop`). Đảm bảo đồng bộ tuyệt đối: Mỏ đóng - người biến mất - bọc phồng to tại cùng một nhãn thời gian; bay vào giữa há mỏ nhả người ra và tiếp đất nảy đàn hồi; thích ứng mượt mà với $N = 1, 2, 5, 15$.
-  - `src/modes/aura-dog/aura-dog-actor.ts`: Tái thiết kế Cụ Chó tiên phong phúc hậu với nón lá Việt Nam và gậy trúc hồ lô vàng; chiều cao chiếm 40-50% chiều cao màn hình (`setTargetHeight`), vầng hào quang rực rỡ mở rộng tương ứng; chuyển đổi vị trí bao tải thần xuống layer SAU LƯNG (không bao giờ đè lên thân hay mặt cụ); bổ sung cánh tay vươn túm/móc cổ áo và cơ chế kéo dây rút bao thu nhỏ khớp nhau từng frame (`setDrawstringCinch`).
-  - `src/modes/aura-dog/index.ts`: Tái cấu trúc toàn diện theo `ChoreoTimeline` và Audio API (`dog_aura`, `dog_tap`, `sack_pull`, `result_pop`). Hiện thực hóa chu trình bắt từng người: Cụ Chó túm/móc cổ áo $\to$ nhấc bổng vùng vẫy $\to$ vung ra sau bỏ vào bao tải $\to$ bao phồng to và rung nảy; kéo dây rút bao đồng bộ từng frame; hỗ trợ $N = 1, 2, 5, 15$.
-  - `test/pelican.test.ts`: Nâng cấp bộ test lên 7 unit tests kiểm tra toàn diện sải cánh 50-60%, phồng bọc mỏ, rung nảy, custom avatar (bò), Audio API, và diễn hoạt $N = 1..15$.
-  - `test/aura-dog.test.ts`: Nâng cấp bộ test lên 10 unit tests kiểm tra chiều cao 40-50%, hào quang mở rộng, bao tải sau lưng, đồng bộ dây rút từng frame, cơ chế túm nhấc bỏ vào bao, custom avatar (bò), Audio API, và diễn hoạt $N = 1..15$.
-- **Tệp tài liệu**:
-  - `docs/handoff/creatures.md`: Báo cáo bàn giao nhiệm vụ Phase 3c.
-- **Nhánh**: `agent/creatures`
+# BÁO CÁO BÀN GIAO PHASE 3f — SUBAGENT CREATURES
+**Chủ đề:** Thú Cưng 7 Loài & Bò Phi Công (Cow Pilot cho UFO)
+**Ngày bàn giao:** 15/10/2026
+**Agent phụ trách:** `creatures`
 
 ---
 
-## 2. Các tính năng & Sửa lỗi chi tiết
+## 1. VÙNG SỞ HỮU & NGUYÊN TẮC TUÂN THỦ
+Các file thuộc vùng sở hữu duy nhất đã hoàn thiện:
+- `src/world/character/creature.ts`: Tái cấu trúc nhà máy sinh vật thuần vector theo StyleKit, hỗ trợ 7 loài thú preset, thú cảnh nền (chó, mèo, chim), ảnh tải lên người dùng (custom mascot) và các tư thế hoạt cảnh.
+- `src/world/character/pilot.ts`: Xây dựng Chú Bò Phi Công `buildCowPilot()` với buồng lái vòm kính UFO, cần điều khiển joystick xoay, 2 móng trước và 7 biểu cảm sống động.
+- `test/creature.test.ts`: Bộ kiểm thử toàn diện 16 tests cho 7 loài thú và Cow Pilot (100% PASS).
+- `docs/handoff/creatures.md`: Tài liệu báo cáo bàn giao kỹ thuật.
 
-### 1. Thiết Kế Gốc Chuẩn Phong Cách App (Anti-Slop)
-- 100% hình khối tròn mập, silhouette rõ ràng dễ nhận biết từ xa:
-  - **Bồ Nông**: Thân quả lê tròn béo màu kem nắng sớm (`#FFF7F2`), ức phớt hồng phấn (`#FFE6DD`), mỏ to vàng bơ (`#FFE082`), đuôi và viền lông cánh hồng đào (`#FF8FAB`), nét viền mận đậm mực (`#6B3A5B`) dày 3px, mắt anime to tròn chớp chớp hài hước.
-  - **Cụ Chó**: Chú chó già tiên phong lông vàng nâu ấm áp (`0xe09f5a`), mõm và râu ria bạc trắng muốt, áo ngọc bích (`#98E4D6`) thắt lưng hồng đào, nón lá Việt Nam chóp nón với nan nan thanh mảnh (`DEFAULT_HEADWEAR_TYPE: DogHeadwearType = 'non_la'`), gậy trúc uốn lượn gắn hồ lô vàng nút ngọc bích.
-- Không mô phỏng hay vay mượn bất kỳ nhân vật/asset của game nào khác (kể cả Goose Goose Duck). Toàn bộ màu sắc tuyển chọn nghiêm ngặt từ 12 design tokens trong `DESIGN.md`.
-
-### 2. Phóng To Kích Thước Chuẩn Xác
-- **Bồ Nông**:
-  - Sải cánh được cấu hình tự động chiếm **50-60% chiều rộng màn hình** (`targetWingspan = Math.round(screenWidth * 0.55)`).
-  - Phương thức `setTargetWingspan` và `getWingspan` đảm bảo bồ nông luôn sải cánh uy phong, bay lượn ngợp trời từ ngoài màn hình vào.
-- **Cụ Chó**:
-  - Chiều cao được cấu hình tự động chiếm **40-50% chiều cao màn hình** (`targetDogHeight = Math.round(screenHeight * 0.45)`).
-  - Vầng hào quang (16 tia sunburst xoay tròn, các vòng halo đồng tâm nhấp nhô, 30 hạt bụi tiên lấp lánh) tự động mở rộng theo kích thước của cụ (`auraScale`), tạo cảm giác thần tiên giáng thế bao phủ toàn cảnh.
-
-### 3. Cụ Chó: Bao Tải Nằm Sau Lưng & Cơ Chế Bắt Hoàn Chỉnh
-- **Phân tầng Bao tải SAU LƯNG (Fix layer order triệt để)**:
-  - `sackContainer` được đưa vào vị trí con đầu tiên (`index = 0`) trong `dogBodyContainer`, nằm sau đuôi, chân, thân áo, đầu và cánh tay.
-  - Vị trí gắn bám chặt vào sau lưng cụ ($x = -36$, $y = 10$). Khi cụ quay ngang sang trái hoặc sang phải (`dogBodyContainer.scale.x = 1` hoặc `-1`), bao tải luôn nằm ở phía sau lưng, **tuyệt đối không bao giờ đè lên ngực, mặt hay thân áo của Cụ Chó**.
-- **Cơ chế Bắt Túm - Nhấc - Bỏ**:
-  - Mỗi nạn nhân trải qua 4 phân đoạn nhịp nhàng:
-    1. **Túm lấy**: Cụ Chó hướng mặt về nạn nhân, vươn gậy/tay túm cổ áo (`dogActor.setHookPose(t)`, phát SFX `dog_tap`, gõ gậy tạo sóng chấn động).
-    2. **Nhấc bổng**: Nạn nhân bị nhấc lên khỏi mặt đất $80\text{px}$, chân đạp quờ quạng vùng vẫy (`setStrugglingFloating(true)`), bong bóng thoại hoảng hốt.
-    3. **Vung ra sau bỏ vào bao**: Nạn nhân được vung theo đường cong parabol mượt mà qua đỉnh đầu cụ vào miệng bao tải sau lưng, thu nhỏ dần ($1 \to 0.15$).
-    4. **Bao phồng lên & rung nhẹ**: Nạn nhân biến mất vào trong bao (`victim.root.visible = false`), phát SFX `sack_pull`, bao tải phồng to (`absorbedCount++`, `sackBulge = 1.0`) và rung nảy đàn hồi (damped spring jiggle).
-  - Khi $N > 1$: Lần lượt từng người một chu kỳ trọn vẹn, pacing tự động thích ứng để giữ nhịp kịch tính.
-- **Kéo Dây Rút Bao Đồng Bộ Từng Frame**:
-  - Phương thức `setDrawstringCinch(ratio)` tính toán đồng thời:
-    - Miệng bao thu hẹp từ $20\text{px}$ xuống còn nếp gấp ruffles nhăn rúm $4\text{px}$.
-    - Dây rút vàng bơ nối từ cổ bao căng ra đến tay kéo của Cụ Chó kèm hạt cườm gỗ/tua rua.
-    - Cả hai được vẽ cùng frame qua một biến gia tốc duy nhất, loại bỏ hoàn toàn hiện tượng lệch nhịp của tween rời.
-
-### 4. Bồ Nông: Bọc Mỏ Nuốt Đồng Bộ & Há Mỏ Nhả Ra
-- **Đồng Bộ Nhãn Tuyệt Đối**:
-  - Tại nhãn thời gian `swallow_snap_${i}`, kích hoạt đồng thời trong một cue:
-    - Mỏ đóng sập lại (`beakOpenRatio = 0`).
-    - Người biến mất khỏi mặt đất (`victim.root.visible = false`, bubble ẩn).
-    - Bọc mỏ phồng to (`swallowPerson(victim)`, `pouchLevel++`, `triggerPouchJiggle()`).
-    - Âm thanh `pelican_gulp` vang lên cùng camera shake rung nhẹ ($190\text{ms}$).
-- **Bọc mỏ đàn hồi**:
-  - Bọc mỏ phồng to rõ rệt theo số người nuốt vào kết hợp các đường gân da căng dãn màu mận.
-  - Bên trong bọc mỏ: Hiển thị các hình bóng chibi cựa quậy và nhãn tên người bị nuốt.
-- **Há Mỏ Nhả Ra Tại Trung Tâm**:
-  - Bồ nông bay vào giữa màn hình, lấy đà rồi há to mỏ (`beakOpenRatio = 1.0`).
-  - Phát SFX `result_pop`, toàn bộ người trúng bung ra theo quỹ đạo cánh cung cầu vồng và đáp đất nảy đàn hồi (`applyLandingBounce`).
-  - Phục hồi lại tên và trạng thái ban đầu cho toàn bộ nhân vật.
-
-### 5. Hỗ Trợ Đầy Đủ Nhân Vật Custom Avatar (Bò) & Quy Mô N Lớn
-- Nhân vật custom avatar (bò cute, meme) được túm/ngoạm, nhấc bổng vùng vẫy và chui vào bao/bọc mỏ an toàn không bị lỗi đồ họa.
-- Cả hai mode chạy mượt mà, không giật lag ở các mức $N = 1, 2, 5, 15$. Khi $N$ lớn, thời gian từng chu kỳ được nén tự động để tổng thời lượng không vượt quá 5-6 giây.
+> **Cam kết:** Tuyệt đối không chỉnh sửa file ngoài vùng sở hữu, không chạy git checkout / switch.
 
 ---
 
-## 3. Kết Quả Kiểm Tra & Nghiệm Thu
-- **TypeScript**: `npx tsc --noEmit` $\rightarrow$ 0 lỗi trong vùng sở hữu.
-- **ESLint**: `npm run lint` $\rightarrow$ 0 lỗi, 0 cảnh báo trong toàn bộ các file `src/modes/pelican/*`, `src/modes/aura-dog/*`, `test/pelican.test.ts`, `test/aura-dog.test.ts`.
-- **Unit Tests**:
-  - `test/pelican.test.ts`: **7/7 tests PASS** (100%).
-  - `test/aura-dog.test.ts`: **10/10 tests PASS** (100%).
-  - `test/phase3c-cross-test.test.ts`: **5/5 tests PASS** (100%).
-  - `test/phase7.test.ts`: **6/6 tests PASS** (100%).
-- **Tự Phê Bình (Anti-Slop & Design Taste)**:
-  - Không viền đen `#000000`, 100% nét viền mực `#6B3A5B`.
-  - Không neon/glow rẻ tiền hay glassmorphism `backdrop-filter`.
-  - Phụ kiện thuần nét văn hóa dân gian Việt Nam (nón lá chóp nón, gậy trúc hồ lô vàng).
+## 2. KẾT QUẢ TRIỂN KHAI THEO NHIỆM VỤ
+
+### 2.1. Sửa Lỗi Debug Hiển Thị Khối Trắng Bo Góc (White Box Fix)
+- **Nguyên nhân gốc rễ:**
+  - Trong trang debug `CharacterMatrixModal` (`src/ui/character-matrix-modal.ts`), chế độ xem Custom gọi riêng rẽ `buildCustomStickerCharacter` thay vì đường pipeline chính `buildCreature`/`buildCharacter`. Khi nạp texture ảnh bị bất đồng bộ hoặc placeholder trống, chỉ có khung nền trắng die-cut `roundRect(..., fill(0xffffff))` xuất hiện tạo thành khối trắng bo góc rỗng.
+- **Giải pháp dứt điểm:**
+  - Chuẩn hóa `buildCreature(kind, variant, scale)` thành một đường tạo nhân vật duy nhất (single unified pipeline) dùng chung cho cả cảnh diễn hoạt và modal debug.
+  - Tích hợp **Mascot Vector Fallback Face** ngay lập tức vào sticker backing: Nếu là ảnh tùy chỉnh chưa nạp xong hoặc texture rỗng, mặt mascot vector cute (mắt cười, má hồng, miệng xinh) lập tức hiển thị, có chân hoạt hình nhún nhảy và bóng đổ mềm. Tuyệt đối không bao giờ xuất hiện khối trắng rỗng.
+  - Hỗ trợ đầy đủ bộ pose: `walk` (đi bộ nhún), `wobble` (lắc lư đầu tai), `flail` / `struggle` (vùng vẫy loạn xạ), `dangle` / `grabbed` (bị túm buông thõng chân), `panicRun` (chạy hoảng hốt), `armsUp` (giơ móng/cánh đầu hàng).
+
+### 2.2. Thú Cảnh Nền (Chó, Mèo, Chim)
+- **Chuẩn hóa nét vẽ vector qua StyleKit:**
+  - Sử dụng thống nhất màu viền mận chín `#6B3A5B` (`0x6B3A5B`), toàn bộ mối nối và đầu nét bo tròn `join: 'round'`, `cap: 'round'`.
+  - Độ dày nét tính tự động theo kích thước hiển thị: nét ngoài `getOuterStrokeOptions(70)` (~3px), nét chi tiết mắt/miệng/lông `getInnerStrokeOptions(70)` (60% nét ngoài ~2px).
+- **Loài chim nền mới (`bird`):**
+  - Tạo hình chim sẻ / chim bồ câu pastel xanh trời / mint (`0x8ECAE6`), bụng kem, chỏm lông đỉnh đầu, mỏ cam nhọn, má hồng đào.
+  - 2 cánh vỗ nhẹ nhàng khi bước đi, vỗ lia lịa khi hoảng loạn; 2 chân cam nhảy nhót so le.
+- **Tích hợp Actor Registry:**
+  - Khai báo đầy đủ thuộc tính `Actor`: `id`, `kind: 'creature'`, `root`, `x`, `y`, `getFootY()`.
+  - Phản ứng đồng bộ với 7 hiệu ứng Actor Registry:
+    - `lift`: chuyển pose `flail`, bốc người lên.
+    - `wind`: thân mình nghiêng góc xiên `skew.x`, tai đuôi bay theo hướng gió.
+    - `float`: chuyển pose `dangle`, lơ lửng đung đưa.
+    - `panic`: run rẩy và đạp chân loạn xạ.
+    - `freeze`: dừng bước, đưa góc xoay về 0.
+    - `highlight`: phủ tint vàng bơ hoặc màu tùy chọn.
+    - `shake`: rung lắc vị trí theo cường độ `intensity`.
+  - Hỗ trợ câu thoại thú cưng qua `speech.say(actorId, ...)` khi bật captions.
+
+### 2.3. Thú Preset (Bò, Gà, Vịt, Mèo, Thỏ, Gấu, Chó)
+- Cả 7 loài thú được thiết kế chi tiết với từng bộ phận tách lớp riêng biệt:
+  1. **Bò sữa (Cow):** Thân kem đốm mận, 4 chân móng guốc mận đậm, đuôi chỏm lông, đầu sừng vàng bơ, tai vểnh lòng hồng, mũi hồng phúng phính có 2 lỗ mũi.
+  2. **Gà (Chicken):** Thân vàng/kem, mào đỏ dâu tây 3 múi, yếm đỏ, mỏ vàng nhọn, 2 cánh trước/sau, 2 chân ngón xòe.
+  3. **Vịt (Duck):** Thân vàng bơ ngố, chỏm lông đỉnh đầu, mỏ bẹt cam san hô có lỗ thở, 2 chân màng bơi lội.
+  4. **Mèo (Cat):** Thân lavender/nâu, đuôi dài uốn lượn, tai nhọn tam giác lòng hồng, ria mép, miệng chữ w, lục lạc vàng bơ ở cổ.
+  5. **Thỏ (Rabbit):** Thân trắng kem, đuôi bông tròn xù, tai thỏ dài vểnh, mũi hồng và chiếc răng thỏ ngộ nghĩnh.
+  6. **Gấu (Bear):** Thân nâu hạt dẻ mũm mĩm, tai tròn, mõm kem ấm áp, mũi đen, 4 chân to vững chãi.
+  7. **Chó (Dog):** Thân vàng bơ đốm lưng, tai cụp, đuôi ngoe nguẩy mừng, lưỡi hồng thè ra ngoài.
+- Cung cấp tiện ích `buildCreatureAvatar(kind, size)` vẽ huy hiệu sticker vector tròn trịa cho giao diện và avatar.
+
+### 2.4. Bò Phi Công — Cow Pilot cho UFO (`buildCowPilot()`)
+- **Tạo hình nửa thân trên:**
+  - Chú bò sữa cute mặc đồ du hành vũ trụ màu kem pastel, cổ áo lavender bo tròn, đeo huy hiệu phi hành gia vàng.
+  - Đầu bò tròn đốm mận, tai vểnh lắc lư theo nhịp thở, 2 sừng vàng nhô cao.
+  - Mũ / kính bảo hộ phi công (Aviator Goggles): Mắt kính màu ngọc bích `0x70D6FF` trong suốt phản quang, trượt lên/xuống linh hoạt theo cảm xúc.
+  - Buồng lái UFO mini: Bệ điều khiển bo cong màu mận tím đen, màn hình radar mini, dải đèn LED xanh/vàng/hồng nhấp nháy.
+- **Cần điều khiển Joystick & 2 Móng Trước:**
+  - Cần gạt kim loại đầu bi đỏ dâu tây lắc lư theo hướng bay.
+  - `setSteering(direction)`: Nhận giá trị từ `-1` (bẻ lái trái) đến `+1` (bẻ lái phải), tự động kẹp an toàn và xoay cần gạt mượt mà qua lerp.
+  - Hai móng trước bám chặt cần gạt, nghiêng theo hướng bẻ lái.
+- **7 Biểu Cảm Sống Động (`setMood(mood)`):**
+  1. `'idle'`: Thư thái, mắt anime to tròn long lanh có 2 điểm sáng specular, miệng cười mỉm, joystick dao động tự nhiên. Tự động chớp mắt sau mỗi 2.5 - 5 giây.
+  2. `'focused'`: Chăm chú nhìn xuống dưới (tìm người bốc), lông mày nhíu quyết tâm, mắt nheo lại, kính bảo hộ trượt xuống ngang tầm mắt.
+  3. `'pull'`: Kéo mạnh cần gạt về phía lòng (kích hoạt tia hút UFO), người hơi ngửa ra sau, miệng há chữ O gồng mình, toát mồ hôi cute.
+  4. `'cheer'`: Reo mừng bắt trúng người, 2 móng giơ lên cao vẫy mừng, miệng cười mở to thấy lưỡi hồng, mắt cong hình trăng khuyết.
+  5. `'laugh'`: Cười tít mắt hình chữ `^ ^`, ôm bụng cười rung rinh nảy lên theo nhịp.
+  6. `'point'`: Nháy một mắt tinh nghịch, một móng giữ cần gạt, một móng chỉ tay về phía trước ra hiệu bắt người.
+  7. `'surprised'`: Mắt tròn xoe há hốc mồm kinh ngạc (khi gặp biến cố/nạn nhân vùng vẫy), 2 móng ôm má hoảng hốt, kính bảo hộ nhấc cao lên trán.
+- **`setExcited(boolean)`:** Khi `excited: true`, bò phi công tự động chuyển sang reo mừng, nhịp nhún thở và lắc tai tăng gấp 2.2 lần.
 
 ---
 
-## 4. Ghi Chú & Đề Xuất Cho Agent Tích Hợp (`integration`)
-- Khi merge nhánh `agent/creatures`, các file của Pelican và Aura Dog hoàn toàn khép kín và không gây conflict với các mode khác.
-- Lưu ý nhỏ: File `test/claw.test.ts` hiện tại có lỗi type mismatch ở dòng 141 và 336 (`container: mockContainer` là Pixi `Container` thay vì `HTMLElement`). Agent Tích Hợp có thể sửa thành `document.createElement('div')` hoặc bỏ `container` để `npm run build` vượt qua 100%.
+## 3. KẾT QUẢ KIỂM THỬ (TEST SUITE)
+- Đã chạy `npx vitest run test/creature.test.ts`:
+  - **16/16 tests PASS 100%** (Thời gian chạy 18ms).
+  - Bao gồm: Khởi tạo 8 loài, chu kỳ đi bộ & vùng vẫy, các tư thế pose, phản ứng 7 hiệu ứng Actor, co giãn actorScale, khử lỗi white box, avatar sticker, Cow Pilot với đầy đủ bẻ lái và 7 biểu cảm.
+- Kiểm tra tương thích các test mode liên quan:
+  - `test/stylekit.test.ts`: 6/6 tests PASS.
+  - `test/ufo.test.ts`: 33/33 tests PASS.
+  - `test/claw.test.ts`, `test/tsunami.test.ts`, `test/pelican.test.ts`: 44/44 tests PASS.
+- Kiểm tra TypeScript (`npx tsc --noEmit`):
+  - **0 lỗi** trong toàn bộ các file thuộc vùng sở hữu (`src/world/character/creature.ts`, `src/world/character/pilot.ts`, `test/creature.test.ts`).
+
+---
+
+## 4. HƯỚNG DẪN TÍCH HỢP CHO CÁC AGENT KHÁC
+
+### 4.1. Dành cho Agent `ufo` (Đợt 2):
+Gắn chú bò phi công vào buồng lái kính của UFO:
+```typescript
+import { buildCowPilot, type CowPilotActor } from '../../world/character/pilot';
+
+// Trong constructor UFOActor:
+this.pilot = buildCowPilot();
+this.alienContainer.addChild(this.pilot.root);
+
+// Trong update():
+this.pilot.setSteering(this.horizontalTilt);
+this.pilot.update(delta);
+
+// Biểu cảm theo từng giai đoạn bốc:
+this.pilot.setMood('focused'); // Khi dò tìm mục tiêu
+this.pilot.setMood('pull');    // Khi bật tia hút người lên
+this.pilot.setMood('cheer');   // Khi nuốt thành công nạn nhân
+```
+
+### 4.2. Dành cho Agent `ui` / `char`:
+Trong trang debug hoặc danh sách mascot:
+```typescript
+import { buildCreature, buildCreatureAvatar } from '../world/character/creature';
+
+// Tạo diễn viên vector chuẩn cho bất kỳ con thú hoặc custom avatar nào:
+const actor = buildCreature('cow', 0, 1.35); // Bò sữa phóng to 1.35x
+const avatarSticker = buildCreatureAvatar('cat', 64); // Huy hiệu sticker 64px
+```

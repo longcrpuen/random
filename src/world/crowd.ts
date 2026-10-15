@@ -5,6 +5,8 @@ import { store } from '../core/store';
 import { PersonSprite } from './person-sprite';
 import type { GroundEntityContainer } from './types';
 import { getBubbleNameConfig } from './name-bubble';
+import { actors } from './actors';
+import { speech } from './speech';
 
 export interface SceneInvariantViolation {
   spriteId: string;
@@ -197,6 +199,7 @@ export class CrowdManager {
     for (const person of activePersons) {
       const pt = clampSpawnPoint(spawnPoints[seed], seed);
       const sprite = new PersonSprite(person, false, seed, this.screenWidth);
+      sprite.kind = 'person';
       sprite.x = pt.x;
       sprite.y = pt.y;
       sprite.baseY = pt.y;
@@ -206,6 +209,7 @@ export class CrowdManager {
 
       this.updateSpriteDepth(sprite);
       this.sprites.push(sprite);
+      actors.register(sprite);
       this.charactersContainer.addChild(sprite.root);
       if (sprite.bubble) {
         sprite.bubble.updatePosition(pt.x, pt.y, 0, sprite.baseScale, sprite.getHeadOffsetY());
@@ -219,6 +223,7 @@ export class CrowdManager {
     for (const person of passerbyPersons) {
       const pt = clampSpawnPoint(spawnPoints[seed], seed);
       const sprite = new PersonSprite(person, true, seed, this.screenWidth);
+      sprite.kind = 'npc';
       sprite.x = pt.x;
       sprite.y = pt.y;
       sprite.baseY = pt.y;
@@ -228,6 +233,7 @@ export class CrowdManager {
 
       this.updateSpriteDepth(sprite);
       this.sprites.push(sprite);
+      actors.register(sprite);
       this.charactersContainer.addChild(sprite.root);
       seed++;
     }
@@ -236,6 +242,7 @@ export class CrowdManager {
     for (let i = 0; i < fillerCount; i++) {
       const pt = clampSpawnPoint(spawnPoints[seed], seed);
       const sprite = new PersonSprite(null, true, seed, this.screenWidth);
+      sprite.kind = 'npc';
       sprite.x = pt.x;
       sprite.y = pt.y;
       sprite.baseY = pt.y;
@@ -245,6 +252,7 @@ export class CrowdManager {
 
       this.updateSpriteDepth(sprite);
       this.sprites.push(sprite);
+      actors.register(sprite);
       this.charactersContainer.addChild(sprite.root);
       seed++;
     }
@@ -535,12 +543,15 @@ export class CrowdManager {
         }
       }
 
-      // 3. Bong bóng chỉ chứa tên trừ khi có token "đang nói" từ mode đang hoạt động
+      // 3. Bong bóng chỉ chứa tên trừ khi có token "đang nói" từ mode đang hoạt động hoặc speech manager
       if (sprite.bubble && sprite.bubble.root.visible) {
         const bubbleText = sprite.bubble.text;
         const { displayName } = getBubbleNameConfig(sprite.name);
         const hasToken = this.hasSpeakingToken(sprite.id);
-        const isAllowedToSpeak = isModeActive && (hasToken || sprite.isPanicking || sprite.isControlled);
+        const isSpeakingViaSpeech = speech.isSpeaking(sprite.id);
+        const isAllowedToSpeak =
+          (isModeActive && (hasToken || sprite.isPanicking || sprite.isControlled)) ||
+          isSpeakingViaSpeech;
 
         if (!isAllowedToSpeak && bubbleText !== displayName) {
           violations.push({
@@ -662,6 +673,7 @@ export class CrowdManager {
 
   public clear(): void {
     for (const sprite of this.sprites) {
+      actors.unregister(sprite.id);
       if (sprite.root.parent === this.charactersContainer) {
         this.charactersContainer.removeChild(sprite.root);
       }

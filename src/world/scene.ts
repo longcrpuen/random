@@ -7,7 +7,6 @@ import {
   createBicycle,
   createStreetSign,
   createSleepingCat,
-  createCuteDog,
   createShopBuilding,
   createCloud,
 } from './props';
@@ -27,6 +26,21 @@ import { CrowdManager, type SceneInvariantViolation } from './crowd';
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
 import { globalEventBus } from '../core/event-bus';
+import {
+  actors,
+  PropActor,
+  actorGallery,
+  type Actor,
+  type ActorKind,
+  type ActorEffectName,
+  type ActorEffectOptions,
+} from './actors';
+import { speech, type SpeechOptions } from './speech';
+import { buildCreature, type CreatureActor } from './character/creature';
+import { registerMetricsProvider } from '../core/engine';
+
+export { actors, speech, actorGallery };
+export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions };
 
 export type BackdropTheme = 'neu' | 'street';
 
@@ -37,6 +51,10 @@ export class WorldScene {
   private app: Application | null = null;
   private container: HTMLElement | null = null;
   private resizeHandler: (() => void) | null = null;
+
+  // Actor Registry & Speech Manager
+  public actors = actors;
+  public speech = speech;
 
   // Chế độ bối cảnh cảnh quan (Mặc định: 'neu' - Đại học Kinh tế Quốc dân)
   public backdropTheme: BackdropTheme = 'neu';
@@ -58,7 +76,8 @@ export class WorldScene {
     return { children: this.propsList };
   }
 
-  // Chú chó nhỏ lon ton trên làn riêng
+  // Chú chó nhỏ lon ton trên làn riêng (Actor Creature)
+  public dogActor: CreatureActor | null = null;
   public dogProp: Container | null = null;
   public dogDirection: number = 1;
 
@@ -127,12 +146,21 @@ export class WorldScene {
     // 8. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
 
+    // Kết nối speech manager với crowdManager
+    this.speech.setCrowdManager(this.crowdManager);
+
+    // Đăng ký metrics provider cho engine monitoring
+    registerMetricsProvider(() => ({
+      registeredActors: this.actors.getAll().length,
+      speechActiveCount: this.speech.getActiveCount(),
+    }));
+
     // Khởi tạo phòng thử hiệu ứng nền (F6)
     if (!this.debugModal && typeof document !== 'undefined') {
       this.debugModal = new BackdropDebugModal();
     }
 
-    // Lắng nghe phím F2 (Debug Z-Order) và F4 (Chuyển đổi bối cảnh NEU / Phố chung)
+    // Lắng nghe phím F2 (Debug Z-Order), F4 (NEU/Phố) và F7 (Phòng trưng bày diễn viên)
     this.keydownHandler = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         this.showDebugZOrder = !this.showDebugZOrder;
@@ -141,6 +169,12 @@ export class WorldScene {
         const nextTheme = this.backdropTheme === 'neu' ? 'street' : 'neu';
         this.setBackdropTheme(nextTheme);
         console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
+      } else if (e.key === 'F7') {
+        if (actorGallery.isOpen) {
+          actorGallery.close();
+        } else {
+          actorGallery.open();
+        }
       }
     };
     window.addEventListener('keydown', this.keydownHandler);
@@ -149,6 +183,9 @@ export class WorldScene {
     if (typeof window !== 'undefined') {
       (window as unknown as Record<string, unknown>).setBackdropTheme = (theme: BackdropTheme) => this.setBackdropTheme(theme);
       (window as unknown as Record<string, unknown>).getBackdropTheme = () => this.getBackdropTheme();
+      (window as unknown as Record<string, unknown>).__openActorGallery = () => actorGallery.open();
+      (window as unknown as Record<string, unknown>).actors = this.actors;
+      (window as unknown as Record<string, unknown>).speech = this.speech;
     }
 
     // Khởi tạo cảnh quan thế giới
@@ -212,10 +249,8 @@ export class WorldScene {
    * Dựng cảnh nền: Mặt trời, mây, nhà xa, tiệm phố, vỉa hè, đồ vật
    */
   public buildWorld(): void {
-    if (!this.app) return;
-
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
+    const width = this.app?.screen?.width ?? 1200;
+    const height = this.app?.screen?.height ?? 800;
     // Mở rộng khu đi bộ sâu chiếm 55-60% chiều cao màn hình phía dưới
     const plazaTopY = Math.max(180, Math.round(height * 0.40));
     const groundY = plazaTopY + 80;
@@ -298,7 +333,19 @@ export class WorldScene {
 
     this.streetLayer.addChild(streetG);
 
-    // Xóa các prop cũ khỏi container nhân vật
+    // Xóa các prop cũ khỏi container nhân vật và Actor Registry
+    for (const a of this.actors.getByKind('prop')) {
+      this.actors.unregister(a.id);
+    }
+    for (const a of this.actors.getByKind('creature')) {
+      this.actors.unregister(a.id);
+    }
+    for (const a of this.actors.getByKind('npc')) {
+      if (a.id.startsWith('npc-student-')) {
+        this.actors.unregister(a.id);
+      }
+    }
+
     for (const prop of this.propsList) {
       if (prop.parent === this.crowdManager.charactersContainer) {
         this.crowdManager.charactersContainer.removeChild(prop);
@@ -325,13 +372,19 @@ export class WorldScene {
 
     if (this.backdropTheme === 'neu') {
       // --- BỐI CẢNH 1: TRƯỜNG ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU) ---
-      // Chú chó nhỏ lon ton
-      const dog = createCuteDog(1.05);
-      dog.x = width * 0.58;
-      dog.y = height - 52;
-      assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
-      this.dogProp = dog;
+      // Chú chó nhỏ lon ton (dựng chuẩn vector bằng buildCreature)
+      const dogActor = buildCreature('dog', 0);
+      dogActor.id = 'creature-dog';
+      dogActor.root.scale.set(0.95);
+      dogActor.x = width * 0.58;
+      dogActor.y = height - 52;
+      dogActor.root.x = dogActor.x;
+      dogActor.root.y = dogActor.y;
+      assignEntity(dogActor.root, () => dogActor.getFootY(), 'pet', true);
+      this.dogActor = dogActor;
+      this.dogProp = dogActor.root;
       this.dogDirection = 1;
+      this.actors.register(dogActor);
 
       const neuResult = buildNEUBackdropLayers(
         width,
@@ -348,6 +401,47 @@ export class WorldScene {
       }
       this.propsList = neuResult.props;
       this.neuController = neuResult.controller;
+
+      // Đăng ký toàn bộ props và xe buýt, sinh viên NEU vào Actor Registry
+      if (neuResult.controller.bus) {
+        const busActor = new PropActor({
+          id: 'prop-bus',
+          name: 'Xe buýt 207 NEU',
+          root: neuResult.controller.bus,
+        });
+        this.actors.register(busActor);
+      }
+
+      for (let idx = 0; idx < neuResult.props.length; idx++) {
+        const p = neuResult.props[idx]!;
+        if (p === this.dogProp) continue;
+
+        const ent = p as unknown as GroundEntityContainer;
+        const footYFn = ent.getFootY ? () => ent.getFootY!() : undefined;
+        const isStudent = (neuResult.controller.studentSprites || []).some(
+          (st) => st.container === p
+        );
+
+        if (isStudent) {
+          const studentActor = new PropActor({
+            id: `npc-student-${idx}`,
+            name: `Sinh viên NEU ${idx + 1}`,
+            root: p,
+            getFootY: footYFn,
+          });
+          studentActor.kind = 'npc';
+          this.actors.register(studentActor);
+        } else {
+          const propName = idx === 0 ? 'Ghế đá NEU 1' : idx === 1 ? 'Ghế đá NEU 2' : 'Xe đẩy bánh mì que';
+          const propActor = new PropActor({
+            id: `prop-neu-${idx}`,
+            name: propName,
+            root: p,
+            getFootY: footYFn,
+          });
+          this.actors.register(propActor);
+        }
+      }
     } else {
       // --- BỐI CẢNH 2: PHỐ CHUNG (CLASSIC GENERAL STREET) ---
       const farG = new Graphics();
@@ -449,14 +543,37 @@ export class WorldScene {
       trash2.y = height - 85;
       assignEntity(trash2, () => trash2.y + 16 * 1.1, 'prop');
 
-      const dog = createCuteDog(1.05);
-      dog.x = width * 0.58;
-      dog.y = height - 52;
-      assignEntity(dog, () => dog.y + 14 * 1.05, 'pet', true);
-      this.dogProp = dog;
+      // Chú chó nhỏ lon ton (dựng chuẩn vector bằng buildCreature)
+      const dogActor = buildCreature('dog', 0);
+      dogActor.id = 'creature-dog';
+      dogActor.root.scale.set(0.95);
+      dogActor.x = width * 0.58;
+      dogActor.y = height - 52;
+      dogActor.root.x = dogActor.x;
+      dogActor.root.y = dogActor.y;
+      assignEntity(dogActor.root, () => dogActor.getFootY(), 'pet', true);
+      this.dogActor = dogActor;
+      this.dogProp = dogActor.root;
       this.dogDirection = 1;
+      this.actors.register(dogActor);
 
-      this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, dog];
+      this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, this.dogProp];
+
+      // Đăng ký toàn bộ props phố chung vào Actor Registry
+      const streetPropsDef = [
+        { id: 'prop-tree-1', name: 'Cây phố 1', root: tree1, getFootY: () => tree1.y + 85 * 1.05 },
+        { id: 'prop-tree-2', name: 'Cây phố 2', root: tree2, getFootY: () => tree2.y + 85 * 1.02 },
+        { id: 'prop-sign', name: 'Biển chỉ dẫn phố', root: sign, getFootY: () => sign.y + 20 * 0.95 },
+        { id: 'prop-trash-1', name: 'Thùng rác 1', root: trash1, getFootY: () => trash1.y + 16 * 0.95 },
+        { id: 'prop-lamp-1', name: 'Cột đèn 1', root: lamp1, getFootY: () => lamp1.y + 34 * 1.0 },
+        { id: 'prop-bicycle', name: 'Xe đạp phố', root: bicycle, getFootY: () => bicycle.y + 14 * 1.0 },
+        { id: 'prop-lamp-2', name: 'Cột đèn 2', root: lamp2, getFootY: () => lamp2.y + 34 * 1.0 },
+        { id: 'prop-lamp-3', name: 'Cột đèn 3', root: lamp3, getFootY: () => lamp3.y + 34 * 1.15 },
+        { id: 'prop-trash-2', name: 'Thùng rác 2', root: trash2, getFootY: () => trash2.y + 16 * 1.1 },
+      ];
+      for (const def of streetPropsDef) {
+        this.actors.register(new PropActor(def));
+      }
 
       // Đăng ký cây và đèn phố chung với backdropRegistry
       backdropRegistry.registerTree({ container: tree1, baseX: tree1.x, baseY: tree1.y, baseRotation: 0, kind: 'regular', flexibility: 1.0 });
@@ -512,10 +629,22 @@ export class WorldScene {
     }
 
     // 3. Cập nhật chú chó lon ton trên làn riêng sát vỉa hè
-    if (this.dogProp) {
+    if (this.dogActor) {
+      this.dogActor.playWalk(delta);
+      this.dogActor.x += this.dogDirection * 0.75 * delta;
+      this.dogActor.root.scale.x = this.dogDirection * 0.95;
+      // Nhún nhảy chân sáo khi đi
+      this.dogActor.y = groundY + 48 + Math.sin(performance.now() * 0.008) * 1.8;
+      this.dogActor.root.x = this.dogActor.x;
+      this.dogActor.root.y = this.dogActor.y;
+      if (this.dogActor.x > width * 0.88) {
+        this.dogDirection = -1;
+      } else if (this.dogActor.x < width * 0.12) {
+        this.dogDirection = 1;
+      }
+    } else if (this.dogProp) {
       this.dogProp.x += this.dogDirection * 0.75 * delta;
       this.dogProp.scale.x = this.dogDirection * 0.95;
-      // Nhún nhảy chân sáo khi đi
       this.dogProp.y = groundY + 48 + Math.sin(performance.now() * 0.008) * 1.8;
       if (this.dogProp.x > width * 0.88) {
         this.dogDirection = -1;
@@ -528,15 +657,18 @@ export class WorldScene {
     this.crowdManager.update(delta, width);
 
     // 5. Kiểm tra bất biến cảnh (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
-    // Tối ưu hóa: kiểm tra định kỳ mỗi 15 frame hoặc khi có vi phạm để tiết kiệm CPU ở 60fps
-    this.invariantFrameCounter++;
-    if (this.invariantFrameCounter % 15 === 0 || this.currentViolations.length > 0) {
-      const violations = this.crowdManager.checkSceneInvariants();
-      this.currentViolations = violations;
-      if (violations.length > 0) {
-        this.handleSceneViolations(violations);
-      } else {
-        this.clearSceneViolations();
+    // Tối ưu hóa: kiểm tra định kỳ mỗi 30 frame (~2 lần/giây) ở dev, loại trừ khỏi production
+    const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
+    if (isDev) {
+      this.invariantFrameCounter++;
+      if (this.invariantFrameCounter % 30 === 0 || this.currentViolations.length > 0) {
+        const violations = this.crowdManager.checkSceneInvariants();
+        this.currentViolations = violations;
+        if (violations.length > 0) {
+          this.handleSceneViolations(violations);
+        } else {
+          this.clearSceneViolations();
+        }
       }
     }
 
@@ -722,6 +854,8 @@ export class WorldScene {
    * - Chỉ cho phép lượt sau khi cảnh hoàn toàn sạch sẽ
    */
   public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
+    this.speech.clearAll();
+    this.actors.resetAll();
     const res = this.crowdManager.resetAll();
     backdrop.resetAllEffects();
     this.shakeTimer = 0;
@@ -783,6 +917,11 @@ export class WorldScene {
       this.debugModal.destroy();
       this.debugModal = null;
     }
+    if (actorGallery.isOpen) {
+      actorGallery.close();
+    }
+    this.speech.destroy();
+    this.actors.clear();
     (backdrop as BackdropControllerImpl).destroy();
     if (this.neuController) {
       this.neuController.destroy();
@@ -801,3 +940,10 @@ export class WorldScene {
 }
 
 export const worldScene = new WorldScene();
+
+export const world = {
+  actors,
+  speech,
+  scene: worldScene,
+};
+

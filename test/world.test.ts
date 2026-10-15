@@ -27,6 +27,18 @@ import { tsunamiMode } from '../src/modes/tsunami';
 import { pelicanMode } from '../src/modes/pelican';
 import { auraDogMode } from '../src/modes/aura-dog';
 
+import { Container } from 'pixi.js';
+import {
+  actors,
+  PropActor,
+  actorGallery,
+  ActorGalleryModal,
+  type ActorEffectName,
+} from '../src/world/actors';
+import { speech, SpeechManager } from '../src/world/speech';
+import { world } from '../src/world/scene';
+import { globalEventBus } from '../src/core/event-bus';
+
 if (typeof globalThis.requestAnimationFrame === 'undefined') {
   globalThis.requestAnimationFrame = (callback: FrameRequestCallback): number => {
     return setTimeout(() => callback(performance.now()), 16) as unknown as number;
@@ -784,5 +796,429 @@ describe('Phase 3e Character, Pose & Creatures Verification', () => {
     expect(typeof poseGallery.close).toBe('function');
   });
 });
+
+describe('Phase 3e Actor Registry & Diễn Viên Toàn Cảnh (world.actors)', () => {
+  it('cung cấp Actor Registry singleton world.actors và worldScene.actors theo đúng hợp đồng CONTRACTS.md', () => {
+    expect(world.actors).toBe(actors);
+    expect(worldScene.actors).toBe(actors);
+    expect(typeof actors.register).toBe('function');
+    expect(typeof actors.unregister).toBe('function');
+    expect(typeof actors.get).toBe('function');
+    expect(typeof actors.getAll).toBe('function');
+    expect(typeof actors.getByKind).toBe('function');
+    expect(typeof actors.applyEffectToAll).toBe('function');
+    expect(typeof actors.applyEffectToKind).toBe('function');
+    expect(typeof actors.resetAll).toBe('function');
+    expect(typeof actors.clear).toBe('function');
+  });
+
+  it('đăng ký, tra cứu và phân loại đầy đủ 4 loại diễn viên: person, npc, creature, prop', () => {
+    actors.clear();
+
+    const personSprite = new PersonSprite({ id: 'act-p1', name: 'Trường Nam', gender: 'nam' }, false, 1);
+    personSprite.kind = 'person';
+    actors.register(personSprite);
+
+    const npcSprite = new PersonSprite(null, true, 2);
+    npcSprite.kind = 'npc';
+    actors.register(npcSprite);
+
+    const creatureActor = buildCreature('dog', 0);
+    creatureActor.id = 'act-dog';
+    actors.register(creatureActor);
+
+    const propContainer = new Container();
+    propContainer.position.set(100, 200);
+    const propActor = new PropActor({ id: 'act-lamp', name: 'Cột đèn', root: propContainer });
+    actors.register(propActor);
+
+    expect(actors.getAll()).toHaveLength(4);
+    expect(actors.get('act-p1')).toBe(personSprite);
+    expect(actors.get('act-dog')).toBe(creatureActor);
+    expect(actors.get('act-lamp')).toBe(propActor);
+
+    expect(actors.getByKind('person')).toHaveLength(1);
+    expect(actors.getByKind('person')[0]?.id).toBe('act-p1');
+
+    expect(actors.getByKind('npc')).toHaveLength(1);
+    expect(actors.getByKind('npc')[0]?.id).toBe(npcSprite.id);
+
+    expect(actors.getByKind('creature')).toHaveLength(1);
+    expect(actors.getByKind('creature')[0]?.id).toBe('act-dog');
+
+    expect(actors.getByKind('prop')).toHaveLength(1);
+    expect(actors.getByKind('prop')[0]?.id).toBe('act-lamp');
+
+    // Unregister
+    actors.unregister('act-lamp');
+    expect(actors.getAll()).toHaveLength(3);
+    expect(actors.get('act-lamp')).toBeUndefined();
+  });
+
+  it('PropActor cài đặt applyEffect hợp lý (lift bay lên/xoay, wind lắc, float nổi lềnh bềnh, shake rung) và resetActor', () => {
+    const root = new Container();
+    root.position.set(150, 250);
+    const prop = new PropActor({ id: 'test-prop', root });
+
+    // 1. lift: bay lên, xoay nhẹ
+    prop.applyEffect('lift', { intensity: 1.0, direction: 1 });
+    expect(root.y).toBeLessThan(250);
+    expect(root.rotation).not.toBe(0);
+
+    // 2. wind: skew theo hướng gió
+    prop.resetActor();
+    expect(root.y).toBe(250);
+    expect(root.rotation).toBe(0);
+
+    prop.applyEffect('wind', { intensity: 1.0, direction: -1 });
+    expect(root.skew.x).toBeLessThan(0);
+
+    // 3. float: trôi nổi bồng bềnh
+    prop.resetActor();
+    prop.applyEffect('float', { intensity: 1.0, phase: Math.PI / 2 });
+    expect(root.y).not.toBe(250);
+
+    // 4. highlight: đổi tint
+    prop.applyEffect('highlight', { color: 0xff8fab });
+    expect((root as unknown as { tint?: number }).tint).toBe(0xff8fab);
+
+    // 5. shake: rung lắc
+    prop.applyEffect('shake', { intensity: 1.0 });
+    // root.x hoặc root.y bị dịch chuyển do jitter
+    expect(root.x !== 150 || root.y !== 250).toBe(true);
+
+    // 6. freeze: đứng yên tại vị trí gốc
+    prop.applyEffect('freeze');
+    expect(root.x).toBe(150);
+    expect(root.y).toBe(250);
+
+    // Reset hoàn toàn
+    prop.resetActor();
+    expect(root.x).toBe(150);
+    expect(root.y).toBe(250);
+    expect(root.rotation).toBe(0);
+    expect(root.skew.x).toBe(0);
+    expect((root as unknown as { tint?: number }).tint).toBe(0xffffff);
+  });
+
+  it('toàn bộ thực thể trong cảnh (người đặt tên, NPC, thú, props) đều tự động đồng bộ vào Actor Registry', () => {
+    const persons: Person[] = [
+      { id: 'sync-p1', name: 'Đức Huy', gender: 'nam', weight: 1, alive: true },
+      { id: 'sync-p2', name: 'Mai Linh', gender: 'nu', weight: 1, alive: true },
+    ];
+
+    worldScene.populateCrowd(persons, 4);
+
+    // Có ít nhất 2 person và 4 npc
+    const registeredPersons = worldScene.actors.getByKind('person');
+    const registeredNpcs = worldScene.actors.getByKind('npc');
+
+    expect(registeredPersons.length).toBeGreaterThanOrEqual(2);
+    expect(registeredPersons.some((p) => p.id === 'sync-p1')).toBe(true);
+    expect(registeredPersons.some((p) => p.id === 'sync-p2')).toBe(true);
+    expect(registeredNpcs.length).toBeGreaterThanOrEqual(4);
+
+    // Props và thú cưng
+    worldScene.buildWorld();
+    const registeredProps = worldScene.actors.getByKind('prop');
+    const registeredCreatures = worldScene.actors.getByKind('creature');
+
+    expect(registeredProps.length).toBeGreaterThanOrEqual(3);
+    expect(registeredCreatures.length).toBeGreaterThanOrEqual(1);
+    expect(registeredCreatures.some((c) => c.id === 'creature-dog')).toBe(true);
+  });
+
+  it('applyEffectToAll và applyEffectToKind tác động đồng bộ lên mọi diễn viên', () => {
+    const person = new PersonSprite({ id: 'eff-p', name: 'Hải', gender: 'nam' }, false, 1);
+    person.kind = 'person';
+
+    const creature = buildCreature('cat', 0);
+    creature.id = 'eff-cat';
+
+    const propRoot = new Container();
+    propRoot.position.set(50, 100);
+    const prop = new PropActor({ id: 'eff-lamp', root: propRoot });
+
+    actors.clear();
+    actors.register(person);
+    actors.register(creature);
+    actors.register(prop);
+
+    // Tác động toàn bộ registry
+    actors.applyEffectToAll('lift', { intensity: 1 });
+    expect(person.currentPose).toBe('dangle');
+    expect(creature.currentPose).toBe('flail');
+    expect(propRoot.y).toBeLessThan(100);
+
+    // Reset all
+    actors.resetAll();
+    expect(person.currentPose).toBe('walk');
+    expect(propRoot.y).toBe(100);
+
+    // Tác động chỉ kind prop
+    actors.applyEffectToKind('prop', 'wind', { intensity: 1, direction: 1 });
+    expect(propRoot.skew.x).toBeGreaterThan(0);
+    expect(person.currentPose).toBe('walk');
+  });
+});
+
+describe('Phase 3e Vòng Đời Thoại (SpeechManager Lifecycle & Invariants)', () => {
+  it('cung cấp SpeechManager singleton speech theo đúng hợp đồng CONTRACTS.md', () => {
+    expect(speech).toBeDefined();
+    expect(speech).toBeInstanceOf(SpeechManager);
+    expect(world.speech).toBe(speech);
+    expect(typeof speech.say).toBe('function');
+    expect(typeof speech.clearByOwner).toBe('function');
+    expect(typeof speech.clearAll).toBe('function');
+  });
+
+  it('speech.say cập nhật bóng thoại, ghi nhận owner và tự động thu hồi khi hết ttl', async () => {
+    const person: Person = { id: 'spk-p1', name: 'Quốc Bảo', gender: 'nam', weight: 1, alive: true };
+    const crowd = new CrowdManager();
+    crowd.setupCrowd([person], 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    const sprite = crowd.sprites[0]!;
+    expect(sprite.bubble?.text).toBe('Quốc Bảo');
+
+    // Nói câu thoại với ttl ngắn 80ms
+    speech.say('spk-p1', 'UFO tới cứu tui với!', { owner: 'ufo', ttl: 80 });
+
+    expect(sprite.bubble?.text).toBe('UFO tới cứu tui với!');
+    expect(speech.isSpeaking('spk-p1')).toBe(true);
+    expect(speech.getActiveCount()).toBe(1);
+    expect(crowd.hasSpeakingToken('spk-p1')).toBe(true);
+
+    // Chờ hết TTL
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    // Bong bóng tự động quay về tên chuẩn
+    expect(sprite.bubble?.text).toBe('Quốc Bảo');
+    expect(speech.isSpeaking('spk-p1')).toBe(false);
+    expect(speech.getActiveCount()).toBe(0);
+    expect(crowd.hasSpeakingToken('spk-p1')).toBe(false);
+  });
+
+  it('speech.say hỗ trợ người qua đường (passerby/filler) và tự ẩn bóng thoại khi hết câu', async () => {
+    const crowd = new CrowdManager();
+    crowd.setupCrowd([], 1, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    const filler = crowd.sprites[0]!;
+    expect(filler.isFiller).toBe(true);
+    expect(filler.bubble).toBeNull();
+
+    // Người qua đường phát ngôn
+    speech.say(filler.id, 'Ủa có chuyện gì dợ bay?!', { owner: 'ambient', ttl: 80 });
+
+    expect(filler.bubble).not.toBeNull();
+    expect(filler.bubble?.text).toBe('Ủa có chuyện gì dợ bay?!');
+    expect(filler.bubble?.root.visible).toBe(true);
+
+    // Chờ hết TTL
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    // Người qua đường: bong bóng tự ẩn hoàn toàn
+    expect(filler.bubble?.root.visible).toBe(false);
+    expect(speech.isSpeaking(filler.id)).toBe(false);
+  });
+
+  it('speech.clearByOwner chỉ xóa các câu thoại thuộc đúng owner đó', () => {
+    const persons: Person[] = [
+      { id: 'spk-owner-1', name: 'Anh Tuấn', gender: 'nam', weight: 1, alive: true },
+      { id: 'spk-owner-2', name: 'Thị Lan', gender: 'nu', weight: 1, alive: true },
+    ];
+    const crowd = new CrowdManager();
+    crowd.setupCrowd(persons, 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    const sp1 = crowd.sprites[0]!;
+    const sp2 = crowd.sprites[1]!;
+
+    speech.say('spk-owner-1', 'Đĩa bay kéo tui!', { owner: 'ufo', ttl: 5000 });
+    speech.say('spk-owner-2', 'Cụ Chó cứu con!', { owner: 'aura-dog', ttl: 5000 });
+
+    expect(speech.getActiveCount()).toBe(2);
+    expect(sp1.bubble?.text).toBe('Đĩa bay kéo tui!');
+    expect(sp2.bubble?.text).toBe('Cụ Chó cứu con!');
+
+    // Chỉ dọn dẹp thoại của ufo
+    speech.clearByOwner('ufo');
+
+    expect(sp1.bubble?.text).toBe('Anh Tuấn');
+    expect(speech.isSpeaking('spk-owner-1')).toBe(false);
+
+    // Thoại của cụ chó vẫn còn nguyên
+    expect(sp2.bubble?.text).toBe('Cụ Chó cứu con!');
+    expect(speech.isSpeaking('spk-owner-2')).toBe(true);
+    expect(speech.getActiveCount()).toBe(1);
+
+    speech.clearAll();
+    expect(sp2.bubble?.text).toBe('Thị Lan');
+    expect(speech.getActiveCount()).toBe(0);
+  });
+
+  it('sự kiện round:end tự động dọn sạch 100% câu thoại và khôi phục bong bóng tên', () => {
+    const person: Person = { id: 'spk-rnd', name: 'Bảo Ngọc', gender: 'nu', weight: 1, alive: true };
+    const crowd = new CrowdManager();
+    crowd.setupCrowd([person], 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    const sp = crowd.sprites[0]!;
+    speech.say('spk-rnd', 'Sắp hết lượt rùi!', { owner: 'pelican', ttl: 5000 });
+    expect(sp.bubble?.text).toBe('Sắp hết lượt rùi!');
+
+    // Giả lập sự kiện round:end phát ra từ Engine
+    globalEventBus.emit('round:end', { round: 1 });
+
+    // Thoại tự thu hồi ngay lập tức
+    expect(sp.bubble?.text).toBe('Bảo Ngọc');
+    expect(speech.getActiveCount()).toBe(0);
+  });
+
+  it('BẮT BUỘC: Khi captionsEnabled() === false thì speech.say không làm gì cả (strict no-op)', () => {
+    const person: Person = { id: 'spk-nocap', name: 'Minh Hằng', gender: 'nu', weight: 1, alive: true };
+    const crowd = new CrowdManager();
+    crowd.setupCrowd([person], 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    const sp = crowd.sprites[0]!;
+    expect(sp.bubble?.text).toBe('Minh Hằng');
+
+    // Tắt câu thoại
+    setCaptionsProvider(() => false);
+
+    speech.say('spk-nocap', 'Không được hiện câu này!', { owner: 'ufo', ttl: 3000 });
+
+    // Không có gì thay đổi
+    expect(sp.bubble?.text).toBe('Minh Hằng');
+    expect(speech.isSpeaking('spk-nocap')).toBe(false);
+    expect(speech.getActiveCount()).toBe(0);
+
+    // Bật lại
+    setCaptionsProvider(() => true);
+  });
+
+  it('checkSceneInvariants không bắt nhầm thoại hợp lệ khi speech manager đang phát ngôn', () => {
+    const person: Person = { id: 'spk-inv', name: 'Đăng Khoa', gender: 'nam', weight: 1, alive: true };
+    store.createList('Test Speech Inv ' + Date.now(), [person]);
+
+    const crowd = new CrowdManager();
+    crowd.setupCrowd([person], 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    store.setRunning(true);
+    speech.say('spk-inv', 'Thoại hợp lệ từ UFO!', { owner: 'ufo', ttl: 2000 });
+
+    // Kiểm tra bất biến: không có lỗi INVALID_BUBBLE
+    const violations = crowd.checkSceneInvariants();
+    expect(violations.some((v) => v.type === 'INVALID_BUBBLE')).toBe(false);
+
+    speech.clearAll();
+    store.setRunning(false);
+  });
+});
+
+describe('Phase 3e Actor Gallery Modal & Effect Verification', () => {
+  it('ActorGalleryModal khởi tạo, hỗ trợ xem và thử nghiệm hiệu ứng thành công 100%', () => {
+    expect(actorGallery).toBeDefined();
+    expect(actorGallery).toBeInstanceOf(ActorGalleryModal);
+    expect(actorGallery.isOpen).toBe(false);
+
+    // Đăng ký đủ 4 loại
+    actors.clear();
+    const p = new PersonSprite({ id: 'gal-p', name: 'Phú', gender: 'nam' }, false, 1);
+    p.kind = 'person';
+    const npc = new PersonSprite(null, true, 2);
+    npc.kind = 'npc';
+    const c = buildCreature('dog', 0);
+    c.id = 'gal-c';
+    const prop = new PropActor({ id: 'gal-prop', root: new Container() });
+
+    actors.register(p);
+    actors.register(npc);
+    actors.register(c);
+    actors.register(prop);
+
+    // Thử từng hiệu ứng
+    const effects: ActorEffectName[] = ['lift', 'wind', 'float', 'panic', 'freeze', 'highlight', 'shake'];
+    for (const eff of effects) {
+      const result = actorGallery.testSingleEffect(eff);
+      expect(result.total).toBe(4);
+      expect(result.responsive).toBe(4);
+      expect(result.unresponsive).toHaveLength(0);
+    }
+  });
+});
+
+describe('Phase 3e Tái hiện tự động 30 lượt liên tiếp (All 5 Modes + Speech Lifecycle)', () => {
+  it('chạy 30 lượt liên tiếp qua mọi mode kèm thoại: 0 vi phạm INVALID_BUBBLE, mọi diễn viên reset sạch sẽ', async () => {
+    const testPersons: Person[] = Array.from({ length: 25 }, (_, i) => ({
+      id: `p3e-sim-${i + 1}`,
+      name: `Thành Viên ${i + 1}`,
+      gender: i % 3 === 0 ? 'nu' : i % 3 === 1 ? 'nam' : 'khac',
+      weight: (i % 3) + 1,
+      alive: true,
+    }));
+
+    store.createList('Test 30 Rounds 3e ' + Date.now(), testPersons);
+    worldScene.populateCrowd(testPersons, 5);
+
+    const modes = [ufoMode, clawMode, tsunamiMode, pelicanMode, auraDogMode];
+    const owners = ['ufo', 'claw', 'tsunami', 'pelican', 'aura-dog'];
+
+    for (let round = 1; round <= 30; round++) {
+      const modeIdx = (round - 1) % modes.length;
+      const mode = modes[modeIdx]!;
+      const owner = owners[modeIdx]!;
+
+      const currentPersons = store.getState().persons;
+      const aliveEligible = currentPersons.filter((p) => p.alive && p.weight > 0);
+      const chosenCount = Math.min((round % 5) + 1, aliveEligible.length);
+      const chosen = aliveEligible.slice(0, chosenCount);
+
+      if (chosen.length === 0) break;
+
+      const ctx: PickModeContext = {
+        config: {
+          ...DEFAULT_CONFIG,
+          picksPerRound: chosenCount,
+          soundOn: false,
+          showFunnyCaptions: true,
+        } as unknown as Config,
+        round,
+        reportProgress: () => {},
+      };
+
+      store.setRunning(true);
+
+      // Bắn câu thoại qua SpeechManager trong lượt
+      if (chosen[0]) {
+        speech.say(chosen[0].id, `Á á á lượt ${round} tới rồi!`, { owner, ttl: 400 });
+      }
+
+      await mode.run(ctx, chosen);
+
+      store.setRunning(false);
+
+      // Cuối lượt: dọn dẹp sạch bằng resetAll()
+      const resetResult = worldScene.resetAll();
+
+      // BẤT BIẾN: Cảnh 100% sạch sẽ, không còn thoại rò rỉ, không vi phạm
+      expect(resetResult.clean).toBe(true);
+      expect(resetResult.violations).toHaveLength(0);
+      expect(speech.getActiveCount()).toBe(0);
+
+      // Mọi sprite có tên phải quay về tên chuẩn
+      for (const sprite of worldScene.crowdManager.sprites) {
+        if (!sprite.isFiller && sprite.bubble && sprite.alive) {
+          expect(sprite.bubble.text).not.toContain('Á á á');
+          expect(sprite.bubble.text).not.toBe('???');
+        }
+      }
+    }
+  });
+});
+
 
 

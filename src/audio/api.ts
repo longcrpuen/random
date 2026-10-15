@@ -25,7 +25,8 @@ export type SfxName =
   | 'dog_aura'
   | 'dog_tap'
   | 'sack_pull'
-  | 'result_pop';
+  | 'result_pop'
+  | 'cow_moo';
 
 export interface SfxOptions {
   /** Hệ số âm lượng (0.0 đến 1.0, mặc định 1.0) */
@@ -138,6 +139,9 @@ class AudioStubManager implements AudioApi {
         break;
       case 'result_pop':
         soundEffects.playFanfare();
+        break;
+      case 'cow_moo':
+        soundEffects.playCowMoo();
         break;
       default:
         break;

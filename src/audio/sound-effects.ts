@@ -984,6 +984,43 @@ class SoundEffectsManager {
       });
     } catch { /* ignore audio context error */ }
   }
+
+  /**
+   * Tiếng bò kêu dễ thương của Bò Phi Công (Cow Pilot) trong Mode UFO
+   */
+  public playCowMoo(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    if (!this.canPlay('cow_moo', 120)) return;
+
+    try {
+      // Import dynamic or direct call
+      const { synthesizeCowMoo } = require('./sfx/cow');
+      synthesizeCowMoo(ctx, ctx.destination);
+    } catch {
+      try {
+        // Fallback procedural moo if dynamic import fails
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.linearRampToValueAtTime(155, now + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.85);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.85);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 }
 
 export const soundEffects = new SoundEffectsManager();

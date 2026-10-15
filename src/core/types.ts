@@ -20,6 +20,8 @@ export interface NamedList {
 
 export type DramaLevel = 'thap' | 'vua' | 'cao';
 
+export type QualityLevel = 'auto' | 'cao' | 'vua' | 'thap';
+
 export interface Config {
   picksPerRound: number; // 1-20, mặc định 1
   removeAfterPick: boolean; // Loại người trúng sau mỗi lượt
@@ -30,6 +32,7 @@ export interface Config {
   soundOn: boolean; // Bật / tắt âm thanh
   soundVolume?: number; // Âm lượng 0.0 - 1.0, mặc định 0.8
   reducedEffects: boolean; // Giảm hiệu ứng cho máy yếu hoặc trợ năng
+  qualityLevel?: QualityLevel; // 'auto' | 'cao' | 'vua' | 'thap' (mặc định 'auto')
   showFunnyCaptions: boolean; // Hiện câu thoại dí dỏm
   clothingGagAllowed: boolean; // Bật / tắt trò đùa trang phục (luôn có đồ bảo hộ)
   showZeroWeightInScene?: boolean; // Người hệ số 0 vẫn hiện trong cảnh (không tên)

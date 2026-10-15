@@ -102,8 +102,11 @@ export class CrowdManager {
   private cachedObstacles: Array<{ x: number; footY: number; radius: number }> = [];
   private obstacleCacheValid = false;
   private frameCounter: number = 0;
+  private depthSortFrameCounter: number = 0;
   private bubbleSpritesList: PersonSprite[] = [];
   private staggerOffsetsMap: Map<PersonSprite, number> = new Map();
+  private bubbleGrid: Map<string, PersonSprite[]> = new Map();
+  private bubbleCheckFrameCounter: number = 0;
 
   constructor() {
     this.root = new Container();
@@ -328,8 +331,11 @@ export class CrowdManager {
       this.updateSpriteDepth(sprite);
     }
 
-    // Sắp xếp thứ tự hiển thị theo trục Y (Y-sorting) theo đường chân
-    this.sortDepth();
+    // Sắp xếp thứ tự hiển thị theo trục Y (Y-sorting) theo đường chân (giới hạn ~15Hz ở 60fps)
+    this.depthSortFrameCounter++;
+    if (this.depthSortFrameCounter % 4 === 0) {
+      this.sortDepth();
+    }
 
     // Cập nhật vị trí bong bóng tên kèm khử chồng lấn ưu tiên góc nhìn camera
     this.updateBubbles();
@@ -359,9 +365,10 @@ export class CrowdManager {
 
   /**
    * Cập nhật vị trí bong bóng tên:
+   * - Tối ưu bằng lưới băm không gian (Spatial Hash Grid) ở ~10Hz thay vì O(n^2) mỗi frame
    * - Ưu tiên người ở gần camera hơn (Y lớn hơn)
    * - Tự so le độ cao (-20px, -38px) khi đứng sát nhau để luôn đọc được tên
-   * - Sắp xếp z-index của bong bóng theo trục Y
+   * - Giới hạn sắp xếp z-index của container bong bóng ở ~15Hz
    */
   private updateBubbles(): void {
     this.bubbleSpritesList.length = 0;
@@ -375,26 +382,60 @@ export class CrowdManager {
     // Sắp xếp theo chiều sâu Y giảm dần: người gần camera nhất được ưu tiên giữ vị trí chuẩn
     this.bubbleSpritesList.sort((a, b) => b.y - a.y);
 
-    this.staggerOffsetsMap.clear();
-
     const count = this.bubbleSpritesList.length;
+    const cellSizeX = 74;
+    const cellSizeY = 48;
+
+    this.bubbleCheckFrameCounter++;
+    const shouldRecompute = (this.bubbleCheckFrameCounter % 6 === 0) || (this.staggerOffsetsMap.size === 0);
+
+    if (shouldRecompute) {
+      this.bubbleGrid.clear();
+      this.staggerOffsetsMap.clear();
+
+      for (let i = 0; i < count; i++) {
+        const current = this.bubbleSpritesList[i]!;
+        const cellX = Math.floor(current.x / cellSizeX);
+        const cellY = Math.floor(current.y / cellSizeY);
+        let offset = 0;
+
+        // Tra cứu ô hiện tại và 8 ô lân cận trong spatial hash grid (O(1) thay vì O(n))
+        searchNeighbors:
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const key = `${cellX + dx},${cellY + dy}`;
+            const neighbors = this.bubbleGrid.get(key);
+            if (neighbors) {
+              for (let k = 0; k < neighbors.length; k++) {
+                const prior = neighbors[k]!;
+                const distDx = Math.abs(current.x - prior.x);
+                const distDy = Math.abs(current.y - prior.y);
+                if (distDx < 74 && distDy < 48) {
+                  const priorOffset = this.staggerOffsetsMap.get(prior) || 0;
+                  offset = priorOffset === -20 ? -38 : -20;
+                  break searchNeighbors;
+                }
+              }
+            }
+          }
+        }
+
+        this.staggerOffsetsMap.set(current, offset);
+
+        const cellKey = `${cellX},${cellY}`;
+        let cellList = this.bubbleGrid.get(cellKey);
+        if (!cellList) {
+          cellList = [];
+          this.bubbleGrid.set(cellKey, cellList);
+        }
+        cellList.push(current);
+      }
+    }
+
+    // Cập nhật tọa độ bám theo người mượt mà mỗi frame
     for (let i = 0; i < count; i++) {
       const current = this.bubbleSpritesList[i]!;
-      let offset = 0;
-
-      for (let j = 0; j < i; j++) {
-        const prior = this.bubbleSpritesList[j]!;
-        const dx = Math.abs(current.x - prior.x);
-        const dy = Math.abs(current.y - prior.y);
-
-        if (dx < 74 && dy < 48) {
-          const priorOffset = this.staggerOffsetsMap.get(prior) || 0;
-          offset = priorOffset === -20 ? -38 : -20;
-          break;
-        }
-      }
-
-      this.staggerOffsetsMap.set(current, offset);
+      const offset = this.staggerOffsetsMap.get(current) || 0;
       current.bubble!.updatePosition(
         current.x,
         current.y,
@@ -411,10 +452,12 @@ export class CrowdManager {
       }
     }
 
-    // Sắp xếp container bong bóng tên để bóng của người phía trước luôn hiển thị bên trên
-    this.bubblesContainer.children.sort((a, b) => {
-      return (a.y ?? 0) - (b.y ?? 0);
-    });
+    // Sắp xếp container bong bóng tên ở tần số ~15Hz (mỗi 4 frame)
+    if (this.bubbleCheckFrameCounter % 4 === 0) {
+      this.bubblesContainer.children.sort((a, b) => {
+        return (a.y ?? 0) - (b.y ?? 0);
+      });
+    }
   }
 
   /**

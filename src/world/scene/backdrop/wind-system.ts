@@ -3,19 +3,6 @@ import { backdropRegistry } from './reactive-registry';
 import { store } from '../../../core/store';
 import { WORLD_COLORS } from '../../types';
 
-interface WindParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  vRot: number;
-  size: number;
-  kind: 'leaf-gold' | 'petal-red' | 'dust';
-  alpha: number;
-  active: boolean;
-}
-
 export class WindSystem {
   public container = new Container();
   private graphics = new Graphics();
@@ -25,9 +12,18 @@ export class WindSystem {
   private elapsed: number = 0;
   private phase: number = 0;
 
-  // Particle pool
-  private maxParticles = 40;
-  private particles: WindParticle[] = [];
+  // Particle pool using TypedArrays for zero-allocation and GC optimization
+  private readonly maxParticles = 40;
+  private posX = new Float32Array(40);
+  private posY = new Float32Array(40);
+  private velX = new Float32Array(40);
+  private velY = new Float32Array(40);
+  private rot = new Float32Array(40);
+  private vRot = new Float32Array(40);
+  private size = new Float32Array(40);
+  private alpha = new Float32Array(40);
+  private kind = new Uint8Array(40); // 0 = petal-red, 1 = leaf-gold, 2 = dust
+  private isActive = new Uint8Array(40);
 
   constructor() {
     this.container.addChild(this.graphics);
@@ -35,20 +31,11 @@ export class WindSystem {
   }
 
   private initPool(): void {
-    this.particles = [];
     for (let i = 0; i < this.maxParticles; i++) {
-      this.particles.push({
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        rot: 0,
-        vRot: 0,
-        size: 4,
-        kind: i % 3 === 0 ? 'petal-red' : i % 3 === 1 ? 'leaf-gold' : 'dust',
-        alpha: 0.8,
-        active: false,
-      });
+      this.kind[i] = i % 3;
+      this.isActive[i] = 0;
+      this.size[i] = 4;
+      this.alpha[i] = 0.8;
     }
   }
 
@@ -66,7 +53,7 @@ export class WindSystem {
     const screenW = 1200;
     const screenH = 800;
     for (let i = 0; i < count; i++) {
-      this.spawnParticle(this.particles[i]!, screenW, screenH, true);
+      this.spawnParticle(i, screenW, screenH, true);
     }
   }
 
@@ -75,25 +62,23 @@ export class WindSystem {
     this.intensity = 0;
     this.duration = 0;
     this.elapsed = 0;
-    for (const p of this.particles) {
-      p.active = false;
-    }
+    this.isActive.fill(0);
     this.graphics.clear();
     this.resetReactiveObjects();
   }
 
-  private spawnParticle(p: WindParticle, screenW: number, screenH: number, randomizeX: boolean = false): void {
-    p.active = true;
-    p.x = randomizeX ? Math.random() * screenW : -20 - Math.random() * 50;
-    p.y = 80 + Math.random() * (screenH - 140);
+  private spawnParticle(i: number, screenW: number, screenH: number, randomizeX: boolean = false): void {
+    this.isActive[i] = 1;
+    this.posX[i] = randomizeX ? Math.random() * screenW : -20 - Math.random() * 50;
+    this.posY[i] = 80 + Math.random() * (screenH - 140);
 
     const speedBase = 6 + this.intensity * 12;
-    p.vx = speedBase + (Math.random() - 0.2) * 4;
-    p.vy = (Math.random() - 0.4) * 3;
-    p.rot = Math.random() * Math.PI * 2;
-    p.vRot = (Math.random() - 0.5) * 0.25 * this.intensity;
-    p.size = p.kind === 'dust' ? 2.5 + Math.random() * 2 : 4 + Math.random() * 3.5;
-    p.alpha = 0.5 + Math.random() * 0.45;
+    this.velX[i] = speedBase + (Math.random() - 0.2) * 4;
+    this.velY[i] = (Math.random() - 0.4) * 3;
+    this.rot[i] = Math.random() * Math.PI * 2;
+    this.vRot[i] = (Math.random() - 0.5) * 0.25 * this.intensity;
+    this.size[i] = this.kind[i] === 2 ? 2.5 + Math.random() * 2 : 4 + Math.random() * 3.5;
+    this.alpha[i] = 0.5 + Math.random() * 0.45;
   }
 
   public update(delta: number, width: number, height: number): void {
@@ -120,10 +105,8 @@ export class WindSystem {
     // 1. Tác động lên cây cối trong khu trường NEU & vỉa hè
     const reg = backdropRegistry.getRegistry();
     for (const tree of reg.trees) {
-      // Cây uốn lượn theo gió
       const sway = Math.sin(this.phase + tree.baseX * 0.02) * 0.12 * effectiveIntensity * tree.flexibility;
       tree.container.rotation = tree.baseRotation + sway;
-      // Nhấc nhẹ gốc khi gió cực mạnh
       tree.container.skew.x = Math.sin(this.phase * 1.4) * 0.08 * effectiveIntensity * tree.flexibility;
     }
 
@@ -132,44 +115,53 @@ export class WindSystem {
       reg.bunting.setWind(effectiveIntensity, this.phase);
     }
 
-    // 3. Cập nhật và vẽ các hạt lá/bụi bay ngang
+    // 3. Cập nhật và vẽ các hạt lá/bụi bay ngang qua typed arrays
     const isReduced = Boolean(store.getState()?.config?.reducedEffects);
     const maxActive = isReduced ? 10 : this.maxParticles;
 
     this.graphics.clear();
 
     for (let i = 0; i < maxActive; i++) {
-      const p = this.particles[i]!;
-      if (!p.active) {
-        this.spawnParticle(p, width, height, false);
+      if (!this.isActive[i]) {
+        this.spawnParticle(i, width, height, false);
       }
 
-      p.x += p.vx * delta * (effectiveIntensity * 0.8 + 0.3);
-      p.y += p.vy * delta + Math.sin(this.phase + i) * 0.8;
-      p.rot += p.vRot * delta;
+      const vx = this.velX[i] ?? 0;
+      const vy = this.velY[i] ?? 0;
+      const vr = this.vRot[i] ?? 0;
+      this.posX[i] = (this.posX[i] ?? 0) + vx * delta * (effectiveIntensity * 0.8 + 0.3);
+      this.posY[i] = (this.posY[i] ?? 0) + vy * delta + Math.sin(this.phase + i) * 0.8;
+      this.rot[i] = (this.rot[i] ?? 0) + vr * delta;
 
-      if (p.x > width + 30 || p.y > height + 20 || p.y < 30) {
-        this.spawnParticle(p, width, height, false);
+      const px = this.posX[i]!;
+      const py = this.posY[i]!;
+      const pSize = this.size[i]!;
+      const pAlpha = this.alpha[i]!;
+      const pKind = this.kind[i]!;
+
+      if (px > width + 30 || py > height + 20 || py < 30) {
+        this.spawnParticle(i, width, height, false);
+        continue;
       }
 
       // Vẽ hạt lá / cánh hoa / bụi
-      if (p.kind === 'petal-red') {
-        // Cánh hoa phượng đỏ rực rỡ
+      if (pKind === 0) {
+        // Cánh hoa phượng đỏ
         this.graphics
-          .ellipse(p.x, p.y, p.size * 1.3, p.size * 0.7)
-          .fill({ color: WORLD_COLORS.dangerSoft, alpha: p.alpha })
-          .stroke({ width: 1, color: WORLD_COLORS.strokePlum, alpha: p.alpha * 0.6 });
-      } else if (p.kind === 'leaf-gold') {
-        // Lá bàng vàng úa mùa thu
+          .ellipse(px, py, pSize * 1.3, pSize * 0.7)
+          .fill({ color: WORLD_COLORS.dangerSoft, alpha: pAlpha })
+          .stroke({ width: 1, color: WORLD_COLORS.strokePlum, alpha: pAlpha * 0.6 });
+      } else if (pKind === 1) {
+        // Lá bàng vàng úa
         this.graphics
-          .ellipse(p.x, p.y, p.size * 1.2, p.size * 0.8)
-          .fill({ color: WORLD_COLORS.butter, alpha: p.alpha })
-          .stroke({ width: 1, color: 0x9c5b40, alpha: p.alpha * 0.6 });
+          .ellipse(px, py, pSize * 1.2, pSize * 0.8)
+          .fill({ color: WORLD_COLORS.butter, alpha: pAlpha })
+          .stroke({ width: 1, color: 0x9c5b40, alpha: pAlpha * 0.6 });
       } else {
         // Hạt bụi gió cuốn
         this.graphics
-          .circle(p.x, p.y, p.size * 0.7)
-          .fill({ color: 0xead9cf, alpha: p.alpha * 0.7 });
+          .circle(px, py, pSize * 0.7)
+          .fill({ color: 0xead9cf, alpha: pAlpha * 0.7 });
       }
     }
   }

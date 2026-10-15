@@ -47,6 +47,7 @@ export class NameBubble {
   constructor(fullName: string) {
     this.root = new Container();
     this.root.cullable = true;
+    this.root.isRenderGroup = true;
     this.originalName = fullName;
 
     const { displayName, fontSize } = getBubbleNameConfig(fullName);

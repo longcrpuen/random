@@ -1,4 +1,4 @@
-import type { Config, DramaLevel } from './types';
+import type { Config, DramaLevel, QualityLevel } from './types';
 
 function detectPrefersReducedMotion(): boolean {
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -21,6 +21,7 @@ export const DEFAULT_CONFIG: Config = {
   soundOn: true,
   soundVolume: 0.8,
   reducedEffects: detectPrefersReducedMotion(),
+  qualityLevel: 'auto',
   showFunnyCaptions: true,
   clothingGagAllowed: true,
   showZeroWeightInScene: false,
@@ -101,6 +102,11 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     }
   }
 
+  const validQuality: QualityLevel[] = ['auto', 'cao', 'vua', 'thap'];
+  const qualityLevel = validQuality.includes(raw.qualityLevel as QualityLevel)
+    ? (raw.qualityLevel as QualityLevel)
+    : DEFAULT_CONFIG.qualityLevel ?? 'auto';
+
   return {
     picksPerRound: picks,
     removeAfterPick: typeof raw.removeAfterPick === 'boolean' ? raw.removeAfterPick : DEFAULT_CONFIG.removeAfterPick,
@@ -113,6 +119,7 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     soundOn: typeof raw.soundOn === 'boolean' ? raw.soundOn : DEFAULT_CONFIG.soundOn,
     soundVolume,
     reducedEffects: typeof raw.reducedEffects === 'boolean' ? raw.reducedEffects : DEFAULT_CONFIG.reducedEffects,
+    qualityLevel,
     showFunnyCaptions: typeof raw.showFunnyCaptions === 'boolean' ? raw.showFunnyCaptions : DEFAULT_CONFIG.showFunnyCaptions,
     clothingGagAllowed: typeof raw.clothingGagAllowed === 'boolean' ? raw.clothingGagAllowed : DEFAULT_CONFIG.clothingGagAllowed,
     showZeroWeightInScene: typeof raw.showZeroWeightInScene === 'boolean' ? raw.showZeroWeightInScene : DEFAULT_CONFIG.showZeroWeightInScene,

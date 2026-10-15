@@ -109,14 +109,18 @@ export class WorldScene {
     this.container = container;
 
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-    const isReduced = Boolean(store.getState()?.config?.reducedEffects);
-    const effectiveResolution = isReduced ? 1.0 : Math.min(dpr, 1.5);
+    const config = store.getState()?.config;
+    const qLevel = config?.qualityLevel ?? (config?.reducedEffects ? 'thap' : 'auto');
+    const maxDpr = (qLevel === 'thap' || config?.reducedEffects) ? 1.0 : qLevel === 'vua' ? 1.25 : 1.5;
+    const effectiveResolution = Math.min(dpr, maxDpr);
 
     const app = new Application();
     await app.init({
       resizeTo: container,
       backgroundColor: WORLD_COLORS.bgCream, // Tone kem nắng sớm ấm áp theo DESIGN.md
-      antialias: !isReduced,
+      antialias: false, // Tắt khử răng cưa phần cứng để tiết kiệm băng thông fill-rate GPU, bù bằng resolution
+      powerPreference: 'high-performance', // Ưu tiên GPU hiệu năng cao / card rời
+      preference: 'webgl',
       resolution: effectiveResolution,
       autoDensity: true,
       clearBeforeRender: true,
@@ -214,10 +218,11 @@ export class WorldScene {
     globalEventBus.on('round:end', this.roundEndListener);
     globalEventBus.on('pick:completed', this.pickCompletedListener);
 
-    // Tự động điều chỉnh độ phân giải khi chế độ Giảm hiệu ứng thay đổi
+    // Tự động điều chỉnh độ phân giải khi chế độ Giảm hiệu ứng hoặc Chất lượng thay đổi
     this.configUnsub = globalEventBus.on('config:updated', (payload) => {
       if (this.app?.renderer) {
-        const nextMaxDpr = payload.config.reducedEffects ? 1.0 : 1.5;
+        const q = payload.config.qualityLevel ?? (payload.config.reducedEffects ? 'thap' : 'auto');
+        const nextMaxDpr = (q === 'thap' || payload.config.reducedEffects) ? 1.0 : q === 'vua' ? 1.25 : 1.5;
         const nextRes = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, nextMaxDpr);
         if (this.app.renderer.resolution !== nextRes) {
           this.app.renderer.resolution = nextRes;
@@ -295,6 +300,10 @@ export class WorldScene {
     this.farHousesLayer.removeChildren();
     this.nearShopsLayer.removeChildren();
     this.streetLayer.removeChildren();
+
+    // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching
+    this.farHousesLayer.isRenderGroup = true;
+    this.streetLayer.isRenderGroup = true;
 
     // 4. STREET & PROMENADE LAYER (Khu vỉa hè + đại lộ đi bộ sâu 55-60%)
     const streetG = new Graphics();
@@ -658,7 +667,7 @@ export class WorldScene {
 
     // 5. Kiểm tra bất biến cảnh (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
     // Tối ưu hóa: kiểm tra định kỳ mỗi 30 frame (~2 lần/giây) ở dev, loại trừ khỏi production
-    const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
+    const isDev = (import.meta as any).env ? (import.meta as any).env.DEV : (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production');
     if (isDev) {
       this.invariantFrameCounter++;
       if (this.invariantFrameCounter % 30 === 0 || this.currentViolations.length > 0) {

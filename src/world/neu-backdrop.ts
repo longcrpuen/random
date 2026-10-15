@@ -893,6 +893,7 @@ export function buildNEUBackdropLayers(
 
   // 1. NHÀ VĂN HÓA / HỘI TRƯỜNG A (Nằm nổi bật bên trái)
   const nhaVanHoa = createNhaVanHoa(baseScale * 0.96);
+  nhaVanHoa.isRenderGroup = true;
   nhaVanHoa.x = Math.max(16, width * 0.02);
   nhaVanHoa.y = plazaTopY - 180 * baseScale;
   nearLandmarks.push(nhaVanHoa);
@@ -900,6 +901,7 @@ export function buildNEUBackdropLayers(
   // 2. TÒA THẾ KỶ A2 (Nằm bên phải, tạo chiều sâu đối xứng)
   const a2Scale = baseScale * 0.94;
   const toaA2 = createToaA2(a2Scale);
+  toaA2.isRenderGroup = true;
   const a2Width = 440 * a2Scale;
   toaA2.x = Math.max(width * 0.52, width - a2Width - 10);
   toaA2.y = plazaTopY - 225 * a2Scale;
@@ -919,12 +921,14 @@ export function buildNEUBackdropLayers(
 
   // 4. QUÁN NƯỚC "STANFORD PHỐ VỌNG" (Nằm giữa khuôn viên)
   const stanfordStall = createStanfordPhoVongStall(baseScale * 0.95);
+  stanfordStall.isRenderGroup = true;
   stanfordStall.x = Math.max(380 * baseScale, width * 0.38);
   stanfordStall.y = plazaTopY - 95 * baseScale;
   nearLandmarks.push(stanfordStall);
 
   // 5. TRẠM XE BUÝT "207 GIẢI PHÓNG" (Bên lề đường)
   const busStop = createBusStopShelter(baseScale * 0.95);
+  busStop.isRenderGroup = true;
   busStop.x = Math.min(width * 0.52, toaA2.x - 110 * baseScale);
   busStop.y = plazaTopY - 78 * baseScale;
   nearLandmarks.push(busStop);

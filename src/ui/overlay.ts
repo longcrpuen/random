@@ -12,6 +12,7 @@ import { icons } from './icons';
 import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core/engine';
 import { isModeDisabled } from '../core/config';
 import { getChoreoTimeScale, resetChoreoTimeScale } from '../core/choreo';
+import { perfHUD } from './perf-hud';
 import './overflow-audit';
 
 export class UIOverlay {
@@ -139,6 +140,13 @@ export class UIOverlay {
         return;
       }
 
+      if (e.key === 'F8') {
+        e.preventDefault();
+        perfHUD.toggle();
+        this.render();
+        return;
+      }
+
       // Phím Space hoặc Enter để bốc nhanh
       if ((e.code === 'Space' || e.key === ' ' || e.key === 'Enter') && !e.repeat) {
         if (
@@ -232,6 +240,7 @@ export class UIOverlay {
     this.settingsModal.close();
     this.resultModal.destroy();
     this.matrixModal.close();
+    perfHUD.destroy();
   }
 
   /**
@@ -388,10 +397,13 @@ export class UIOverlay {
             <button id="btn-toggle-zorder-debug" class="debug-dropdown-item">
               ${worldScene.showDebugZOrder ? '✓ ' : ''}Z-Order Đường Chân (F2)
             </button>
+            <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
+              ${perfHUD.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
+            </button>
           </div>
         </div>
         <span class="mode-badge" title="Chế độ hiện tại">${currentModeName}</span>
-        <span id="fps-badge" class="fps-badge" title="Tốc độ khung hình">60 FPS</span>
+        <span id="fps-badge" class="fps-badge" title="Tốc độ khung hình (Bấm để bật/tắt HUD Hiệu Năng F8)" style="cursor: pointer;">60 FPS</span>
       </header>
     `;
 
@@ -620,6 +632,23 @@ export class UIOverlay {
       toggleZOrderBtn.onclick = () => {
         this.isDebugMenuOpen = false;
         worldScene.showDebugZOrder = !worldScene.showDebugZOrder;
+        this.render();
+      };
+    }
+
+    const togglePerfHudBtn = document.getElementById('btn-toggle-perf-hud');
+    if (togglePerfHudBtn) {
+      togglePerfHudBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        perfHUD.toggle();
+        this.render();
+      };
+    }
+
+    const fpsBadgeEl = document.getElementById('fps-badge');
+    if (fpsBadgeEl) {
+      fpsBadgeEl.onclick = () => {
+        perfHUD.toggle();
         this.render();
       };
     }

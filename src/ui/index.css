@@ -97,6 +97,7 @@ body {
   justify-content: space-between;
   padding: 20px;
   box-sizing: border-box;
+  contain: layout paint;
 }
 
 /* ==========================================================================
@@ -1271,6 +1272,7 @@ body {
   padding: 16px;
   box-sizing: border-box;
   animation: fadeIn 0.15s var(--ease-out-expo);
+  contain: layout paint;
 }
 
 [data-ui] .modal-panel {

@@ -19,6 +19,19 @@ export class AdaptiveQualityController {
 
     // Lắng nghe khi người dùng chủ động đổi cài đặt để không ép ghi đè
     globalEventBus.on('config:updated', (payload) => {
+      const q = payload.config.qualityLevel;
+      if (q === 'auto') {
+        // Reset cờ người dùng nếu họ chủ động bật lại chế độ Tự động
+        if (this.userManuallyToggled && !payload.config.reducedEffects) {
+          this.userManuallyToggled = false;
+          this.hasAutoDowngraded = false;
+        }
+      } else if (q === 'cao' || q === 'vua') {
+        this.userManuallyToggled = true;
+      } else if (q === 'thap') {
+        this.userManuallyToggled = true;
+      }
+
       if (this.hasAutoDowngraded && !payload.config.reducedEffects) {
         this.userManuallyToggled = true;
       }
@@ -31,13 +44,18 @@ export class AdaptiveQualityController {
    * @param isTabVisible Tab trình duyệt có đang hoạt động không (document.hidden === false)
    */
   public reportFPS(fps: number, isTabVisible: boolean = true): { triggered: boolean; message?: string } {
-    // Không đo khi tab bị ẩn hoặc người dùng đã cố ý bật lại hiệu ứng cao
+    // Không đo khi tab bị ẩn hoặc người dùng đã cố ý chọn chế độ cố định
     if (!isTabVisible || this.userManuallyToggled) {
       this.lowFpsStartTime = null;
       return { triggered: false };
     }
 
     const currentConfig = store.getState().config;
+    // Chỉ tự động hạ khi ở chế độ 'auto' (hoặc chưa bật reducedEffects)
+    if (currentConfig.qualityLevel && currentConfig.qualityLevel !== 'auto') {
+      this.lowFpsStartTime = null;
+      return { triggered: false };
+    }
     if (currentConfig.reducedEffects) {
       this.lowFpsStartTime = null;
       return { triggered: false };

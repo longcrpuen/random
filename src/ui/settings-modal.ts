@@ -214,6 +214,51 @@ export class SettingsModal {
       </div>
     `;
 
+    // 4b. Chất lượng đồ họa & Hiệu năng (Quality)
+    const activeQuality = config.qualityLevel ?? (config.reducedEffects ? 'thap' : 'auto');
+    const qualityHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.sparkle}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Chất lượng đồ họa & Hiệu năng</h3>
+            <span class="group-desc">Tự động giữ mượt mà FPS hoặc chọn cấu hình phù hợp với máy của bạn</span>
+          </div>
+        </div>
+
+        <div class="vertical-radio-group" id="group-quality-selection">
+          <div class="radio-card ${activeQuality === 'auto' ? 'active' : ''}" data-quality-val="auto" role="radio" aria-checked="${activeQuality === 'auto'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">⚡ Tự động (Khuyên dùng)</span>
+              <span class="radio-card-desc">Tự động duy trì ≥ 55 FPS; tự hạ hiệu ứng khi FPS < 45 liên tục 2 giây (có thể bật lại bất kỳ lúc nào)</span>
+            </div>
+          </div>
+          <div class="radio-card ${activeQuality === 'cao' ? 'active' : ''}" data-quality-val="cao" role="radio" aria-checked="${activeQuality === 'cao'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🌟 Cao — Đầy đủ hiệu ứng & Độ nét tối đa</span>
+              <span class="radio-card-desc">Độ phân giải tối đa (DPR 1.5), đầy đủ hạt lá bay, bọt sóng và rung lắc sống động</span>
+            </div>
+          </div>
+          <div class="radio-card ${activeQuality === 'vua' ? 'active' : ''}" data-quality-val="vua" role="radio" aria-checked="${activeQuality === 'vua'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">⚖️ Vừa — Cân bằng mượt mà</span>
+              <span class="radio-card-desc">Độ phân giải chuẩn (DPR 1.25), hạt vừa phải, phù hợp mọi dòng máy tính & laptop</span>
+            </div>
+          </div>
+          <div class="radio-card ${activeQuality === 'thap' ? 'active' : ''}" data-quality-val="thap" role="radio" aria-checked="${activeQuality === 'thap'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🍃 Thấp — Tiết kiệm pin & Máy yếu</span>
+              <span class="radio-card-desc">Độ phân giải 1.0x, tắt rung camera, tối thiểu hóa hạt cho máy yếu hoặc chạy pin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
     // 5. Cài đặt âm thanh & Trợ năng
     const soundHtml = `
       <div class="settings-group">
@@ -438,6 +483,7 @@ export class SettingsModal {
             ${modeWeightsHtml}
             ${resultScaleHtml}
             ${dramaHtml}
+            ${qualityHtml}
             ${soundHtml}
             ${rulesHtml}
             ${backupRestoreHtml}
@@ -556,6 +602,19 @@ export class SettingsModal {
         const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
         if (dramaVal) {
           store.updateConfig({ dramaLevel: dramaVal });
+          this.render();
+        }
+      });
+    });
+
+    // 4b. Quality Level Radio Cards
+    this.container.querySelectorAll('#group-quality-selection .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'cao' | 'vua' | 'thap';
+        if (qualityVal) {
+          const reducedEffects = qualityVal === 'thap';
+          store.updateConfig({ qualityLevel: qualityVal, reducedEffects });
           this.render();
         }
       });

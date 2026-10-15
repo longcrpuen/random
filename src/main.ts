@@ -11,6 +11,7 @@ import { UIOverlay } from './ui/overlay';
 import { store } from './core/store';
 import { globalEventBus } from './core/event-bus';
 import { adaptiveQuality } from './core/adaptive-quality';
+import { perfStats } from './core/perf-stats';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -79,10 +80,11 @@ async function bootstrap(): Promise<void> {
         overlay.init();
       }
 
-      // 6. Bộ đếm FPS mượt mà
+      // 6. Bộ đếm FPS mượt mà & Đo lường hiệu năng
       let lastTime = performance.now();
       let frames = 0;
       app.ticker.add(() => {
+        perfStats.beginFrame();
         frames++;
         const now = performance.now();
         if (now - lastTime >= 500) {
@@ -96,6 +98,7 @@ async function bootstrap(): Promise<void> {
           frames = 0;
           lastTime = now;
         }
+        perfStats.endFrame();
       });
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

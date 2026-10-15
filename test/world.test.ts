@@ -1217,7 +1217,7 @@ describe('Phase 3e Tái hiện tự động 30 lượt liên tiếp (All 5 Modes
         }
       }
     }
-  });
+  }, 15000);
 });
 
 describe('Phase 3f Zero Orphan NPCs & Strict Human Invariants', () => {

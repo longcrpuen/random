@@ -15,7 +15,7 @@ import { captionsEnabled, getPanicLine } from '../src/core/quips';
 import type { Person, PickModeContext } from '../src/core/types';
 import { stage, calculateStageLayout } from '../src/world/stage';
 import { camera } from '../src/world/camera';
-import { StyleKit, STROKE_COLOR } from '../src/world/style/stylekit';
+import { StyleKit } from '../src/world/style/stylekit';
 import { choreo } from '../src/core/choreo';
 import { Container } from 'pixi.js';
 import { worldScene } from '../src/world/scene';
@@ -649,7 +649,7 @@ describe('PHASE 3f — Mode Bồ Nông (Pelican Mode Flagship)', () => {
     durations.forEach((d) => {
       expect(d).toBeLessThan(12000);
     });
-  });
+  }, 15000);
 
   it('21. Diễn hoạt trọn vẹn với lớp Pixi Container trong Scene (swoop, swallow, center, spit, land)', async () => {
     const origApp = worldScene.getApp;

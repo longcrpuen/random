@@ -66,6 +66,7 @@ export const clawMode: PickMode = {
    * Hủy bỏ an toàn khẩn cấp khi timeout hoặc người dùng dừng giữa chừng
    */
   abort(_reason?: string): void {
+    void _reason;
     isAborted = true;
     if (activeTimeline) {
       activeTimeline.stop();

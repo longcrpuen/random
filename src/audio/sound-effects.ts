@@ -1,4 +1,5 @@
 import { store } from '../core/store';
+import { synthesizeCowMoo } from './sfx/cow';
 
 /**
  * Bộ tạo hiệu ứng âm thanh arcade thuần bằng Web Audio API
@@ -994,8 +995,6 @@ class SoundEffectsManager {
     if (!this.canPlay('cow_moo', 120)) return;
 
     try {
-      // Import dynamic or direct call
-      const { synthesizeCowMoo } = require('./sfx/cow');
       synthesizeCowMoo(ctx, ctx.destination);
     } catch {
       try {

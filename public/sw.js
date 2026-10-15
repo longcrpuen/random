@@ -1,3 +1,4 @@
+/* eslint-disable */
 const CACHE_NAME = 'ai-bi-hut-v1';
 
 const STATIC_ASSETS = [

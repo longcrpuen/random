@@ -484,7 +484,7 @@ export class UFOActor {
     // Áp dụng tỷ lệ mở rộng responsive: chiều rộng khoảng 40-50% màn hình
     let responsiveScale = 1.0;
     if (screenWidth && screenWidth > 0) {
-      const targetW = Math.min(650, Math.max(380, screenWidth * 0.44));
+      const targetW = Math.min(920, Math.max(450, screenWidth * 0.44));
       responsiveScale = targetW / UFOActor.BASE_WIDTH;
     }
 

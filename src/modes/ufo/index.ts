@@ -6,7 +6,7 @@ import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
 import { VictimHighlightManager } from './highlight';
 import { audio } from '../../audio/api';
-import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
+import { choreo, ChoreoTimeline, ChoreoEase } from '../../core/choreo';
 import { getPanicLine } from '../../core/quips';
 import { assertTargetIsChosen } from '../../core/engine';
 import { stage } from '../../world/stage';
@@ -745,8 +745,20 @@ export const ufoMode: UFOPickMode = {
         },
       });
 
-      // Chạy toàn bộ chuỗi hoạt ảnh đồng bộ
-      await timeline.play();
+      // Chạy toàn bộ chuỗi hoạt ảnh đồng bộ qua choreo.step với chốt chặn an toàn
+      const totalBudgetMs = Math.round((durA + durB + durC + durD + 1.5) * 1000);
+      await choreo.step(
+        'ufo_timeline_run',
+        {
+          maxMs: totalBudgetMs,
+          onTimeout: () => {
+            if (activeAbortHandler) {
+              activeAbortHandler('ufo_step_timeout');
+            }
+          },
+        },
+        () => timeline.play()
+      );
 
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {

@@ -90,6 +90,7 @@ export const pelicanMode: PickMode = {
     let activeTimeline: ChoreoTimeline | null = null;
 
     activeAbortController = (_reason) => {
+      void _reason;
       isAborted = true;
       if (activeTimeline) {
         activeTimeline.stop();
@@ -106,9 +107,10 @@ export const pelicanMode: PickMode = {
 
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt an toàn
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
-      return new Promise<void>(async (resolve) => {
+      return new Promise<void>((resolve) => {
         resolveActiveRun = resolve;
-        try {
+        void (async () => {
+          try {
           backdrop.setEffect('wind', { intensity: 1.0 });
           backdrop.setEffect('shake', { intensity: 0.4 });
           worldScene.actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
@@ -144,14 +146,16 @@ export const pelicanMode: PickMode = {
           worldScene.actors.resetAll();
           speech.clearByOwner('pelican');
           activeAbortController = null;
-          resolve();
         }
+      })().finally(() => {
+        resolve();
       });
-    }
+    });
+  }
 
-    return new Promise<void>(async (resolve) => {
-      resolveActiveRun = resolve;
-
+  return new Promise<void>((resolve) => {
+    resolveActiveRun = resolve;
+    void (async () => {
       // Toàn bộ thông số tọa độ logic chuẩn từ Stage Subsystem (Phase 3f)
       const bounds = stage.bounds;
       const screenWidth = bounds.width;
@@ -829,6 +833,9 @@ export const pelicanMode: PickMode = {
         speech.clearByOwner('pelican');
         camera.reset(0.1).catch(() => {});
       }
+    })().finally(() => {
+      resolve();
     });
-  },
+  });
+},
 };

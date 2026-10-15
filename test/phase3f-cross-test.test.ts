@@ -231,13 +231,13 @@ describe('BỘ TEST CHÉO PHASE 3f — ĐỒNG BỘ THIẾT KẾ, SÂN KHẤU, T
       expect(stage.isPresentation).toBe(false);
     });
 
-    it('Camera focus & reset tôn trọng config.cameraFocus', () => {
+    it('Camera focus & reset tôn trọng config.cameraFocus', async () => {
       store.updateConfig({ ...DEFAULT_CONFIG, cameraFocus: true });
       const testActor = { x: 960, y: 700 };
-      camera.focus([testActor], { zoom: 1.25, duration: 0.1 });
+      await camera.focus([testActor], { zoom: 1.25, duration: 0, force: true });
       expect(camera.zoom).toBeGreaterThanOrEqual(1.0);
 
-      camera.reset({ duration: 0.1 });
+      await camera.reset(0);
       expect(camera.zoom).toBe(1.0);
     });
   });

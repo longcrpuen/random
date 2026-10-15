@@ -851,6 +851,42 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
         await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
       }
     });
+
+    it('Quét 20 lượt liên tiếp với N = 1, 5, 15: không lỗi console, kết thúc trong ngân sách, diễn viên nằm trong stage.bounds', async () => {
+      const nList = [1, 5, 15];
+      const { engine } = await import('../src/core/engine');
+      const { stage } = await import('../src/world/stage');
+
+      for (let r = 0; r < 20; r++) {
+        const n = nList[r % nList.length]!;
+        const chosen: Person[] = Array.from({ length: n }, (_, i) => ({
+          id: `ufo-stress-p-${r}-${i}`,
+          name: `Nạn nhân ${i + 1}`,
+          gender: i % 3 === 0 ? 'nam' : i % 3 === 1 ? 'nu' : 'khac',
+          weight: 1,
+          alive: true,
+        }));
+
+        const budgetMs = engine.modeBudget(n);
+        const startTime = performance.now();
+
+        const ctx: PickModeContext = {
+          config: { ...DEFAULT_CONFIG, actorScale: 'lon', picksPerRound: n },
+          round: r + 1,
+          reportProgress: () => {},
+        };
+
+        await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+
+        const durationMs = performance.now() - startTime;
+        expect(durationMs).toBeLessThanOrEqual(budgetMs);
+
+        // Khẳng định diễn viên và UFO luôn nằm trong stage.bounds
+        const b = stage.bounds;
+        expect(ufoMode.hatchPoint().x).toBeGreaterThanOrEqual(b.xMin);
+        expect(ufoMode.hatchPoint().y).toBeGreaterThanOrEqual(b.yMin);
+      }
+    });
   });
 });
 

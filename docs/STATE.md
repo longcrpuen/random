@@ -176,3 +176,48 @@
    - `npm run lint`: **0 lỗi**.
    - `npm run build`: **PASS** (3.58s).
    - `npx vitest run`: **357/357 tests PASS qua toàn bộ 20 test suites**.
+
+---
+
+## 9. HIỆN TRẠNG PHASE 3e — ĐỢT 2 HOÀN TẤT & ĐÃ MERGE CHUẨN VÀO INTEGRATION
+*Cập nhật: 15/10/2026 — Trạng thái: Đợt 2 hoàn thành 100%, 376/376 unit tests PASS, sẵn sàng bước vào ĐỢT 3 (perf & review)*
+
+1. **UFO Mode (Agent ufo):**
+   - Hút dần theo đường cong mượt mà hội tụ về cửa bụng đĩa `ufo.hatchPoint()`, mask cắt theo mép bụng đĩa, biến mất bên trong đĩa, không mờ dần.
+   - Nổi bật nhân vật bị hút: `VictimHighlightManager` tạo viền sáng rim light màu rực (vàng 0xffe082 & hồng sen 0xff8fab), spotlight rọi riêng từ đỉnh đĩa, vệt sao lấp lánh (sparkles) theo sau, bubble tên phóng lớn 1.28x nảy lên.
+   - Pose API & Gag: Nam `armsUp` $\rightarrow$ `coverBoxers` (quần sịp chấm bi nhiều màu); Nữ `holdSkirt` 1 tay trước 1 tay sau ghì chặt váy; Khác `flail` bay mũ/khăn; Thú preset quẫy chân cánh sống động.
+   - Tác động toàn bộ `world.actors`: Gọi `actors.applyEffectToAll('lift' / 'wind' / 'panic')`, NPC và cún cưng cũng bay lơ lửng hoảng loạn.
+   - Backdrop effects: `tint` tím nhạt (0xd8b4e2), `dim` / `blackout` chớp tắt, `shake`, `wind`, `lightRays`, `flicker`. Thoại dọn sạch qua `speech.say`.
+
+2. **Tsunami Mode (Agent tsunami):**
+   - Làm lại hoàn toàn từ đầu theo cơ chế "Nước trào từ dưới lên": 4 tầng nước lượn sóng sin pastel (Deep Ocean, Mid Teal, Main Aqua, Foam Crest), ánh sáng caustic, 32 hạt bọt nước bắn tung tóe.
+   - Lực nổi: `actors.applyEffectToAll('float')` nhấc bồng bềnh người, NPC, thú cưng, xe buýt 207 NEU, thùng rác, xe bánh mì que.
+   - Nền toàn cá: Đàn 24 chú cá Boids bơi theo bầy + bộ ba sinh vật biển Kawaii (Bé Sứa biển co bóp nhịp thở, Bé Rùa biển mai lục giác xanh mint, Bé Cá Mập con hiền lành có má hồng và răng thỏ).
+   - Bong bóng ôm đúng người: Phình to đàn hồi quanh chính nhân vật tại vị trí vỉa hè ban đầu, nhân vật là con trực tiếp của `personHolder`, pose `flail`, nổi lên giữa và tản đều vị trí đẹp (`computeBubbleLayout`).
+   - Nổ đồng bộ `pop_i`: Bong bóng vỡ thành giọt nước + sparkle, giải phóng người ăn mừng `armsUp`, SFX `bubble_pop`, nước rút êm đềm, dọn sạch 100% trong `finally`.
+
+3. **Pelican Mode (Agent pelican):**
+   - Dựng lại bộ xương mỏ bản lề duy nhất $H(56, -48)$, da túi mỏ liên tục zero-gap (khe hở 0.000px ở 100% góc mở 0..56° và mọi mức phồng 0..15).
+   - Kịch bản mới "Ĩa ra" / Phun người: Ngoạm đúng chosen $\rightarrow$ bay vào giữa vươn cổ ngửa sau lấy đà rồi chúi trước há to mỏ phun từng người theo cung parabol kèm giọt nước bọt $\rightarrow$ người xoay tít đáp đất squash & bounce $\rightarrow$ vòng 3 sao hoạt hình xoay tròn nghiêng trên đầu choáng váng $\rightarrow$ túi mỏ xẹp tuần tự (`spitOnePerson`).
+   - Tác động toàn cảnh: `actors.applyEffectToAll('wind' / 'panic')`, `backdrop.setEffect('wind', 'shake')`, bóng bồ nông trượt trên mặt đất co giãn theo cao độ.
+
+4. **Aura Dog Mode (Agent dog):**
+   - Khóa mục tiêu theo personId (`assertTargetIsChosen`), thòng lọng quăng từ hồ lô đỉnh gậy trúc bám chặt cổ áo theo từng frame thực tế.
+   - Nạn nhân giật nảy pose `flail`, Cụ túm cổ áo pose `dangle`, vung parabol bỏ vào giỏ tre đeo lưng (layer sau lưng `dogBodyContainer[0]`, không bao giờ che mặt/thân).
+   - Hoạt ảnh đậy nắp nan tre và thít chặt dây cườm gỗ khớp từng frame.
+   - Dọn sạch 100% thoại qua `speech.say(personId, text, { owner: 'aura-dog', ttl })`, triệt tiêu hoàn toàn `INVALID_BUBBLE`.
+   - Aura toàn cảnh: `actors.applyEffectToAll('highlight' / 'lift' / 'freeze')`, `backdrop.setEffect('dim', 'tint', 'lightRays', 'glow', 'wind')`.
+
+5. **Claw Mode (Agent claw):**
+   - Tích hợp Actor Registry: NPC & thú cưng hoảng loạn né khi càng lao xuống; drama gắp nhầm NPC rồi tuột ra với pose `dangle` $\rightarrow$ `flail` $\rightarrow$ `panicRun`.
+   - Nạn nhân chính được kẹp nhấc bổng với pose `dangle` treo gáy, chân đung đưa con lắc mềm. Hỗ trợ thú preset thuần vector.
+   - Backdrop effects: `flicker` đèn arcade, `tint` hồng neon, spotlight rọi từ càng, bụi hoạt hình tung lên khi chạm đất.
+   - Thoại qua Speech API, dọn sạch hoàn toàn trong `finally`.
+   - Đa càng độc lập, dây nối chuẩn khuyên càng ở mọi cao độ, batching trả quà mượt mà.
+
+6. **Bảo đảm chất lượng & Bộ test chéo:**
+   - `npx tsc --noEmit`: **0 lỗi**.
+   - `npm run lint`: **0 lỗi**.
+   - `npm run build`: **PASS** (3.80s, bundle sạch sẽ).
+   - `npx vitest run`: **376/376 tests PASS qua toàn bộ 20 test suites** (100% GREEN).
+

@@ -145,6 +145,13 @@ export class ListModal {
                 <button id="btn-revive-current-list" class="btn-pill-action">
                   ${icons.sparkle} <span>Hồi sinh tất cả</span>
                 </button>
+                <button id="btn-export-list-json" class="btn-pill-action" title="Xuất dữ liệu danh sách ra tệp JSON">
+                  📥 Xuất JSON
+                </button>
+                <label class="btn-pill-action" title="Nhập dữ liệu từ tệp JSON" style="cursor: pointer;">
+                  📤 Nhập JSON
+                  <input type="file" id="input-import-list-json" accept=".json,application/json" style="display:none;" />
+                </label>
               </div>
             </div>
 
@@ -250,6 +257,48 @@ export class ListModal {
       reviveBtn.onclick = () => {
         store.reviveAll();
         this.render();
+      };
+    }
+
+    // Xuất file JSON
+    const exportListBtn = document.getElementById('btn-export-list-json');
+    if (exportListBtn) {
+      exportListBtn.onclick = async () => {
+        try {
+          await store.downloadExportFile('ai-bi-hut-danh-sach.json');
+        } catch (err) {
+          console.error('Lỗi khi xuất file:', err);
+          alert('Không thể xuất tệp JSON.');
+        }
+      };
+    }
+
+    // Nhập file JSON
+    const importListInput = document.getElementById('input-import-list-json') as HTMLInputElement | null;
+    if (importListInput) {
+      importListInput.onchange = async () => {
+        const file = importListInput.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const overwrite = window.confirm(
+            'Bạn có muốn GHI ĐÈ toàn bộ danh sách hiện tại không?\n\n' +
+              '• Nhấn OK: GHI ĐÈ toàn bộ danh sách\n' +
+              '• Nhấn Hủy (Cancel): HỢP NHẤT thêm vào danh sách'
+          );
+          const res = await store.importFromJSON(text, { mode: overwrite ? 'overwrite' : 'merge' });
+          if (res.success) {
+            alert(res.message + ` (Đã nhập ${res.importedPersonsCount} người)`);
+            this.render();
+          } else {
+            alert('Lỗi nhập dữ liệu: ' + res.message);
+          }
+        } catch (err) {
+          console.error('Lỗi đọc file JSON:', err);
+          alert('Không thể đọc tệp JSON.');
+        } finally {
+          importListInput.value = '';
+        }
       };
     }
 

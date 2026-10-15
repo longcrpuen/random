@@ -3,7 +3,8 @@ import { modeRegistry } from '../modes/registry';
 import { DEFAULT_QUIPS } from '../core/quips';
 import type { DramaLevel } from '../core/types';
 import { soundEffects } from '../audio/sound-effects';
-import { replaceSelectWithDropdown } from './custom-dropdown';
+import { sanitizeModeWeight } from '../core/config';
+import { PickEngine } from '../core/engine';
 import { icons } from './icons';
 
 export class SettingsModal {
@@ -29,6 +30,7 @@ export class SettingsModal {
 
     const config = store.getState().config;
     const quips = store.getState().quips;
+    const activeList = store.getActiveList();
     const allModes = modeRegistry.getAll();
 
     const savedScale =
@@ -40,211 +42,406 @@ export class SettingsModal {
         ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
         : true;
 
-    const modeOptionsHtml = [
-      `<option value="surprise" ${config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ (Ngẫu nhiên có trọng số)</option>`,
-      ...allModes.map(
-        (m) =>
-          `<option value="${m.id}" ${config.modeSelection === m.id ? 'selected' : ''}>${m.name}</option>`
-      ),
-    ].join('');
+    // Kiểm tra xem có ít nhất 1 mode đang bật hay không
+    const hasAnyActiveMode = PickEngine.hasAnyModeEnabled(allModes, config.modeWeights);
 
-    const modeWeightsHtml = allModes
-      .map((m) => {
-        const weight = config.modeWeights[m.id] ?? m.weight ?? 1;
-        return `
-          <div class="mode-weight-item">
-            <span class="mode-weight-name">${m.name}</span>
-            <input type="range" min="1" max="10" value="${weight}" class="styled-slider mode-weight-slider" data-mode="${m.id}" />
-            <span class="mode-weight-val" id="val-mode-${m.id}">${weight}</span>
+    // 1. Chế độ hoạt họa (Vertical Radio Cards)
+    const modeSelectionHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.ufo}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Chế độ hoạt họa (Mode)</h3>
+            <span class="group-desc">Chọn chế độ cụ thể hoặc để hệ thống chọn ngẫu nhiên bất ngờ</span>
           </div>
-        `;
-      })
-      .join('');
+        </div>
+
+        <div class="vertical-radio-group" id="group-mode-selection">
+          <!-- Option Bất ngờ -->
+          <div class="radio-card ${config.modeSelection === 'surprise' ? 'active' : ''}" data-mode-val="surprise" role="radio" aria-checked="${config.modeSelection === 'surprise'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🎲 Bất ngờ (Ngẫu nhiên có trọng số)</span>
+              <span class="radio-card-desc">Hệ thống tự chọn ngẫu nhiên dựa trên tỉ lệ trọng số bên dưới</span>
+            </div>
+          </div>
+
+          <!-- Options từng mode -->
+          ${allModes
+            .map((m) => {
+              const weight = config.modeWeights[m.id] ?? m.weight ?? 1;
+              const isOff = weight === 0;
+              const isSelected = config.modeSelection === m.id;
+              return `
+                <div class="radio-card ${isSelected ? 'active' : ''} ${isOff ? 'disabled' : ''}" data-mode-val="${m.id}" role="radio" aria-checked="${isSelected}" ${isOff ? 'aria-disabled="true"' : ''}>
+                  <span class="radio-indicator"></span>
+                  <div class="radio-card-content">
+                    <span class="radio-card-title">
+                      ${this.escapeHtml(m.name)}
+                      ${isOff ? `<span class="badge-mode-off-inline">(đang tắt)</span>` : ''}
+                    </span>
+                    <span class="radio-card-desc">${this.escapeHtml(m.description || '')}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    // 2. Hệ số trọng số các mode (0 - 10, bước 0.5)
+    const modeWeightsHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.sparkle}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Tỉ lệ xuất hiện chế độ (Trọng số 0 - 10)</h3>
+            <span class="group-desc">Hệ số = 0 là tắt hoàn toàn. Chỉ áp dụng khi bốc ở chế độ "Bất ngờ".</span>
+          </div>
+        </div>
+
+        ${
+          !hasAnyActiveMode
+            ? `
+          <div class="settings-alert-warning" id="alert-no-modes-enabled">
+            ⚠️ Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.
+          </div>
+        `
+            : ''
+        }
+
+        <div class="mode-weights-quick-actions">
+          <button type="button" id="btn-modes-enable-all" class="btn-pill-action">Bật tất cả = 1</button>
+          <button type="button" id="btn-modes-disable-all" class="btn-pill-action danger">Tắt tất cả (về 0)</button>
+        </div>
+
+        <div class="mode-weights-list">
+          ${allModes
+            .map((m) => {
+              const weight = config.modeWeights[m.id] ?? m.weight ?? 1;
+              const isOff = weight === 0;
+              return `
+                <div class="mode-weight-row ${isOff ? 'mode-disabled' : ''}" data-mode-row="${m.id}">
+                  <div class="mode-weight-info">
+                    <span class="mode-weight-name">${this.escapeHtml(m.name)}</span>
+                    ${isOff ? `<span class="badge-mode-off">Tắt</span>` : ''}
+                  </div>
+                  <div class="mode-weight-controls">
+                    <input type="range" min="0" max="10" step="0.5" value="${weight}" class="styled-slider mode-weight-slider" data-mode="${m.id}" />
+                    <input type="number" min="0" max="10" step="0.5" value="${weight}" class="mode-weight-num-input" data-mode="${m.id}" />
+                    <span class="mode-weight-val" id="val-mode-${m.id}" style="display:none;">${weight}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    // 3. Cỡ hiển thị kết quả cho máy chiếu (Vertical Radio Cards)
+    const resultScaleHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.presentation}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Cỡ hiển thị kết quả (Máy chiếu & Màn hình)</h3>
+            <span class="group-desc">Tối ưu cho máy chiếu hoặc màn hình hội trường từ xa</span>
+          </div>
+        </div>
+
+        <div class="vertical-radio-group" id="group-result-scale">
+          <div class="radio-card ${savedScale === 'projector' ? 'active' : ''}" data-scale-val="projector" role="radio" aria-checked="${savedScale === 'projector'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🖥️ Rất lớn (Máy chiếu / Hội trường)</span>
+              <span class="radio-card-desc">Chữ siêu to, tối ưu quan sát từ xa ở giảng đường hoặc phòng họp lớn</span>
+            </div>
+          </div>
+          <div class="radio-card ${savedScale === 'large' ? 'active' : ''}" data-scale-val="large" role="radio" aria-checked="${savedScale === 'large'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">📺 Lớn (Màn hình lớn / TV)</span>
+              <span class="radio-card-desc">Cân đối, nổi bật, thích hợp cho TV và màn hình ngoài</span>
+            </div>
+          </div>
+          <div class="radio-card ${savedScale === 'medium' ? 'active' : ''}" data-scale-val="medium" role="radio" aria-checked="${savedScale === 'medium'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">💻 Vừa (Laptop / Mặc định gọn)</span>
+              <span class="radio-card-desc">Gọn gàng, vừa tầm mắt trên màn hình laptop và điện thoại</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 4. Mức độ kịch tính (Vertical Radio Cards)
+    const dramaHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.sparkle}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Mức độ kịch tính (Drama Level)</h3>
+            <span class="group-desc">Nhịp điệu rung lắc camera, thời gian hồi hộp và hiệu ứng hạt</span>
+          </div>
+        </div>
+
+        <div class="vertical-radio-group" id="group-drama-level">
+          <div class="radio-card ${config.dramaLevel === 'thap' ? 'active' : ''}" data-drama-val="thap" role="radio" aria-checked="${config.dramaLevel === 'thap'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🌿 Thấp — Nhẹ nhàng, ít rung</span>
+              <span class="radio-card-desc">Không rung lắc mạnh, phù hợp không gian trang nghiêm</span>
+            </div>
+          </div>
+          <div class="radio-card ${config.dramaLevel === 'vua' ? 'active' : ''}" data-drama-val="vua" role="radio" aria-checked="${config.dramaLevel === 'vua'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">⚡ Vừa — Nhịp điệu cân bằng (Mặc định)</span>
+              <span class="radio-card-desc">Rung lắc và hạt vừa phải, sống động và cuốn hút</span>
+            </div>
+          </div>
+          <div class="radio-card ${config.dramaLevel === 'cao' ? 'active' : ''}" data-drama-val="cao" role="radio" aria-checked="${config.dramaLevel === 'cao'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">🔥 Cao — Gay cấn, rung lắc dữ dội</span>
+              <span class="radio-card-desc">Rung camera mạnh, hạt tung tóe, hiệu ứng kịch tính tối đa</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 5. Cài đặt âm thanh & Trợ năng
+    const soundHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.sound}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Âm thanh & Trợ năng</h3>
+            <span class="group-desc">Hiệu ứng WebAudio arcade và tùy chọn giảm hiệu ứng</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Âm thanh hiệu ứng</span>
+            <span class="setting-desc">Bật/tắt toàn bộ âm thanh WebAudio arcade</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-sound-on" ${config.soundOn ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row" id="row-sound-volume">
+          <div class="setting-info">
+            <span class="setting-label">Âm lượng hiệu ứng</span>
+            <span class="setting-desc">Tùy chỉnh độ lớn âm thanh theo sở thích</span>
+          </div>
+          <div class="setting-control slider-control">
+            <input type="range" min="0" max="100" value="${Math.round((config.soundVolume ?? 0.8) * 100)}" id="input-sound-volume" class="styled-slider" />
+            <span class="slider-display" id="display-sound-volume">${Math.round((config.soundVolume ?? 0.8) * 100)}%</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Giảm hiệu ứng (Trợ năng / Máy yếu)</span>
+            <span class="setting-desc">Tắt rung camera, thay chuyển động nhanh bằng zoom êm</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-reduced-effects" ${config.reducedEffects ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+    `;
+
+    // 6. Quy tắc bốc & Luật chơi
+    const rulesHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.users}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Quy tắc bốc & Luật chơi</h3>
+            <span class="group-desc">Cấu hình số người mỗi lượt và cơ chế loại</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Số người bốc mỗi lượt</span>
+            <span class="setting-desc">Tự động giới hạn nếu số người còn lại ít hơn</span>
+          </div>
+          <div class="setting-control slider-control">
+            <input type="range" min="1" max="20" value="${config.picksPerRound}" id="input-picks-per-round" class="styled-slider" />
+            <span class="slider-display" id="display-picks-per-round">${config.picksPerRound} người</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Loại người trúng sau lượt</span>
+            <span class="setting-desc">Đánh dấu gạch tên và không bốc lại ở vòng sau</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-remove-after-pick" ${config.removeAfterPick ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Phím Space: Đóng & Bốc tiếp ngay</span>
+            <span class="setting-desc">Bấm Space trên popup kết quả để bắt đầu lượt mới trong 1 thao tác</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-space-direct-next" ${spaceDirectNext ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Người hệ số 0 vẫn hiện trong cảnh</span>
+            <span class="setting-desc">Đi dạo như người qua đường (không tên), không bao giờ bị bốc</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-show-zero-weight" ${config.showZeroWeightInScene ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Người qua đường (Không tên)</span>
+            <span class="setting-desc">Tạo không khí phố xá đông vui nhộn nhịp</span>
+          </div>
+          <div class="setting-control slider-control">
+            <input type="range" min="0" max="40" value="${config.fillerCount}" id="input-filler-count" class="styled-slider" />
+            <span class="slider-display" id="display-filler-count">${config.fillerCount} người</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Trò đùa trang phục (Gag quần/váy)</span>
+            <span class="setting-desc">Luôn có lớp quần đùi bảo hộ chấm bi bên trong, an toàn</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-clothing-gag" ${config.clothingGagAllowed ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Hiện câu thoại hài hước</span>
+            <span class="setting-desc">Hiển thị lời bình dí dỏm trên thẻ kết quả và đám đông</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-show-quips" ${config.showFunnyCaptions ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+    `;
+
+    // 7. Sao lưu & Khôi phục dữ liệu (JSON Export / Import)
+    const backupRestoreHtml = `
+      <div class="settings-group">
+        <div class="settings-group-header">
+          <span class="group-icon">${icons.paste}</span>
+          <div class="group-title-box">
+            <h3 class="group-title">Sao lưu & Khôi phục dữ liệu</h3>
+            <span class="group-desc">Xuất toàn bộ danh sách, cài đặt và ảnh đại diện ra tệp JSON hoặc khôi phục lại</span>
+          </div>
+        </div>
+
+        <div class="backup-restore-actions">
+          <button type="button" id="btn-export-json" class="btn-pill-action primary-backup">
+            📥 Sao lưu danh sách (Xuất file JSON)
+          </button>
+          <label class="btn-pill-action primary-restore" style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+            📤 Khôi phục (Nhập file JSON)
+            <input type="file" id="input-import-json" accept=".json,application/json" style="display: none;" />
+          </label>
+        </div>
+      </div>
+    `;
+
+    // 8. Cài đặt nâng cao & Hệ số từng người (Accordion thu gọn mặc định)
+    const advancedHtml = `
+      <details class="settings-advanced-details" id="details-advanced-settings">
+        <summary class="settings-advanced-summary">
+          <span class="summary-title">⚙️ Cài đặt nâng cao & Hệ số từng người (${activeList.persons.length} người)</span>
+          <span class="summary-arrow">${icons.chevronDown}</span>
+        </summary>
+        <div class="settings-advanced-content">
+          <div class="advanced-section-header">
+            <span class="advanced-section-title">Hệ số bốc thăm từng người chơi</span>
+            <span class="advanced-section-desc">Hệ số = 0: Loại người này khỏi vòng bốc. Hệ số = 1: Bình thường. Hệ số > 1: Tăng xác suất.</span>
+          </div>
+
+          <div class="person-weights-quick-actions">
+            <button type="button" id="btn-reset-persons-weight-one" class="btn-pill-action">Đặt tất cả = 1</button>
+            <button type="button" id="btn-reset-persons-weight-zero" class="btn-pill-action danger">Đặt tất cả = 0</button>
+          </div>
+
+          <div class="person-weights-list">
+            ${activeList.persons
+              .map((p, idx) => {
+                const isZero = p.weight === 0;
+                return `
+                  <div class="person-weight-mini-row ${isZero ? 'weight-zero' : ''}" data-person-row="${p.id}">
+                    <span class="person-mini-idx">#${idx + 1}</span>
+                    <span class="person-mini-name">${this.escapeHtml(p.name)}</span>
+                    <span class="person-mini-gender ${p.gender}">${p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác'}</span>
+                    <div class="person-mini-controls">
+                      <input type="range" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-slider styled-slider" data-pid="${p.id}" />
+                      <input type="number" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-num-input" data-pid="${p.id}" />
+                      ${isZero ? `<span class="badge-weight-zero-sm">x0</span>` : ''}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="advanced-section-header" style="margin-top: 20px;">
+            <span class="advanced-section-title">Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</span>
+          </div>
+          <div class="paste-content">
+            <textarea id="quips-textarea" class="import-textarea" rows="4">${quips.join('\n')}</textarea>
+            <div class="paste-actions">
+              <button id="btn-save-quips" class="btn-pill-action">Lưu câu thoại</button>
+              <button id="btn-reset-quips" class="btn-pill-action danger">Khôi phục mặc định</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    `;
 
     this.container.innerHTML = `
       <div class="modal-backdrop" id="settings-modal-backdrop">
-        <div class="modal-panel settings-panel" role="dialog" aria-modal="true" aria-label="Cài đặt cấu hình trò chơi">
+        <div class="modal-panel settings-panel settings-panel-vertical" role="dialog" aria-modal="true" aria-label="Cài đặt cấu hình trò chơi">
           <div class="modal-header">
             <h2 class="modal-title">${icons.settings} <span>Cài Đặt Trò Chơi</span></h2>
-            <button class="modal-close-btn" id="btn-close-settings-modal">${icons.close}</button>
+            <button class="modal-close-btn" id="btn-close-settings-modal" title="Đóng cài đặt">${icons.close}</button>
           </div>
 
-          <div class="modal-body settings-body">
-            <!-- 1. SỐ NGƯỜI MỖI LƯỢT -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Số người bốc mỗi lượt</span>
-                <span class="setting-desc">Tự động giới hạn nếu số người còn lại ít hơn</span>
-              </div>
-              <div class="setting-control slider-control">
-                <input type="range" min="1" max="20" value="${config.picksPerRound}" id="input-picks-per-round" class="styled-slider" />
-                <span class="slider-display" id="display-picks-per-round">${config.picksPerRound} người</span>
-              </div>
-            </div>
-
-            <!-- 2. LOẠI NGƯỜI TRÚNG -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Loại người trúng sau lượt</span>
-                <span class="setting-desc">Đánh dấu gạch tên và không bốc lại ở vòng sau</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-remove-after-pick" ${config.removeAfterPick ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 3. CHẾ ĐỘ HOẠT HỌA -->
-            <div class="setting-row vertical">
-              <div class="setting-info">
-                <span class="setting-label">Chế độ hoạt họa (Mode)</span>
-                <span class="setting-desc">Chọn mode cụ thể hoặc để hệ thống chọn ngẫu nhiên bất ngờ</span>
-              </div>
-              <select id="select-mode-selection" class="styled-select full-width">
-                ${modeOptionsHtml}
-              </select>
-
-              ${
-                config.modeSelection === 'surprise'
-                  ? `<div class="mode-weights-container">
-                      <span class="sub-label">Trọng số xuất hiện khi bốc Bất ngờ:</span>
-                      ${modeWeightsHtml}
-                    </div>`
-                  : ''
-              }
-            </div>
-
-            <!-- CỠ HIỂN THỊ KẾT QUẢ CHO MÁY CHIẾU -->
-            <div class="setting-row vertical">
-              <div class="setting-info">
-                <span class="setting-label">Cỡ hiển thị popup kết quả</span>
-                <span class="setting-desc">Tối ưu cho máy chiếu hoặc màn hình hội trường từ xa</span>
-              </div>
-              <select id="select-result-scale" class="styled-select full-width">
-                <option value="projector" ${savedScale === 'projector' ? 'selected' : ''}>Rất lớn (Máy chiếu / Hội trường)</option>
-                <option value="large" ${savedScale === 'large' ? 'selected' : ''}>Lớn (Màn hình lớn / TV)</option>
-                <option value="medium" ${savedScale === 'medium' ? 'selected' : ''}>Vừa (Laptop / Mặc định gọn)</option>
-              </select>
-            </div>
-
-            <!-- PHÍM TẮT SPACE KHI HIỆN KẾT QUẢ -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Phím Space: Đóng & Bốc tiếp ngay</span>
-                <span class="setting-desc">Bấm Space trên popup kết quả để bắt đầu lượt mới trong 1 thao tác (tắt: chỉ đóng popup)</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-space-direct-next" ${spaceDirectNext ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 4. NGƯỜI HỆ SỐ 0 TRONG CẢNH -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Người hệ số 0 vẫn hiện trong cảnh</span>
-                <span class="setting-desc">Đi dạo như người qua đường (không tên), không bao giờ bị bốc</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-show-zero-weight" ${config.showZeroWeightInScene ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 5. NGƯỜI QUA ĐƯỜNG (FILLERS) -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Người qua đường (Không tên)</span>
-                <span class="setting-desc">Tạo không khí phố xá đông vui nhộn nhịp</span>
-              </div>
-              <div class="setting-control slider-control">
-                <input type="range" min="0" max="40" value="${config.fillerCount}" id="input-filler-count" class="styled-slider" />
-                <span class="slider-display" id="display-filler-count">${config.fillerCount} người</span>
-              </div>
-            </div>
-
-            <!-- 6. MỨC ĐỘ KỊCH TÍNH -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Mức độ kịch tính</span>
-                <span class="setting-desc">Nhịp điệu rung lắc và hạt tung tóe</span>
-              </div>
-              <div class="drama-btn-group">
-                <button class="drama-btn ${config.dramaLevel === 'thap' ? 'active' : ''}" data-drama="thap">Thấp</button>
-                <button class="drama-btn ${config.dramaLevel === 'vua' ? 'active' : ''}" data-drama="vua">Vừa</button>
-                <button class="drama-btn ${config.dramaLevel === 'cao' ? 'active' : ''}" data-drama="cao">Cao</button>
-              </div>
-            </div>
-
-            <!-- 7. ÂM THANH & ÂM LƯỢNG -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Âm thanh hiệu ứng</span>
-                <span class="setting-desc">Bật/tắt toàn bộ âm thanh WebAudio arcade</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-sound-on" ${config.soundOn ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="setting-row" id="row-sound-volume">
-              <div class="setting-info">
-                <span class="setting-label">Âm lượng hiệu ứng</span>
-                <span class="setting-desc">Tùy chỉnh độ lớn âm thanh theo sở thích</span>
-              </div>
-              <div class="setting-control slider-control">
-                <input type="range" min="0" max="100" value="${Math.round((config.soundVolume ?? 0.8) * 100)}" id="input-sound-volume" class="styled-slider" />
-                <span class="slider-display" id="display-sound-volume">${Math.round((config.soundVolume ?? 0.8) * 100)}%</span>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Giảm hiệu ứng (Trợ năng / Máy yếu)</span>
-                <span class="setting-desc">Tắt rung camera, thay chuyển động nhanh bằng zoom êm</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-reduced-effects" ${config.reducedEffects ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 8. GAG QUẦN ÁO AN TOÀN -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Trò đùa trang phục (Gag quần/váy)</span>
-                <span class="setting-desc">Luôn có lớp quần đùi bảo hộ chấm bi bên trong, không hở hang</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-clothing-gag" ${config.clothingGagAllowed ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 9. CÂU THOẠI HÀI HƯỚC -->
-            <div class="setting-row">
-              <div class="setting-info">
-                <span class="setting-label">Hiện câu thoại hài hước</span>
-                <span class="setting-desc">Hiển thị lời bình dí dỏm trên thẻ kết quả và đám đông</span>
-              </div>
-              <label class="switch-toggle">
-                <input type="checkbox" id="check-show-quips" ${config.showFunnyCaptions ? 'checked' : ''} />
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <!-- 10. TÙY CHỈNH KHO CÂU THOẠI -->
-            <details class="paste-import-box">
-              <summary class="paste-summary">Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</summary>
-              <div class="paste-content">
-                <textarea id="quips-textarea" class="import-textarea" rows="4">${quips.join('\n')}</textarea>
-                <div class="paste-actions">
-                  <button id="btn-save-quips" class="btn-pill-action">Lưu câu thoại</button>
-                  <button id="btn-reset-quips" class="btn-pill-action danger">Khôi phục mặc định</button>
-                </div>
-              </div>
-            </details>
+          <div class="modal-body settings-body settings-body-vertical">
+            ${modeSelectionHtml}
+            ${modeWeightsHtml}
+            ${resultScaleHtml}
+            ${dramaHtml}
+            ${soundHtml}
+            ${rulesHtml}
+            ${backupRestoreHtml}
+            ${advancedHtml}
           </div>
         </div>
       </div>
@@ -264,101 +461,111 @@ export class SettingsModal {
       };
     }
 
-    // Picks slider
-    const picksSlider = document.getElementById('input-picks-per-round') as HTMLInputElement | null;
-    const picksDisplay = document.getElementById('display-picks-per-round');
-    if (picksSlider && picksDisplay) {
-      picksSlider.oninput = () => {
-        const val = parseInt(picksSlider.value, 10);
-        picksDisplay.textContent = `${val} người`;
-        store.updateConfig({ picksPerRound: val });
-      };
-    }
-
-    // Remove after pick
-    const removeCheck = document.getElementById('check-remove-after-pick') as HTMLInputElement | null;
-    if (removeCheck) {
-      removeCheck.onchange = () => store.updateConfig({ removeAfterPick: removeCheck.checked });
-    }
-
-    // Mode selection (custom cartoon dropdown)
-    const modeSelect = document.getElementById('select-mode-selection') as HTMLSelectElement | null;
-    if (modeSelect) {
-      replaceSelectWithDropdown(modeSelect, (val) => {
-        store.updateConfig({ modeSelection: val });
-        this.render();
-      });
-    }
-
-    // Result scale selection (custom cartoon dropdown)
-    const scaleSelect = document.getElementById('select-result-scale') as HTMLSelectElement | null;
-    if (scaleSelect) {
-      replaceSelectWithDropdown(scaleSelect, (val) => {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ai_bi_hut_result_scale', val);
-        }
-      });
-    }
-
-    // Space direct next toggle
-    const spaceCheck = document.getElementById('check-space-direct-next') as HTMLInputElement | null;
-    if (spaceCheck) {
-      spaceCheck.onchange = () => {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ai_bi_hut_space_direct_next', spaceCheck.checked ? 'true' : 'false');
-        }
-      };
-    }
-
-    // Show zero weight in scene toggle
-    const zeroWeightCheck = document.getElementById('check-show-zero-weight') as HTMLInputElement | null;
-    if (zeroWeightCheck) {
-      zeroWeightCheck.onchange = () => {
-        store.updateConfig({ showZeroWeightInScene: zeroWeightCheck.checked });
-      };
-    }
-
-    // Mode weights sliders
-    this.container.querySelectorAll('.mode-weight-slider').forEach((slider) => {
-      slider.addEventListener('input', (e) => {
-        const target = e.target as HTMLInputElement;
-        const modeId = target.getAttribute('data-mode');
-        const val = parseInt(target.value, 10);
-        if (modeId) {
-          const displayEl = document.getElementById(`val-mode-${modeId}`);
-          if (displayEl) displayEl.textContent = String(val);
-          const currentWeights = { ...store.getState().config.modeWeights, [modeId]: val };
-          store.updateConfig({ modeWeights: currentWeights });
-        }
-      });
-    });
-
-    // Fillers slider
-    const fillerSlider = document.getElementById('input-filler-count') as HTMLInputElement | null;
-    const fillerDisplay = document.getElementById('display-filler-count');
-    if (fillerSlider && fillerDisplay) {
-      fillerSlider.oninput = () => {
-        const val = parseInt(fillerSlider.value, 10);
-        fillerDisplay.textContent = `${val} người`;
-        store.updateConfig({ fillerCount: val });
-      };
-    }
-
-    // Drama level buttons
-    this.container.querySelectorAll('.drama-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const target = e.target as HTMLButtonElement;
-        const level = target.getAttribute('data-drama') as DramaLevel;
-        if (level) {
-          store.updateConfig({ dramaLevel: level });
+    // 1. Mode Selection Radio Cards
+    this.container.querySelectorAll('#group-mode-selection .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        if (target.classList.contains('disabled')) return;
+        const modeVal = target.getAttribute('data-mode-val');
+        if (modeVal) {
+          store.updateConfig({ modeSelection: modeVal });
           this.render();
         }
       });
     });
 
-    // Checkboxes
+    // 2. Mode Weights Sliders & Number inputs
+    const handleModeWeightChange = (modeId: string, rawVal: number) => {
+      const sanitized = sanitizeModeWeight(rawVal);
+      const currentWeights = { ...store.getState().config.modeWeights, [modeId]: sanitized };
+      store.updateConfig({ modeWeights: currentWeights });
+
+      // Nếu mode đang chọn vừa bị tắt (weight = 0), tự động chuyển về surprise để tránh lỗi
+      if (sanitized === 0 && store.getState().config.modeSelection === modeId) {
+        store.updateConfig({ modeSelection: 'surprise' });
+      }
+
+      this.render();
+    };
+
+    this.container.querySelectorAll('.mode-weight-slider').forEach((slider) => {
+      slider.addEventListener('input', (e) => {
+        const target = e.target as HTMLInputElement;
+        const modeId = target.getAttribute('data-mode');
+        const val = parseFloat(target.value);
+        if (modeId) {
+          handleModeWeightChange(modeId, val);
+        }
+      });
+    });
+
+    this.container.querySelectorAll('.mode-weight-num-input').forEach((input) => {
+      input.addEventListener('change', (e) => {
+        const target = e.target as HTMLInputElement;
+        const modeId = target.getAttribute('data-mode');
+        const val = parseFloat(target.value);
+        if (modeId && !isNaN(val)) {
+          handleModeWeightChange(modeId, val);
+        }
+      });
+    });
+
+    // Quick buttons for mode weights
+    const btnModesEnableAll = document.getElementById('btn-modes-enable-all');
+    if (btnModesEnableAll) {
+      btnModesEnableAll.onclick = () => {
+        const newWeights: Record<string, number> = {};
+        modeRegistry.getAll().forEach((m) => {
+          newWeights[m.id] = 1.0;
+        });
+        store.updateConfig({ modeWeights: newWeights });
+        this.render();
+      };
+    }
+
+    const btnModesDisableAll = document.getElementById('btn-modes-disable-all');
+    if (btnModesDisableAll) {
+      btnModesDisableAll.onclick = () => {
+        const newWeights: Record<string, number> = {};
+        modeRegistry.getAll().forEach((m) => {
+          newWeights[m.id] = 0;
+        });
+        store.updateConfig({ modeWeights: newWeights, modeSelection: 'surprise' });
+        this.render();
+      };
+    }
+
+    // 3. Result Scale Radio Cards
+    this.container.querySelectorAll('#group-result-scale .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        const scaleVal = target.getAttribute('data-scale-val');
+        if (scaleVal) {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ai_bi_hut_result_scale', scaleVal);
+          }
+          this.render();
+        }
+      });
+    });
+
+    // 4. Drama Level Radio Cards
+    this.container.querySelectorAll('#group-drama-level .radio-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = (e.currentTarget as HTMLElement);
+        const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
+        if (dramaVal) {
+          store.updateConfig({ dramaLevel: dramaVal });
+          this.render();
+        }
+      });
+    });
+
+    // 5. Sound & Controls
     const soundCheck = document.getElementById('check-sound-on') as HTMLInputElement | null;
-    if (soundCheck) soundCheck.onchange = () => store.updateConfig({ soundOn: soundCheck.checked });
+    if (soundCheck) {
+      soundCheck.onchange = () => store.updateConfig({ soundOn: soundCheck.checked });
+    }
 
     const volumeSlider = document.getElementById('input-sound-volume') as HTMLInputElement | null;
     const volumeDisplay = document.getElementById('display-sound-volume');
@@ -377,6 +584,48 @@ export class SettingsModal {
       reducedEffectsCheck.onchange = () => store.updateConfig({ reducedEffects: reducedEffectsCheck.checked });
     }
 
+    // 6. Rules checkboxes & sliders
+    const picksSlider = document.getElementById('input-picks-per-round') as HTMLInputElement | null;
+    const picksDisplay = document.getElementById('display-picks-per-round');
+    if (picksSlider && picksDisplay) {
+      picksSlider.oninput = () => {
+        const val = parseInt(picksSlider.value, 10);
+        picksDisplay.textContent = `${val} người`;
+        store.updateConfig({ picksPerRound: val });
+      };
+    }
+
+    const removeCheck = document.getElementById('check-remove-after-pick') as HTMLInputElement | null;
+    if (removeCheck) {
+      removeCheck.onchange = () => store.updateConfig({ removeAfterPick: removeCheck.checked });
+    }
+
+    const spaceCheck = document.getElementById('check-space-direct-next') as HTMLInputElement | null;
+    if (spaceCheck) {
+      spaceCheck.onchange = () => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ai_bi_hut_space_direct_next', spaceCheck.checked ? 'true' : 'false');
+        }
+      };
+    }
+
+    const zeroWeightCheck = document.getElementById('check-show-zero-weight') as HTMLInputElement | null;
+    if (zeroWeightCheck) {
+      zeroWeightCheck.onchange = () => {
+        store.updateConfig({ showZeroWeightInScene: zeroWeightCheck.checked });
+      };
+    }
+
+    const fillerSlider = document.getElementById('input-filler-count') as HTMLInputElement | null;
+    const fillerDisplay = document.getElementById('display-filler-count');
+    if (fillerSlider && fillerDisplay) {
+      fillerSlider.oninput = () => {
+        const val = parseInt(fillerSlider.value, 10);
+        fillerDisplay.textContent = `${val} người`;
+        store.updateConfig({ fillerCount: val });
+      };
+    }
+
     const clothingGagCheck = document.getElementById('check-clothing-gag') as HTMLInputElement | null;
     if (clothingGagCheck) {
       clothingGagCheck.onchange = () => store.updateConfig({ clothingGagAllowed: clothingGagCheck.checked });
@@ -385,6 +634,110 @@ export class SettingsModal {
     const showQuipsCheck = document.getElementById('check-show-quips') as HTMLInputElement | null;
     if (showQuipsCheck) {
       showQuipsCheck.onchange = () => store.updateConfig({ showFunnyCaptions: showQuipsCheck.checked });
+    }
+
+    // 7. Backup & Restore (JSON Export / Import)
+    const exportBtn = document.getElementById('btn-export-json');
+    if (exportBtn) {
+      exportBtn.onclick = async () => {
+        try {
+          await store.downloadExportFile('ai-bi-hut-sao-luu.json');
+        } catch (err) {
+          console.error('Lỗi khi xuất file sao lưu:', err);
+          alert('Không thể xuất file sao lưu.');
+        }
+      };
+    }
+
+    const importInput = document.getElementById('input-import-json') as HTMLInputElement | null;
+    if (importInput) {
+      importInput.onchange = async () => {
+        const file = importInput.files?.[0];
+        if (!file) return;
+
+        try {
+          const text = await file.text();
+          const shouldOverwrite = window.confirm(
+            'Bạn có muốn GHI ĐÈ toàn bộ danh sách hiện tại bằng tệp sao lưu này không?\n\n' +
+              '• Nhấn OK: GHI ĐÈ toàn bộ dữ liệu (Khuyên dùng khi khôi phục bản sao lưu).\n' +
+              '• Nhấn Hủy (Cancel): HỢP NHẤT thêm vào danh sách hiện có mà không xóa.'
+          );
+
+          const mode = shouldOverwrite ? 'overwrite' : 'merge';
+          const res = await store.importFromJSON(text, { mode });
+
+          if (res.success) {
+            alert(res.message + ` (Đã nhập ${res.importedPersonsCount} người)`);
+            this.render();
+          } else {
+            alert('Lỗi nhập dữ liệu: ' + res.message);
+          }
+        } catch (err) {
+          console.error('Lỗi khi đọc file JSON:', err);
+          alert('Không thể đọc tệp sao lưu. Vui lòng kiểm tra lại định dạng tệp.');
+        } finally {
+          importInput.value = '';
+        }
+      };
+    }
+
+    // 8. Advanced Settings: Person Weights & Quips
+    const handlePersonWeightChange = (pid: string, rawVal: number) => {
+      const val = Math.max(0, Math.min(10, Math.round(rawVal * 2) / 2));
+      store.updatePerson(pid, { weight: val });
+      const row = this.container.querySelector(`[data-person-row="${pid}"]`);
+      if (row) {
+        row.classList.toggle('weight-zero', val === 0);
+        const badge = row.querySelector('.badge-weight-zero-sm');
+        if (val === 0 && !badge) {
+          const controls = row.querySelector('.person-mini-controls');
+          controls?.insertAdjacentHTML('beforeend', '<span class="badge-weight-zero-sm">x0</span>');
+        } else if (val > 0 && badge) {
+          badge.remove();
+        }
+      }
+    };
+
+    this.container.querySelectorAll('.person-weight-slider').forEach((slider) => {
+      slider.addEventListener('input', (e) => {
+        const target = e.target as HTMLInputElement;
+        const pid = target.getAttribute('data-pid');
+        const numInput = this.container.querySelector(`.person-weight-num-input[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (numInput) numInput.value = target.value;
+        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+      });
+    });
+
+    this.container.querySelectorAll('.person-weight-num-input').forEach((input) => {
+      input.addEventListener('change', (e) => {
+        const target = e.target as HTMLInputElement;
+        const pid = target.getAttribute('data-pid');
+        const slider = this.container.querySelector(`.person-weight-slider[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (slider) slider.value = target.value;
+        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+      });
+    });
+
+    const btnResetPersonsOne = document.getElementById('btn-reset-persons-weight-one');
+    if (btnResetPersonsOne) {
+      btnResetPersonsOne.onclick = () => {
+        const activePersons = store.getActiveList().persons;
+        activePersons.forEach((p) => {
+          store.updatePerson(p.id, { weight: 1.0 });
+        });
+        this.render();
+      };
+    }
+
+    const btnResetPersonsZero = document.getElementById('btn-reset-persons-weight-zero');
+    if (btnResetPersonsZero) {
+      btnResetPersonsZero.onclick = () => {
+        const activePersons = store.getActiveList().persons;
+        activePersons.forEach((p) => {
+          store.updatePerson(p.id, { weight: 0 });
+        });
+        this.render();
+      };
     }
 
     // Quips editing
@@ -408,5 +761,11 @@ export class SettingsModal {
         };
       }
     }
+  }
+
+  private escapeHtml(str: string): string {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
   }
 }

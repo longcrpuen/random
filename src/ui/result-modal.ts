@@ -1,4 +1,5 @@
 import type { PickResult, Person } from '../core/types';
+import { globalEventBus } from '../core/event-bus';
 import { exportResultToCanvas } from './export-canvas';
 import { renderPortraitDataUrl } from '../world/character-builder';
 import { captionsEnabled } from '../core/quips';
@@ -21,10 +22,18 @@ export class ResultModal {
   private autoCollapseTimeout: ReturnType<typeof setTimeout> | null = null;
   public displayScale: ResultDisplayScale = 'large';
   private resizeObserver: ResizeObserver | null = null;
+  private unsubscribeClose?: () => void;
 
   constructor(container: HTMLElement, callbacks: ResultModalCallbacks) {
     this.container = container;
     this.callbacks = callbacks;
+
+    // Lắng nghe sự kiện modal:result:close từ Engine để tự động đóng ResultModal khi lượt mới bắt đầu
+    this.unsubscribeClose = globalEventBus.on('modal:result:close', () => {
+      if (this.isOpen || this.isChipVisible) {
+        this.close();
+      }
+    });
 
     // Khôi phục cài đặt cỡ hiển thị từ localStorage
     if (typeof localStorage !== 'undefined') {
@@ -90,6 +99,14 @@ export class ResultModal {
       this.resizeObserver = null;
     }
     this.container.innerHTML = '';
+  }
+
+  public destroy(): void {
+    this.close();
+    if (this.unsubscribeClose) {
+      this.unsubscribeClose();
+      this.unsubscribeClose = undefined;
+    }
   }
 
   private clearAutoCollapse(): void {
@@ -312,6 +329,10 @@ export class ResultModal {
 
       // Quan sát thay đổi kích cỡ để tự động fit lại chữ
       if (typeof ResizeObserver !== 'undefined') {
+        if (this.resizeObserver) {
+          this.resizeObserver.disconnect();
+          this.resizeObserver = null;
+        }
         const cardEl = this.container.querySelector('.result-compact-card');
         if (cardEl) {
           this.resizeObserver = new ResizeObserver(() => {

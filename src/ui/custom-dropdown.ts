@@ -15,6 +15,7 @@ export interface DropdownOption {
   value: string;
   label: string;
   icon?: string;
+  disabled?: boolean;
 }
 
 export interface CustomDropdownOptions {
@@ -113,11 +114,14 @@ export class CustomDropdown {
     this.menu.innerHTML = '';
     this.options.forEach((opt, idx) => {
       const item = document.createElement('div');
-      item.className = `custom-dropdown-item ${opt.value === this.selectedValue ? 'selected' : ''}`;
+      item.className = `custom-dropdown-item ${opt.value === this.selectedValue ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}`.trim();
       item.setAttribute('role', 'option');
       item.setAttribute('data-value', opt.value);
       item.setAttribute('data-index', String(idx));
       item.setAttribute('tabindex', '-1');
+      if (opt.disabled) {
+        item.setAttribute('aria-disabled', 'true');
+      }
 
       const isSel = opt.value === this.selectedValue;
       item.innerHTML = `
@@ -125,10 +129,11 @@ export class CustomDropdown {
         <span class="item-check">${isSel ? icons.check : ''}</span>
       `;
 
-      // Hỗ trợ click chuột và cảm ứng touchend
+      // Hỗ trợ click chuột và cảm ứng touchend (bỏ qua nếu option bị disabled)
       const handleSelect = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
+        if (opt.disabled) return;
         this.selectOption(opt.value);
       };
 
@@ -143,8 +148,10 @@ export class CustomDropdown {
     const items = this.menu.querySelectorAll('.custom-dropdown-item');
     items.forEach((it) => {
       const val = it.getAttribute('data-value');
+      const opt = this.options.find((o) => o.value === val);
       const isSel = val === this.selectedValue;
       it.classList.toggle('selected', isSel);
+      it.classList.toggle('disabled', Boolean(opt?.disabled));
       const check = it.querySelector('.item-check');
       if (check) check.innerHTML = isSel ? icons.check : '';
     });
@@ -244,6 +251,8 @@ export class CustomDropdown {
   }
 
   private selectOption(value: string): void {
+    const opt = this.options.find((o) => o.value === value);
+    if (opt?.disabled) return;
     this.setValue(value, true);
     this.close();
     this.root.focus();
@@ -277,7 +286,7 @@ export class CustomDropdown {
           this.open();
         } else if (this.focusedIndex >= 0 && this.focusedIndex < this.options.length) {
           const opt = this.options[this.focusedIndex];
-          if (opt) this.selectOption(opt.value);
+          if (opt && !opt.disabled) this.selectOption(opt.value);
         }
       } else if (e.key === 'Escape') {
         if (this.isOpen) {
@@ -340,9 +349,11 @@ export function replaceSelectWithDropdown(
   const options: DropdownOption[] = [];
   for (let i = 0; i < optionNodes.length; i++) {
     const opt = optionNodes[i] as HTMLOptionElement;
+    const isDisabled = Boolean(opt.disabled || (opt.hasAttribute && opt.hasAttribute('disabled')));
     options.push({
       value: opt.value ?? opt.getAttribute('value') ?? '',
       label: (opt.text ?? opt.textContent ?? '').trim(),
+      disabled: isDisabled,
     });
   }
 

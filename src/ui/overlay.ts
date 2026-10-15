@@ -1,18 +1,17 @@
 import { store } from '../core/store';
-import { pickRandomPersons, isEligible } from '../core/rng';
 import { modeRegistry } from '../modes/registry';
 import { globalEventBus } from '../core/event-bus';
-import { getQuip, getPanicLine } from '../core/quips';
 import { ListModal } from './list-modal';
 import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
 import { CharacterMatrixModal } from './character-matrix-modal';
 import { worldScene } from '../world/scene';
 import type { PickResult } from '../core/types';
-import type { PickMode } from '../modes/types';
-import { soundEffects } from '../audio/sound-effects';
 import { replaceSelectWithDropdown } from './custom-dropdown';
 import { icons } from './icons';
+import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core/engine';
+import { isModeDisabled } from '../core/config';
+import { getChoreoTimeScale, resetChoreoTimeScale } from '../core/choreo';
 import './overflow-audit';
 
 export class UIOverlay {
@@ -70,11 +69,24 @@ export class UIOverlay {
   }
 
   public init(): void {
+    // Đăng ký container với Engine
+    PickEngine.setContainer(this.container);
+
     this.render();
 
     // Cập nhật giao diện khi store thay đổi
     store.subscribe(() => {
       this.render();
+    });
+
+    // Lắng nghe sự kiện đóng result modal từ Engine
+    globalEventBus.on('modal:result:close', () => {
+      this.resultModal.close();
+    });
+
+    // Lắng nghe sự kiện lỗi từ Engine
+    globalEventBus.on('round:error', ({ message }) => {
+      this.showToast(message);
     });
 
     // Lắng nghe sự kiện hoạt cảnh: Ẩn UI khi diễn hoạt, Hiện lại khi xong
@@ -87,7 +99,7 @@ export class UIOverlay {
       this.restoreUIAfterAnimation();
     });
 
-    // Lắng nghe phím tắt Space để bốc nhanh, P bật chế độ trình chiếu, F2/F3 debug
+    // Lắng nghe phím tắt Space & Enter để bốc nhanh, P bật chế độ trình chiếu, F2/F3 debug
     this.keydownListener = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (this.isSideDrawerOpen) {
@@ -127,7 +139,8 @@ export class UIOverlay {
         return;
       }
 
-      if (e.code === 'Space' && !e.repeat) {
+      // Phím Space hoặc Enter để bốc nhanh
+      if ((e.code === 'Space' || e.key === ' ' || e.key === 'Enter') && !e.repeat) {
         if (
           this.listModal.isOpen ||
           this.settingsModal.isOpen ||
@@ -217,7 +230,7 @@ export class UIOverlay {
     }
     this.listModal.close();
     this.settingsModal.close();
-    this.resultModal.close();
+    this.resultModal.destroy();
     this.matrixModal.close();
   }
 
@@ -241,173 +254,45 @@ export class UIOverlay {
   }
 
   /**
-   * Thực hiện luồng bốc thăm 1 lượt chuẩn theo kiến trúc PROJECT_BRIEF.md
+   * CỔNG DUY NHẤT BẮT ĐẦU LƯỢT BỐC:
+   * Kết nối toàn bộ các nút bấm và phím tắt tới engine.requestRound()
+   * Tự động đóng ResultModal, re-entrancy guard chống bấm đúp
    */
   public async handlePick(): Promise<void> {
     const state = store.getState();
     if (state.isRunning) return;
 
+    // Kiểm tra xem tất cả các chế độ có đang bị tắt không
+    const allModesDisabled = !PickEngine.hasAnyModeEnabled(undefined, state.config.modeWeights);
+    if (allModesDisabled) {
+      this.showToast('Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.');
+      return;
+    }
+
     // Lọc những người thực sự hợp lệ (alive === true && weight > 0)
-    const eligiblePool = state.persons.filter((p) => isEligible(p));
+    const eligiblePool = PickEngine.getEligiblePool(state.persons);
     if (eligiblePool.length === 0) {
       this.showToast('Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.');
       return;
     }
 
     try {
-      store.setRunning(true);
-      const round = state.currentRound;
-
-      globalEventBus.emit('round:start', {
-        round,
-        picksRequested: state.config.picksPerRound,
-      });
-
-      // 1. Chốt danh sách người trúng bằng RNG mật mã học (tôn trọng trọng số)
-      const chosen = pickRandomPersons(eligiblePool, state.config.picksPerRound);
-
-      // 2. Chọn chế độ diễn hoạt
-      const isSurprise = state.config.modeSelection === 'surprise';
-      const mode = modeRegistry.selectMode(
-        state.config.modeSelection,
-        state.config.modeWeights
-      );
-
-      // Nếu là chế độ Bất Ngờ: có màn dạo đầu ngắn gây tò mò/hồi hộp trước khi mode lộ diện
-      if (isSurprise) {
-        await this.playSurpriseIntro(mode, state.config.reducedEffects);
+      const result = await engine.requestRound({ container: this.container });
+      if (result) {
+        this.lastResult = result;
+        this.resultModal.show(result);
       }
-
-      globalEventBus.emit('mode:selected', {
-        modeId: mode.id,
-        modeName: mode.name,
-      });
-
-      globalEventBus.emit('pick:chosen', {
-        chosen,
-        round,
-        modeId: mode.id,
-      });
-
-      // 3. Cho Mode plugin diễn hoạt
-      await mode.run(
-        {
-          container: this.container,
-          config: state.config,
-          round,
-        },
-        chosen
-      );
-
-      // 4. Tạo câu quip ngẫu nhiên cho từng người trúng (gọi API chuẩn getQuip)
-      const quipsMap: Record<string, string> = {};
-      for (const p of chosen) {
-        quipsMap[p.id] = getQuip(state.quips) ?? '';
-      }
-
-      // 5. Lưu kết quả và hiển thị
-      const result: PickResult = {
-        round,
-        modeId: mode.id,
-        modeName: mode.name,
-        chosen,
-        quips: quipsMap,
-        timestamp: Date.now(),
-      };
-      this.lastResult = result;
-      store.addHistory(result);
-
-      // 6. Loại người trúng nếu bật removeAfterPick
-      if (state.config.removeAfterPick) {
-        store.eliminatePersons(chosen.map((p) => p.id));
-      }
-
-      globalEventBus.emit('pick:completed', { result });
-
-      // Phát sự kiện round:end để UI và các hệ thống khác biết lượt bốc kết thúc
-      (globalEventBus as unknown as { emit(event: string, payload?: unknown): void }).emit('round:end', {
-        round,
-        result,
-      });
-
-      // Sẵn sàng lượt tiếp theo
-      store.advanceRound();
-
-      // Hiển thị popup kết quả
-      this.resultModal.show(result);
     } catch (err) {
-      console.error('Lỗi trong lượt bốc:', err);
+      if (err instanceof NoModeEnabledError) {
+        this.showToast('Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.');
+      } else if (err instanceof NoEligibleError) {
+        this.showToast('Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.');
+      } else {
+        console.error('Lỗi trong lượt bốc:', err);
+      }
     } finally {
-      store.setRunning(false);
       this.restoreUIAfterAnimation();
     }
-  }
-
-  /**
-   * Màn dạo đầu ngắn gây tò mò/hồi hộp cho chế độ "Bất Ngờ"
-   */
-  private async playSurpriseIntro(chosenMode: PickMode, reducedEffects: boolean): Promise<void> {
-    if (reducedEffects) {
-      const toast = document.createElement('div');
-      toast.className = 'surprise-intro-banner';
-      toast.innerHTML = `<span class="surprise-icon">${icons.dice}</span> <span>Bất ngờ chọn: <strong>${chosenMode.name}</strong></span>`;
-      this.container.appendChild(toast);
-      await new Promise((r) => setTimeout(r, 450));
-      toast.remove();
-      return;
-    }
-
-    soundEffects.playSuspenseTension();
-
-    // Đám đông bàn tán tò mò trên đường (gọi API chuẩn getPanicLine)
-    const crowd = worldScene.crowdManager?.sprites || [];
-    crowd.forEach((sprite, idx) => {
-      if (idx % 2 === 0) {
-        const line = getPanicLine('general');
-        if (line) {
-          sprite.bubble?.setPanicText(line, false);
-          sprite.bubble?.setVisible(true);
-        }
-      }
-    });
-
-    const banner = document.createElement('div');
-    banner.className = 'surprise-intro-banner animate-pop';
-    banner.id = 'surprise-suspense-banner';
-    banner.innerHTML = `
-      <div class="surprise-banner-content">
-        <span class="surprise-badge">${icons.dice} CHẾ ĐỘ BẤT NGỜ</span>
-        <div class="surprise-slot-display">
-          <span class="surprise-cycling-icon" id="surprise-cycle-icon">${icons.sparkle}</span>
-          <span class="surprise-mode-title" id="surprise-cycle-title">Đang quay số...</span>
-        </div>
-      </div>
-    `;
-    this.container.appendChild(banner);
-
-    const cycleTitleEl = document.getElementById('surprise-cycle-title');
-    const titles = ['Đang tính toán...', 'Ai sẽ tới đây?!', 'Đĩa bay hay Sóng thần?!', 'Bồ nông hay Cụ Chó?!'];
-
-    let spinIdx = 0;
-    const interval = setInterval(() => {
-      spinIdx = (spinIdx + 1) % titles.length;
-      if (cycleTitleEl) cycleTitleEl.textContent = titles[spinIdx] || 'Đang quay số...';
-    }, 180);
-
-    await new Promise((r) => setTimeout(r, 1200));
-    clearInterval(interval);
-
-    if (cycleTitleEl) cycleTitleEl.innerHTML = `<span class="surprise-revealed">${chosenMode.name} XUẤT HIỆN!</span>`;
-    banner.classList.add('surprise-banner-locked');
-
-    soundEffects.playFanfare();
-
-    await new Promise((r) => setTimeout(r, 650));
-
-    crowd.forEach((s) => s.bubble?.setVisible(false));
-    banner.classList.add('fade-out');
-    await new Promise((r) => setTimeout(r, 250));
-    banner.remove();
   }
 
   private render(): void {
@@ -417,20 +302,29 @@ export class UIOverlay {
 
     const alivePersons = state.persons.filter((p) => p.alive);
     const eliminatedPersons = state.persons.filter((p) => !p.alive);
-    const eligiblePersons = state.persons.filter((p) => isEligible(p));
+    const eligiblePersons = PickEngine.getEligiblePool(state.persons);
     const eligibleCount = eligiblePersons.length;
     const aliveCount = alivePersons.length;
     const totalCount = state.persons.length;
     const isRunning = state.isRunning;
     const history = state.history;
+    const allModes = modeRegistry.getAll();
 
     const noEligible = eligibleCount === 0;
+    const allModesDisabled = !PickEngine.hasAnyModeEnabled(allModes, state.config.modeWeights);
 
     // A. CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH
     if (this.isPresentationMode) {
+      const presDisabled = isRunning || noEligible || allModesDisabled;
+      const presTitle = allModesDisabled
+        ? 'Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.'
+        : noEligible
+        ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
+        : 'Bốc người (Phím Space)';
+
       this.container.innerHTML = `
         <div class="presentation-dock">
-          <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${isRunning || noEligible ? 'disabled' : ''} title="${noEligible ? 'Không còn ai hợp lệ để bốc!' : 'Bốc người (Phím Space)'}">
+          <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${presDisabled ? 'disabled' : ''} title="${presTitle}">
             <span>BỐC!</span>
             <span class="btn-shortcut-hint">Space</span>
           </button>
@@ -456,6 +350,9 @@ export class UIOverlay {
         ? 'Bất ngờ'
         : modeRegistry.get(state.config.modeSelection)?.name || 'UFO';
 
+    const choreoSpeed = getChoreoTimeScale();
+    const metrics = engine.metrics;
+
     const headerHtml = `
       <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
         <div class="game-brand">
@@ -476,6 +373,15 @@ export class UIOverlay {
             ${icons.debug} <span class="header-btn-text">Debug</span> ${icons.chevronDown}
           </button>
           <div id="debug-menu-dropdown" class="debug-dropdown ${this.isDebugMenuOpen ? 'show' : ''}">
+            <!-- Chỉ báo tốc độ và nút đặt lại 1x -->
+            <div class="debug-dropdown-item debug-speed-indicator" id="debug-speed-indicator">
+              <span>Tốc độ: <strong>${choreoSpeed}x</strong></span>
+              <button id="btn-reset-choreo-speed" class="btn-debug-reset" title="Đặt lại tốc độ hoạt cảnh về 1.0x">Đặt lại 1x</button>
+            </div>
+            <!-- Chỉ báo tài nguyên Engine Metrics -->
+            <div class="debug-dropdown-item debug-metrics-info" id="debug-metrics-info" title="Giám sát rò rỉ ticker, tweens, listeners">
+              <span>Timelines: <strong>${metrics.activeTickers}</strong> · Tweens: <strong>${metrics.activeTweens}</strong> · Bus: <strong>${metrics.activeListeners}</strong></span>
+            </div>
             <button id="btn-open-matrix-modal" class="debug-dropdown-item">
               ${icons.debug} Soi Nhân Vật (F3)
             </button>
@@ -502,8 +408,10 @@ export class UIOverlay {
         </div>
       `;
     } else {
-      const pickDisabledAttr = isRunning || noEligible ? 'disabled' : '';
-      const pickTitle = noEligible
+      const pickDisabledAttr = isRunning || noEligible || allModesDisabled ? 'disabled' : '';
+      const pickTitle = allModesDisabled
+        ? 'Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.'
+        : noEligible
         ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
         : 'Bốc ngay! (Phím Space)';
 
@@ -511,7 +419,7 @@ export class UIOverlay {
         <div class="slim-bottom-bar-wrapper ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
           <div class="slim-bottom-bar">
             <!-- Nút Bốc Hero Button -->
-            <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
+            <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible || allModesDisabled ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
               <span class="btn-pick-text">${isRunning ? 'Đang bốc...' : 'Bốc!'}</span>
               <span class="btn-shortcut-hint">Space</span>
             </button>
@@ -527,6 +435,22 @@ export class UIOverlay {
                         state.config.picksPerRound === n ? 'selected' : ''
                       }>${n}</option>`
                   )
+                  .join('')}
+              </select>
+            </div>
+
+            <!-- Selector chọn Mode thủ công ở thanh điều khiển -->
+            <div class="mode-stepper-compact">
+              <span class="stepper-label">Chế độ:</span>
+              <select id="select-mode-bottom-bar" class="stepper-select">
+                <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ</option>
+                ${allModes
+                  .map((m) => {
+                    const isOff = isModeDisabled(m.id, state.config.modeWeights);
+                    return `<option value="${m.id}" ${
+                      state.config.modeSelection === m.id ? 'selected' : ''
+                    } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
+                  })
                   .join('')}
               </select>
             </div>
@@ -645,6 +569,7 @@ export class UIOverlay {
 
   private bindEvents(): void {
     const state = store.getState();
+    const allModesDisabled = !PickEngine.hasAnyModeEnabled(undefined, state.config.modeWeights);
 
     // 1. Header events
     const openListBtn = document.getElementById('btn-open-list-modal');
@@ -671,6 +596,17 @@ export class UIOverlay {
       };
     }
 
+    // Nút đặt lại tốc độ hoạt cảnh về 1x trong Debug menu
+    const resetSpeedBtn = document.getElementById('btn-reset-choreo-speed');
+    if (resetSpeedBtn) {
+      resetSpeedBtn.onclick = (e) => {
+        e.stopPropagation();
+        resetChoreoTimeScale();
+        this.showToast('Đã đặt lại tốc độ hoạt cảnh về 1.0x');
+        this.render();
+      };
+    }
+
     const openMatrixBtn = document.getElementById('btn-open-matrix-modal');
     if (openMatrixBtn) {
       openMatrixBtn.onclick = () => {
@@ -692,7 +628,11 @@ export class UIOverlay {
     const pickBtn = document.getElementById('btn-pick-action');
     if (pickBtn) {
       pickBtn.onclick = () => {
-        const eligibleCount = state.persons.filter((p) => isEligible(p)).length;
+        if (allModesDisabled) {
+          this.showToast('Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.');
+          return;
+        }
+        const eligibleCount = PickEngine.getEligiblePool(state.persons).length;
         if (eligibleCount === 0) {
           this.showToast('Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.');
           return;
@@ -741,6 +681,13 @@ export class UIOverlay {
         if (!isNaN(num)) {
           store.updateConfig({ picksPerRound: num });
         }
+      });
+    }
+
+    const modeBottomSelect = document.getElementById('select-mode-bottom-bar') as HTMLSelectElement | null;
+    if (modeBottomSelect) {
+      replaceSelectWithDropdown(modeBottomSelect, (val) => {
+        store.updateConfig({ modeSelection: val });
       });
     }
 
@@ -797,7 +744,7 @@ export class UIOverlay {
     }
 
     // Hồi sinh từng người từ drawer
-    document.querySelectorAll('[data-revive-id]').forEach((btn) => {
+    this.container.querySelectorAll('[data-revive-id]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-revive-id');
         if (id) {

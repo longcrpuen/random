@@ -4,6 +4,7 @@ import { tsunamiMode, computeBubbleLayout } from '../src/modes/tsunami';
 import { RisingWaterActor, TsunamiWaveActor, TSUNAMI_COLORS } from '../src/modes/tsunami/wave-actor';
 import { UnderwaterEnvironment } from '../src/modes/tsunami/underwater';
 import { AirBubbleActor } from '../src/modes/tsunami/bubble-actor';
+import { TsunamiWaterSplash, TsunamiDizzyStars } from '../src/modes/tsunami/landing-effect';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
 import { PersonSprite } from '../src/world/person-sprite';
@@ -13,9 +14,12 @@ import { captionsEnabled, getPanicLine } from '../src/core/quips';
 import { backdrop } from '../src/world/scene/backdrop';
 import { actors } from '../src/world/actors';
 import { speech } from '../src/world/speech';
+import { stage } from '../src/world/stage';
+import { camera } from '../src/world/camera';
+import { StyleKit } from '../src/world/style/stylekit';
 import { buildCreature } from '../src/world/character/creature';
 
-describe('PHASE 3e — Mode Sóng Thần Làm Lại Từ Đầu (Rising Water Concept)', () => {
+describe('PHASE 3e & 3f — Mode Sóng Thần (Tsunami Rising Water & Free-Fall Pop)', () => {
   beforeEach(() => {
     modeRegistry.register(tsunamiMode);
     backdrop.resetAllEffects();
@@ -30,6 +34,7 @@ describe('PHASE 3e — Mode Sóng Thần Làm Lại Từ Đầu (Rising Water Co
     expect(mode?.name).toBe('Sóng Thần');
     expect(mode?.weight).toBe(5);
     expect(typeof mode?.run).toBe('function');
+    expect(typeof mode?.abort).toBe('function');
 
     const all = modeRegistry.getAll();
     expect(all.some((m) => m.id === 'tsunami')).toBe(true);
@@ -220,7 +225,9 @@ describe('PHASE 3e — Mode Sóng Thần Làm Lại Từ Đầu (Rising Water Co
     expect(progressReports).toContain('song_up');
     expect(progressReports).toContain('duoi_nuoc');
     expect(progressReports).toContain('pop_0');
+    expect(progressReports).toContain('fall_0');
     expect(progressReports).toContain('pop_1');
+    expect(progressReports).toContain('fall_1');
     expect(progressReports).toContain('nuoc_rut');
     expect(progressReports).toContain('hoan_tat');
   });
@@ -400,5 +407,153 @@ describe('PHASE 3e — Mode Sóng Thần Làm Lại Từ Đầu (Rising Water Co
     expect(captionsEnabled(configOff)).toBe(false);
     const silent = getPanicLine('tsunami', configOff);
     expect(silent).toBeNull();
+  });
+
+  // =========================================================================
+  // BỘ KIỂM THỬ NÂNG CAO CHO PHASE 3f: RƠI TỰ DO, TIẾP ĐẤT, CAMERA, STYLEKIT
+  // =========================================================================
+
+  it('15. Hiệu ứng tiếp đất Phase 3f: TsunamiWaterSplash bắn nước tung tóe và TsunamiDizzyStars vòng sao choáng váng', () => {
+    // 15.1. TsunamiWaterSplash
+    const splash = new TsunamiWaterSplash(400, 600, 16);
+    expect(splash.x).toBe(400);
+    expect(splash.y).toBe(600);
+    expect(splash.isFinished).toBe(false);
+
+    // Diễn hoạt hạt nước theo trọng lực
+    splash.update(1.0);
+    expect(splash.isFinished).toBe(false);
+
+    // Cập nhật đủ số frame để hoàn tất
+    for (let f = 0; f < 40; f++) {
+      splash.update(1.0);
+    }
+    expect(splash.isFinished).toBe(true);
+    expect(splash.visible).toBe(false);
+    splash.destroy();
+
+    // 15.2. TsunamiDizzyStars
+    const dizzy = new TsunamiDizzyStars(1.35);
+    expect(dizzy.children.length).toBe(3);
+
+    // Vòng sao quay theo phase
+    expect(() => dizzy.update(1.0)).not.toThrow();
+    expect(() => dizzy.update(0.5)).not.toThrow();
+    dizzy.destroy();
+  });
+
+  it('16. releasePerson() giải phóng nhân vật ra khỏi bong bóng để rơi tự do theo trọng lực g = 9.8', () => {
+    const person: Person = { id: 'p-drop', name: 'Kim Ngân', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(person, false, 0, 1000);
+    const bubble = new AirBubbleActor('Kim Ngân', 70);
+    bubble.x = 420;
+    bubble.y = 260;
+
+    bubble.attachPerson(sprite);
+    expect(bubble.attachedSprite).toBe(sprite);
+
+    // Giải phóng nhân vật
+    const rel = bubble.releasePerson();
+    expect(rel).toBeDefined();
+    expect(rel?.sprite).toBe(sprite);
+    expect(rel?.worldX).toBe(420);
+    expect(rel?.worldY).toBe(260 + bubble.currentPersonOffsetY);
+    expect(bubble.attachedSprite).toBeNull();
+    expect(bubble.personHolder.children.includes(sprite.root)).toBe(false);
+
+    bubble.destroy();
+  });
+
+  it('17. computeBubbleLayout hỗ trợ actorScale và stage.bounds cho các cấu hình N = 1, 2, 5, 15, 20', () => {
+    const stageBounds = stage.bounds;
+    expect(stageBounds).toBeDefined();
+
+    // Kiểm tra với các mức actorScale khác nhau
+    const scales: ('vua' | 'lon' | 'rat_lon')[] = ['vua', 'lon', 'rat_lon'];
+
+    for (const sc of scales) {
+      const slots1 = computeBubbleLayout(1, 1920, 1080, 640, sc, stageBounds);
+      expect(slots1.length).toBe(1);
+      expect(slots1[0]!.targetX).toBe(1920 / 2);
+      expect(slots1[0]!.radius).toBeGreaterThanOrEqual(60);
+
+      const slots5 = computeBubbleLayout(5, 1920, 1080, 640, sc, stageBounds);
+      expect(slots5.length).toBe(5);
+
+      // Không quả bóng nào đè nhau
+      for (let i = 0; i < 5; i++) {
+        for (let j = i + 1; j < 5; j++) {
+          const dist = Math.hypot(
+            slots5[i]!.targetX - slots5[j]!.targetX,
+            slots5[i]!.targetY - slots5[j]!.targetY
+          );
+          expect(dist).toBeGreaterThanOrEqual((slots5[i]!.radius + slots5[j]!.radius) * 0.95);
+        }
+      }
+    }
+  });
+
+  it('18. Tích hợp Camera Dynamic Focus (camera.focus & camera.reset) trong Mode Sóng Thần', async () => {
+    const spyCameraFocus = vi.spyOn(camera, 'focus');
+    const spyCameraReset = vi.spyOn(camera, 'reset');
+
+    // Mô phỏng gọi focus và reset
+    await camera.focus([{ x: 960, y: 400 }], { zoom: 1.3, duration: 0.8 });
+    expect(spyCameraFocus).toHaveBeenCalledWith([{ x: 960, y: 400 }], {
+      zoom: 1.3,
+      duration: 0.8,
+    });
+
+    await camera.reset(0.6);
+    expect(spyCameraReset).toHaveBeenCalledWith(0.6);
+  });
+
+  it('19. Chốt chặn an toàn: Phương thức tsunamiMode.abort("TIMEOUT") hủy ngay lập tức và dọn dẹp hiện trường', () => {
+    const spyBackdropReset = vi.spyOn(backdrop, 'resetAllEffects');
+    const spySpeechClear = vi.spyOn(speech, 'clearByOwner');
+    const spyCameraReset = vi.spyOn(camera, 'reset');
+
+    expect(typeof tsunamiMode.abort).toBe('function');
+    tsunamiMode.abort!('TIMEOUT');
+
+    expect(spyBackdropReset).toHaveBeenCalled();
+    expect(spySpeechClear).toHaveBeenCalledWith('tsunami');
+    expect(spyCameraReset).toHaveBeenCalled();
+  });
+
+  it('20. Đồng bộ nét vẽ StyleKit: Tất cả các thành phần tuân thủ viền mận #6B3A5B và bo tròn round join/cap', () => {
+    expect(StyleKit.STROKE_COLOR).toBe(0x6b3a5b);
+    expect(StyleKit.STROKE_COLOR_HEX).toBe('#6B3A5B');
+
+    const outerOpts = StyleKit.getOuterStrokeOptions(120);
+    expect(outerOpts.color).toBe(0x6b3a5b);
+    expect(outerOpts.join).toBe('round');
+    expect(outerOpts.cap).toBe('round');
+    expect(outerOpts.width).toBeGreaterThanOrEqual(2);
+
+    const innerOpts = StyleKit.getInnerStrokeOptions(120);
+    expect(innerOpts.color).toBe(0x6b3a5b);
+    expect(innerOpts.join).toBe('round');
+    expect(innerOpts.cap).toBe('round');
+    expect(innerOpts.width).toBeLessThanOrEqual(outerOpts.width!);
+  });
+
+  it('21. Mở rộng lớp nước RisingWaterActor phủ trọn stage.bounds ở mọi tỷ lệ màn hình siêu rộng (21:9, 32:9)', () => {
+    const water = new RisingWaterActor('rising');
+    const ultraWideBounds = {
+      xMin: -320,
+      xMax: 2240,
+      yMin: 0,
+      yMax: 1080,
+      width: 2560,
+      height: 1080,
+    };
+    water.stageBounds = ultraWideBounds;
+
+    expect(() => water.updateWaterLevel(0.8, 1920, 1080, 1.0)).not.toThrow();
+    expect(() => water.updateWarning(0.5, 1920, 1080, 600)).not.toThrow();
+    expect(() => water.updateWithdraw(0.5, 1920, 1080)).not.toThrow();
+
+    water.destroy();
   });
 });

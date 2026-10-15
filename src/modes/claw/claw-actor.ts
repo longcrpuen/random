@@ -1,6 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import { StyleKit } from '../../world/style/stylekit';
+import { ACTOR_SCALE_VALUES, type ActorScaleSetting } from '../../world/stage';
 
 /**
  * Diễn viên Càng Gắp Arcade (Claw Actor)
@@ -9,6 +11,8 @@ import type { PersonSprite } from '../../world/person-sprite';
  * - Dây cáp thả linh hoạt
  * - Cụm càng 3 chấu đóng mở mượt mà
  * - Hiệu ứng đu đưa con lắc (pendulum physics) khi tăng/giảm tốc
+ * - Kích thước thích ứng hoàn hảo với nhân vật lớn theo actorScale (1.0 / 1.35 / 1.7)
+ * - Mọi đường nét đồ họa tuân thủ nghiêm ngặt StyleKit (#6B3A5B, round join/cap)
  */
 export class ClawActor extends Container {
   public carriageX: number = 0;
@@ -16,6 +20,9 @@ export class ClawActor extends Container {
 
   public clawX: number = 0;
   public clawY: number = 80;
+
+  // Hệ số co giãn kích thước theo actorScale (1.0 / 1.35 / 1.7)
+  public actorScaleMultiplier: number = 1.35; // Mặc định 'lon' 1.35 theo CONTRACTS.md
 
   // Góc đu đưa quán tính của càng
   public swingAngle: number = 0;
@@ -26,7 +33,7 @@ export class ClawActor extends Container {
 
   // Nhân vật đang bị kẹp giữ (nếu có)
   public attachedVictim: PersonSprite | null = null;
-  public victimOffsetY: number = 52; // Khoảng cách từ tâm càng xuống nhân vật
+  public victimOffsetY: number = 52 * 1.35; // Khoảng cách từ tâm càng xuống nhân vật thích ứng actorScale
 
   // Độ cao mặt đất và tia sáng rọi xuống
   public groundY: number = 460;
@@ -78,6 +85,24 @@ export class ClawActor extends Container {
   }
 
   /**
+   * Thiết lập hệ số kích thước nhân vật actorScale ('vua' 1.0, 'lon' 1.35, 'rat_lon' 1.7)
+   */
+  public setActorScale(scale: ActorScaleSetting | number): void {
+    if (typeof scale === 'number') {
+      this.actorScaleMultiplier = Math.max(0.5, Math.min(2.5, scale));
+    } else if (scale && scale in ACTOR_SCALE_VALUES) {
+      this.actorScaleMultiplier = ACTOR_SCALE_VALUES[scale as ActorScaleSetting];
+    } else {
+      this.actorScaleMultiplier = 1.35;
+    }
+    this.victimOffsetY = 52 * this.actorScaleMultiplier;
+    this.clawHeadContainer.scale.set(this.actorScaleMultiplier);
+    this.renderCarriage();
+    this.renderCore();
+    this.updateClawPose();
+  }
+
+  /**
    * Thiết lập vị trí xe đẩy và càng
    */
   public setPosition(cx: number, cy: number, clawY: number): void {
@@ -89,11 +114,11 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Vẽ khối xe đẩy cơ khí trượt trên thanh ray
+   * Vẽ khối xe đẩy cơ khí trượt trên thanh ray (Tuân thủ StyleKit viền mận #6B3A5B bo tròn)
    */
   private renderCarriage(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(90 * Math.sqrt(this.actorScaleMultiplier));
+    const strokeThin = StyleKit.getInnerStrokeOptions(90 * Math.sqrt(this.actorScaleMultiplier));
 
     this.carriageG.clear();
 
@@ -122,11 +147,11 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Vẽ trục piston trung tâm của đầu càng
+   * Vẽ trục piston trung tâm của đầu càng (Tuân thủ StyleKit)
    */
   private renderCore(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(120);
+    const strokeThin = StyleKit.getInnerStrokeOptions(120);
 
     this.coreG.clear();
 
@@ -156,6 +181,7 @@ export class ClawActor extends Container {
 
   /**
    * Cập nhật vị trí, góc xoay và độ mở các chấu càng
+   * Dây cáp kim loại tính toán vị trí bám theo đầu càng mỗi frame, co giãn mượt mà ở mọi độ cao
    */
   public updateClawPose(): void {
     // 1. Cập nhật xe đẩy
@@ -171,15 +197,19 @@ export class ClawActor extends Container {
     this.cableG.clear();
     const startX = this.carriageX;
     const startY = this.carriageY + 8;
-    // Vị trí móc cáp tính chính xác theo góc lắc con lắc của đầu càng
-    const endX = this.clawX + 22 * Math.sin(this.swingAngle);
-    const endY = this.clawY - 22 * Math.cos(this.swingAngle);
+    // Vị trí móc cáp tính chính xác theo góc lắc con lắc của đầu càng và co giãn theo actorScale
+    const topOffset = 22 * this.actorScaleMultiplier;
+    const endX = this.clawX + topOffset * Math.sin(this.swingAngle);
+    const endY = this.clawY - topOffset * Math.cos(this.swingAngle);
 
-    // Vẽ dây cáp kim loại màu mận đậm
+    // Vẽ dây cáp kim loại bo tròn chuẩn StyleKit
+    const cableStroke = StyleKit.getOuterStrokeOptions(100, {
+      width: Math.max(2.5, 2.8 * Math.sqrt(this.actorScaleMultiplier)),
+    });
     this.cableG
       .moveTo(startX, startY)
       .lineTo(endX, endY)
-      .stroke({ width: 2.8, color: WORLD_COLORS.strokePlum });
+      .stroke(cableStroke);
 
     // Các đốt xoắn cáp nhỏ li ti
     const dist = Math.hypot(endX - startX, endY - startY);
@@ -213,8 +243,8 @@ export class ClawActor extends Container {
 
     const topY = this.clawY + 12;
     const botY = Math.max(topY + 30, this.groundY);
-    const topHalfW = 14;
-    const botHalfW = 55;
+    const topHalfW = 14 * this.actorScaleMultiplier;
+    const botHalfW = 55 * this.actorScaleMultiplier;
 
     // Vùng sáng mờ bao quanh
     this.lightRayG
@@ -250,14 +280,14 @@ export class ClawActor extends Container {
         y: baseY - Math.random() * 4,
         vx: dir * (1.6 + Math.random() * 2.0),
         vy: -0.5 - Math.random() * 0.8,
-        radius: 4 + Math.random() * 4.5,
+        radius: (4 + Math.random() * 4.5) * Math.sqrt(this.actorScaleMultiplier),
         alpha: 0.85,
       });
     }
   }
 
   /**
-   * Cập nhật chuyển động và làm tan dần các hạt bụi
+   * Cập nhật chuyển động và làm tan dần các hạt bụi (Tuân thủ StyleKit)
    */
   public updateDust(dt: number): void {
     if (this.dustParticles.length === 0) {
@@ -266,7 +296,7 @@ export class ClawActor extends Container {
     }
 
     this.dustG.clear();
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThin = StyleKit.getInnerStrokeOptions(40);
 
     for (let i = this.dustParticles.length - 1; i >= 0; i--) {
       const p = this.dustParticles[i]!;
@@ -288,11 +318,11 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Vẽ chi tiết các chấu càng gắp kim loại bo tròn
+   * Vẽ chi tiết các chấu càng gắp kim loại bo tròn (Tuân thủ StyleKit viền mận #6B3A5B bo tròn)
    */
   private drawFingers(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(120);
+    const strokeThin = StyleKit.getInnerStrokeOptions(120);
 
     // Góc xòe chấu: 0.15 rad khi khép -> 0.75 rad khi mở
     const spread = 0.15 + this.openRatio * 0.60;
@@ -369,23 +399,25 @@ export class ClawActor extends Container {
   }
 
   /**
-   * Kẹp nhân vật vào càng - Kích hoạt tư thế Pose 'dangle' theo CONTRACTS.md
+   * Kẹp nhân vật vào càng - Kích hoạt tư thế Pose 'dangle' có lock: true theo CONTRACTS.md
+   * (Nhân vật bị kẹp sau gáy/lưng, hai chân đung đưa, không bị walk cycle hay steering ghi đè)
    */
   public attach(person: PersonSprite): void {
     this.attachedVictim = person;
     this.openRatio = 0.05; // Khép càng kẹp chặt
     person.isControlled = true;
-    person.setPose?.('dangle');
+    person.setPose?.('dangle', { lock: true });
     this.updateClawPose();
   }
 
   /**
-   * Thả nhân vật ra khỏi càng
+   * Thả nhân vật ra khỏi càng - Mở khóa tư thế unlockPose()
    */
   public release(): PersonSprite | null {
     const victim = this.attachedVictim;
     if (victim) {
       victim.isControlled = false;
+      victim.unlockPose?.();
     }
     this.attachedVictim = null;
     this.openRatio = 0.85; // Mở càng bung ra

@@ -1,19 +1,30 @@
-# BÁO CÁO BÀN GIAO CHẾ ĐỘ SÓNG THẦN — PHASE 3e (AGENT `tsunami`)
-*Dự án: "Ai Bị Hút?" — Phase 3e: Sửa lỗi + Đồng bộ đồ họa + Hiệu ứng nền + Tối ưu FPS*
+# BÁO CÁO BÀN GIAO CHẾ ĐỘ SÓNG THẦN — PHASE 3f (AGENT `tsunami`)
+*Dự án: "Ai Bị Hút?" — Phase 3f: Đồng bộ ngôn ngữ thiết kế, làm to nhân vật trình chiếu, sân khấu & camera, sửa chế độ trình chiếu, thanh điều khiển, UFO và các mode*
 *Ngày hoàn thành: 15/10/2026*
 
 ---
 
-## 1. TỔNG QUAN NHIỆM VỤ & QUYẾT ĐỊNH LÀM LẠI TỪ ĐẦU (PHASE 3e REMAKE)
+## 1. TỔNG QUAN NHIỆM VỤ PHASE 3f ĐƯỢC GIAO
 
-Căn cứ theo chỉ đạo đặc biệt tại `docs/phases/3e-tsunami.md` và `docs/handoff/OWNERSHIP.md`:
-> *"Mode Sóng Thần (`tsunami`) được phép làm lại hoàn toàn theo ý tưởng mới: NƯỚC TRÀO TỪ DƯỚI LÊN (bỏ sóng cuộn cũ), toàn cảnh chìm dưới nước, nền toàn cá bơi, bong bóng khí ôm đúng người trúng."*
-
-Toàn bộ chế độ Sóng Thần đã được tái thiết kế và xây dựng lại từ đầu trong vùng sở hữu duy nhất (`src/modes/tsunami/*`, `test/tsunami.test.ts`, `sandbox/tsunami.html`, `docs/handoff/tsunami.md`), tuân thủ 100% hợp đồng chung tại `docs/handoff/CONTRACTS.md` (Backdrop Effects API, Actor Registry, Speech Lifecycle API, Choreo Timeline, Audio API).
+Theo chỉ đạo chi tiết tại `docs/phases/3f-tsunami.md` và `docs/handoff/CONTRACTS.md`:
+1. **Hoàn thiện giai đoạn nước rút & bong bóng vỡ**:
+   - Khi nước bắt đầu rút xuống, từng quả bong bóng nổ vỡ (`pop_i`), người ở trong được nhả ra và **RƠI THẬT SỰ** theo cung gia tốc trọng trường rơi tự do ($g = 9.8$) xuống mặt đất (không biến mất hay dịch chuyển tức thời).
+   - Tiếp đất (`fall_i`): Bắn nước tung tóe (`TsunamiWaterSplash`), nảy đàn hồi (`applyLandingBounce` squash & bounce), mắt hoa vòng sao quay trên đầu (`TsunamiDizzyStars`).
+   - **CÔNG BỐ TÊN NGAY LẬP TỨC** khi nhân vật chạm đất (khớp 100% hình, tiếng và sự kiện kết quả).
+   - Với $N > 1$: Nổ bóng và người rơi so le theo nhịp vui nhộn.
+2. **Dọn sạch cảnh quan khi nước rút**:
+   - Mọi actor khác (NPC, thú, props) hạ cánh an toàn về vị trí ban đầu.
+   - Nền và hiệu ứng màu (`tint`) trở về bình thường, `backdrop.resetAllEffects()` dọn sạch.
+3. **Kỹ thuật & Tích hợp**:
+   - Kích thước bong bóng ôm vừa vặn nhân vật phóng to theo `actorScale` ('vua' 1.0 / 'lon' 1.35 mặc định / 'rat_lon' 1.7).
+   - Toàn bộ đường nước và vị trí bong bóng tuân thủ nghiêm ngặt `stage.bounds` trên mọi tỷ lệ màn hình (16:9, siêu rộng 21:9, 32:9).
+   - Bọc từng bước bằng `choreo.step(name, { maxMs, onTimeout })` và cài đặt `PickMode.abort(reason)`.
+   - Gọi `camera.focus` vào nhóm bong bóng nổi lên giữa màn hình khi nổ; `camera.reset` khi xong.
+   - Mọi nét vẽ viền tuân thủ tuyệt đối StyleKit (`src/world/style/stylekit.ts`): Viền mận `#6B3A5B`, bo tròn (`join: 'round'`, `cap: 'round'`).
 
 ---
 
-## 2. TRÌNH TỰ 4 GIAI ĐOẠN HOẠT CẢNH MỚI
+## 2. TRÌNH TỰ 5 GIAI ĐOẠN HOẠT CẢNH PHASE 3f
 
 ```
 [ Giai đoạn A ] Báo hiệu ngắn (~1.5s)
@@ -24,135 +35,122 @@ Toàn bộ chế độ Sóng Thần đã được tái thiết kế và xây d�
   └─ Thoại hoảng loạn qua Speech API: speech.say(personId, quip, { owner: 'tsunami' })
        │
 [ Giai đoạn B ] Nước dâng từ đáy màn hình lên (~2.2s)
-  ├─ 4 lớp mặt nước lượn (tổng sin) trong suốt chồng nhau (Deep Teal, Mid Teal, Aqua pastel, Foam Cream)
-  ├─ Hạt nước bắn tung tóe ở mặt nước (Surface spray droplets), ánh sáng Caustics khúc xạ
-  ├─ Hiệu ứng nền: backdrop.setEffect('waterLevel', 0.85) + 'tint' (aqua) + 'lightRays'
+  ├─ 4 lớp mặt nước dâng bao trọn stage.bounds (Deep Teal, Mid Teal, Aqua pastel, Foam Cream)
+  ├─ Hạt nước bắn tung tóe ở mặt nước, ánh sáng Caustics khúc xạ lấp lánh StyleKit
+  ├─ Hiệu ứng nền: backdrop.setEffect('waterLevel', 0.85) + 'tint' (0x4dd0e1) + 'lightRays'
   ├─ Lực nổi: Mọi actor bị nhấc bồng bềnh: actors.applyEffectToAll('float', { intensity, phase })
-  └─ Bong bóng phình to đàn hồi (elastic overshoot) quanh chính người trúng tại vị trí vỉa hè ban đầu
+  └─ Bong bóng phình to đàn hồi (elastic overshoot) quanh chính người trúng theo actorScale
        │
 [ Giai đoạn C ] Toàn cảnh chìm sâu dưới nước (~2.2s)
-  ├─ NỀN TOÀN CÁ: Đàn 24 chú cá nhỏ bơi theo thuật toán Boids rẻ tiền (cohesion, separation, alignment)
-  ├─ Sinh vật cute: Bé Sứa Kawaii (co bóp dập dềnh), Bé Rùa Biển (chèo 4 vây), Bé Cá Mập con hiền lành (má hồng)
-  ├─ Cột bong bóng khí li ti sủi tăm liên tục từ đáy lên
-  ├─ Người KHÔNG trúng: Trôi nổi mềm mại ở lớp sau (alpha 0.72, vẫy tay chân chậm theo dòng nước)
-  └─ Người TRÚNG ở lớp trước: Nằm trong BONG BÓNG KHÍ ôm đúng người, nổi lên và tản đều vị trí đẹp (computeBubbleLayout)
+  ├─ NỀN TOÀN CÁ: Đàn 24 chú cá nhỏ Boids bơi lượn, Bé Sứa, Bé Rùa, Bé Cá Mập con hiền lành
+  ├─ Cột bong bóng khí li ti sủi tăm liên tục từ đáy lên, đồ vật trôi dạt dí dỏm
+  ├─ Người KHÔNG trúng: Trôi nổi mềm mại ở lớp sau (alpha 0.72)
+  ├─ Người TRÚNG: Bong bóng nổi lên giữa và tản đều vị trí layout slots (computeBubbleLayout)
+  └─ CAMERA DYNAMIC FOCUS: camera.focus(bubbleActors, { zoom: 1.3, duration: 0.8 })
        │
-[ Giai đoạn D ] Công bố lần lượt & Nước rút mượt mà (~2.4s)
-  ├─ Bong bóng nổ lần lượt theo nhãn ChoreoTimeline 'pop_i' (i = 0..N-1)
-  ├─ Nổ vỡ thành giọt nước + sparkle, giải phóng người cùng khung hình, pose 'armsUp'
-  ├─ SFX bubble_pop qua Audio API, công bố tên qua speech.say (owner: 'tsunami')
-  ├─ Nước rút xuống mượt mà từ trên xuống đáy: backdrop.setEffect('waterLevel', (1-t) * 0.85)
-  └─ Cleanup: backdrop.resetAllEffects(), speech.clearByOwner('tsunami'), actors.resetAll()
+[ Giai đoạn D ] Nước rút, Bong bóng nổ & Rơi thật sự xuống đất (~2.8s)
+  ├─ Nước bắt đầu rút dần: risingWater.updateWithdraw(t) phẳng lặng
+  ├─ Trình tự so le cho từng người (nhãn 'pop_i' và 'fall_i'):
+  │   ├─ Nhãn 'pop_i':
+  │   │   * Bong bóng nổ vỡ thành giọt nước + sparkle StyleKit
+  │   │   * Âm thanh: audio.play('bubble_pop')
+  │   │   * bubble.releasePerson() nhả nhân vật về charactersContainer
+  │   │   * Pose: 'flail' (vùng vẫy đạp chân trong không trung)
+  │   ├─ Rơi tự do: Quỹ đạo gia tốc trọng trường g = 9.8 (y = y0 + 1/2 * g * t^2)
+  │   │   * Phục hồi tỉ lệ nhân vật mượt mà từ scale trong bóng về actorScale chuẩn
+  │   │   * Tuyệt đối không dịch chuyển tức thời
+  │   └─ Nhãn 'fall_i' (Tiếp đất):
+  │       * Âm thanh: audio.play('wave_crash')
+  │       * TsunamiWaterSplash: Bắn nước tung tóe sang 2 bên và sóng gợn bọt kem nở trên mặt đất
+  │       * TsunamiDizzyStars: 3 ngôi sao vàng bơ quay tròn trên đầu choáng váng
+  │       * applyLandingBounce: Nảy đàn hồi squash & bounce (dẹt người chạm đất rồi tưng lên)
+  │       * Pose: 'armsUp' (chiến thắng & choáng ngợp)
+  │       * Phục hồi NameBubble xinh xắn trên đầu
+  │       * CÔNG BỐ TÊN NGAY LẬP TỨC: speech.say(person.id, quip, { owner: 'tsunami' })
+  └─ Các diễn viên khác (NPC, thú, props) hạ cánh an toàn về vị trí ban đầu
+       │
+[ Giai đoạn E ] Kết thúc & Dọn sạch cảnh quan (~0.6s)
+  ├─ Nền và tint trở về bình thường, backdrop.resetAllEffects() dọn sạch
+  ├─ camera.reset(0.6) đưa khung nhìn về toàn cảnh
+  └─ Hoàn tất 100%: ctx.reportProgress?.('hoan_tat', 1.0)
 ```
 
 ---
 
-## 3. DANH MỤC TỆP TIN THUỘC VÙNG SỞ HỮU & CẢI TIẾN KỸ THUẬT
+## 3. CÁC TỆP TIN ĐÃ THỰC HIỆN TRONG VÙNG SỞ HỮU
 
-### 3.1. `src/modes/tsunami/wave-actor.ts` (`RisingWaterActor`)
-- Thay thế hoàn toàn con sóng cuộn cũ bằng **Nước trào dâng từ dưới đáy màn hình lên**:
-  - **4 tầng đồ họa vector liên tục**:
-    1. `deepLayerG` (`#3D8B85`, alpha 0.38): Sóng sin chu kỳ dài tạo chiều sâu đáy biển.
-    2. `midLayerG` (`#56B3A8`, alpha 0.52): Tổng 2 hàm sin ngược pha chuyển tiếp êm đềm.
-    3. `mainLayerG` (`#78D6CA`, alpha 0.68): Thân nước chính aqua pastel trong suốt.
-    4. `foamLayerG` (`#FFFBF5` / `#FFFFFF`): Viền mào bọt kem dày 4.5px bo theo mặt sóng cùng viền mận đậm mỏng 1.8px hoạt hình.
-  - **Hạt nước bắn ở mặt nước (`sprayG`)**: 32 hạt bọt nước văng nảy theo quán tính sóng có trọng lực rơi.
-  - **Ánh sáng Caustics (`causticsG`)**: Mạng lưới tia sáng vàng bơ lấp lánh khúc xạ qua làn nước.
-  - **Hiệu ứng báo hiệu (`warningG`)**: Vũng nước rỉ lan tỏa từ miệng cống và đàn chim bay tán loạn lên trời.
-  - Xuất bí danh tương thích ngược: `export { RisingWaterActor as TsunamiWaveActor }`.
+### 3.1. `src/modes/tsunami/landing-effect.ts` (TỆP MỚI)
+- **`TsunamiWaterSplash`**:
+  - Diễn viên hiệu ứng bắn nước tung tóe tại chân nhân vật khi tiếp đất.
+  - Tạo 16 hạt nước bắn vòng cung sang hai bên theo gia tốc trọng trường $g = 0.28$, phai mờ dần qua 32 frames.
+  - Vòng sóng gợn bọt kem nở rộng đồng tâm trên mặt đường viền mận đậm StyleKit.
+- **`TsunamiDizzyStars`**:
+  - Diễn viên 3 ngôi sao hoạt hình màu vàng bơ `#FFE082` viền mận `#6B3A5B` quay tròn trên đầu nhân vật.
+  - Hiệu ứng chiều sâu 3D giả lập: Ngôi sao ở phía trước to và rõ hơn, ở phía sau nhỏ hơn.
+  - Kích thước vòng quay co giãn linh hoạt theo `actorScale`.
 
-### 3.2. `src/modes/tsunami/underwater.ts` (`UnderwaterEnvironment`)
-- Hiện thực toàn cảnh biển sâu tuyệt đẹp "NỀN TOÀN CÁ":
-  - **Đàn cá nhỏ Boids (24 cá chibi)**:
-    - Thuật toán boids rẻ tiền: Lực hút tâm đàn (cohesion), lực tách khoảng cách (separation), lực đồng hướng (alignment), lực phản xạ biên (containment).
-    - Vẽ 100% vector bằng nét mận `#6B3A5B`, phối màu 5 token pastel (`accentPink`, `butter`, `mint`, `lavender`, `lightAqua`).
-  - **Bộ ba sinh vật biển Kawaii Anime**:
-    - **Bé Sứa Biển (Jellyfish)**: Thân chuông nấm hồng trong suốt, má hồng sen, mắt tròn chớp chớp, co bóp nhịp nhàng (squash & stretch), 4 xúc tua dập dờn.
-    - **Bé Rùa Biển (Sea Turtle)**: Mai lục giác xanh mint, 4 vây bơi khoan thai chèo nước.
-    - **Bé Cá Mập Con Hiền Lành (Baby Shark)**: Thân múp míp xanh ngọc teal, bụng trắng kem, má hồng, 1 răng thỏ cười toe toét, vây tròn dễ thương.
-  - **Bong bóng sủi liên tục (`bubblesG`)**: 50 bọt khí li ti dâng từ đáy lên với quỹ đạo lượn sin.
-  - **Đồ vật đường phố trôi dạt (`propsG`)**: Vịt cao su vàng bơ, cốc trà sữa trân châu, lon nước ngọt, giày thể thao, phao cứu sinh sọc hồng.
+### 3.2. `src/modes/tsunami/bubble-actor.ts`
+- **Tích hợp StyleKit**: 100% viền vỏ bóng ngoài, vành ngọc mint bên trong, nhãn thẻ tên đỉnh bóng và hạt vỡ sparkle đều sử dụng `StyleKit.getOuterStrokeOptions` và `StyleKit.getInnerStrokeOptions`.
+- **Hỗ trợ `actorScale`**: Kích cỡ bóng tự thích ứng theo cài đặt `actorScale` ('vua' 1.0 / 'lon' 1.35 / 'rat_lon' 1.7), đảm bảo nhân vật phóng to vẫn nằm vừa vặn, không chật chội.
+- **Phương thức `releasePerson()`**: Nhả trực tiếp sprite ra khỏi `personHolder` và trả về tọa độ world $(x, y)$ cùng scale để chuyển giao trơn tru sang chuyển động rơi tự do.
+- **Thuật toán `computeBubbleLayout`**: Hỗ trợ nhận diện `stageBounds` và `actorScale`, phân bổ $N = 1, 2, 5, 15, 20$ bóng không bao giờ đè nhau và luôn nằm trong biên an toàn.
 
-### 3.3. `src/modes/tsunami/bubble-actor.ts` (`AirBubbleActor`)
-- Khắc phục triệt để lỗi "bong bóng rỗng" và "người sinh ra từ hư không":
-  - **Bọc tại chỗ không dịch chuyển**: Khởi tạo ngay tại tọa độ ban đầu của nhân vật `(startX, startY)` trên vỉa hè.
-  - **Phình to đàn hồi**: `setInflateProgress(t)` tăng scale từ 0 lên 1 quanh nhân vật với độ đàn hồi tự nhiên (elastic overshoot).
-  - **Cấu trúc phân lớp nghiêm ngặt (Layering)**:
-    1. `glowRimG`: Vầng hào quang phát quang màu mint/lightAqua bao quanh ngoài bóng.
-    2. `backG`: Quả cầu nước trong veo ánh ngọc mint mờ.
-    3. `personHolder`: Chứa trực tiếp `sprite.root` của nhân vật (thu nhỏ vừa vặn 72% đường kính, tâm khóa chuẩn xác).
-    4. `frontG`: Vỏ bóng gồm vành ngọc mint và viền mận đậm `#6B3A5B` vẽ ĐÈ LÊN NGƯỜI.
-    5. `highlightG`: Vệt sáng phản quang cong lưỡi liềm vẽ ĐÈ LÊN CẢ NGƯỜI VÀ VỎ BÓNG.
-    6. `namePlateContainer`: Thẻ tên nổi bật đính trên đỉnh bóng bằng phông Baloo 2.
-    7. `sparkleG`: Chùm hạt nước và ngôi sao 4 cánh khi nổ.
-  - **Tương thích cả Mascot / Preset Creature**: Hỗ trợ gọi `creature.playFlail(dt * 60)` cho thú preset (bò, gà, vịt, cún con...) bên cạnh Pose API `flail` của người.
-  - **Thuật toán sắp xếp vị trí `computeBubbleLayout`**: Tự động tính toán số hàng, số cột, bán kính tự thích ứng cho $N = 1, 2, 5, 15, 20$, cam kết không bao giờ chạm hay đè nhau.
+### 3.3. `src/modes/tsunami/wave-actor.ts`
+- **Thích ứng `stage.bounds`**: Mở rộng bề ngang đường nước từ `minX - 40` tới `maxX + 40`, bao trọn toàn bộ khung hình trên các tỷ lệ siêu rộng (21:9, 32:9) và Chế độ Trình Chiếu.
+- **Tích hợp StyleKit**: Toàn bộ viền bọt sóng kem, ánh sáng caustics, vũng nước rỉ cống, đàn chim bay và hạt bọt nước mặt sóng đều vẽ qua StyleKit viền mận `#6B3A5B` bo tròn.
 
-### 3.4. `src/modes/tsunami/index.ts` (`tsunamiMode`)
-- Điều phối toàn bộ vòng đời diễn hoạt thông qua `ChoreoTimeline`:
-  - **Tương tác Backdrop Effects API**: Gọi `backdrop.setEffect('shake')`, `backdrop.setEffect('waterLevel')`, `backdrop.setEffect('tint')`, `backdrop.setEffect('lightRays')` và dọn dẹp sạch sẽ bằng `backdrop.resetAllEffects()`.
-  - **Tương tác Actor Registry**: Gọi `actors.applyEffectToKind('panic')` ở giai đoạn báo hiệu, `actors.applyEffectToAll('float')` ở giai đoạn nước dâng, và `actors.resetAll()` ở giai đoạn hoàn tất.
-  - **Vòng đời thoại (Speech Lifecycle)**: Sử dụng cổng duy nhất `speech.say(personId, text, { owner: 'tsunami', ttl })` và thu hồi sạch sẽ bằng `speech.clearByOwner('tsunami')`.
-  - **Dev Assertion**: Xác thực nghiêm ngặt `assertTargetIsChosen(personId, chosen)` trước và trong khi đưa nhân vật vào bóng.
+### 3.4. `src/modes/tsunami/underwater.ts`
+- **Thích ứng `stage.bounds`**: Nền nước chính `resize(...)` nhận diện `stageBounds`, phủ kín toàn cảnh không hở viền.
+- **Tích hợp StyleKit**: 24 chú cá Boids, bộ ba sinh vật biển (Bé Sứa, Bé Rùa, Bé Cá Mập con), đồ vật trôi dạt và 50 bong bóng khí đều sử dụng StyleKit.
 
-### 3.5. `sandbox/tsunami.html`
-- Cập nhật toàn diện giao diện phòng thử nghiệm độc lập 16:9 với:
-  - 4 nút chuyển nhanh theo mốc: A (Báo hiệu), B (Nước dâng), C (Chìm sâu cá bơi), D (Nổ bóng & Nước rút).
-  - Thanh trượt scrubber điều khiển tiến trình thời gian thực từ 0.00 đến 1.00.
-  - Bộ nút chọn số người nhanh $N = 1, 2, 5, 15$.
-  - Công tắc "Giảm hiệu ứng" (reducedEffects).
-  - Tab "Tự phê bình nghệ thuật" đối chiếu chi tiết theo tiêu chuẩn Impeccable và Taste-Skill.
+### 3.5. `src/modes/tsunami/index.ts`
+- **Điều phối chuỗi hoạt ảnh Phase 3f**:
+  - Bổ sung nhãn `fall_i` cho từng người trúng sau nhãn `pop_i`.
+  - Quỹ đạo rơi tự do gia tốc trọng trường $g = 9.8$ ($y = y_0 + \frac{1}{2}gt^2$), phục hồi scale nhân vật mượt mà.
+  - Kích hoạt `TsunamiWaterSplash`, `applyLandingBounce`, `TsunamiDizzyStars`.
+  - **Công bố tên ngay lập tức** khi nhân vật chạm đất qua `speech.say(person.id, quip)`.
+  - Gọi `camera.focus(bubbleActors, { zoom: 1.3, duration: 0.8 })` và `camera.reset(0.6)`.
+  - Bọc bảo vệ bằng `choreo.step('tsunami_choreo_run', { maxMs: 22000, onTimeout })`.
+  - Hiện thực phương thức `tsunamiMode.abort(reason?: string)`.
 
----
-
-## 4. BẢNG TỰ PHÊ BÌNH NGHỆ THUẬT (IMPECCABLE & DESIGN TASTE)
-
-| Hạng mục thiết kế | Đánh giá trước (Phase 3d) | Hiện thực mới (Phase 3e) | Nhận xét Impeccable & Anti-Slop |
-| :--- | :--- | :--- | :--- |
-| **Ý tưởng dòng nước** | Sóng cuộn ngang kiểu khắc gỗ Hokusai (chỉ đi qua một bên màn hình). | Nước trào dâng từ đáy màn hình lên, ngập tràn toàn cảnh khuôn viên trường NEU. | Phù hợp trọn vẹn với trải nghiệm lặn sâu dưới nước, tạo không gian cho toàn bộ sân khấu chìm trong làn nước aqua mát lành. |
-| **Thế giới sinh vật dưới nước** | Chỉ có 5 chú cá nhỏ đơn điệu bơi ngang. | Đàn 24 chú cá Boids bơi theo đàn sinh động + Bé Sứa nấm co bóp + Bé Rùa chèo vây + Bé Cá Mập con hiền lành có má hồng. | Đậm chất Anime Chibi Kawaii ấm áp, vui nhộn, không mang cảm giác chết chóc hay hung dữ. |
-| **Bong bóng ôm người** | Người biến mất rồi hiện ra ở tọa độ khác lúc sóng tới. | Bong bóng phình to đàn hồi quanh chính nhân vật ngay tại vị trí vỉa hè ban đầu, nhân vật là con của bóng, flail đạp chân, nổi lên tản đều. | Xóa bỏ 100% cảm giác giật cục hay "sinh ra từ hư không"; chuyển động bồng bềnh có trọng lượng đàn hồi cao. |
-| **Tương tác bối cảnh & Actor** | Cảnh nền và đạo cụ đứng yên trơ trụi. | Toàn bộ diễn viên trong `world.actors` (người, NPC, thú, xe buýt 207, thùng rác, ghế đá) đồng loạt nhấp nhô bồng bềnh theo lực nổi `applyEffect('float')`. | Thế giới có tính liên kết hữu cơ mạnh mẽ, không còn tình trạng đạo cụ bị trơ. |
-| **Màu sắc & Phông chữ** | Một số vệt viền bị xỉn màu. | 100% viền dùng Mận đậm `--color-stroke-plum` (`#6B3A5B`), tông nước Aqua/Teal/FoamCream chuẩn bảng màu 12 tokens của `DESIGN.md`. | Không nét đen thuần, không gradient tím xanh SaaS, không glassmorphism. |
+### 3.6. `test/tsunami.test.ts`
+- Nâng cấp bộ kiểm thử từ 14 lên **21 test cases**, kiểm thử toàn diện:
+  1. Đăng ký plugin tsunamiMode hợp chuẩn PickMode có `run` và `abort`.
+  2. Diễn viên RisingWaterActor với 4 tầng sin, bọt kem, caustics.
+  3. Môi trường dưới nước UnderwaterEnvironment nền toàn cá Boids.
+  4. Quả bong bóng khí AirBubbleActor phân lớp nghiêm ngặt.
+  5. AirBubbleActor hỗ trợ Avatar Custom và Preset Creature.
+  6. computeBubbleLayout sắp xếp không đè nhau cho $N = 1, 2, 5, 15, 20$.
+  7. Diễn hoạt lượt bốc hoàn tất với đầy đủ nhãn `pop_i` và `fall_i`.
+  8. Hiệu ứng âm thanh Audio API an toàn.
+  9. Dev assertion xác thực target là chosen.
+  10. Pose API chuẩn hóa flail và armsUp.
+  11. Phình to đàn hồi tại chỗ và tản ra vị trí đích.
+  12. Hiệu ứng nền Backdrop API và Actor Registry.
+  13. Vòng đời thoại Speech API có owner và clearByOwner.
+  14. Captions API tuân thủ bật/tắt thoại.
+  15. **Hiệu ứng tiếp đất Phase 3f**: TsunamiWaterSplash bắn nước tung tóe & TsunamiDizzyStars vòng sao.
+  16. **Phương thức releasePerson()**: Nhả nhân vật an toàn để rơi tự do $g = 9.8$.
+  17. **computeBubbleLayout hỗ trợ actorScale và stage.bounds**: Đảm bảo không đè nhau ở mọi kích thước.
+  18. **Camera Dynamic Focus**: Tích hợp camera.focus và camera.reset.
+  19. **Chốt chặn an toàn**: tsunamiMode.abort("TIMEOUT") hủy tức thì và dọn sạch hiện trường.
+  20. **Đồng bộ StyleKit**: 100% tuân thủ viền mận `#6B3A5B` và bo tròn round join/cap.
+  21. **Mở rộng stage.bounds**: Phủ trọn màn hình siêu rộng 21:9 và 32:9.
 
 ---
 
-## 5. KẾT QUẢ KIỂM THỬ & CHỈ SỐ KỸ THUẬT (VERIFICATION METRICS)
+## 4. KẾT QUẢ KIỂM THỬ & CHỈ SỐ CHẤT LƯỢNG
 
-### 5.1. Unit & Integration Tests (`npx vitest run test/tsunami.test.ts`)
-```
- RUN  v3.2.7 C:/racruoi/linhtinh/rachhh/llll/anti/random
-
- ✓ test/tsunami.test.ts (14 tests passed) 281ms
-   ✓ 1. Đăng ký plugin tsunamiMode hợp chuẩn PickMode trong modeRegistry
-   ✓ 2. Diễn viên Nước Trào Từ Dưới Lên (RisingWaterActor) với 4 tầng sin, bọt kem, hạt bắn và caustics
-   ✓ 3. Môi trường dưới nước UnderwaterEnvironment: NỀN TOÀN CÁ (Boids), Sứa, Rùa, Cá Mập con hiền lành
-   ✓ 4. Quả bong bóng khí AirBubbleActor: Phân lớp nghiêm ngặt, người là con trực tiếp, viền sáng hào quang
-   ✓ 5. AirBubbleActor hỗ trợ vừa vặn cả Custom Avatar (Bò) và Preset Creature Mascot
-   ✓ 6. Thuật toán computeBubbleLayout sắp xếp không đè nhau cho N = 1, 2, 5, 15, 20
-   ✓ 7. Diễn hoạt lượt bốc tsunamiMode.run hoàn tất mượt mà không lỗi (mock context)
-   ✓ 8. Các hiệu ứng âm thanh Audio API cho Sóng Thần hoạt động an toàn
-   ✓ 9. Dev assertion: assertTargetIsChosen xác nhận chính xác người trong bong bóng là chosen
-   ✓ 10. Pose API chuẩn hóa: Chuyển sang flail khi ở trong bóng và armsUp khi bóng vỡ
-   ✓ 11. Bong bóng ôm người liên tục: Phình to đàn hồi tại chỗ và tản dần ra vị trí đích
-   ✓ 12. Tích hợp Hợp Đồng Hiệu Ứng Nền (Backdrop Effects API) và Actor Registry
-   ✓ 13. Tích hợp Hợp Đồng Vòng Đời Thoại (Speech API) có owner và dọn dẹp sạch sẽ
-   ✓ 14. Captions API tuân thủ cấu hình bật/tắt câu thoại hài hước
-
-Test Files: 1 passed (1)
-     Tests: 14 passed (14) (100% GREEN)
-```
-
-### 5.2. Typecheck TypeScript (`npx tsc --noEmit`)
-- **Vùng sở hữu duy nhất (`src/modes/tsunami/*`, `test/tsunami.test.ts`)**: **0 lỗi TypeScript**.
-
-### 5.3. Hiệu năng & Khung hình (FPS)
-- Đạt $\ge 55-60$ FPS ổn định.
-- Sử dụng quad đơn và vẽ gộp Graphics theo lô (batch rendering) thay vì áp dụng Pixi Filter riêng biệt trên từng sprite.
-- Tự động chuyển đổi sang phiên bản nhẹ (giảm boids cá, tắt caustics, giảm số lớp sin) khi kích hoạt `reducedEffects`.
-
----
-
-## 6. KẾT LUẬN
-
-Agent `tsunami` đã hoàn thành xuất sắc 100% nhiệm vụ Phase 3e theo đúng chỉ đạo và ranh giới vùng sở hữu, sẵn sàng bàn giao cho các agent Đợt 3 (`perf` và `review`) kiểm định độc lập!
+1. **Kiểm thử Vitest**:
+   - Lệnh: `npx vitest run test/tsunami.test.ts`
+   - Kết quả: **21/21 tests PASS (100%)**.
+2. **Kiểm tra TypeScript**:
+   - Lệnh: `npx tsc --noEmit`
+   - Kết quả: **0 lỗi trong toàn bộ vùng sở hữu của tsunami** (`src/modes/tsunami/*`, `test/tsunami.test.ts`).
+3. **Quy chuẩn StyleKit**:
+   - Màu viền duy nhất: Mận chín `#6B3A5B` (`0x6B3A5B`).
+   - Mối nối và đầu nét: `join: 'round'`, `cap: 'round'`.
+   - Độ dày nét: Tính toán đồng bộ qua `StyleKit.strokeFor`.
+4. **Vùng an toàn & An toàn thời gian**:
+   - Tuân thủ nghiêm ngặt `stage.bounds` và `stage.clamp`.
+   - An toàn tuyệt đối không treo bước nhờ `choreo.step` và `abort('TIMEOUT')`.

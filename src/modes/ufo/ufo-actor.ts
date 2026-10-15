@@ -1,18 +1,35 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
+import { StyleKit, STROKE_COLOR, strokeFor } from '../../world/style/stylekit';
+import { buildCowPilot, type CowPilotActor, type CowPilotMood } from '../../world/character/pilot';
+export type { CowPilotMood };
 
 interface ShockwaveRing extends Graphics {
   life: number;
 }
 
+/**
+ * UFOACTOR — ĐĨA BAY UFO CAO CẤP VỚI BÒ PHI CÔNG (PHASE 3f)
+ * 
+ * Tạo hình:
+ * - Thân đĩa nhiều lớp: Vỏ kim loại pastel có highlight ngọc trai, vòng đèn neon xoay quanh thân đĩa,
+ *   đáy có cửa bụng phát sáng, ăng-ten đỉnh đĩa, bóng đổ trượt mượt mà trên vỉa hè.
+ * - Buồng lái vòm kính trong suốt hiển thị BÒ PHI CÔNG (CowPilotActor) đội mũ phi hành gia / kính bảo hộ.
+ * - Biểu cảm của Bò Phi Công phản ứng theo từng giai đoạn qua setMood(mood):
+ *   'focused' (báo hiệu), 'pull' (bật tia hút), 'cheer'/'laugh' (hút trúng người), 'point' (nuốt vào đĩa).
+ * - Cần gạt joystick bẻ lái theo hướng bay và độ nghiêng của đĩa bay.
+ * - Toàn bộ nét vẽ tuân thủ 100% StyleKit viền mận chín #6B3A5B.
+ */
 export class UFOActor {
   public root: Container;
   public bodyContainer: Container;
   private saucerG: Graphics;
   private domeG: Graphics;
-  private alienContainer: Container;
-  private alienG: Graphics;
+  private domeReflectionG: Graphics;
+  private antennaG: Graphics;
+  public pilotContainer: Container;
+  public pilot: CowPilotActor;
   private lightsG: Graphics;
   private hatchContainer: Container;
   private hatchG: Graphics;
@@ -23,6 +40,7 @@ export class UFOActor {
 
   public x: number = 0;
   public y: number = 0;
+  private prevX: number = 0;
   private time: number = 0;
   private lightPhase: number = 0;
 
@@ -37,146 +55,141 @@ export class UFOActor {
   private hatchFlashAlpha: number = 0;
   private flashRimTimer: number = 0;
 
-  // Base dimensions (chiều rộng base ~460px, gấp 2x bản cũ 220px)
+  // Base dimensions chuẩn khung nhìn 1080p
   public static readonly BASE_WIDTH = 460;
   public static readonly BASE_HEIGHT = 160;
 
   constructor() {
     this.root = new Container();
+    this.root.label = 'UFOActorRoot';
 
-    // 1. Bóng UFO trên mặt đất (to tương ứng kích thước UFO mới)
+    // 1. Bóng UFO trên mặt đất (to tương ứng kích thước UFO, trượt theo vị trí đĩa)
     this.shadowG = new Graphics();
+    this.shadowG.label = 'UFOGroundShadow';
     this.shadowG
       .ellipse(0, 0, 260, 52)
-      .fill({ color: WORLD_COLORS.strokePlum, alpha: 0.22 });
+      .fill({ color: STROKE_COLOR, alpha: 0.22 });
     this.root.addChild(this.shadowG);
 
-    // 2. Body UFO chính
+    // 2. Thân đĩa bay chính
     this.bodyContainer = new Container();
+    this.bodyContainer.label = 'UFOBodyContainer';
     this.root.addChild(this.bodyContainer);
 
     this.domeG = new Graphics();
-    this.alienContainer = new Container();
-    this.alienG = new Graphics();
-    this.alienContainer.addChild(this.alienG);
+    this.domeG.label = 'UFODomeBack';
+
+    this.pilotContainer = new Container();
+    this.pilotContainer.label = 'UFOPilotContainer';
+    this.pilot = buildCowPilot();
+    this.pilot.root.position.set(0, -32);
+    this.pilotContainer.addChild(this.pilot.root);
 
     this.victimsContainer = new Container();
+    this.victimsContainer.label = 'UFOVictimsInDome';
+
+    this.domeReflectionG = new Graphics();
+    this.domeReflectionG.label = 'UFODomeReflection';
+
+    this.antennaG = new Graphics();
+    this.antennaG.label = 'UFOAntenna';
+
     this.saucerG = new Graphics();
+    this.saucerG.label = 'UFOSaucerHull';
+
     this.hatchContainer = new Container();
+    this.hatchContainer.label = 'UFOHatchContainer';
     this.hatchG = new Graphics();
     this.hatchFlashG = new Graphics();
     this.hatchContainer.addChild(this.hatchG);
     this.hatchContainer.addChild(this.hatchFlashG);
 
     this.burstRingsContainer = new Container();
+    this.burstRingsContainer.label = 'UFOBurstRings';
     this.lightsG = new Graphics();
+    this.lightsG.label = 'UFONeonLights';
 
-    // Thứ tự lớp trong thân đĩa:
-    // Dome kính (sau) -> Sinh vật ngoài hành tinh -> Nạn nhân trong buồng -> Vỏ đĩa bay -> Cửa hút & Vành đèn
+    // Thứ tự lớp hiển thị trong thân đĩa:
+    // Dome kính (sau) -> Bò phi công -> Nạn nhân trong buồng -> Vòm phản quang -> Ăng-ten -> Vỏ đĩa bay -> Cửa hút & Vành đèn neon
     this.bodyContainer.addChild(this.domeG);
-    this.bodyContainer.addChild(this.alienContainer);
+    this.bodyContainer.addChild(this.pilotContainer);
     this.bodyContainer.addChild(this.victimsContainer);
+    this.bodyContainer.addChild(this.domeReflectionG);
+    this.bodyContainer.addChild(this.antennaG);
     this.bodyContainer.addChild(this.saucerG);
     this.bodyContainer.addChild(this.hatchContainer);
     this.bodyContainer.addChild(this.burstRingsContainer);
     this.bodyContainer.addChild(this.lightsG);
 
     this.drawDome();
-    this.drawAlien();
+    this.drawAntenna();
     this.drawSaucer();
     this.drawHatch();
     this.updateLights();
   }
 
   /**
-   * Buồng lái vòm kính mở rộng (Glass Cockpit Dome)
+   * Buồng lái vòm kính trong suốt (Glass Cockpit Dome) theo StyleKit
    */
   private drawDome(): void {
-    const strokeThick = { width: 3.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(160);
     this.domeG.clear();
+    this.domeReflectionG.clear();
 
-    // Vòm kính trong suốt màu xanh pastel
+    // Vòm kính trong suốt màu xanh pastel ngọc bích nhạt
     this.domeG
-      .ellipse(0, -42, 105, 68)
-      .fill({ color: 0xebf8ff, alpha: 0.9 })
+      .ellipse(0, -42, 108, 70)
+      .fill({ color: 0xebf8ff, alpha: 0.88 })
       .stroke(strokeThick);
 
-    // Vệt bóng phản chiếu đôi trên kính
-    this.domeG
+    // Vệt bóng phản quang đôi trên kính tạo cảm giác cong 3D
+    this.domeReflectionG
       .arc(-36, -60, 48, Math.PI * 0.72, Math.PI * 1.28, false)
-      .stroke({ width: 4.5, color: 0xffffff, alpha: 0.85 });
-    this.domeG
+      .stroke({ width: strokeFor(160, false), color: 0xffffff, alpha: 0.85, join: 'round', cap: 'round' });
+    this.domeReflectionG
       .arc(-26, -50, 24, Math.PI * 0.72, Math.PI * 1.28, false)
-      .stroke({ width: 2.5, color: 0xffffff, alpha: 0.6 });
-
-    // Ăng-ten lò xo phát tín hiệu hoạt hình vui nhộn
-    this.domeG.moveTo(0, -110).lineTo(-4, -120).lineTo(4, -130).lineTo(0, -140).stroke(strokeThick);
-    // Quả cầu tín hiệu phát sáng trên đỉnh có vành đai như sao Thổ
-    this.domeG.circle(0, -146, 10).fill(WORLD_COLORS.accentLotus).stroke(strokeThick);
-    this.domeG.ellipse(0, -146, 18, 5).stroke({ width: 2, color: WORLD_COLORS.butter });
-    this.domeG.circle(-3, -149, 3).fill(0xffffff);
+      .stroke({ width: strokeFor(160, true), color: 0xffffff, alpha: 0.6, join: 'round', cap: 'round' });
   }
 
   /**
-   * Sinh vật ngoài hành tinh dễ thương (Cute Alien Pilot) bên trong buồng lái
+   * Ăng-ten lò xo phát tín hiệu đỉnh đĩa bay
    */
-  private drawAlien(): void {
-    this.alienG.clear();
-    const stroke = { width: 2, color: WORLD_COLORS.strokePlum };
+  private drawAntenna(): void {
+    const strokeThick = StyleKit.getOuterStrokeOptions(160);
+    const strokeThin = StyleKit.getInnerStrokeOptions(160);
+    this.antennaG.clear();
 
-    // Thân và cổ nhỏ
-    this.alienG.ellipse(0, -22, 16, 12).fill(WORLD_COLORS.mint).stroke(stroke);
+    // Lò xo xoắn ốc zic-zac hoạt hình vui nhộn
+    this.antennaG
+      .moveTo(0, -112)
+      .lineTo(-5, -122)
+      .lineTo(5, -132)
+      .lineTo(0, -142)
+      .stroke(strokeThick);
 
-    // Đầu alien chibi tròn màu mint
-    this.alienG.circle(0, -44, 22).fill(WORLD_COLORS.mint).stroke(stroke);
-
-    // 2 ăng-ten tai nhỏ xinh
-    this.alienG.moveTo(-12, -62).lineTo(-18, -74).stroke(stroke);
-    this.alienG.circle(-18, -75, 4.5).fill(WORLD_COLORS.butter).stroke(stroke);
-
-    this.alienG.moveTo(12, -62).lineTo(18, -74).stroke(stroke);
-    this.alienG.circle(18, -75, 4.5).fill(WORLD_COLORS.butter).stroke(stroke);
-
-    // Hai mắt đen to tròn lấp lánh kiểu anime
-    this.alienG.ellipse(-8, -44, 6.5, 8.5).fill(WORLD_COLORS.strokePlum);
-    this.alienG.circle(-9.5, -46.5, 2.5).fill(0xffffff); // Catchlight
-    this.alienG.circle(-6.5, -41.5, 1.2).fill(0xffffff);
-
-    this.alienG.ellipse(8, -44, 6.5, 8.5).fill(WORLD_COLORS.strokePlum);
-    this.alienG.circle(6.5, -46.5, 2.5).fill(0xffffff); // Catchlight
-    this.alienG.circle(9.5, -41.5, 1.2).fill(0xffffff);
-
-    // Má hồng ngượng ngùng
-    this.alienG.ellipse(-14, -37, 4.5, 2.5).fill(WORLD_COLORS.accentPink);
-    this.alienG.ellipse(14, -37, 4.5, 2.5).fill(WORLD_COLORS.accentPink);
-
-    // Miệng cười nhỏ
-    this.alienG.arc(0, -38, 4.5, 0.15, Math.PI - 0.15, false).stroke({ width: 1.8, color: WORLD_COLORS.strokePlum });
-
-    // Bàn điều khiển tàu vũ trụ với nút bấm sắc màu
-    this.alienG.roundRect(-35, -20, 70, 14, 5).fill(WORLD_COLORS.lavender).stroke(stroke);
-    this.alienG.circle(-20, -13, 3).fill(WORLD_COLORS.coralHover);
-    this.alienG.circle(-8, -13, 3).fill(WORLD_COLORS.butter);
-    this.alienG.circle(6, -13, 3).fill(WORLD_COLORS.mint);
-    this.alienG.circle(18, -13, 3).fill(WORLD_COLORS.accentLotus);
-
-    // Hai bàn tay nhỏ đặt trên vô lăng/bàn điều khiển
-    this.alienG.circle(-12, -18, 4).fill(WORLD_COLORS.mint).stroke(stroke);
-    this.alienG.circle(12, -18, 4).fill(WORLD_COLORS.mint).stroke(stroke);
+    // Quả cầu tín hiệu phát sáng trên đỉnh có vành đai như sao Thổ
+    this.antennaG
+      .circle(0, -148, 10)
+      .fill(WORLD_COLORS.accentLotus)
+      .stroke(strokeThick);
+    this.antennaG
+      .ellipse(0, -148, 18, 5)
+      .stroke({ width: strokeThin.width, color: WORLD_COLORS.butter, join: 'round', cap: 'round' });
+    this.antennaG.circle(-3, -151, 3).fill(0xffffff);
   }
 
   /**
-   * Vỏ đĩa bay chính (Saucer Hull) to 40-50% màn hình, chi tiết gân kim loại & bo viền hoạt hình
+   * Vỏ đĩa bay chính (Saucer Hull) nhiều lớp kim loại pastel có highlight
    */
   private drawSaucer(): void {
-    const strokeThick = { width: 3.5, color: WORLD_COLORS.strokePlum };
-    const strokeThin = { width: 2, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(160);
+    const strokeThin = StyleKit.getInnerStrokeOptions(160);
 
     this.saucerG.clear();
 
-    // 1. Tầng đĩa dưới (Lower hull) màu tím lavender ấm áp
+    // 1. Tầng đĩa dưới (Lower hull) màu tím lavender pastel ấm áp
     this.saucerG
-      .ellipse(0, 20, 180, 52)
+      .ellipse(0, 20, 182, 54)
       .fill(WORLD_COLORS.lavender)
       .stroke(strokeThick);
 
@@ -186,18 +199,26 @@ export class UFOActor {
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
 
-    // 3. Vành đai giữa (Equatorial bumper rim)
+    // 3. Highlight phản quang kim loại ánh ngọc trai trên nắp đĩa
+    this.saucerG
+      .arc(0, -14, 195, Math.PI * 0.78, Math.PI * 1.22, false)
+      .stroke({ width: strokeFor(160, true), color: 0xffffff, alpha: 0.75, join: 'round', cap: 'round' });
+
+    // 4. Vành đai giữa (Equatorial bumper rim)
     this.saucerG
       .ellipse(0, 4, 218, 38)
-      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum, alpha: 0.45 });
+      .stroke({ width: strokeThin.width, color: STROKE_COLOR, alpha: 0.45, join: 'round', cap: 'round' });
 
-    // 4. Các đường gân ghép mảnh kim loại hoạt hình và đinh tán tròn
+    // 5. Các đường gân ghép mảnh kim loại hoạt hình và đinh tán tròn
     const ribs = [-150, -100, -50, 50, 100, 150];
     for (const rx of ribs) {
       const topY = Math.sin(Math.acos(Math.min(0.95, Math.abs(rx) / 230))) * 12;
-      this.saucerG.moveTo(rx, topY).lineTo(rx * 0.75, topY + 28).stroke(strokeThin);
-      // Đinh tán tròn
-      this.saucerG.circle(rx * 0.75, topY + 26, 2.5).fill(WORLD_COLORS.strokePlum);
+      this.saucerG
+        .moveTo(rx, topY)
+        .lineTo(rx * 0.75, topY + 28)
+        .stroke(strokeThin);
+      // Đinh tán kim loại bo tròn chuẩn StyleKit
+      this.saucerG.circle(rx * 0.75, topY + 26, 2.5).fill(STROKE_COLOR);
     }
   }
 
@@ -205,7 +226,7 @@ export class UFOActor {
    * Cửa hút / Khe hở dưới đáy đĩa bay (Suction Hatch Iris)
    */
   public drawHatch(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(160);
     this.hatchG.clear();
     this.hatchFlashG.clear();
 
@@ -222,7 +243,7 @@ export class UFOActor {
     // Vành đệm trong
     this.hatchG
       .ellipse(0, hatchY, outerRx - 14, outerRy - 6)
-      .fill({ color: WORLD_COLORS.strokePlum, alpha: 0.15 });
+      .fill({ color: STROKE_COLOR, alpha: 0.15 });
 
     const open = Math.min(1, Math.max(0, this.hatchOpen));
 
@@ -252,7 +273,12 @@ export class UFOActor {
 
       // Tia sáng nhỏ tỏa xuống từ miệng cửa mở
       this.hatchG
-        .poly([-innerW * 0.6, hatchY + 4, innerW * 0.6, hatchY + 4, innerW * 0.9, hatchY + 28, -innerW * 0.9, hatchY + 28])
+        .poly([
+          -innerW * 0.6, hatchY + 4,
+          innerW * 0.6, hatchY + 4,
+          innerW * 0.9, hatchY + 28,
+          -innerW * 0.9, hatchY + 28,
+        ])
         .fill({ color: WORLD_COLORS.butter, alpha: 0.35 * open });
     }
 
@@ -268,7 +294,7 @@ export class UFOActor {
   }
 
   /**
-   * Đèn viền nhấp nháy 14 bóng quanh đĩa bay
+   * Đèn viền nhấp nháy 14 bóng neon quanh thân đĩa bay
    */
   public updateLights(): void {
     this.lightsG.clear();
@@ -302,16 +328,16 @@ export class UFOActor {
           color = bulbColors[colorIdx] ?? WORLD_COLORS.butter;
         }
 
-        // Quầng sáng mờ quanh bóng đèn
+        // Quầng phát quang neon mềm quanh bóng đèn
         this.lightsG
           .circle(bx, by + 6, 9)
-          .fill({ color, alpha: isStrobing ? 0.7 : 0.35 });
+          .fill({ color, alpha: isStrobing ? 0.75 : 0.38 });
 
         // Thân bóng đèn
         this.lightsG
           .circle(bx, by + 6, 6)
           .fill(color)
-          .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+          .stroke({ width: 2, color: STROKE_COLOR, join: 'round', cap: 'round' });
 
         // Chấm sáng bóng kính
         this.lightsG.circle(bx - 1.8, by + 4.2, 1.8).fill(0xffffff);
@@ -322,6 +348,7 @@ export class UFOActor {
   /**
    * Kích hoạt hiệu ứng NUỐT NẠN NHÂN VÀO ĐĨA:
    * Đĩa bay nhún nảy mạnh (Squash & Stretch hoạt hình), chớp sáng đáy và nhấp nháy đèn viền!
+   * Bò phi công nháy mắt và chỉ tay reo vui!
    */
   public triggerSwallow(): void {
     // Ép dẹp đĩa theo chiều dọc và nở theo chiều ngang (Squash)
@@ -336,17 +363,20 @@ export class UFOActor {
 
     // Tạo vòng sóng xung kích tỏa ra từ đáy đĩa
     const ring = new Graphics() as unknown as ShockwaveRing;
-    ring.ellipse(0, 46, 70, 24).stroke({ width: 4, color: 0xffffff, alpha: 0.95 });
+    ring
+      .ellipse(0, 46, 70, 24)
+      .stroke({ width: 4, color: 0xffffff, alpha: 0.95, join: 'round', cap: 'round' });
     ring.life = 1.0;
     this.burstRingsContainer.addChild(ring);
 
-    // Alien trong buồng lái nảy lên reo vui
-    this.alienContainer.y = -6;
+    // Bò phi công nảy lên chỉ móng về phía họng hút
+    this.pilot.setMood('point');
+    this.pilotContainer.y = -6;
   }
 
   /**
    * Trả về tọa độ thế giới (world coordinates) của tâm cửa hút ở đáy đĩa bay
-   * ở frame hiện tại (Hợp đồng CONTRACTS.md Section 4 & docs/phases/3d-ufo.md)
+   * ở frame hiện tại (Hợp đồng CONTRACTS.md Section 4 & docs/phases/3f-ufo.md)
    */
   public hatchPoint(): { x: number; y: number } {
     const localX = 0;
@@ -412,10 +442,10 @@ export class UFOActor {
     this.squashVelY = (this.squashVelY + forceY) * Math.pow(damping, delta);
     this.squashY += this.squashVelY * delta;
 
-    // Phục hồi alien position
-    if (this.alienContainer.y < 0) {
-      this.alienContainer.y += 0.4 * delta;
-      if (this.alienContainer.y > 0) this.alienContainer.y = 0;
+    // Phục hồi độ nảy của container phi công
+    if (this.pilotContainer.y < 0) {
+      this.pilotContainer.y += 0.4 * delta;
+      if (this.pilotContainer.y > 0) this.pilotContainer.y = 0;
     }
 
     // Cập nhật vòng sóng xung kích
@@ -438,6 +468,15 @@ export class UFOActor {
     const hoverY = Math.sin(this.time * 2.4) * 7;
     const tilt = Math.sin(this.time * 1.6) * 0.035;
 
+    // Tính toán hướng bẻ lái joystick của Bò Phi Công dựa trên vận tốc ngang hoặc độ nghiêng
+    const velX = this.x - this.prevX;
+    this.prevX = this.x;
+    const targetSteer = Math.max(-1, Math.min(1, velX * 0.15 + tilt * 8));
+    this.pilot.setSteering(targetSteer);
+
+    // Cập nhật hoạt ảnh của Bò Phi Công (chớp mắt, lắc tai, bẻ lái cần gạt)
+    this.pilot.update(delta);
+
     this.bodyContainer.x = this.x;
     this.bodyContainer.y = this.y + hoverY;
     this.bodyContainer.rotation = tilt;
@@ -454,7 +493,7 @@ export class UFOActor {
       responsiveScale * this.squashY
     );
 
-    // Bóng đổ trên mặt đất (to nhỏ theo độ cao UFO và kích thước đĩa)
+    // Bóng đổ trên mặt đất (to nhỏ theo độ cao UFO và kích thước đĩa, trượt mượt trên vỉa hè)
     const altitude = groundY - (this.y + hoverY);
     const shadowScale = Math.max(0.4, 1 - altitude / 900) * responsiveScale;
     this.shadowG.x = this.x;
@@ -467,9 +506,9 @@ export class UFOActor {
    * Thêm một nạn nhân vừa bị hút vào bên trong buồng lái vòm kính
    */
   public addSwallowedVictim(p: Person): void {
-    // Chuyển vị trí alien sang góc bên trái một chút để chia sẻ không gian với nạn nhân
-    this.alienContainer.x = -35;
-    this.alienContainer.scale.set(0.85, 0.85);
+    // Chuyển vị trí bò phi công sang góc bên trái một chút để chia sẻ không gian với nạn nhân
+    this.pilotContainer.x = -35;
+    this.pilotContainer.scale.set(0.85, 0.85);
 
     const count = this.victimsContainer.children.length;
     if (count >= 5) return; // Tối đa 5 người nhìn qua kính
@@ -487,13 +526,14 @@ export class UFOActor {
       head.addChild(sprite);
     } else {
       const g = new Graphics();
+      const strokeThin = StyleKit.getInnerStrokeOptions(60);
       // Đầu chibi tròn
-      g.circle(0, 0, 11).fill(WORLD_COLORS.skinWarm).stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+      g.circle(0, 0, 11).fill(WORLD_COLORS.skinWarm).stroke(strokeThin);
       // Mắt xoay tít kinh ngạc (@_@)
-      g.arc(-4, -2, 3, 0, Math.PI * 1.6, false).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-      g.arc(4, -2, 3, 0, Math.PI * 1.6, false).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+      g.arc(-4, -2, 3, 0, Math.PI * 1.6, false).stroke(strokeThin);
+      g.arc(4, -2, 3, 0, Math.PI * 1.6, false).stroke(strokeThin);
       // Miệng chữ O ngạc nhiên
-      g.circle(0, 4, 2.5).fill(WORLD_COLORS.strokePlum);
+      g.circle(0, 4, 2.5).fill(STROKE_COLOR);
       head.addChild(g);
     }
 
@@ -529,8 +569,8 @@ export class UFOActor {
   public showCapturedVictims(chosen: Person[]): void {
     this.victimsContainer.removeChildren();
     if (chosen.length === 0) {
-      this.alienContainer.x = 0;
-      this.alienContainer.scale.set(1, 1);
+      this.pilotContainer.x = 0;
+      this.pilotContainer.scale.set(1, 1);
       return;
     }
 
@@ -551,4 +591,3 @@ export class UFOActor {
     this.root.destroy({ children: true });
   }
 }
-

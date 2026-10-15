@@ -9,7 +9,7 @@ import {
 } from '../src/modes/aura-dog/aura-dog-actor';
 import { soundEffects } from '../src/audio/sound-effects';
 import { audio } from '../src/audio/api';
-import { PersonSprite } from '../src/world/person-sprite';
+import { PersonSprite, setPose, unlockPose, clearPose } from '../src/world/person-sprite';
 import type { Person, PickModeContext } from '../src/core/types';
 import { assertTargetIsChosen } from '../src/core/engine';
 import { actors, speech, backdrop, worldScene } from '../src/world/scene';
@@ -17,8 +17,12 @@ import { PropActor } from '../src/world/actors';
 import { buildCreature } from '../src/world/character/creature';
 import { CrowdManager } from '../src/world/crowd';
 import { store } from '../src/core/store';
+import { StyleKit, STROKE_COLOR, STROKE_COLOR_HEX } from '../src/world/style/stylekit';
+import { stage } from '../src/world/stage';
+import { camera } from '../src/world/camera';
+import { choreo } from '../src/core/choreo';
 
-describe('PHASE 3e — Mode Cụ Chó (Aura Dog Mode)', () => {
+describe('PHASE 3f — Mode Cụ Chó (Aura Dog Mode)', () => {
   beforeEach(() => {
     modeRegistry.register(auraDogMode);
   });
@@ -293,7 +297,7 @@ describe('PHASE 3e — Mode Cụ Chó (Aura Dog Mode)', () => {
         dramaLevel: 'thap',
         soundOn: false,
         reducedEffects: true,
-        showFunnyCaptions: false, // Thử nghiệm tắt câu thoại
+        showFunnyCaptions: false,
         clothingGagAllowed: true,
       },
       round: 2,
@@ -534,5 +538,221 @@ describe('PHASE 3e — Mode Cụ Chó (Aura Dog Mode)', () => {
 
     crowd.clear();
   });
-});
 
+  // ==========================================================================
+  // CÁC BÀI TEST MỚI CHO PHASE 3f: STYLEKIT, ACTORSCALE, POSE KHÓA, STAGE BOUNDS, ABORT & CHOREO.STEP
+  // ==========================================================================
+
+  it('18. [Phase 3f] ĐỒNG BỘ NÉT VẼ STYLEKIT: Cụ Chó, gậy phép, thòng lọng, giỏ tre tuân thủ viền mận #6B3A5B bo tròn', () => {
+    expect(STROKE_COLOR).toBe(0x6b3a5b);
+    expect(STROKE_COLOR_HEX).toBe('#6B3A5B');
+
+    const outerOpts = StyleKit.getOuterStrokeOptions(135);
+    expect(outerOpts.color).toBe(0x6b3a5b);
+    expect(outerOpts.join).toBe('round');
+    expect(outerOpts.cap).toBe('round');
+    expect(outerOpts.width).toBeGreaterThanOrEqual(2);
+
+    const innerOpts = StyleKit.getInnerStrokeOptions(135);
+    expect(innerOpts.color).toBe(0x6b3a5b);
+    expect(innerOpts.join).toBe('round');
+    expect(innerOpts.cap).toBe('round');
+    expect(innerOpts.width).toBeLessThanOrEqual(outerOpts.width!);
+
+    const dog = new AuraDogActor();
+    expect(() => dog.renderHeadwear()).not.toThrow();
+    expect(() => dog.renderSack()).not.toThrow();
+    dog.destroy();
+  });
+
+  it('19. [Phase 3f] TỶ LỆ KÍCH THƯỚC THEO ACTORSCALE: Co giãn linh hoạt theo "vua" 1.0, "lon" 1.35 và "rat_lon" 1.7', () => {
+    const dog = new AuraDogActor();
+
+    // 1. Mặc định 'lon' = 1.35
+    expect(dog.actorScale).toBe(1.35);
+    const mouthPosLon = dog.getSackMouthPosition();
+    expect(mouthPosLon).toBeDefined();
+
+    // 2. Chuyển sang 'vua' = 1.0
+    dog.setActorScale('vua');
+    expect(dog.actorScale).toBe(1.0);
+    const mouthPosVua = dog.getSackMouthPosition();
+    expect(mouthPosVua).toBeDefined();
+
+    // 3. Chuyển sang 'rat_lon' = 1.7
+    dog.setActorScale('rat_lon');
+    expect(dog.actorScale).toBe(1.7);
+    const mouthPosRatLon = dog.getSackMouthPosition();
+    expect(mouthPosRatLon).toBeDefined();
+
+    // Khoảng cách giỏ ở cỡ 'rat_lon' rộng hơn cỡ 'vua' để chứa vừa nhân vật lớn
+    expect(Math.abs(mouthPosRatLon.y - dog.y)).toBeGreaterThan(Math.abs(mouthPosVua.y - dog.y));
+
+    // Truy vấn hệ số cỡ qua stage
+    expect(stage.getActorScale('vua')).toBe(1.0);
+    expect(stage.getActorScale('lon')).toBe(1.35);
+    expect(stage.getActorScale('rat_lon')).toBe(1.7);
+
+    dog.destroy();
+  });
+
+  it('20. [Phase 3f] TƯ THẾ POSE KHÓA VÀ HOẠT CẢNH VÙNG VẪY: setPose(person, "dangle", { lock: true })', () => {
+    const person: Person = { id: 'p-lock-test', name: 'Hương Giang', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(person, false, 42, 1000);
+
+    // Khóa pose dangle
+    setPose(sprite, 'dangle', { lock: true });
+    expect(sprite.currentPose).toBe('dangle');
+    expect(sprite.isPoseLocked).toBe(true);
+
+    // Walk cycle thông thường cố tình ghi đè -> KHÔNG THAY ĐỔI vì đã khóa
+    sprite.setPose('walk');
+    expect(sprite.currentPose).toBe('dangle');
+    expect(sprite.isPoseLocked).toBe(true);
+
+    // Mở khóa pose
+    unlockPose(sprite);
+    expect(sprite.isPoseLocked).toBe(false);
+
+    // Sau khi mở khóa, có thể xóa pose về mặc định qua clearPose
+    clearPose(sprite);
+    expect(sprite.currentPose).toBe('walk');
+
+    sprite.destroy();
+  });
+
+  it('21. [Phase 3f] BIÊN SÂN KHẤU: Mọi điểm xuất hiện và di chuyển của Cụ Chó tuân thủ stage.bounds và stage.clamp', () => {
+    const bounds = stage.bounds;
+    expect(bounds).toBeDefined();
+    expect(bounds.width).toBeGreaterThan(0);
+    expect(bounds.height).toBeGreaterThan(0);
+
+    // Kiểm tra stage.clamp kẹp an toàn tọa độ ngoài biên
+    const outsideLeft = { x: -500, y: 500 };
+    const clampedLeft = stage.clamp(outsideLeft, 40);
+    expect(clampedLeft.x).toBeGreaterThanOrEqual(bounds.xMin + 40);
+    expect(stage.isInBounds(clampedLeft)).toBe(true);
+
+    const outsideRight = { x: 5000, y: 500 };
+    const clampedRight = stage.clamp(outsideRight, 40);
+    expect(clampedRight.x).toBeLessThanOrEqual(bounds.xMax - 40);
+    expect(stage.isInBounds(clampedRight)).toBe(true);
+
+    const outsideTop = { x: 500, y: -200 };
+    const clampedTop = stage.clamp(outsideTop, 30);
+    expect(clampedTop.y).toBeGreaterThanOrEqual(bounds.yMin + 30);
+    expect(stage.isInBounds(clampedTop)).toBe(true);
+
+    const outsideBottom = { x: 500, y: 2500 };
+    const clampedBottom = stage.clamp(outsideBottom, 30);
+    expect(clampedBottom.y).toBeLessThanOrEqual(bounds.yMax - 30);
+    expect(stage.isInBounds(clampedBottom)).toBe(true);
+  });
+
+  it('22. [Phase 3f] CHỐT CHẶN AN TOÀN: auraDogMode.abort(reason) hủy khẩn cấp và dọn dẹp sạch sẽ', () => {
+    expect(typeof auraDogMode.abort).toBe('function');
+    expect(typeof choreo.step).toBe('function');
+
+    // Thiết lập hiệu ứng trước khi hủy
+    backdrop.setEffect('dim', { intensity: 0.5 });
+    speech.say('p-abort-test', 'Thoại thử nghiệm', { owner: 'aura-dog', ttl: 5000 });
+
+    // Gọi abort
+    expect(() => auraDogMode.abort('TEST_TIMEOUT')).not.toThrow();
+
+    // Hiệu ứng nền và thoại được dọn sạch
+    expect(speech.getActiveOwners()).not.toContain('aura-dog');
+  });
+
+  it('23. [Phase 3f] CAMERA DYNAMIC FOCUS: Phối hợp gọi camera.focus và camera.reset', async () => {
+    // Focus vào tọa độ mục tiêu
+    await expect(
+      camera.focus([{ x: 600, y: 400 }], { zoom: 1.25, duration: 0, force: true })
+    ).resolves.toBeUndefined();
+    expect(camera.isFocused).toBe(true);
+
+    // Reset camera về toàn cảnh
+    await expect(camera.reset(0)).resolves.toBeUndefined();
+    expect(camera.isFocused).toBe(false);
+  });
+
+  it('24. [Phase 3f] CHÚ CÚN NHỎ PHÁT NGÔN QUA SPEECH API: "creature-dog" nói câu thoại hài hước và dọn sạch khi xong', () => {
+    store.updateConfig({ showFunnyCaptions: true });
+    actors.clear();
+    const petDog = buildCreature('dog', 0);
+    petDog.id = 'creature-dog';
+    actors.register(petDog);
+
+    const crowd = new CrowdManager();
+    const p: Person = { id: 'p-pet-test', name: 'Kiểm tra', gender: 'nam', alive: true, weight: 1 };
+    store.createList('Test Dog Pet ' + Date.now(), [p]);
+    crowd.setupCrowd([p], 0, 1200, 460, 800);
+    speech.setCrowdManager(crowd);
+
+    // Chú cún nhỏ sủa vui vẻ
+    speech.say('creature-dog', 'Gâu gâu! Cụ Tiên giáng thế kìa!', { owner: 'aura-dog', ttl: 2500 });
+    expect(speech.isSpeaking('creature-dog')).toBe(true);
+    expect(speech.getActiveOwners()).toContain('aura-dog');
+
+    // Dọn sạch theo owner
+    speech.clearByOwner('aura-dog');
+    expect(speech.isSpeaking('creature-dog')).toBe(false);
+    expect(speech.getActiveOwners()).not.toContain('aura-dog');
+
+    crowd.clear();
+    actors.clear();
+  });
+
+  it('25. [Phase 3f] KIỂM THỬ ĐỘ BỀN: Chạy 30 lượt liên tiếp qua mode Cụ Chó với N = 1, 2, 5, 15 và đa dạng giới tính/thú preset không lỗi console hay rò thoại', async () => {
+    const testNames = [
+      'Ánh Dương', 'Bình Minh', 'Châu Sa', 'Duy Khang', 'Gia Hân',
+      'Hải Yến', 'Khánh Linh', 'Minh Quân', 'Ngọc Diệp', 'Phúc Lâm',
+      'Quỳnh Nga', 'Thanh Trúc', 'Uyên Thư', 'Việt Anh', 'Xuân Mai'
+    ];
+
+    const presets = ['preset:cow', 'preset:chicken', 'preset:duck', 'preset:dog', 'preset:cat'];
+
+    for (let round = 1; round <= 30; round++) {
+      // Thay đổi N luân phiên: 1, 2, 5, 15
+      const n = round % 4 === 1 ? 1 : round % 4 === 2 ? 2 : round % 4 === 3 ? 5 : 15;
+      const persons: Person[] = Array.from({ length: n }, (_, i) => {
+        const isAnimal = (round + i) % 5 === 0;
+        return {
+          id: `p-r${round}-${i}`,
+          name: testNames[i % testNames.length]! + ` R${round}`,
+          gender: i % 3 === 0 ? 'nam' : i % 3 === 1 ? 'nu' : 'khac',
+          alive: true,
+          weight: 1,
+          avatar: isAnimal ? presets[i % presets.length] : undefined,
+        };
+      });
+
+      const mockCtx: PickModeContext = {
+        config: {
+          picksPerRound: n,
+          removeAfterPick: true,
+          modeSelection: 'aura-dog',
+          modeWeights: { 'aura-dog': 5 },
+          fillerCount: 5,
+          dramaLevel: round % 2 === 0 ? 'thap' : 'vua',
+          soundOn: false,
+          reducedEffects: round % 3 === 0,
+          showFunnyCaptions: round % 4 !== 0,
+          clothingGagAllowed: true,
+          actorScale: round % 3 === 0 ? 'rat_lon' : round % 3 === 1 ? 'lon' : 'vua',
+          cameraFocus: round % 2 === 0,
+        },
+        round,
+        reportProgress: () => {},
+      };
+
+      await auraDogMode.run(mockCtx, persons);
+
+      // Kiểm tra tập kết quả
+      expect(auraDogMode.lastCapturedIds).toEqual(persons.map((p) => p.id));
+
+      // Không rò rỉ thoại sau mỗi lượt
+      expect(speech.getActiveOwners()).not.toContain('aura-dog');
+    }
+  });
+});

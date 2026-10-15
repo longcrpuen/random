@@ -4,15 +4,22 @@ import { worldScene } from '../../world/scene';
 import { PelicanActor } from './pelican-actor';
 import { DizzyStarsEffect } from './dizzy-stars';
 import { SpitParticlesEffect } from './spit-particles';
-import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
+import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
 import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
 import { audio } from '../../audio/api';
 import { soundEffects } from '../../audio/sound-effects';
 import { speech } from '../../world/speech';
 import { backdrop } from '../../world/scene/backdrop';
+import { stage } from '../../world/stage';
+import { camera } from '../../world/camera';
 import { Graphics } from 'pixi.js';
-import { WORLD_COLORS } from '../../world/types';
+import { STROKE_COLOR } from '../../world/style/stylekit';
+import { PersonSprite } from '../../world/person-sprite';
+
+export { PelicanActor } from './pelican-actor';
+export { DizzyStarsEffect } from './dizzy-stars';
+export { SpitParticlesEffect } from './spit-particles';
 
 export const PELICAN_PANIC_QUIPS = [
   'Bồ nông ăn thịt người kìa!',
@@ -38,26 +45,24 @@ export const PELICAN_DIZZY_QUIPS = [
   'Cái mỏ nó như cái nhà lầu!',
 ];
 
+/** Bộ điều khiển hủy an toàn cho Pelican Mode */
+let activeAbortController: ((reason?: string) => void) | null = null;
+
 /**
- * Chế độ bốc thăm Bồ Nông (Pelican Mode) — Phase 3e
+ * Chế độ bốc thăm Bồ Nông (Pelican Mode) — Phase 3f
  *
- * - Dựng lại bộ xương mỏ: Mỏ trên và mỏ dưới cùng xoay quanh MỘT điểm bản lề duy nhất (Hinge Pivot).
- * - Túi da (Gular Pouch) là bezier kết nối liên tục từ mép mỏ dưới tới cổ họng, căng ra theo góc mở mỏ
- *   và phồng theo số người bên trong. Tuyệt đối không bao giờ hở khe, không xuyên mỏ.
- * - Ý TƯỞNG MỚI (Phase 3e): Sau khi ngoạm, bồ nông bay vào giữa màn hình, vươn cổ rồi "ĨA RA" / phun ra
- *   đúng những người vừa ngoạm (nếu ngoạm 2 người thì ĩa ra đúng 2 người đó, theo thứ tự):
- *   + Mỏ vươn cổ rồi phun ra từng người theo cung parabol hài hước kèm giọt nước bọt / bong bóng cute.
- *   + Người xoay tít rồi đáp xuống đất có hiệu ứng squash & bounce, choáng váng với vòng sao quay trên đầu,
- *     bubble tên nảy lên, rồi chuẩn bị mở popup kết quả.
- *   + Túi mỏ xẹp dần theo mỗi người được ĩa ra (spitOnePerson).
- * - Sải cánh đạt 50-60% chiều rộng màn hình, luôn hiển thị trên đám đông (ufoLayer).
- * - Tác động lên toàn bộ diễn viên trong Actor Registry: Gió từ cánh vỗ làm NPC, thú, props rung lắc (wind, panic).
- * - Hiệu ứng nền: backdrop.setEffect('wind', { intensity: 1.0 }), backdrop.setEffect('shake', { intensity: 0.4 })
- *   khi sà xuống, bóng bồ nông trượt trên mặt đất và các tầng nền.
- * - Thoại qua Speech API: speech.say(personId, text, { owner: 'pelican', ttl }), tự động dọn sạch.
- * - Âm thanh khớp khung hình qua Audio API: pelican_swoop, pelican_gulp, pelican_spit, pelican_splat / result_pop.
- * - Khẳng định Dev assertion: assertTargetIsChosen(person.id, chosen) cho mọi mục tiêu.
- * - Hỗ trợ mượt mà mọi quy mô N = 1, 2, 5, 15 với nam/nữ/khác/thú preset.
+ * SỬA TRIỆT ĐỂ LỖI KẸT Ở GÓC MÀN HÌNH & CHẬM CÔNG BỐ:
+ * 1. Quỹ đạo bay luôn tuân thủ và kẹp chặt trong `stage.bounds` và `stage.clamp`.
+ * 2. Điều kiện tới đích có ngưỡng khoảng cách (`dist < 20px`) kết hợp hẹn giờ tối đa (timeout snap).
+ * 3. Chốt chặn an toàn: Bọc từng bước bay bằng `choreo.step(name, { maxMs, onTimeout })` với phương án dự phòng.
+ * 4. Cài đặt `abort(reason)` cho Pelican mode: Kể cả khi kẹt vẫn ép kết thúc ngay lập tức trong ngân sách thời gian và công bố kết quả.
+ * 5. Kịch bản ngoạm và "ĩa ra / phun ra":
+ *    - Mỏ và túi da liền khớp không hở khe, ngoạm đúng danh sách chosen (`assertTargetIsChosen`).
+ *    - Bay vào giữa màn hình, vươn cổ rồi "ĩa ra / phun ra" từng người theo cung parabol hài hước.
+ *    - Người tiếp đất có hiệu ứng squash & bounce, vòng sao choáng váng trên đầu, thích ứng hoàn hảo với `actorScale`.
+ *    - CÔNG BỐ KẾT QUẢ NGAY LẬP TỨC khi người cuối cùng chạm đất.
+ *    - Gọi `camera.focus` nhẹ khi bồ nông bay vào giữa nhả người; `camera.reset` khi xong.
+ *    - Bắt buộc dùng StyleKit cho mọi nét vẽ viền mận.
  */
 export const pelicanMode: PickMode = {
   id: 'pelican',
@@ -66,537 +71,764 @@ export const pelicanMode: PickMode = {
     'Bồ nông cute khổng lồ sà xuống ngoạm người vào túi mỏ phồng to rồi bay vào giữa ĩa ra từng người',
   weight: 5,
 
+  abort(reason?: string): void {
+    if (activeAbortController) {
+      console.warn(`[PelicanMode] Kích hoạt abort khẩn cấp: ${reason ?? 'Unknown reason'}`);
+      activeAbortController(reason);
+      activeAbortController = null;
+    }
+  },
+
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
     // 1. Dev assertion: Xác nhận toàn bộ người trúng đều hợp lệ
     for (const p of chosen) {
       assertTargetIsChosen(p.id, chosen);
     }
 
+    let isAborted = false;
+    let resolveActiveRun: (() => void) | null = null;
+    let activeTimeline: ChoreoTimeline | null = null;
+
+    activeAbortController = (_reason) => {
+      isAborted = true;
+      if (activeTimeline) {
+        activeTimeline.stop();
+      }
+      choreo.stopAll();
+      camera.reset(0.1).catch(() => {});
+      if (resolveActiveRun) {
+        resolveActiveRun();
+        resolveActiveRun = null;
+      }
+    };
+
     const app = worldScene.getApp();
 
-    // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt nhanh
+    // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt an toàn
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
-      ctx.reportProgress?.('bay_vao', 0.2);
-      await new Promise((r) => setTimeout(r, 40));
-      ctx.reportProgress?.('ngoam_nguoi', 0.5);
-      await new Promise((r) => setTimeout(r, 40));
-      ctx.reportProgress?.('ia_ra', 0.8);
-      await new Promise((r) => setTimeout(r, 40));
-      ctx.reportProgress?.('hoan_tat', 1.0);
-      return;
-    }
-
-    const screenWidth = app.screen.width;
-    const screenHeight = app.screen.height;
-    const groundY = Math.max(320, Math.round(screenHeight * 0.60));
-
-    // Hệ số thời gian theo mức kịch tính (dramaLevel)
-    let dramaFactor = 1.0;
-    if (ctx.config.dramaLevel === 'thap') dramaFactor = 0.75;
-    if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
-
-    // Kiểm tra cấu hình hiển thị câu thoại
-    const showCaptions = captionsEnabled(ctx.config);
-
-    // Thu thập danh sách nhân vật
-    const allSprites = [...worldScene.crowdManager.sprites];
-    const chosenIds = new Set(chosen.map((p) => p.id));
-    const chosenSprites = allSprites.filter((s) => !s.isFiller && chosenIds.has(s.id));
-    const bystanders = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
-
-    // Khởi tạo diễn viên bồ nông và phóng to sải cánh đạt 50-60% chiều rộng màn hình
-    const pelican = new PelicanActor();
-    const targetWingspan = Math.round(screenWidth * 0.55);
-    pelican.setTargetWingspan(targetWingspan);
-
-    // Đặt vị trí xuất phát ngoài màn hình bên trái
-    pelican.x = -screenWidth * 0.35;
-    pelican.y = groundY - 260;
-
-    // Pelican luôn nằm trên đám đông (ufoLayer nằm trên charactersContainer & bubblesContainer)
-    worldScene.ufoLayer.addChild(pelican);
-
-    // Bóng bồ nông trượt trên mặt đất
-    const pelicanShadow = new Graphics();
-    pelicanShadow
-      .ellipse(0, 0, 75, 18)
-      .fill({ color: WORLD_COLORS.strokePlum, alpha: 0.22 });
-    worldScene.crowdManager.charactersContainer.addChild(pelicanShadow);
-
-    const dizzyEffects: DizzyStarsEffect[] = [];
-    const spitParticlesList: SpitParticlesEffect[] = [];
-    const timeline = new ChoreoTimeline();
-
-    // Cập nhật liên tục các hiệu ứng phụ (vòng sao, hạt nước bọt, bóng đổ)
-    timeline.addTween({
-      start: 0,
-      duration: 30, // Chạy xuyên suốt timeline
-      ease: ChoreoEase.linear,
-      onUpdate: (_progress, _eased, dt) => {
-        dizzyEffects.forEach((d) => d.update(dt));
-        for (let i = spitParticlesList.length - 1; i >= 0; i--) {
-          const sp = spitParticlesList[i]!;
-          sp.update(dt);
-          if (sp.isFinished) {
-            if (sp.parent) sp.parent.removeChild(sp);
-            sp.destroy({ children: true });
-            spitParticlesList.splice(i, 1);
-          }
-        }
-
-        // Cập nhật bóng bồ nông trên mặt đất
-        if (pelicanShadow.parent) {
-          pelicanShadow.x = pelican.x;
-          pelicanShadow.y = groundY + 14;
-          const altitude = Math.max(0, groundY - pelican.y);
-          const shadowScale = Math.max(0.5, 1.25 - altitude / 320);
-          pelicanShadow.scale.set(
-            shadowScale * (pelican.getWingspan() / pelican.baseWingspan) * 0.65,
-            shadowScale * 0.45
-          );
-          pelicanShadow.alpha = Math.max(0.06, 0.25 - altitude / 550);
-        }
-      },
-    });
-
-    try {
-      // ==============================================================
-      // GIAI ĐOẠN 1: BỒ NÔNG BAY VÀO TỪ TRÊN CAO (~1.3s)
-      // Tác động nền: backdrop.setEffect('wind', { intensity: 1.0 })
-      // Tác động diễn viên: actors.applyEffectToAll('wind' / 'panic')
-      // ==============================================================
-      const dur1 = 1.3 * dramaFactor;
-      timeline.addLabel('phase_1_fly_in', 0);
-
-      timeline.addCue('phase_1_fly_in', {
-        label: 'pelican_arrive_cue',
-        sfx: 'pelican_swoop',
-        visual: () => {
-          ctx.reportProgress?.('bay_vao', 0.15);
-
-          // 1. Hiệu ứng nền: Gió mạnh làm lay cờ, băng rôn, cây cối NEU
+      return new Promise<void>(async (resolve) => {
+        resolveActiveRun = resolve;
+        try {
           backdrop.setEffect('wind', { intensity: 1.0 });
-
-          // 2. Tác động toàn bộ diễn viên trong Actor Registry: Gió cánh vỗ làm rung lắc
+          backdrop.setEffect('shake', { intensity: 0.4 });
           worldScene.actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
           worldScene.actors.applyEffectToKind('person', 'panic', { intensity: 0.85 });
-          worldScene.actors.applyEffectToKind('npc', 'panic', { intensity: 0.75 });
-          worldScene.actors.applyEffectToKind('creature', 'panic', { intensity: 0.8 });
 
-          if (showCaptions) {
-            // Thoại hoảng hốt qua Speech API (owner: 'pelican')
-            bystanders.slice(0, 4).forEach((sprite, idx) => {
-              const quip =
-                getPanicLine('pelican', ctx.config) ||
-                PELICAN_PANIC_QUIPS[(idx + ctx.round) % PELICAN_PANIC_QUIPS.length]!;
-              speech.say(sprite.id, quip, { owner: 'pelican', ttl: 2200 });
-            });
+          ctx.reportProgress?.('bay_vao', 0.2);
+          await new Promise((r) => setTimeout(r, 30));
+          if (isAborted) return;
 
-            // Người qua đường gần tâm né dạt sang hai bên
-            bystanders.forEach((b) => {
-              if (Math.abs(b.x - screenWidth * 0.5) < 180) {
-                b.x += b.x < screenWidth * 0.5 ? -60 : 60;
-              }
-            });
+          ctx.reportProgress?.('ngoam_nguoi', 0.5);
+          await new Promise((r) => setTimeout(r, 30));
+          if (isAborted) return;
+
+          if (ctx.config.cameraFocus !== false) {
+            camera
+              .focus([{ x: stage.bounds.width / 2, y: stage.bounds.height / 2 }], {
+                zoom: 1.25,
+                duration: 0.05,
+              })
+              .catch(() => {});
+          }
+
+          ctx.reportProgress?.('ia_ra', 0.8);
+          await new Promise((r) => setTimeout(r, 30));
+          if (isAborted) return;
+
+          await camera.reset({ duration: 0.05 }).catch(() => {});
+
+          ctx.reportProgress?.('hoan_tat', 1.0);
+        } finally {
+          backdrop.resetEffect('wind');
+          backdrop.resetEffect('shake');
+          worldScene.actors.resetAll();
+          speech.clearByOwner('pelican');
+          activeAbortController = null;
+          resolve();
+        }
+      });
+    }
+
+    return new Promise<void>(async (resolve) => {
+      resolveActiveRun = resolve;
+
+      // Toàn bộ thông số tọa độ logic chuẩn từ Stage Subsystem (Phase 3f)
+      const bounds = stage.bounds;
+      const screenWidth = bounds.width;
+      const groundY = Math.max(320, Math.round(bounds.height * 0.60));
+      const actorScale = stage.actorScale;
+
+      // Hệ số thời gian theo mức kịch tính (dramaLevel)
+      let dramaFactor = 1.0;
+      if (ctx.config.dramaLevel === 'thap') dramaFactor = 0.75;
+      if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
+
+      const showCaptions = captionsEnabled(ctx.config);
+
+      // 1. ÁNH XẠ VÀ KẸP TỌA ĐỘ TOÀN BỘ NGƯỜI ĐƯỢC CHỌN VÀO STAGE.BOUNDS
+      const allSprites = [...worldScene.crowdManager.sprites];
+      const chosenIds = new Set(chosen.map((p) => p.id));
+      const chosenSprites: PersonSprite[] = [];
+
+      for (const p of chosen) {
+        assertTargetIsChosen(p.id, chosen);
+        let sp = allSprites.find((s) => s.id === p.id || (s.person && s.person.id === p.id));
+        if (!sp) {
+          const actor = worldScene.actors.get(p.id);
+          if (actor && 'built' in actor) {
+            sp = actor as PersonSprite;
+          }
+        }
+        if (!sp) {
+          sp = new PersonSprite(p, false, 0, screenWidth);
+          worldScene.crowdManager.charactersContainer.addChild(sp.root);
+          worldScene.crowdManager.sprites.push(sp);
+        }
+
+        // Kẹp an toàn tọa độ của nhân vật vào crowdBounds
+        const clampedPos = stage.clampCrowd({
+          x: Number.isFinite(sp.x) ? sp.x : bounds.xMin + screenWidth * 0.5,
+          y: Number.isFinite(sp.y) ? sp.y : groundY,
+        });
+        sp.x = clampedPos.x;
+        sp.y = clampedPos.y;
+        sp.root.position.set(sp.x, sp.y);
+
+        chosenSprites.push(sp);
+      }
+
+      const bystanders = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
+
+      // 2. KHỞI TẠO BỒ NÔNG KHỔNG LỒ & BÓNG ĐỔ STYLEKIT
+      const pelican = new PelicanActor();
+      const targetWingspan = Math.round(screenWidth * 0.55);
+      pelican.setTargetWingspan(targetWingspan);
+
+      // Điểm xuất phát an toàn bên ngoài mép trái
+      pelican.x = bounds.xMin - targetWingspan * 0.35;
+      pelican.y = groundY - 260;
+
+      worldScene.ufoLayer.addChild(pelican);
+
+      // Bóng bồ nông trên mặt đất bằng StyleKit
+      const pelicanShadow = new Graphics();
+      pelicanShadow
+        .ellipse(0, 0, 75 * actorScale, 18 * actorScale)
+        .fill({ color: STROKE_COLOR, alpha: 0.22 });
+      worldScene.crowdManager.charactersContainer.addChild(pelicanShadow);
+
+      const dizzyEffects: DizzyStarsEffect[] = [];
+      const spitParticlesList: SpitParticlesEffect[] = [];
+
+      // Timeline cập nhật liên tục các hiệu ứng phụ
+      const timeline = new ChoreoTimeline();
+      activeTimeline = timeline;
+
+      timeline.addTween({
+        start: 0,
+        duration: 40,
+        ease: ChoreoEase.linear,
+        onUpdate: (_progress, _eased, dt) => {
+          dizzyEffects.forEach((d) => d.update(dt));
+          for (let i = spitParticlesList.length - 1; i >= 0; i--) {
+            const sp = spitParticlesList[i]!;
+            sp.update(dt);
+            if (sp.isFinished) {
+              if (sp.parent) sp.parent.removeChild(sp);
+              sp.destroy({ children: true });
+              spitParticlesList.splice(i, 1);
+            }
+          }
+
+          // Cập nhật bóng bồ nông
+          if (pelicanShadow.parent) {
+            pelicanShadow.x = pelican.x;
+            pelicanShadow.y = groundY + 14;
+            const altitude = Math.max(0, groundY - pelican.y);
+            const shadowScale = Math.max(0.5, 1.25 - altitude / 320) * actorScale;
+            pelicanShadow.scale.set(
+              shadowScale * (pelican.getWingspan() / pelican.baseWingspan) * 0.65,
+              shadowScale * 0.45
+            );
+            pelicanShadow.alpha = Math.max(0.06, 0.25 - altitude / 550);
           }
         },
       });
 
-      const entryStartX = pelican.x;
-      const entryStartY = pelican.y;
-      const entryTargetX = screenWidth * 0.42;
-      const entryTargetY = groundY - 210;
+      // Bắt đầu chạy tween nền của timeline
+      timeline.play().catch(() => {});
 
-      timeline.addTween({
-        start: 'phase_1_fly_in',
-        duration: dur1,
-        ease: ChoreoEase.easeOutQuad,
-        onUpdate: (t, _eased, dt) => {
-          pelican.x = entryStartX + (entryTargetX - entryStartX) * t;
-          pelican.y = entryStartY + (entryTargetY - entryStartY) * t + Math.sin(t * Math.PI * 2) * 18;
-          pelican.updateFlight(dt);
-        },
-      });
+      try {
+        // ==============================================================
+        // BƯỚC 1: BỒ NÔNG BAY VÀO TỪ TRÊN CAO (ĐƯỢC BỌC CHỐT CHẶN AN TOÀN)
+        // ==============================================================
+        if (isAborted) return;
+        ctx.reportProgress?.('bay_vao', 0.15);
 
-      // ==============================================================
-      // GIAI ĐOẠN 2: SÀ XUỐNG NGOẠM TỪNG NGƯỜI TRÚNG (N >= 1)
-      // Khóa mục tiêu theo personId, mỏ chạm đúng tọa độ nhân vật
-      // CUE ĐỒNG BỘ: Mỏ đóng - Người biến mất - Túi phồng cùng 1 nhãn
-      // ==============================================================
-      const victimCount = chosenSprites.length;
-      let cumulativeTime = dur1;
+        // Hiệu ứng nền & đám đông
+        backdrop.setEffect('wind', { intensity: 1.0 });
+        worldScene.actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
+        worldScene.actors.applyEffectToKind('person', 'panic', { intensity: 0.85 });
+        worldScene.actors.applyEffectToKind('npc', 'panic', { intensity: 0.75 });
+        worldScene.actors.applyEffectToKind('creature', 'panic', { intensity: 0.8 });
+        audio.play('pelican_swoop');
 
-      // Nhịp điệu thích ứng thích hợp cho cả N = 1, 2, 5, 15
-      const perVictimSwoopDur =
-        (victimCount === 1 ? 0.62 : Math.max(0.24, 0.65 / Math.pow(victimCount, 0.4))) * dramaFactor;
-      const perVictimLiftDur =
-        (victimCount === 1 ? 0.38 : Math.max(0.16, 0.36 / Math.pow(victimCount, 0.4))) * dramaFactor;
+        if (showCaptions) {
+          bystanders.slice(0, 4).forEach((sprite, idx) => {
+            const quip =
+              getPanicLine('pelican', ctx.config) ||
+              PELICAN_PANIC_QUIPS[(idx + ctx.round) % PELICAN_PANIC_QUIPS.length]!;
+            speech.say(sprite.id, quip, { owner: 'pelican', ttl: 2200 });
+          });
+        }
 
-      for (let i = 0; i < victimCount; i++) {
-        const victim = chosenSprites[i]!;
+        const entryStartX = pelican.x;
+        const entryStartY = pelican.y;
+        // Điểm đến bay vào luôn kẹp chặt trong stage.bounds
+        const entryTarget = stage.clamp(
+          { x: bounds.xMin + screenWidth * 0.42, y: groundY - 210 },
+          40
+        );
 
-        // Khẳng định Dev assertion tại từng bước khóa mục tiêu
-        assertTargetIsChosen(victim.id, chosen);
+        const dur1 = 0.9 * dramaFactor;
+        const maxMs1 = Math.round(1800 * dramaFactor);
 
-        const swoopLabel = `swoop_down_${i}`;
-        const swallowLabel = `swallow_snap_${i}`;
-        const liftLabel = `lift_up_${i}`;
-
-        timeline.addLabel(swoopLabel, cumulativeTime);
-
-        timeline.addCue(swoopLabel, {
-          sfx: 'pelican_swoop',
-          visual: () => {
-            // Pose API: Người bị nhắm tới giơ tay đầu hàng
-            victim.setPose('armsUp');
-            if (showCaptions) {
-              const quip = getPanicLine('pelican', ctx.config) || 'Á á cái mỏ to kìa!';
-              speech.say(victim.id, quip, { owner: 'pelican', ttl: 1500 });
-            }
-
-            // Hiệu ứng nền: Rung nhẹ khi bồ nông sà sát mặt đất
-            backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 });
+        await choreo.step(
+          'phase_1_fly_in',
+          {
+            maxMs: maxMs1,
+            onTimeout: () => {
+              pelican.x = entryTarget.x;
+              pelican.y = entryTarget.y;
+            },
           },
-        });
+          () =>
+            new Promise<void>((stepDone) => {
+              const startT = performance.now();
+              const durMs = dur1 * 1000;
 
-        // Tính toán tọa độ sà xuống để chóp mỏ chạm CHÍNH XÁC vào nhân vật
-        const swoopStartX = i === 0 ? entryTargetX : pelican.x;
-        const swoopStartY = i === 0 ? entryTargetY : pelican.y;
+              const loop = () => {
+                if (isAborted) {
+                  stepDone();
+                  return;
+                }
+                const elapsed = performance.now() - startT;
+                const t = Math.min(1.0, elapsed / durMs);
+                const eased = ChoreoEase.easeOutQuad(t);
 
-        const beakOffset = pelican.getBeakContactOffset();
-        const pelicanScaleX = pelican.scale.x;
-        const pelicanScaleY = pelican.scale.y;
+                pelican.x = entryStartX + (entryTarget.x - entryStartX) * eased;
+                pelican.y =
+                  entryStartY +
+                  (entryTarget.y - entryStartY) * eased +
+                  Math.sin(eased * Math.PI * 2) * 16;
+                pelican.updateFlight(0.016);
 
-        const targetX = victim.x - beakOffset.x * pelicanScaleX;
-        const targetY = victim.y - 18 - beakOffset.y * pelicanScaleY;
+                // Ngưỡng khoảng cách < 20px hoặc hết thời gian thì snap
+                const dist = Math.hypot(entryTarget.x - pelican.x, entryTarget.y - pelican.y);
+                if (dist < 20 || t >= 1.0) {
+                  pelican.x = entryTarget.x;
+                  pelican.y = entryTarget.y;
+                  stepDone();
+                  return;
+                }
 
-        timeline.addTween({
-          start: swoopLabel,
-          duration: perVictimSwoopDur,
-          ease: ChoreoEase.easeInQuad,
-          onUpdate: (t, _eased, dt) => {
-            pelican.x = swoopStartX + (targetX - swoopStartX) * t;
-            pelican.y = swoopStartY + (targetY - swoopStartY) * t;
+                if (typeof requestAnimationFrame !== 'undefined') {
+                  requestAnimationFrame(loop);
+                } else {
+                  setTimeout(loop, 16);
+                }
+              };
+              loop();
+            })
+        );
 
-            // Há to mỏ dần khi tiếp cận mục tiêu (đạt cực đại ~1.0 ở đích)
-            pelican.beakOpenRatio = t > 0.25 ? Math.min(1.0, (t - 0.25) / 0.75) : 0;
-            pelican.updateBeakAndPouch();
-            pelican.updateFlight(dt);
-          },
-        });
+        // ==============================================================
+        // BƯỚC 2: SÀ XUỐNG NGOẠM TỪNG NGƯỜI TRÚNG (CHỐT CHẶN AN TOÀN TỪNG NGƯỜI)
+        // ==============================================================
+        const victimCount = chosenSprites.length;
 
-        cumulativeTime += perVictimSwoopDur;
-        timeline.addLabel(swallowLabel, cumulativeTime);
+        for (let i = 0; i < victimCount; i++) {
+          if (isAborted) return;
+          const victim = chosenSprites[i]!;
+          assertTargetIsChosen(victim.id, chosen);
 
-        // B. CUE ĐỒNG BỘ TUYỆT ĐỐI: MỎ ĐÓNG - NGƯỜI BIẾN MẤT - TÚI PHỒNG CÙNG 1 NHÃN
-        timeline.addCue(swallowLabel, {
-          label: `cue_swallow_${i}`,
-          sfx: 'pelican_gulp',
-          visual: () => {
-            // 1. Khẳng định Dev assertion
-            assertTargetIsChosen(victim.id, chosen);
+          victim.setPose('armsUp');
+          if (showCaptions) {
+            const quip = getPanicLine('pelican', ctx.config) || 'Á á cái mỏ to kìa!';
+            speech.say(victim.id, quip, { owner: 'pelican', ttl: 1500 });
+          }
+          backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 });
+          audio.play('pelican_swoop');
 
-            // 2. Mỏ đóng sập lại ngay lập tức
+          // Tính toán tọa độ sà xuống chính xác và kẹp trong bounds
+          const swoopStartX = pelican.x;
+          const swoopStartY = pelican.y;
+          const beakOffset = pelican.getBeakContactOffset();
+          const targetX = victim.x - beakOffset.x * pelican.scale.x;
+          const targetY = victim.y - 18 - beakOffset.y * pelican.scale.y;
+          const clampedSwoopTarget = stage.clamp({ x: targetX, y: targetY }, 20);
+
+          const swoopDur =
+            (victimCount === 1 ? 0.52 : Math.max(0.20, 0.52 / Math.pow(victimCount, 0.4))) *
+            dramaFactor;
+
+          // 2.A: Swoop step
+          await choreo.step(
+            `swoop_down_${i}`,
+            {
+              maxMs: Math.round(1400 * dramaFactor),
+              onTimeout: () => {
+                pelican.x = clampedSwoopTarget.x;
+                pelican.y = clampedSwoopTarget.y;
+                pelican.beakOpenRatio = 1.0;
+              },
+            },
+            () =>
+              new Promise<void>((swoopDone) => {
+                const startT = performance.now();
+                const durMs = swoopDur * 1000;
+
+                const loop = () => {
+                  if (isAborted) {
+                    swoopDone();
+                    return;
+                  }
+                  const elapsed = performance.now() - startT;
+                  const t = Math.min(1.0, elapsed / durMs);
+                  const eased = ChoreoEase.easeInQuad(t);
+
+                  pelican.x = swoopStartX + (clampedSwoopTarget.x - swoopStartX) * eased;
+                  pelican.y = swoopStartY + (clampedSwoopTarget.y - swoopStartY) * eased;
+
+                  pelican.beakOpenRatio = t > 0.2 ? Math.min(1.0, (t - 0.2) / 0.8) : 0;
+                  pelican.updateBeakAndPouch();
+                  pelican.updateFlight(0.016);
+
+                  const dist = Math.hypot(
+                    clampedSwoopTarget.x - pelican.x,
+                    clampedSwoopTarget.y - pelican.y
+                  );
+                  if (dist < 20 || t >= 1.0) {
+                    pelican.x = clampedSwoopTarget.x;
+                    pelican.y = clampedSwoopTarget.y;
+                    swoopDone();
+                    return;
+                  }
+
+                  if (typeof requestAnimationFrame !== 'undefined') {
+                    requestAnimationFrame(loop);
+                  } else {
+                    setTimeout(loop, 16);
+                  }
+                };
+                loop();
+              })
+          );
+
+          if (isAborted) return;
+
+          // 2.B: Swallow snap
+          await choreo.step(`swallow_snap_${i}`, { maxMs: 500 }, () => {
             pelican.beakOpenRatio = 0;
-
-            // 3. Người biến mất khỏi mặt đất
             victim.root.visible = false;
             if (victim.bubble) {
               victim.bubble.setVisible(false);
             }
-
-            // 4. Túi mỏ nuốt người, phồng to dần theo số người và rung nảy đàn hồi
             pelican.swallowPerson(victim);
             pelican.triggerPouchJiggle();
-
-            // Màn hình rung nhẹ
+            audio.play('pelican_gulp');
             if (!ctx.config.reducedEffects) {
               worldScene.shake(180, 2.2);
             }
-
             ctx.reportProgress?.('ngoam_nguoi', 0.2 + 0.35 * ((i + 1) / victimCount));
+          });
+
+          if (isAborted) return;
+
+          // 2.C: Lift up
+          const liftStartY = pelican.y;
+          const liftTargetY = stage.clamp({ x: pelican.x, y: groundY - 170 }, 20).y;
+          const liftDur =
+            (victimCount === 1 ? 0.30 : Math.max(0.14, 0.30 / Math.pow(victimCount, 0.4))) *
+            dramaFactor;
+
+          await choreo.step(
+            `lift_up_${i}`,
+            {
+              maxMs: Math.round(900 * dramaFactor),
+              onTimeout: () => {
+                pelican.y = liftTargetY;
+              },
+            },
+            () =>
+              new Promise<void>((liftDone) => {
+                const startT = performance.now();
+                const durMs = liftDur * 1000;
+
+                const loop = () => {
+                  if (isAborted) {
+                    liftDone();
+                    return;
+                  }
+                  const elapsed = performance.now() - startT;
+                  const t = Math.min(1.0, elapsed / durMs);
+                  const eased = ChoreoEase.easeOutQuad(t);
+
+                  pelican.y = liftStartY + (liftTargetY - liftStartY) * eased;
+                  pelican.updateFlight(0.016);
+
+                  if (Math.abs(liftTargetY - pelican.y) < 15 || t >= 1.0) {
+                    pelican.y = liftTargetY;
+                    liftDone();
+                    return;
+                  }
+
+                  if (typeof requestAnimationFrame !== 'undefined') {
+                    requestAnimationFrame(loop);
+                  } else {
+                    setTimeout(loop, 16);
+                  }
+                };
+                loop();
+              })
+          );
+        }
+
+        // ==============================================================
+        // BƯỚC 3: BAY VÀO CHÍNH GIỮA MÀN HÌNH & CAMERA FOCUS
+        // ==============================================================
+        if (isAborted) return;
+        const centerStartX = pelican.x;
+        const centerStartY = pelican.y;
+        const centerTarget = stage.clamp(
+          { x: bounds.xMin + screenWidth * 0.5, y: groundY - 150 },
+          40
+        );
+        const dur3 = 0.6 * dramaFactor;
+
+        await choreo.step(
+          'phase_3_center',
+          {
+            maxMs: Math.round(1500 * dramaFactor),
+            onTimeout: () => {
+              pelican.x = centerTarget.x;
+              pelican.y = centerTarget.y;
+              pelican.neckHeadContainer.rotation = 0;
+            },
           },
-        });
+          () =>
+            new Promise<void>((centerDone) => {
+              const startT = performance.now();
+              const durMs = dur3 * 1000;
 
-        // C. Tween nhấc mình lên cao chuẩn bị cho lượt tiếp theo
-        timeline.addLabel(liftLabel, cumulativeTime);
-        const liftTargetY = groundY - 170;
+              const loop = () => {
+                if (isAborted) {
+                  centerDone();
+                  return;
+                }
+                const elapsed = performance.now() - startT;
+                const t = Math.min(1.0, elapsed / durMs);
+                const eased = ChoreoEase.easeInOutQuad(t);
 
-        timeline.addTween({
-          start: liftLabel,
-          duration: perVictimLiftDur,
-          ease: ChoreoEase.easeOutQuad,
-          onUpdate: (t, _eased, dt) => {
-            const bounce = Math.sin(t * Math.PI);
-            pelican.scale.set(
-              (targetWingspan / pelican.baseWingspan) * (1 + bounce * 0.08),
-              (targetWingspan / pelican.baseWingspan) * (1 - bounce * 0.06)
+                pelican.x = centerStartX + (centerTarget.x - centerStartX) * eased;
+                pelican.y = centerStartY + (centerTarget.y - centerStartY) * eased;
+                pelican.neckHeadContainer.rotation = -Math.sin(eased * Math.PI) * 0.22;
+                pelican.updateFlight(0.016);
+
+                const dist = Math.hypot(centerTarget.x - pelican.x, centerTarget.y - pelican.y);
+                if (dist < 20 || t >= 1.0) {
+                  pelican.x = centerTarget.x;
+                  pelican.y = centerTarget.y;
+                  pelican.neckHeadContainer.rotation = 0;
+                  centerDone();
+                  return;
+                }
+
+                if (typeof requestAnimationFrame !== 'undefined') {
+                  requestAnimationFrame(loop);
+                } else {
+                  setTimeout(loop, 16);
+                }
+              };
+              loop();
+            })
+        );
+
+        if (isAborted) return;
+
+        // Camera focus nhẹ vào bồ nông giữa sân khấu khi chuẩn bị nhả người
+        if (ctx.config.cameraFocus !== false) {
+          camera
+            .focus([{ x: centerTarget.x, y: groundY - 40 }], { zoom: 1.25, duration: 0.5 })
+            .catch(() => {});
+        }
+
+        // ==============================================================
+        // BƯỚC 4: "ĨA RA / PHUN RA" TỪNG NGƯỜI VÀ TIẾP ĐẤT SQUASH & BOUNCE
+        // ==============================================================
+        const spreadStep = Math.min(
+          70 * actorScale,
+          (bounds.width * 0.65) / Math.max(1, victimCount)
+        );
+        const startSpreadX = centerTarget.x - ((victimCount - 1) * spreadStep) / 2;
+
+        const flightDur =
+          (victimCount === 1 ? 0.55 : Math.max(0.30, 0.55 / Math.pow(victimCount, 0.35))) *
+          dramaFactor;
+
+        for (let k = 0; k < victimCount; k++) {
+          if (isAborted) return;
+          const rawDestX = startSpreadX + k * spreadStep;
+          const destX = stage.clampCrowd({ x: rawDestX, y: groundY }, 30).x;
+          const victimSprite = chosenSprites[k]!;
+
+          // CUE PHUN RA: Mỏ há to, túi xẹp 1 nấc, sinh hạt nước bọt
+          pelican.beakOpenRatio = 1.0;
+          pelican.neckHeadContainer.rotation = 0.24;
+          soundEffects.playPelicanSpit();
+
+          const released = pelican.spitOnePerson();
+          if (released) {
+            const sp = released.sprite;
+            sp.root.visible = true;
+            sp.root.alpha = 1;
+            sp.setPose('flail');
+
+            const beakOffset = pelican.getBeakContactOffset();
+            const spitStartX = pelican.x + beakOffset.x * pelican.scale.x;
+            const spitStartY = pelican.y + beakOffset.y * pelican.scale.y;
+
+            sp.x = spitStartX;
+            sp.y = spitStartY;
+            sp.root.position.set(spitStartX, spitStartY);
+
+            const spitFx = new SpitParticlesEffect(
+              spitStartX,
+              spitStartY,
+              destX >= spitStartX ? 1 : -1
             );
-            pelican.y = targetY + (liftTargetY - targetY) * t;
-            pelican.updateFlight(dt);
+            worldScene.crowdManager.charactersContainer.addChild(spitFx);
+            spitParticlesList.push(spitFx);
+          }
+
+          ctx.reportProgress?.('ia_ra', 0.55 + 0.35 * ((k + 1) / victimCount));
+
+          // Parabol flight step
+          const spitStartX = pelican.x;
+          const spitStartY = pelican.y;
+
+          await choreo.step(
+            `spit_flight_${k}`,
+            {
+              maxMs: Math.round(1400 * dramaFactor),
+              onTimeout: () => {
+                victimSprite.x = destX;
+                victimSprite.y = groundY;
+                victimSprite.root.position.set(destX, groundY);
+                pelican.beakOpenRatio = 0;
+                pelican.neckHeadContainer.rotation = 0;
+              },
+            },
+            () =>
+              new Promise<void>((parabolDone) => {
+                const startT = performance.now();
+                const durMs = flightDur * 1000;
+
+                const loop = () => {
+                  if (isAborted) {
+                    parabolDone();
+                    return;
+                  }
+                  const elapsed = performance.now() - startT;
+                  const t = Math.min(1.0, elapsed / durMs);
+
+                  // Khép dần mỏ lại sau cú phun
+                  if (t > 0.3) {
+                    pelican.beakOpenRatio = Math.max(0, 1.0 - (t - 0.3) * 2.5);
+                    pelican.neckHeadContainer.rotation = Math.max(0, 0.24 - (t - 0.3) * 0.6);
+                    pelican.updateBeakAndPouch();
+                  }
+
+                  // Quỹ đạo Parabol vút lên rồi rơi xuống đất
+                  const arcHeight =
+                    Math.sin(t * Math.PI) * (victimCount > 5 ? 65 : 95) * actorScale;
+                  victimSprite.x = spitStartX + (destX - spitStartX) * t;
+                  victimSprite.y = spitStartY + (groundY - spitStartY) * t - arcHeight;
+                  victimSprite.root.position.set(victimSprite.x, victimSprite.y);
+
+                  // Xoay tít trên không
+                  victimSprite.root.rotation = t * Math.PI * 4;
+
+                  // Squash & bounce đàn hồi thích ứng actorScale
+                  if (t > 0.75) {
+                    const landT = (t - 0.75) / 0.25;
+                    const squash = Math.sin(landT * Math.PI);
+                    victimSprite.root.scale.set(
+                      actorScale * (1 + squash * 0.35),
+                      actorScale * (1 - squash * 0.35)
+                    );
+                  }
+
+                  if (t >= 1.0) {
+                    parabolDone();
+                    return;
+                  }
+
+                  if (typeof requestAnimationFrame !== 'undefined') {
+                    requestAnimationFrame(loop);
+                  } else {
+                    setTimeout(loop, 16);
+                  }
+                };
+                loop();
+              })
+          );
+
+          if (isAborted) return;
+
+          // TIẾP ĐẤT: Squash bounce, vòng sao choáng váng theo actorScale, bubble tên nảy lên
+          soundEffects.playSquashBounce();
+          audio.play('result_pop');
+
+          victimSprite.y = groundY;
+          victimSprite.root.position.set(destX, groundY);
+          victimSprite.root.rotation = 0;
+          victimSprite.root.scale.set(actorScale, actorScale);
+          victimSprite.resetPose();
+
+          // Vòng sao choáng váng thích ứng kích cỡ nhân vật actorScale
+          const dizzy = new DizzyStarsEffect();
+          dizzy.position.set(0, -68 * actorScale);
+          dizzy.scale.set(actorScale, actorScale);
+          victimSprite.root.addChild(dizzy);
+          dizzyEffects.push(dizzy);
+
+          if (victimSprite.bubble) {
+            victimSprite.bubble.restoreName();
+            victimSprite.bubble.setVisible(true);
+          }
+
+          if (showCaptions) {
+            const quip = PELICAN_DIZZY_QUIPS[(k + ctx.round) % PELICAN_DIZZY_QUIPS.length]!;
+            speech.say(victimSprite.id, quip, { owner: 'pelican', ttl: 3500 });
+          }
+
+          if (!ctx.config.reducedEffects) {
+            worldScene.shake(160, 2.0);
+          }
+
+          // CÔNG BỐ KẾT QUẢ NGAY LẬP TỨC KHI NGƯỜI CUỐI CÙNG CHẠM ĐẤT:
+          // Reset camera và kết thúc lượt không trì hoãn!
+          if (k === victimCount - 1) {
+            await camera.reset({ duration: 0.25 }).catch(() => {});
+          }
+        }
+
+        // ==============================================================
+        // BƯỚC 5: BỒ NÔNG BAY THOÁT KHỎI KHUNG NHÌN VÀ CÔNG BỐ KẾT QUẢ
+        // ==============================================================
+        ctx.reportProgress?.('bay_di', 0.95);
+        allSprites.forEach((s) => s.resetPose());
+        worldScene.actors.resetAll();
+
+        const exitStartX = pelican.x;
+        const exitStartY = pelican.y;
+        const exitTargetX = bounds.xMax + targetWingspan;
+        const exitTargetY = bounds.yMin - 140;
+        const exitDur = 0.35 * dramaFactor;
+
+        await choreo.step(
+          'phase_5_exit',
+          {
+            maxMs: Math.round(800 * dramaFactor),
+            onTimeout: () => {
+              pelican.x = exitTargetX;
+              pelican.y = exitTargetY;
+            },
           },
-          onComplete: () => {
-            pelican.setTargetWingspan(targetWingspan);
-          },
+          () =>
+            new Promise<void>((exitDone) => {
+              const startT = performance.now();
+              const durMs = exitDur * 1000;
+
+              const loop = () => {
+                if (isAborted) {
+                  exitDone();
+                  return;
+                }
+                const elapsed = performance.now() - startT;
+                const t = Math.min(1.0, elapsed / durMs);
+                const eased = ChoreoEase.easeInQuad(t);
+
+                pelican.x = exitStartX + (exitTargetX - exitStartX) * eased;
+                pelican.y = exitStartY + (exitTargetY - exitStartY) * eased;
+                pelican.updateFlight(0.016);
+
+                if (t >= 1.0) {
+                  pelican.x = exitTargetX;
+                  pelican.y = exitTargetY;
+                  exitDone();
+                  return;
+                }
+
+                if (typeof requestAnimationFrame !== 'undefined') {
+                  requestAnimationFrame(loop);
+                } else {
+                  setTimeout(loop, 16);
+                }
+              };
+              loop();
+            })
+        );
+
+        // CÔNG BỐ NGAY KẾT QUẢ
+        ctx.reportProgress?.('hoan_tat', 1.0);
+        resolve();
+      } finally {
+        timeline.stop();
+        activeTimeline = null;
+        activeAbortController = null;
+
+        // Dọn dẹp hiệu ứng phụ
+        dizzyEffects.forEach((d) => {
+          if (d.parent) d.parent.removeChild(d);
+          d.destroy({ children: true });
+        });
+        spitParticlesList.forEach((sp) => {
+          if (sp.parent) sp.parent.removeChild(sp);
+          sp.destroy({ children: true });
         });
 
-        cumulativeTime += perVictimLiftDur;
-      }
+        if (pelicanShadow.parent) {
+          pelicanShadow.parent.removeChild(pelicanShadow);
+        }
+        pelicanShadow.destroy();
 
-      // ==============================================================
-      // GIAI ĐOẠN 3: BAY VÀO CHÍNH GIỮA MÀN HÌNH & VƯƠN CỔ LẤY ĐÀ (~0.7s)
-      // ==============================================================
-      const dur3 = 0.7 * dramaFactor;
-      timeline.addLabel('phase_3_center', cumulativeTime);
+        if (pelican.parent) {
+          pelican.parent.removeChild(pelican);
+        }
+        pelican.destroy({ children: true });
 
-      const centerStartX = pelican.x;
-      const centerStartY = pelican.y;
-      const centerX = screenWidth * 0.5;
-      const centerY = groundY - 150;
-
-      timeline.addTween({
-        start: 'phase_3_center',
-        duration: dur3,
-        ease: ChoreoEase.easeInOutQuad,
-        onUpdate: (t, _eased, dt) => {
-          pelican.x = centerStartX + (centerX - centerStartX) * t;
-          pelican.y = centerStartY + (centerY - centerStartY) * t;
-
-          // Vươn cổ ngửa nhẹ ra sau lấy đà chuẩn bị "ĩa" (Anticipation)
-          pelican.neckHeadContainer.rotation = -Math.sin(t * Math.PI) * 0.22;
-          pelican.updateFlight(dt);
-        },
-        onComplete: () => {
-          pelican.neckHeadContainer.rotation = 0;
-        },
-      });
-
-      cumulativeTime += dur3;
-
-      // ==============================================================
-      // GIAI ĐOẠN 4: "ĨA RA" / PHUN RA TỪNG NGƯỜI VỪA NGOẠM THEO THỨ TỰ
-      // - Mỏ vươn cổ rồi phun từng người theo cung parabol hài hước kèm giọt nước bọt / bong bóng
-      // - Người xoay tít rồi đáp xuống đất có hiệu ứng squash & bounce
-      // - Choáng váng với vòng sao quay trên đầu, bubble tên nảy lên
-      // - Túi mỏ xẹp dần theo mỗi người được nhả ra
-      // ==============================================================
-      const spreadStep = Math.min(65, (screenWidth * 0.65) / Math.max(1, victimCount));
-      const startSpreadX = centerX - ((victimCount - 1) * spreadStep) / 2;
-
-      // Nhịp phun thích ứng: N=1 chậm rãi, N=15 bắn liên thanh vui nhộn
-      const perVictimSpitInterval =
-        victimCount === 1 ? 0.75 : Math.max(0.28, 0.85 / Math.pow(victimCount, 0.45));
-      const perVictimFlightDur =
-        victimCount === 1 ? 0.65 : Math.max(0.35, 0.65 / Math.pow(victimCount, 0.35));
-
-      for (let k = 0; k < victimCount; k++) {
-        const spitLaunchLabel = `spit_launch_${k}`;
-        const spitLandLabel = `spit_land_${k}`;
-        const destX = startSpreadX + k * spreadStep;
-
-        timeline.addLabel(spitLaunchLabel, cumulativeTime);
-
-        // A. CUE PHUN RA: Mỏ há to ngoác, túi xẹp 1 nấc, người bắn ra cùng hạt bọt
-        timeline.addCue(spitLaunchLabel, {
-          label: `cue_spit_${k}`,
-          sfx: () => soundEffects.playPelicanSpit(),
-          visual: () => {
-            // Mỏ há to cực đại và cổ dướn mạnh về phía trước (Heave forward)
-            pelican.beakOpenRatio = 1.0;
-            pelican.neckHeadContainer.rotation = 0.24;
-
-            // Nhả ĐÚNG 1 người ra: Túi mỏ xẹp bớt 1 nấc tương ứng!
-            const released = pelican.spitOnePerson();
-            if (released) {
-              const sp = released.sprite;
-              sp.root.visible = true;
-              sp.root.alpha = 1;
-              sp.setPose('flail');
-
-              // Tọa độ chóp mỏ lúc phun
-              const beakOffset = pelican.getBeakContactOffset();
-              const spitStartX = pelican.x + beakOffset.x * pelican.scale.x;
-              const spitStartY = pelican.y + beakOffset.y * pelican.scale.y;
-
-              sp.x = spitStartX;
-              sp.y = spitStartY;
-              sp.root.position.set(spitStartX, spitStartY);
-
-              // Sinh chùm giọt nước bọt & bong bóng hoạt hình
-              const spitFx = new SpitParticlesEffect(
-                spitStartX,
-                spitStartY,
-                destX >= spitStartX ? 1 : -1
-              );
-              worldScene.crowdManager.charactersContainer.addChild(spitFx);
-              spitParticlesList.push(spitFx);
-            }
-
-            ctx.reportProgress?.('ia_ra', 0.55 + 0.35 * ((k + 1) / victimCount));
-          },
+        // Phục hồi nguyên vẹn các nhân vật theo kích cỡ actorScale
+        chosenSprites.forEach((sprite) => {
+          sprite.root.visible = true;
+          sprite.root.alpha = 1;
+          sprite.root.scale.set(stage.actorScale, stage.actorScale);
+          sprite.root.rotation = 0;
+          sprite.resetPose();
+          if (sprite.bubble) {
+            sprite.bubble.restoreName();
+            sprite.bubble.setVisible(true);
+          }
         });
+        allSprites.forEach((s) => s.resetPose());
 
-        // B. TWEEN CUNG PARABOL & XOAY TÍT
-        const victimSprite = chosenSprites[k]!;
-        const spitStartX = pelican.x;
-        const spitStartY = pelican.y;
-
-        timeline.addTween({
-          start: spitLaunchLabel,
-          duration: perVictimFlightDur,
-          ease: ChoreoEase.linear,
-          onUpdate: (t) => {
-            // Khép dần mỏ lại sau cú phun
-            if (t > 0.4) {
-              pelican.beakOpenRatio = Math.max(0, 1.0 - (t - 0.4) * 2.5);
-              pelican.neckHeadContainer.rotation = Math.max(0, 0.24 - (t - 0.4) * 0.6);
-              pelican.updateBeakAndPouch();
-            }
-
-            // Quỹ đạo Parabol: Bay vọt lên rồi rơi xuống đất
-            const arcHeight = Math.sin(t * Math.PI) * (victimCount > 5 ? 65 : 90);
-            victimSprite.x = spitStartX + (destX - spitStartX) * t;
-            victimSprite.y = spitStartY + (groundY - spitStartY) * t - arcHeight;
-            victimSprite.root.position.set(victimSprite.x, victimSprite.y);
-
-            // Người xoay tít 2-3 vòng trên không
-            victimSprite.root.rotation = t * Math.PI * 4;
-
-            // Hiệu ứng tiếp đất squash & bounce ở 25% thời gian cuối
-            if (t > 0.75) {
-              const landT = (t - 0.75) / 0.25;
-              const squash = Math.sin(landT * Math.PI);
-              victimSprite.root.scale.set(1 + squash * 0.35, 1 - squash * 0.35);
-            }
-          },
-        });
-
-        // C. CUE ĐÁP ĐẤT: Squash nảy đàn hồi, vòng sao choáng váng, bubble tên nảy lên
-        timeline.addLabel(spitLandLabel, cumulativeTime + perVictimFlightDur);
-
-        timeline.addCue(spitLandLabel, {
-          label: `cue_land_${k}`,
-          sfx: 'result_pop',
-          visual: () => {
-            soundEffects.playSquashBounce();
-            audio.play('result_pop');
-
-            victimSprite.y = groundY;
-            victimSprite.root.position.set(destX, groundY);
-            victimSprite.root.rotation = 0;
-            victimSprite.root.scale.set(1, 1);
-            victimSprite.resetPose();
-
-            // Hiệu ứng vòng sao choáng váng quay trên đầu
-            const dizzy = new DizzyStarsEffect();
-            dizzy.position.set(0, -68);
-            victimSprite.root.addChild(dizzy);
-            dizzyEffects.push(dizzy);
-
-            // Bubble tên nảy lên nổi bật
-            if (victimSprite.bubble) {
-              victimSprite.bubble.restoreName();
-              victimSprite.bubble.setVisible(true);
-            }
-
-            // Thoại choáng váng hài hước qua Speech API
-            if (showCaptions) {
-              const quip =
-                PELICAN_DIZZY_QUIPS[(k + ctx.round) % PELICAN_DIZZY_QUIPS.length]!;
-              speech.say(victimSprite.id, quip, { owner: 'pelican', ttl: 3500 });
-            }
-
-            // Camera rung nhẹ khi tiếp đất
-            if (!ctx.config.reducedEffects) {
-              worldScene.shake(160, 2.0);
-            }
-          },
-        });
-
-        cumulativeTime += perVictimSpitInterval;
+        backdrop.resetEffect('wind');
+        backdrop.resetEffect('shake');
+        worldScene.actors.resetAll();
+        speech.clearByOwner('pelican');
+        camera.reset(0.1).catch(() => {});
       }
-
-      // Thời gian dừng lại để người xem tận hưởng màn choáng váng và tên nảy lên (~0.8s)
-      const durDizzy = 0.8 * dramaFactor;
-      timeline.addLabel('phase_dizzy_pause', cumulativeTime);
-      cumulativeTime += durDizzy;
-
-      // ==============================================================
-      // GIAI ĐOẠN 5: BỒ NÔNG BAY VÚT ĐI KHỎI MÀN HÌNH (~0.85s)
-      // Mắt cười híp mãn nguyện, sải cánh bay vút
-      // ==============================================================
-      const dur5 = 0.85 * dramaFactor;
-      timeline.addLabel('phase_5_exit', cumulativeTime);
-
-      timeline.addCue('phase_5_exit', {
-        label: 'exit_cue',
-        sfx: 'pelican_swoop',
-        visual: () => {
-          ctx.reportProgress?.('bay_di', 0.95);
-          // Đám đông bình tĩnh trở lại tư thế đi bộ bình thường
-          allSprites.forEach((s) => s.resetPose());
-          worldScene.actors.resetAll();
-        },
-      });
-
-      const exitStartX = pelican.x;
-      const exitStartY = pelican.y;
-      const exitTargetX = screenWidth + targetWingspan;
-      const exitTargetY = -140;
-
-      timeline.addTween({
-        start: 'phase_5_exit',
-        duration: dur5,
-        ease: ChoreoEase.easeInQuad,
-        onUpdate: (t, _eased, dt) => {
-          pelican.x = exitStartX + (exitTargetX - exitStartX) * t;
-          pelican.y = exitStartY + (exitTargetY - exitStartY) * t;
-          pelican.updateFlight(dt);
-        },
-      });
-
-      // Chạy toàn bộ trục thời gian ChoreoTimeline
-      await timeline.play({ reducedEffects: ctx.config.reducedEffects });
-
-      ctx.reportProgress?.('hoan_tat', 1.0);
-    } finally {
-      timeline.cancel();
-
-      // Dọn dẹp hiệu ứng phụ
-      dizzyEffects.forEach((d) => {
-        if (d.parent) d.parent.removeChild(d);
-        d.destroy({ children: true });
-      });
-      spitParticlesList.forEach((sp) => {
-        if (sp.parent) sp.parent.removeChild(sp);
-        sp.destroy({ children: true });
-      });
-
-      if (pelicanShadow.parent) {
-        pelicanShadow.parent.removeChild(pelicanShadow);
-      }
-      pelicanShadow.destroy();
-
-      if (pelican.parent) {
-        pelican.parent.removeChild(pelican);
-      }
-      pelican.destroy({ children: true });
-
-      // Phục hồi nguyên vẹn các nhân vật
-      chosenSprites.forEach((sprite) => {
-        sprite.root.visible = true;
-        sprite.root.alpha = 1;
-        sprite.root.scale.set(1, 1);
-        sprite.root.rotation = 0;
-        sprite.resetPose();
-      });
-      allSprites.forEach((s) => s.resetPose());
-
-      // Dọn dẹp toàn bộ hiệu ứng nền và thoại theo Hợp đồng Phase 3e
-      backdrop.resetEffect('wind');
-      backdrop.resetEffect('shake');
-      worldScene.actors.resetAll();
-      speech.clearByOwner('pelican');
-    }
+    });
   },
 };

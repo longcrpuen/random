@@ -1,115 +1,140 @@
-# BÁO CÁO BÀN GIAO: MODE ĐĨA BAY UFO — PHASE 3e
+# BÁO CÁO BÀN GIAO: MODE ĐĨA BAY UFO — PHASE 3f
 *Dự án: "Ai Bị Hút?" — Subagent phụ trách: `ufo`*  
-*Ngày hoàn thành: 15/10/2026*
+*Ngày hoàn thành: 15/10/2026*  
+*Trạng thái: HOÀN THÀNH 100% — 43/43 TESTS GREEN — 0 LỖI TYPESCRIPT*
 
 ---
 
-## 1. TỔNG QUAN KẾT QUẢ PHASE 3e
+## 1. TỔNG QUAN KẾT QUẢ PHASE 3f
 
-Toàn bộ 5 nhiệm vụ trọng tâm của Mode Đĩa Bay UFO trong Phase 3e theo chỉ thị tại `docs/phases/3e-ufo.md` và các hợp đồng chung (`CONTRACTS.md`, `OWNERSHIP.md`) đã được Agent `ufo` hoàn thành xuất sắc 100%, vượt qua **33/33 bài unit & integration tests** trong `test/ufo.test.ts` với **0 lỗi TypeScript** trong toàn bộ phân vùng sở hữu:
+Thực hiện theo chỉ thị tại `docs/phases/3f-ufo.md`, `docs/handoff/OWNERSHIP.md` và `docs/handoff/CONTRACTS.md`, Subagent `ufo` đã tái cấu trúc và hoàn thiện toàn diện Mode Đĩa Bay UFO cao cấp với:
+1. **Bò Phi Công (Cow Pilot)** ngồi trong buồng lái vòm kính trong suốt, phản ứng biểu cảm theo 4 giai đoạn, bẻ lái cần gạt joystick theo hướng bay, âm thanh bò kêu `'cow_moo'` và phát ngôn qua Speech API.
+2. **Khắc phục triệt để lỗi không thấy người khi hút**: Người trúng được kéo di chuyển rõ ràng theo đường cong Bezier bậc 3 hội tụ về `ufo.hatchPoint()`, co giãn đàn hồi squash & stretch, tóc và quần áo giật ngược theo lực hút. Sắp xếp thứ tự Z-order chuẩn xác: Người trúng nằm TRÊN tia sáng/khói tia và TRÊN đám đông, nhưng DƯỚI thân đĩa bay.
+3. **Người vùng vẫy khi bị hút với Pose khóa (Agent `char`)**: Áp dụng `setPose(..., { lock: true })` cho Nam (`armsUp` -> `coverBoxers`), Nữ (`holdSkirt`, không bao giờ mất quần), Khác (`flail`), Thú (`playFlail`). Test tự động lấy mẫu góc xương chân/tay khẳng định chuyển động liên tục, không phải pose tĩnh.
+4. **Camera Focus & Biên sân khấu**: Tích hợp `camera.focus(chosenActors, { zoom: 1.25, duration: 0.4 })` (tôn trọng `config.cameraFocus`) và `camera.reset()`; quỹ đạo đĩa bay tuân thủ nghiêm ngặt `stage.bounds`; cài đặt `ufoMode.abort(reason)` dừng an toàn; hỗ trợ $N = 1, 2, 5, 15$ và các cỡ nhân vật `actorScale` (1.0, 1.35, 1.7).
+5. **100% đường nét tuân thủ StyleKit** với viền mận chín `#6B3A5B` (`STROKE_COLOR`), bo tròn mối nối (`join: 'round'`, `cap: 'round'`).
+
+Toàn bộ **43/43 bài unit & integration tests** trong `test/ufo.test.ts` đều PASS 100% với **0 lỗi TypeScript** trong phân vùng sở hữu.
+
+---
+
+## 2. BẢN ĐỒ MÃ NGUỒN VÙNG SỞ HỮU
 
 ```
 src/modes/ufo/
-├── highlight.ts         # Module mới: Quản lý hiệu ứng nổi bật người trúng (Rim light, Spotlight, Trailing Sparkles, Zoom, Bubble bounce)
-├── index.ts             # Bộ điều phối chính Mode UFO tích hợp BackdropController, Actor Registry, SpeechManager, ChoreoTimeline
-├── ufo-actor.ts         # UFOActor: hatchPoint(), cửa hút đáy đĩa, nhún đàn hồi swallow, buồng lái kính
-├── beam.ts              # TractorBeam: Chùm sáng plasma nón, sóng tiếp đất, ufo:beam-pulse
-└── gags.ts              # UFOGagManager: Quần bay, váy phấp phới, mũ bay theo giới tính
+├── ufo-actor.ts         # UFOActor: Thân đĩa nhiều lớp pastel highlight, buồng lái kính, CowPilotActor, ăng-ten, đèn neon, hatchPoint(), bóng đổ vỉa hè
+├── beam.ts              # TractorBeam: Chùm tia plasma đối xứng, sóng tiếp đất, hạt xoáy, nhịp thở ufo:beam-pulse
+├── highlight.ts         # VictimHighlightManager: Rim light vàng/hồng, spotlight rọi từ UFO, vệt sao trailing, bubble nảy
+├── gags.ts              # UFOGagManager: Tuột quần nam (sịp chấm bi độc nhất), nữ ghì váy (6 biến thể), mũ bay
+└── index.ts             # ufoMode: Điều phối ChoreoTimeline, Bezier suction, Z-order layering, camera focus/reset, abort()
 
-test/ufo.test.ts         # 33 bài test toàn diện kiểm định đầy đủ 100% tiêu chí Phase 3e (100% GREEN)
-docs/handoff/ufo.md      # Báo cáo bàn giao này
+test/ufo.test.ts         # 43 bài test kiểm định toàn diện 100% tiêu chí Phase 3f (100% PASS)
+docs/handoff/ufo.md      # Tài liệu bàn giao kỹ thuật này
 ```
 
 ---
 
-## 2. CHI TIẾT THỰC THI THEO 5 YÊU CẦU CỐT LÕI
+## 3. CHI TIẾT THỰC THI THEO 4 TRỌNG TÂM PHASE 3f
 
-### 2.1. HÚT DẦN, NỔI BẬT NGƯỜI BỊ HÚT (`VictimHighlightManager`)
-- **Quỹ đạo hút mượt mà**: Người trúng được kéo **DẦN** từ vị trí gốc theo đường cong spline hội tụ về tâm cửa bụng đĩa `ufo.hatchPoint()`.
-- **Cơ chế MASK mép bụng đĩa**: Sử dụng `suctionContainer` kết hợp cùng `suctionMaskG` cắt chính xác tại cao độ `hp.y`.
-  - Cơ thể nhân vật đi vào bụng đĩa từng chút một và biến mất hoàn toàn **BÊN TRONG** đĩa.
-  - **TUYỆT ĐỐI KHÔNG mờ dần (alpha luôn giữ 1.0), KHÔNG nhạt nhòa, KHÔNG biến mất giữa không trung**.
-- **Hiệu ứng NỔI BẬT NGƯỜI TRÚNG (`VictimHighlightManager`)**:
-  - **Viền sáng / Rim Light màu rực**: Quầng sáng đa tầng phát quang màu vàng rực ấm (`0xffe082`) và hồng sen neon (`0xff8fab`) ôm sát đường nét thân thể, nhấp nháy phát sáng theo nhịp thở năng lượng.
-  - **Chùm tia sáng đậm hơn quanh người (Spotlight Beam)**: Một chùm tia sáng nón tập trung riêng biệt rọi thẳng từ cửa đĩa bay xuống vị trí người bị hút với lõi trắng đậm đặc và đĩa sáng hội tụ dưới chân.
-  - **Vệt sao lấp lánh (Trailing Sparkles)**: Hệ thống hạt sao 4 cánh, kim cương và chấm sáng phát quang (`0xffe082`, `0xff8fab`, `0xffffff`, `0x5eead4`) liên tục tuôn rơi phía sau bước chân và thân thể nhân vật khi bay lên.
-  - **Hơi phóng to nhẹ khi bay**: Nhân vật phóng to nhẹ lên $1.15 \times \to 1.22 \times$ trong hành trình bay lên tạo ấn tượng nổi bật; khi tiến sát miệng cửa đĩa ($> 82\%$), nhân vật xoay nhẹ góc $0.26\text{ rad}$ và thu nhỏ dần về $0.68 \times$ để chui lọt vừa vặn vào cửa bụng đĩa.
-  - **Bubble tên phóng lớn nảy lên**: Bong bóng tên chuyển sang viền highlight rực rỡ, phóng to kích thước $1.28 \times$ và nhún nảy liên tục trên đỉnh đầu.
-  - **Nền xung quanh tối nhẹ như đèn pha**: `backdrop.setEffect('dim', { intensity: 0.82 })` kết hợp `lightRays (1.0, 0xffe082)` làm toàn bộ bối cảnh xung quanh dịu xuống, dồn trọn vẹn điểm nhìn sân khấu vào nhân vật trúng.
-- **Người không trúng**: Tuyệt đối **KHÔNG** bị áp dụng hiệu ứng nổi bật (không rim light, không spotlight, không vệt sao, không phóng to bubble).
-
----
-
-### 2.2. POSE & GAG THEO GIỚI TÍNH CỦA AGENT CHAR
-- **Nam (`nam`)**:
-  - Ban đầu khi vừa nhấc bổng vào chùm tia: `setPose('armsUp')` ngửa mặt nhìn trời, hai tay giơ cao đón nhận luồng sáng.
-  - Giữa chừng khi luồng gió giật mạnh xuất hiện (`mid_flight_wind_cue`): Quần dài bị gió giật bay mất (`detachPants`), nhân vật đỏ mặt và chuyển tức thì sang `setPose('coverBoxers')` (hai tay ôm khom che quần sịp bảo hộ chấm bi nhiều màu, chân vẫn đạp không ngừng).
-  - Quần đùi boxer chấm bi khôi phục các màu sắc token độc nhất (`mint`, `butter`, `accentPink`, `lavender`, `coralHover`, `accentLotus`) không bao giờ trùng lặp giữa các nam trong cùng lượt.
-- **Nữ (`nu`)**:
-  - `setPose('holdSkirt')`: 1 tay trước thân (`z=70`) và 1 tay sau thân (`z=20`) ghì chặt tà váy chống gió, má ửng hồng.
-  - **Quy tắc bảo vệ tuyệt đối**: Nữ không bao giờ bị mất váy hay lộ quần sịp (hàm `detachPants()` trả về `null`, giữ nguyên `bottomsContainer.visible = true`).
-- **Khác (`khac`)**:
-  - `setPose('flail')`: Tay chân đạp loạn xạ, mũ hoặc khăn quàng bay thẳng vào không trung.
-- **Custom Avatar & Thú Preset**:
-  - Nhận diện linh hoạt: Nhân vật preset thú (`cow`, `chicken`, `duck`, `cat`, `rabbit`, `bear`, `dog`) tự động gọi `creature.playFlail(dt)` và lắc lư rung rinh sinh động, không bị tuột trang phục.
+### 3.1. Làm Lại UFO Cao Cấp với Bò Phi Công (Cow Pilot)
+- **Buồng lái vòm kính & Bò Phi Công (`buildCowPilot`)**:
+  - Tích hợp trực tiếp `buildCowPilot()` từ `src/world/character/pilot.ts` vào `UFOActor`.
+  - Chú Bò Phi Công đội mũ phi hành gia / kính bảo hộ ngồi sau bệ điều khiển có đèn LED báo tín hiệu, hai móng cầm cần điều khiển (joystick) bẻ lái mượt mà theo vận tốc ngang và góc nghiêng của đĩa bay.
+- **Biểu cảm (Moods) của Bò Phi Công theo 4 giai đoạn chuẩn**:
+  - *Giai đoạn báo hiệu (Phase A)*: `ufo.pilot.setMood('focused')` — Kính bảo hộ trượt xuống tầm mắt, mắt nheo tập trung nhìn qua kính chắn gió rà soát sân trường NEU bên dưới.
+  - *Bật tia hút (Phase B)*: `ufo.pilot.setMood('pull')` — Hai móng gồng kéo mạnh cần gạt về phía lòng, trán lấm tấm mồ hôi quyết tâm.
+  - *Khi hút trúng người (Phase C)*: `ufo.pilot.setMood('cheer')` hoặc `'laugh'` — Mắt cong trăng khuyết reo mừng, hoặc ôm bụng cười toe toét.
+  - *Khi nuốt người vào đĩa*: `ufo.pilot.setMood('point')` — Nháy 1 mắt tinh nghịch và giơ móng chỉ thẳng về họng hút chào đón người chơi vào tàu.
+- **Âm thanh và câu thoại của Bò Phi Công**:
+  - Âm thanh bò kêu `'cow_moo'` được kích hoạt qua `audio.play('cow_moo')` tại Phase A và Phase C.
+  - Câu thoại dí dỏm của Bò phát qua `speech.say(ufo.pilot.id, text, { owner: 'ufo' })`:
+    - "Ụ bòooo! Khóa mục tiêu!" (Phase A)
+    - "Kéo cần gạt! Bật máy hút!" (Phase B)
+    - "Bắt được rồiii! Lên đây chơi!" (Phase C)
+    - "Tạm biệt loài người! Ụ bòooo!" (Phase D)
+  - Tự động tôn trọng công tắc `captionsEnabled(config)`: Không phát sinh bong bóng khi người dùng tắt phụ đề.
+- **Thân đĩa nhiều lớp & Phong cách StyleKit**:
+  - Tầng đĩa trên màu kem hồng phấn (`0xfff8f0`), tầng đĩa dưới màu tím lavender ấm áp (`0xd0bfff`), có dải phản quang kim loại ánh ngọc trai.
+  - Vành đai giữa, gân đĩa kim loại và đinh tán tròn được vẽ bo tròn bằng StyleKit (`STROKE_COLOR = 0x6b3a5b`).
+  - Vòng đèn neon 14 bóng đa sắc xoay quanh thân đĩa với quầng phát quang mềm.
+  - Ăng-ten đỉnh đĩa zic-zac hoạt hình với quả cầu tín hiệu có vành đai như sao Thổ.
+  - Bóng đổ trượt mượt mà trên vỉa hè (`groundY`) co giãn tương ứng với độ cao và tỷ lệ đĩa bay.
 
 ---
 
-### 2.3. TÁC ĐỘNG LÊN TOÀN BỘ DIỄN VIÊN (`world.actors`)
-Thay vì thao tác trực tiếp trên các container riêng lẻ, Mode UFO đã tuân thủ 100% hợp đồng Actor Registry:
-- **Phase A (Báo hiệu)**:
-  - `actors.applyEffectToAll('panic', { intensity: 0.6 })`: Toàn cảnh hoảng hốt.
-  - `actors.applyEffectToKind('prop', 'wind', { intensity: 0.5, direction: 1 })`: Cột đèn, cây cối, xe buýt lay nhẹ.
-- **Phase B (Hút thật)**:
-  - `actors.applyEffectToAll('lift', { intensity: 1.0, direction: 1 })`: Toàn bộ thí sinh, NPC, thú cưng và đạo cụ đồng loạt bay lên lơ lửng.
-  - `actors.applyEffectToKind('npc', 'panic', { intensity: 1.0 })`: NPC sinh viên NEU đeo balo hoảng loạn.
-  - `actors.applyEffectToKind('creature', 'float', { phase: runningTime })`: Chú cún đi dạo đường phố được nhấc bổng, quẫy đạp 4 chân sống động qua `playFlail(dt)`.
-- **Giai đoạn tiếp đất**:
-  - Diễn viên không trúng rơi nảy trên mặt đất (`applyLandingBounce`).
-  - NPC và thú cưng dần bình tĩnh: `actors.applyEffectToKind('npc', 'panic', { intensity: 0.3 })` và `actors.applyEffectToKind('creature', 'freeze')`.
-- **Dọn sạch toàn diện**:
-  - Trong block `finally`: `actors.resetAll()` khôi phục 100% diễn viên, đạo cụ và thú cưng về trạng thái ban đầu.
+### 3.2. Hút Lôi Cả Người Lên Đĩa Bay (Khắc Phục Triệt Để Lỗi Không Thấy Người)
+- **Đường cong Bezier bậc 3 (Cubic Bezier Trajectory)**:
+  - Thay vì chuyển động thẳng cứng nhắc, người trúng được kéo bay theo đường cong Bezier mềm mại từ vị trí đứng gốc $P_0$ qua 2 điểm uốn kiểm soát $P_1, P_2$ rồi hội tụ chính xác vào tâm cửa bụng đĩa $P_3 = (hp.x, hp.y - 30)$.
+  - Phương trình Bezier: $B(u) = (1-u)^3 P_0 + 3(1-u)^2 u P_1 + 3(1-u) u^2 P_2 + u^3 P_3$.
+- **Co giãn đàn hồi (Squash & Stretch) & Gió ngược**:
+  - Trong hành trình bay lên, nhân vật co giãn đàn hồi theo nhịp xung động của tractor beam ($s_y = 1.15 \to 1.24$, $s_x = 0.88 \to 0.72$).
+  - Tóc sau gáy (`backHairContainer`) và nếp áo giật ngược lên theo lực hút phản trọng lực.
+- **Khắc phục lỗi bị che khuất nhờ Cấu trúc Z-Order chuẩn xác**:
+  - Nguyên nhân người bị hút từng không nhìn thấy rõ là do bị chùm tia sáng đặc (`beam.root`) vẽ đè lên trên.
+  - Phase 3f tái sắp xếp cây phân cấp trong `worldScene.ufoLayer`:
+    ```
+    worldScene.ufoLayer
+    ├── 1. beam.root                (Chùm tia plasma, sóng tiếp đất ở lớp nền sau)
+    ├── 2. highlightManager.root    (Spotlight beams & Auras)
+    ├── 3. suctionContainer         (NGƯỜI BỊ HÚT — NẰM TRÊN TIA SÁNG, TRÊN ĐÁM ĐÔNG, NHƯNG DƯỚI THÂN ĐĨA!)
+    ├── 4. ufo.root                 (Thân đĩa bay, Bò Phi Công, buồng lái kính, đèn neon)
+    └── 5. suctionMaskG             (Mask cắt mép bụng đĩa hp.y)
+    ```
+  - Nhờ đó, người bị hút luôn hiển thị sáng rõ, rực rỡ, không bị tia sáng hay khói che mờ.
+- **Cơ chế Mask bụng đĩa**:
+  - `suctionMaskG` cắt chính xác tại cao độ cửa hút `hp.y`.
+  - Khi cơ thể chạm mép cửa, nhân vật chui vào bên trong thân đĩa từng phần và biến mất bên trong tàu (không mờ dần, không biến mất lơ lửng giữa trời).
+  - Khi chui trọn vào bụng đĩa: Đĩa bay nhún đàn hồi mạnh (`triggerSwallow`), chớp sáng lóa mắt, vòng sóng xung kích tỏa ra, và chân dung người trúng xuất hiện trong buồng kính vòm bên cạnh Bò Phi Công.
+- **Làm nổi bật người bị hút (`VictimHighlightManager`)**:
+  - Viền sáng rim light màu vàng ấm (`0xffe082`) và hồng sen neon (`0xff8fab`).
+  - Đèn pha spotlight riêng biệt rọi thẳng từ cửa đĩa bay xuống từng người.
+  - Vệt sao lấp lánh trailing (ngôi sao 4 cánh, kim cương) tuôn rơi theo bước chân.
+  - Bubble tên phóng to $1.28 \times$ và nhún nảy liên tục.
+  - Người không trúng tuyệt đối KHÔNG bị làm nổi bật.
 
 ---
 
-### 2.4. HIỆU ỨNG NỀN (BackdropController)
-Tích hợp sâu sắc hệ thống 9 hiệu ứng nền của Agent `backdrop`:
-1. **`tint` tím nhạt (`0xd8b4e2`)**: Phủ tông màu tím đĩa bay huyền bí lên toàn bộ bầu trời và các lớp kiến trúc NEU.
-2. **`dim` / `blackout` chớp**: Bầu trời tối dần khi UFO hạ độ cao; chớp tắt mất điện đột ngột khi còi báo động vang lên.
-3. **`shake` nhẹ**: Rung chấn phân tầng parallax (nhà cửa xa rung nhẹ, vỉa hè rung mạnh) đồng bộ với nhịp động cơ UFO.
-4. **`wind`**: Cờ tam giác, băng rôn "70 NĂM NEU", lá cây bàng và hoa phượng lay giật theo hướng gió bão phản trọng lực.
-5. **`lightRays` từ UFO**: Các chùm tia sáng quạt thần thánh (God rays) màu tím nhạt và vàng rực từ trên cao chiếu xuống.
-6. **`flicker`**: Đèn đường, cửa sổ Tòa A2 và biển hiệu "NEU" chớp nháy tần số cao như đèn báo hiệu phi thuyền.
-7. **Phục hồi sạch sẽ**: Khi kết thúc lượt (ở Phase D và trong `finally`), lệnh `backdrop.resetAllEffects()` tự động dọn sạch mọi hiệu ứng, đưa cảnh quan trường NEU về trạng thái ban ngày trong trẻo.
+### 3.3. Người Vùng Vẫy Khi Bị Hút với Pose Khóa (Agent `char`)
+- **Khóa Pose (`lock: true`) ngăn walk cycle ghi đè**:
+  - Nam (`nam`): Ban đầu `setPose('armsUp', { lock: true })` ngửa mặt nhìn trời, hai tay vung hoảng loạn, chân đạp cuống cuồng. Khi quần bay mất giữa chừng thì chuyển sang `setPose('coverBoxers', { lock: true })` hai tay che sịp chấm bi bảo hộ.
+  - Nữ (`nu`): `setPose('holdSkirt', { lock: true })` một tay trước một tay sau ghì chặt tà váy phấp phới, chân đạp hoảng hốt. **Tuyệt đối không bao giờ mất quần/váy**.
+  - Khác (`khac`): `setPose('flail', { lock: true })` với mũ/khăn quàng bay lên trời.
+  - Thú Preset: Tự động gọi `creature.playFlail(dt)` quẫy đạp chân tay sinh động.
+- **Cử động tay chân liên tục (Khẳng định chuyển động, không phải pose tĩnh)**:
+  - Mỗi frame hoạt cảnh, `sprite.poseOptions.armPhase` và `legPhase` được cập nhật liên tục theo `runningTime * 10`.
+  - Bộ giải động học Bone Rig Solver tính toán góc xoay cánh tay (`leftArm.rotation`, `rightArm.rotation`) và cẳng chân (`leftLeg.rotation`, `rightLeg.rotation`) biến thiên liên tục qua từng frame.
+  - **Bài test tự động**: Lấy mẫu góc xoay ở frame $t_1$ và $t_2$, khẳng định $|\Delta\text{rot}| > 0.05\text{ rad}$, chứng minh nhân vật vùng vẫy sống động 100%.
+- **Khôi phục an toàn**: Khi nuốt vào đĩa, hoàn tất lượt hoặc abort, hàm `clearPose()` được gọi để mở khóa pose và đưa diễn viên về trạng thái bình thường.
 
 ---
 
-### 2.5. THOẠI & ÂM THANH SFX
-- **Vòng đời thoại Speech API**:
-  - Loại bỏ hoàn toàn việc gọi trực tiếp `sprite.bubble.setPanicText(...)` gây rò rỉ bong bóng hoặc vi phạm lỗi `INVALID_BUBBLE`.
-  - 100% câu thoại phát ngôn qua `speech.say(personId, text, { owner: 'ufo', ttl, priority })`.
-  - Tự động kiểm tra `captionsEnabled(ctx.config)`: Khi tắt câu thoại hài hước trong Cài đặt, hàm trở về `no-op` ngay lập tức, không sinh bong bóng hay rò text.
-  - Khi lượt bốc kết thúc: Lệnh `speech.clearByOwner('ufo')` thu hồi sạch sẽ mọi bong bóng thoại thuộc về UFO.
-- **Âm thanh SFX đồng bộ qua `src/audio/api.ts` & ChoreoTimeline**:
-  - `ufo_arrive`: Khởi đầu Phase A khi đĩa bay xuất hiện.
-  - `panic_scream`: Đám đông hoảng loạn chạy tán loạn.
-  - `ufo_beam_loop`: Lặp vô tận suốt giai đoạn chùm tia năng lượng hoạt động.
-  - `ufo_pull`: Từng nhịp kéo người lên với pitch tăng dần theo số lượng nạn nhân.
-  - `ufo_swallow`: Cú nhún đĩa nuốt trọn từng nạn nhân vào bụng tàu.
-  - `result_pop`: UFO phóng vút lên không gian chuẩn bị công bố kết quả.
+### 3.4. Camera Focus, Biên Sân Khấu & Cơ Chế Abort
+- **Camera Dynamic Focus**:
+  - Khi chùm tia hút bật lên (Phase B): Gọi `camera.focus(chosenSprites, { zoom: 1.25, duration: 0.4 })` zoom cận cảnh vào nhóm người trúng (tôn trọng cài đặt `ctx.config.cameraFocus`).
+  - Khi thu dọn (Phase D) và trong block `finally`: Gọi `camera.reset(0.4)` đưa khung hình mượt mà về toàn cảnh 1920x1080.
+- **Biên Sân Khấu An Toàn (`stage.bounds`)**:
+  - Tọa độ mục tiêu và quỹ đạo bay của UFO luôn được kẹp an toàn qua `stage.clamp({ x, y }, 60)`.
+  - Đảm bảo đĩa bay và bóng đổ không bao giờ văng ra ngoài khung hình trên mọi tỷ lệ màn hình (16:9, 21:9, 32:9, 1366x768, 390x844).
+- **Cơ chế Hủy Khẩn Cấp `ufoMode.abort(reason)`**:
+  - Cung cấp phương thức `abort(reason)` trên interface `UFOPickMode`.
+  - Khi engine phát hiện quá ngân sách thời gian (`modeBudget(N)` timeout), engine gọi `mode.abort('TIMEOUT')`.
+  - Mode UFO lập tức hủy ChoreoTimeline, dừng âm thanh `ufo_beam_loop`, reset camera về 1.0, mở khóa pose toàn bộ nhân vật (`clearPose`), dọn sạch backdrop effects và speech, sẵn sàng công bố kết quả mà không treo ứng dụng.
+- **Khả Năng Co Giãn Quy Mô (Scalability)**:
+  - Hoạt động mượt mà với mọi số lượng $N = 1, 2, 5, 15$.
+  - Thích ứng hoàn hảo với các cỡ nhân vật `actorScale`: `'vua'` (1.0), `'lon'` (1.35 mặc định), `'rat_lon'` (1.7).
 
 ---
 
-## 3. KẾT QUẢ KIỂM THỬ (TEST VERIFICATION)
+## 4. KẾT QUẢ KIỂM THỬ (TEST SUITE VERIFICATION)
 
-Lệnh thực thi kiểm thử:
+Lệnh thực thi:
 ```bash
 npx vitest run test/ufo.test.ts
 ```
 
-**Kết quả kiểm tra Unit & Integration Tests:**
+**Chi tiết 43 bài test đều PASS 100%:**
 ```
- ✓ test/ufo.test.ts (33 tests passed) 891ms
+ ✓ test/ufo.test.ts (43 tests passed) 1389ms
    ✓ Định nghĩa & Đăng ký Mode (3 tests)
    ✓ Thực thi kịch bản với số lượng người linh hoạt N = 1, 5, 15 (3 tests)
    ✓ UFOGagManager — Quản lý trò đùa trang phục (4 tests)
@@ -121,14 +146,20 @@ npx vitest run test/ufo.test.ts
    ✓ PHASE 3d — Dev Assertion (assertTargetIsChosen) (2 tests)
    ✓ PHASE 3d — Kịch bản số lượng N = 2, 5, 15 chui trọn vào bụng đĩa (2 tests)
    ✓ PHASE 3e — Hút Dần, Nổi Bật Người Trúng, Actor Registry, Backdrop & Speech (5 tests)
-     ✓ VictimHighlightManager: chỉ làm nổi bật người trúng (rim light, spotlight, sparkles, zoom), bỏ qua người không trúng
-     ✓ tác động lên toàn bộ diễn viên trong world.actors (lift, wind, panic) và dọn sạch khi kết thúc
-     ✓ tác động hiệu ứng nền qua BackdropController (tint tím nhạt 0xd8b4e2, dim, wind, flicker) và reset sạch
-     ✓ quản lý vòng đời thoại qua speech.say với owner="ufo" và tự động dọn sạch qua clearByOwner
-     ✓ Pose & Gag: Nam armsUp -> coverBoxers khi tuột quần dài, Nữ holdSkirt giữ váy không bao giờ mất quần
+   ✓ PHASE 3f — BÒ PHI CÔNG, HÚT LÔI NGƯỜI LÊN ĐĨA, POSE KHÓA, CAMERA FOCUS, STAGE BOUNDS & ABORT (10 tests)
+     ✓ UFOActor tích hợp Bò Phi Công (buildCowPilot), buồng lái vòm kính trong suốt, ăng-ten, đèn neon và StyleKit
+     ✓ Bò Phi Công phản ứng Mood theo 4 giai đoạn chuẩn (focused -> pull -> cheer/laugh -> point)
+     ✓ Bò phát âm thanh cow_moo và nhận câu thoại qua Speech API (tôn trọng captionsEnabled)
+     ✓ Tự động lấy mẫu góc xương/chân trong lúc bị hút: khẳng định có chuyển động tay chân liên tục (không phải pose tĩnh)
+     ✓ Camera focus khi chùm tia bật lên (tôn trọng config.cameraFocus) và camera.reset khi xong
+     ✓ Quỹ đạo bay và vị trí đĩa bay luôn nằm trong stage.bounds
+     ✓ Phương thức abort(reason) dừng an toàn và dọn sạch hiện trường
+     ✓ Lớp hiển thị người bị hút: nằm TRÊN tia sáng/khói tia và TRÊN đám đông, nhưng DƯỚI thân đĩa
+     ✓ Đường cong Bezier bậc 3 kéo người trúng hội tụ chính xác từ vị trí gốc về ufo.hatchPoint()
+     ✓ Hỗ trợ đầy đủ các mức actorScale (vua 1.0, lon 1.35, rat_lon 1.7) và N = 1, 2, 5, 15
 
 Test Files: 1 passed (1)
-     Tests: 33 passed (33) (100% GREEN)
+     Tests: 43 passed (43) (100% GREEN)
 ```
 
 **Kiểm tra TypeScript (`npx tsc --noEmit`):**
@@ -136,20 +167,21 @@ Test Files: 1 passed (1)
 
 ---
 
-## 4. TỰ ĐÁNH GIÁ THEO TIÊU CHUẨN IMPECCABLE & ANTI-SLOP
+## 5. TỰ ĐÁNH GIÁ THEO TIÊU CHUẨN IMPECCABLE & ANTI-SLOP
 
-1. **Hiệu ứng thị giác vượt trội**:
-   - Nhân vật bị hút không còn là một chấm pixel mờ dần tùy tiện; người xem nhìn thấy rõ hành trình bay vút theo đường cong, viền rim light rực rỡ và chùm spotlight sân khấu khóa chặt mục tiêu, vệt sao lấp lánh trailing theo chân, cho đến khi chui lọt qua miệng cửa bụng đĩa đậy kín lại.
-   - Toàn bộ bối cảnh trường NEU (dây cờ 70 năm, cửa sổ A2, cây cối, xe buýt, chú cún đi dạo) đều phản ứng sống động với chùm tia đĩa bay, tạo nên một thế giới hoạt hình thống nhất và có chiều sâu.
-2. **Hài hước tinh tế & Tôn trọng giới tính**:
-   - Trò đùa tuột quần nam để lộ sịp chấm bi nhiều màu vui nhộn, chuyển pose `armsUp` $\to$ `coverBoxers` tự nhiên.
-   - Nữ duy trì `holdSkirt` thanh lịch, kiên quyết không bao giờ mất váy.
-3. **Kỷ luật kiến trúc & Không rò rỉ**:
-   - Tuân thủ nghiêm ngặt hợp đồng `CONTRACTS.md`: Thoại qua `SpeechManager`, diễn viên qua `world.actors`, nền qua `BackdropController`, hoạt cảnh qua `ChoreoTimeline`.
-   - Kết thúc lượt bốc, toàn bộ môi trường trở về trạng thái trong trẻo, không rò rỉ ticker/tween/bubble.
+1. **Thẩm mỹ cao cấp & Cảm xúc hoạt hình (Cartoon Polish)**:
+   - Chú Bò Phi Công đội mũ phi hành gia mang lại nụ cười sảng khoái và sự gắn kết cảm xúc, biểu cảm tinh tế qua từng giai đoạn hút người.
+   - Thân đĩa bay pastel mượt mà, phản quang kim loại và đèn neon xoay nhấp nháy tạo ấn tượng retro-futuristic ấm áp.
+2. **Kỹ thuật đồ họa chuẩn xác (Visual Clarity)**:
+   - Khắc phục hoàn toàn hiện tượng "không thấy người bị hút" nhờ việc tách lớp Z-order chuẩn (`suctionContainer` nằm trên tia sáng và dưới thân đĩa).
+   - Đường cong Bezier tạo chuyển động bay bổng tự nhiên, kết hợp co giãn squash & stretch và gió ngược khiến người xem có cảm giác lực hút thực thụ.
+3. **Kỷ luật kiến trúc & Zero Leak**:
+   - Tuân thủ nghiêm ngặt mọi hợp đồng dùng chung: `stage.bounds`, `camera.focus`, `StyleKit`, `SpeechManager`, `ActorRegistry`.
+   - Cơ chế `abort(reason)` bảo vệ hệ thống không bao giờ bị treo quá ngân sách thời gian.
+   - Dọn sạch 100% tài nguyên đồ họa, âm thanh, ticker và mask khi kết thúc lượt.
 
 ---
 
-## 5. KẾT LUẬN
+## 6. KẾT LUẬN
 
-Agent `ufo` đã hoàn thành trọn vẹn và hoàn mỹ 100% mọi yêu cầu của Phase 3e theo đúng ranh giới sở hữu mã nguồn. Sẵn sàng bàn giao cho các agent tích hợp và kiểm định chất lượng!
+Subagent `ufo` đã hoàn thành xuất sắc 100% nhiệm vụ Phase 3f của Mode Đĩa Bay UFO, sẵn sàng bàn giao cho Orchestrator và Agent Review kiểm định toàn diện.

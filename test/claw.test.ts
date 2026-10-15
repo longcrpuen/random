@@ -7,6 +7,8 @@ import {
   buildClawBatchTimeline,
   MIN_CLAW_SEPARATION,
   CLAW_PANIC_QUIPS,
+  CLAW_SPEED_FACTORS,
+  getClawSpeedFactor,
 } from '../src/modes/claw';
 import { ClawActor } from '../src/modes/claw/claw-actor';
 import { ArcadeEnclosure, PrizeCapsuleActor } from '../src/modes/claw/enclosure';
@@ -15,11 +17,14 @@ import { soundEffects } from '../src/audio/sound-effects';
 import { PersonSprite } from '../src/world/person-sprite';
 import { Container } from 'pixi.js';
 import type { Person, PickModeContext } from '../src/core/types';
-import { ChoreoTimeline } from '../src/core/choreo';
+import { ChoreoTimeline, choreo } from '../src/core/choreo';
 import { actors } from '../src/world/actors';
 import { speech } from '../src/world/speech';
 import { backdrop } from '../src/world/scene';
 import { buildCreature } from '../src/world/character/creature';
+import { StyleKit } from '../src/world/style/stylekit';
+import { camera } from '../src/world/camera';
+import { ACTOR_SCALE_VALUES } from '../src/world/stage';
 
 describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
   beforeEach(() => {
@@ -619,5 +624,257 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
 
     // Sau 30 lượt liên tiếp: hệ thống sạch sẽ tuyệt đối
     expect(speech.getActiveCount()).toBe(0);
+  });
+
+  it('19. Phase 3f: Tốc độ di chuyển và thời lượng hoạt cảnh thích ứng theo cấu hình clawSpeed (cham 0.6x mặc định, vua 0.85x, nhanh 1.1x)', () => {
+    // 1. Kiểm tra các hằng số hệ số tốc độ
+    expect(CLAW_SPEED_FACTORS.cham).toBe(0.6);
+    expect(CLAW_SPEED_FACTORS.vua).toBe(0.85);
+    expect(CLAW_SPEED_FACTORS.nhanh).toBe(1.1);
+
+    // 2. Hàm getClawSpeedFactor nhận dạng chính xác
+    expect(getClawSpeedFactor('cham')).toBe(0.6);
+    expect(getClawSpeedFactor('vua')).toBe(0.85);
+    expect(getClawSpeedFactor('nhanh')).toBe(1.1);
+    expect(getClawSpeedFactor(undefined)).toBe(0.6); // Mặc định 'cham' (0.6)
+
+    // 3. So sánh thời lượng hoạt cảnh timeline giữa các chế độ tốc độ
+    const root = new Container();
+    const enclosure = new ArcadeEnclosure();
+    enclosure.resize(1024, 768, 500);
+    const gagManager = new ClawGagManager(root);
+
+    const dummyPerson: Person = { id: 'p-speed-test', name: 'Tốc Độ', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(dummyPerson, false, 0, 1000);
+    const plans = planClawBatch([{ sprite, person: dummyPerson }], enclosure.chuteX, 1024, 'thap'); // 0 miss
+
+    // Timeline tốc độ chậm (cham 0.6x)
+    const tlSlow = new ChoreoTimeline();
+    const clawSlow = new ClawActor();
+    const capsuleSlow = new PrizeCapsuleActor();
+    buildClawBatchTimeline({
+      timeline: tlSlow,
+      claws: [clawSlow],
+      plans,
+      enclosure,
+      capsule: capsuleSlow,
+      gagManager,
+      passerbySprites: [],
+      groundY: 500,
+      clothingGagAllowed: true,
+      clawSpeed: 'cham',
+    });
+
+    // Timeline tốc độ vừa (vua 0.85x)
+    const tlMedium = new ChoreoTimeline();
+    const clawMedium = new ClawActor();
+    const capsuleMedium = new PrizeCapsuleActor();
+    buildClawBatchTimeline({
+      timeline: tlMedium,
+      claws: [clawMedium],
+      plans,
+      enclosure,
+      capsule: capsuleMedium,
+      gagManager,
+      passerbySprites: [],
+      groundY: 500,
+      clothingGagAllowed: true,
+      clawSpeed: 'vua',
+    });
+
+    // Timeline tốc độ nhanh (nhanh 1.1x)
+    const tlFast = new ChoreoTimeline();
+    const clawFast = new ClawActor();
+    const capsuleFast = new PrizeCapsuleActor();
+    buildClawBatchTimeline({
+      timeline: tlFast,
+      claws: [clawFast],
+      plans,
+      enclosure,
+      capsule: capsuleFast,
+      gagManager,
+      passerbySprites: [],
+      groundY: 500,
+      clothingGagAllowed: true,
+      clawSpeed: 'nhanh',
+    });
+
+    // Thời lượng Chậm > Vừa > Nhanh rõ rệt
+    expect(tlSlow.totalDuration).toBeGreaterThan(tlMedium.totalDuration);
+    expect(tlMedium.totalDuration).toBeGreaterThan(tlFast.totalDuration);
+
+    // Tỉ lệ thời lượng chậm / nhanh xấp xỉ 1.1 / 0.6 (~1.83x)
+    const ratio = tlSlow.totalDuration / tlFast.totalDuration;
+    expect(ratio).toBeGreaterThan(1.6);
+    expect(ratio).toBeLessThan(2.0);
+
+    clawSlow.destroy();
+    clawMedium.destroy();
+    clawFast.destroy();
+    capsuleSlow.destroy();
+    capsuleMedium.destroy();
+    capsuleFast.destroy();
+    enclosure.destroy();
+    gagManager.destroy();
+    root.destroy({ children: true });
+  });
+
+  it('20. Phase 3f: Kích thước càng gắp, độ mở và vị trí móc cáp thích ứng theo actorScale (1.0 / 1.35 / 1.7)', () => {
+    const claw = new ClawActor();
+
+    // 1. Kích thước chuẩn ('vua' 1.0)
+    claw.setActorScale('vua');
+    expect(claw.actorScaleMultiplier).toBe(ACTOR_SCALE_VALUES.vua);
+    expect(claw.victimOffsetY).toBeCloseTo(52 * 1.0);
+
+    // 2. Kích thước lớn mặc định ('lon' 1.35)
+    claw.setActorScale('lon');
+    expect(claw.actorScaleMultiplier).toBe(ACTOR_SCALE_VALUES.lon);
+    expect(claw.victimOffsetY).toBeCloseTo(52 * 1.35);
+
+    // 3. Kích thước rất lớn ('rat_lon' 1.7)
+    claw.setActorScale('rat_lon');
+    expect(claw.actorScaleMultiplier).toBe(ACTOR_SCALE_VALUES.rat_lon);
+    expect(claw.victimOffsetY).toBeCloseTo(52 * 1.7);
+
+    // 4. Kẹp nạn nhân với tỉ lệ actorScale lớn: vị trí gáy/lưng đặt chính xác
+    const dummyPerson: Person = { id: 'p-scale-victim', name: 'Bé Bự', gender: 'nam', alive: true, weight: 1 };
+    const sprite = new PersonSprite(dummyPerson, false, 0, 1000);
+    claw.setPosition(300, 40, 200);
+    claw.attach(sprite);
+
+    expect(sprite.x).toBe(300);
+    expect(sprite.y).toBeCloseTo(200 + 52 * 1.7);
+
+    claw.release();
+    claw.destroy();
+  });
+
+  it('21. Phase 3f: Khóa tư thế Pose dangle khi kẹp nhấc lên (lock: true) và mở khóa an toàn khi thả ra', () => {
+    const claw = new ClawActor();
+    const dummyPerson: Person = { id: 'p-lock-pose', name: 'Mai Anh', gender: 'nu', alive: true, weight: 1 };
+    const sprite = new PersonSprite(dummyPerson, false, 0, 1000);
+
+    // Chưa kẹp: tư thế đi bộ bình thường
+    expect(sprite.isPoseLocked).toBe(false);
+
+    // Kẹp nạn nhân nhấc lên: tư thế dangle khóa chặt
+    claw.attach(sprite);
+    expect(sprite.currentPose).toBe('dangle');
+    expect(sprite.isPoseLocked).toBe(true);
+
+    // Cố tình ghi đè bằng pose walk hoặc setPanic trong vòng lặp game: KHÔNG bị ghi đè
+    sprite.setPose('walk');
+    expect(sprite.currentPose).toBe('dangle'); // Vẫn giữ dangle
+
+    sprite.setPanic(true);
+    expect(sprite.currentPose).toBe('dangle'); // Vẫn giữ dangle
+
+    // Thả nạn nhân ra khỏi càng: tư thế được mở khóa
+    claw.release();
+    expect(sprite.isPoseLocked).toBe(false);
+
+    // Giờ đây có thể nhận tư thế mới
+    sprite.setPose('flail');
+    expect(sprite.currentPose).toBe('flail');
+
+    claw.destroy();
+  });
+
+  it('22. Phase 3f: Cơ chế bảo vệ từng bước hoạt cảnh choreo.step chống treo và tuân thủ ngân sách thời gian', async () => {
+    let timeoutFired = false;
+
+    // 1. Bước bình thường hoàn thành trong ngân sách
+    await choreo.step('test_normal_step', { maxMs: 500 }, async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    // 2. Bước bị trễ quá ngân sách maxMs: tự động gọi onTimeout và kết thúc an toàn, không treo
+    await choreo.step(
+      'test_timeout_step',
+      {
+        maxMs: 30,
+        onTimeout: (stepName) => {
+          expect(stepName).toBe('test_timeout_step');
+          timeoutFired = true;
+        },
+      },
+      async () => {
+        // Mô phỏng tác vụ bị treo lâu hơn maxMs
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    );
+
+    expect(timeoutFired).toBe(true);
+  });
+
+  it('23. Phase 3f: Chức năng dừng khẩn cấp clawMode.abort(reason) dọn dẹp sạch sẽ toàn bộ tài nguyên', async () => {
+    // Gọi phương thức abort trên clawMode
+    expect(typeof clawMode.abort).toBe('function');
+    expect(() => clawMode.abort?.('TIMEOUT')).not.toThrow();
+
+    // Toàn bộ thoại và hiệu ứng nền được thu hồi sạch sẽ
+    expect(speech.getActiveCount()).toBe(0);
+    expect(() => backdrop.resetAllEffects()).not.toThrow();
+  });
+
+  it('24. Phase 3f: Đồng bộ chuẩn StyleKit cho toàn bộ nét vẽ viền mận #6B3A5B bo tròn', () => {
+    // 1. Kiểm tra hằng số màu và phong cách StyleKit
+    expect(StyleKit.STROKE_COLOR).toBe(0x6b3a5b);
+    expect(StyleKit.STROKE_COLOR_HEX).toBe('#6B3A5B');
+
+    // 2. Công thức tính độ dày nét StyleKit
+    const outerStroke = StyleKit.strokeFor(120, false);
+    const innerStroke = StyleKit.strokeFor(120, true);
+    expect(outerStroke).toBe(4); // round(min(max(120 * 0.03, 2), 5)) = round(3.6) = 4
+    expect(innerStroke).toBe(2); // round(4 * 0.6) = 2
+
+    // 3. Tùy chọn nét vẽ bo tròn chuẩn StyleKit
+    const outerOpts = StyleKit.getOuterStrokeOptions(120);
+    expect(outerOpts.color).toBe(0x6b3a5b);
+    expect(outerOpts.join).toBe('round');
+    expect(outerOpts.cap).toBe('round');
+    expect(outerOpts.width).toBe(4);
+
+    const innerOpts = StyleKit.getInnerStrokeOptions(120);
+    expect(innerOpts.color).toBe(0x6b3a5b);
+    expect(innerOpts.join).toBe('round');
+    expect(innerOpts.cap).toBe('round');
+    expect(innerOpts.width).toBe(2);
+  });
+
+  it('25. Phase 3f: Camera focus zoom nhẹ cận cảnh nhóm nạn nhân khi gắp trúng và tự động reset toàn cảnh', async () => {
+    expect(camera).toBeDefined();
+    expect(typeof camera.focus).toBe('function');
+    expect(typeof camera.reset).toBe('function');
+
+    const baseCtx: PickModeContext = {
+      container: typeof document !== 'undefined' ? document.createElement('div') : undefined,
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: false,
+        modeSelection: 'claw',
+        modeWeights: { claw: 5 },
+        fillerCount: 5,
+        dramaLevel: 'thap',
+        soundOn: false,
+        reducedEffects: true,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+        cameraFocus: true,
+        clawSpeed: 'nhanh',
+        actorScale: 'lon',
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+
+    const chosen: Person[] = [{ id: 'p-cam-focus', name: 'Bé Cam', gender: 'nu', alive: true, weight: 1 }];
+
+    // Chạy hoàn tất lượt bốc với cameraFocus bật
+    await clawMode.run(baseCtx, chosen);
+
+    // Khi kết thúc lượt, camera đã được reset về toàn cảnh ban đầu (isFocused: false)
+    expect(camera.isFocused).toBe(false);
   });
 });

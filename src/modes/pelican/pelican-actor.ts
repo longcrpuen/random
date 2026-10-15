@@ -1,6 +1,10 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import {
+  getOuterStrokeOptions,
+  getInnerStrokeOptions,
+} from '../../world/style/stylekit';
 
 export interface BeakAnatomyInfo {
   hinge: { x: number; y: number };
@@ -185,15 +189,10 @@ export class PelicanActor extends Container {
   }
 
   /**
-   * Vẽ thân hình giọt nước tròn mập mạp cute theo chuẩn Style Guide
+   * Vẽ thân hình giọt nước tròn mập mạp cute theo chuẩn Style Guide & StyleKit
    */
   private renderBody(): void {
-    const strokeThick = {
-      width: 3,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeThick = getOuterStrokeOptions(150);
     this.bodyG.clear();
 
     // 1. Thân chính hình giọt nước mập mạp tròn trĩnh
@@ -227,12 +226,8 @@ export class PelicanActor extends Container {
    * Vẽ đuôi bằng các chỏm lông vũ uốn lượn bồng bềnh (không dùng tam giác nhọn)
    */
   private renderTail(): void {
-    const strokeThick = {
-      width: 3,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeThick = getOuterStrokeOptions(150);
+    const strokeInner = getInnerStrokeOptions(150);
     this.tailG.clear();
 
     // 3 cụm lông vũ xếp lớp uốn cong về phía sau
@@ -249,19 +244,14 @@ export class PelicanActor extends Container {
     this.tailG
       .moveTo(-14, -4)
       .quadraticCurveTo(-24, 4, -15, 12)
-      .stroke({ width: 2.5, color: WORLD_COLORS.accentPink, cap: 'round' as const });
+      .stroke({ ...strokeInner, color: WORLD_COLORS.accentPink });
   }
 
   /**
    * Vẽ chân vịt có màng bơi màu vàng bơ
    */
   private renderFeet(): void {
-    const strokeMedium = {
-      width: 2.4,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeMedium = getOuterStrokeOptions(90);
     this.feetG.clear();
 
     // Chân xa
@@ -293,12 +283,7 @@ export class PelicanActor extends Container {
    * Vẽ Cổ cong chữ S, Đầu tròn mập và Mào lông xù
    */
   private renderNeckAndHead(): void {
-    const strokeThick = {
-      width: 3,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeThick = getOuterStrokeOptions(150);
 
     // 1. CỔ CHỮ S CHUBBY
     this.neckG.clear();
@@ -338,12 +323,8 @@ export class PelicanActor extends Container {
    * Vẽ đôi cánh với các lớp lông vũ rõ nét (Scalloped feathers) và chuyển động vỗ
    */
   public renderWings(angle: number): void {
-    const strokeThick = {
-      width: 3,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeThick = getOuterStrokeOptions(150);
+    const strokeInner = getInnerStrokeOptions(150);
 
     // 1. CÁNH XA (Lớp sau)
     this.farWingG.clear();
@@ -360,7 +341,7 @@ export class PelicanActor extends Container {
     this.farWingG
       .moveTo(32, -55)
       .quadraticCurveTo(44, -62, 50, -48)
-      .stroke({ width: 2.4, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
+      .stroke(strokeInner);
 
     // 2. CÁNH GẦN (Lớp trước thân)
     this.nearWingG.clear();
@@ -379,7 +360,7 @@ export class PelicanActor extends Container {
       .moveTo(56, 35)
       .bezierCurveTo(72, 40, 86, 32, 82, 18)
       .bezierCurveTo(94, 22, 106, 14, 102, 0)
-      .stroke({ width: 2.6, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
+      .stroke(strokeInner);
 
     // Điểm nhấn lông hồng đào mềm mại
     this.nearWingG.circle(76, 18, 5.5).fill(WORLD_COLORS.accentPink);
@@ -394,12 +375,8 @@ export class PelicanActor extends Container {
    * - Không bao giờ hở khe, không xuyên mỏ ở mọi góc mở (0..1.0) và mọi mức phồng (0..15).
    */
   public updateBeakAndPouch(): void {
-    const strokeThick = {
-      width: 3,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    const strokeThick = getOuterStrokeOptions(150);
+    const strokeInner = getInnerStrokeOptions(150);
 
     // Góc mở của mỏ: Mỏ trên xoay lên trên, Mỏ dưới xoay xuống dưới quanh CÙNG ĐIỂM BẢN LỀ
     const upperAngle = -this.beakOpenRatio * 0.28; // Xoay ngược chiều kim đồng hồ (~ -16 độ)
@@ -512,13 +489,13 @@ export class PelicanActor extends Container {
       this.pouchG
         .moveTo(throatX + 8, throatY - 2)
         .quadraticCurveTo(bellyX - 6, bellyY * 0.75, bellyX + 6, bellyY - 4)
-        .stroke({ width: 2, color: WORLD_COLORS.strokePlum, alpha: 0.36, cap: 'round' as const });
+        .stroke({ ...strokeInner, alpha: 0.36 });
 
       if (this.pouchLevel > 2) {
         this.pouchG
           .moveTo(throatX + 16, throatY - 6)
           .quadraticCurveTo(bellyX + 12, bellyY * 0.65, tipX - 22, tipY + 8)
-          .stroke({ width: 1.8, color: WORLD_COLORS.strokePlum, alpha: 0.28, cap: 'round' as const });
+          .stroke({ ...strokeInner, alpha: 0.28 });
       }
     }
 
@@ -531,13 +508,13 @@ export class PelicanActor extends Container {
       this.eyeG
         .moveTo(46, -58)
         .quadraticCurveTo(52, -66, 60, -58)
-        .stroke({ width: 3, color: WORLD_COLORS.strokePlum, cap: 'round' as const });
+        .stroke(strokeThick);
     } else if (this.beakOpenRatio > 0.6) {
       // Mắt to tròn mở to phấn khích khi há to mỏ ngoạm / ĩa
       this.eyeG
         .circle(52, -56, 11)
         .fill(WORLD_COLORS.bgCream)
-        .stroke({ width: 2.6, color: WORLD_COLORS.strokePlum });
+        .stroke(strokeInner);
       this.eyeG.circle(54, -56, 6.8).fill(WORLD_COLORS.strokePlum);
       this.eyeG.circle(52, -59, 2.6).fill(0xffffff);
       this.eyeG.circle(56, -54, 1.4).fill(0xffffff);
@@ -546,7 +523,7 @@ export class PelicanActor extends Container {
       this.eyeG
         .circle(52, -56, 10)
         .fill(WORLD_COLORS.bgCream)
-        .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
+        .stroke(strokeInner);
       this.eyeG.circle(54, -56, 6.2).fill(WORLD_COLORS.strokePlum);
       this.eyeG.circle(52, -59, 2.4).fill(0xffffff);
       this.eyeG.circle(56, -54, 1.2).fill(0xffffff);
@@ -567,7 +544,7 @@ export class PelicanActor extends Container {
     const count = this.swallowedVictims.length;
     if (count === 0) return;
 
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThin = getInnerStrokeOptions(40);
     const maxShow = Math.min(8, count);
 
     for (let i = 0; i < maxShow; i++) {

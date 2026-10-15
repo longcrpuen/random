@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
+import { getOuterStrokeOptions } from '../../world/style/stylekit';
 
 interface SpitParticleItem {
   g: Graphics;
@@ -18,6 +19,7 @@ interface SpitParticleItem {
  *
  * Sinh ra chùm 6-10 giọt nước bọt và bong bóng cute hình giọt nước / hình tròn,
  * bung ra từ chóp mỏ bồ nông theo hướng bay của nhân vật, có trọng lực rơi nhẹ.
+ * Nét vẽ tuân thủ StyleKit viền mận chuẩn.
  */
 export class SpitParticlesEffect extends Container {
   private particles: SpitParticleItem[] = [];
@@ -26,12 +28,8 @@ export class SpitParticlesEffect extends Container {
   constructor(startX: number, startY: number, dirX: number = 1) {
     super();
 
-    const strokeThin = {
-      width: 1.5,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    // Chuẩn hóa độ dày nét theo StyleKit cho hạt nước bọt/bong bóng ~15px
+    const strokeThin = getOuterStrokeOptions(15);
 
     const count = 8;
     for (let i = 0; i < count; i++) {

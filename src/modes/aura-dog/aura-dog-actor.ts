@@ -2,6 +2,8 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
 import type { Person } from '../../core/types';
+import { StyleKit, STROKE_COLOR } from '../../world/style/stylekit';
+import type { ActorScaleSetting } from '../../world/stage';
 
 /**
  * Tính toán tọa độ thực tế của điểm cổ áo (collar point) của nhân vật theo từng frame.
@@ -30,13 +32,14 @@ export type DogHeadwearType = 'non_la' | 'farmer_hat' | 'bucket_hat' | 'none';
 export const DEFAULT_HEADWEAR_TYPE: DogHeadwearType = 'non_la';
 
 /**
- * Diễn viên Cụ Chó Tiên Tri (Aura Dog Actor) — Phase 3d
- * - Thiết kế vector 100% nguyên bản theo style guide "Ai Bị Hút?"
- * - Mập mạp tròn trịa, nét viền mận #6B3A5B dày, khuôn mặt hiền từ phúc hậu, râu tóc bạc phơ
+ * Diễn viên Cụ Chó Tiên Tri (Aura Dog Actor) — Phase 3f
+ * - Thiết kế vector 100% nguyên bản chuẩn StyleKit viền mận #6B3A5B bo tròn
+ * - Mập mạp tròn trịa, nét viền mận thống nhất, khuôn mặt hiền từ phúc hậu, râu tóc bạc phơ
  * - Nón lá Việt Nam tinh xảo với các nan nón mộc mạc và gậy trúc hồ lô vàng
  * - Chiều cao chiếm 40-50% chiều cao màn hình, vầng hào quang rực rỡ xoay tròn phủ rộng tương ứng
- * - Bao tải nằm SAU LƯNG (layer phía sau thân, bám vào lưng, tuyệt đối không che mặt hay thân)
- * - Cơ chế bắt: Túm cổ áo / gậy móc -> nhấc bổng vùng vẫy -> vung ra sau bỏ vào bao
+ * - Kích thước Cụ Chó, thòng lọng và giỏ tre co giãn theo actorScale ('vua' 1.0, 'lon' 1.35 mặc định, 'rat_lon' 1.7)
+ * - Bao tải / Giỏ tre nằm SAU LƯNG (layer index 0 phía sau thân, bám lưng, tuyệt đối không che mặt hay thân)
+ * - Cơ chế bắt: Túm cổ áo / gậy móc -> nhấc bổng vùng vẫy (pose dangle khóa) -> vung ra sau bỏ vào giỏ
  * - Hoạt ảnh kéo dây rút bao: Dây rút và miệng bao thu hẹp khớp nhau từng frame (không tween rời)
  */
 export class AuraDogActor extends Container {
@@ -44,6 +47,9 @@ export class AuraDogActor extends Container {
 
   // Chiều cao cơ sở khi scale = 1
   public readonly baseDogHeight: number = 135;
+
+  // Tỉ lệ cỡ nhân vật (actorScale: 1.0 / 1.35 / 1.7)
+  public actorScale: number = 1.35;
 
   // Lớp hào quang phía sau (Aura background)
   private auraContainer = new Container();
@@ -187,6 +193,23 @@ export class AuraDogActor extends Container {
   }
 
   /**
+   * Thiết lập hệ số cỡ nhân vật ('vua' 1.0, 'lon' 1.35 mặc định, 'rat_lon' 1.7)
+   * Tự động co giãn kích thước giỏ tre sau lưng và các bộ phận phụ thuộc
+   */
+  public setActorScale(scale: number | ActorScaleSetting): void {
+    if (typeof scale === 'string') {
+      if (scale === 'vua') this.actorScale = 1.0;
+      else if (scale === 'rat_lon') this.actorScale = 1.7;
+      else this.actorScale = 1.35;
+    } else if (typeof scale === 'number' && Number.isFinite(scale) && scale > 0) {
+      this.actorScale = scale;
+    }
+    this.renderSack();
+    this.renderStaff();
+    this.renderHookArm();
+  }
+
+  /**
    * Thiết lập chiều cao mục tiêu cho Cụ Chó (chiếm 40-50% chiều cao màn hình)
    */
   public setTargetHeight(targetHeight: number): void {
@@ -202,10 +225,11 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Vẽ tĩnh các bộ phận cơ bản
+   * Vẽ tĩnh các bộ phận cơ bản qua StyleKit viền mận #6B3A5B
    */
   private renderBaseGraphics(): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
+    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
     const dogFurColor = 0xe09f5a; // Lông vàng nâu ấm áp của Cụ Chó
     const dogMuzzleColor = 0xffeedb; // Mõm và ức màu kem trắng
 
@@ -219,7 +243,7 @@ export class AuraDogActor extends Container {
       .fill(dogFurColor)
       .stroke(strokeThick);
     // Chóp đuôi trắng
-    this.tailG.circle(-38, -18, 7.5).fill(0xffffff);
+    this.tailG.circle(-38, -18, 7.5).fill(0xffffff).stroke(strokeInner);
 
     // 2. Chân lơ lửng không chạm đất (tư thế khoanh/thả lỏng thiền)
     this.feetG.clear();
@@ -228,14 +252,14 @@ export class AuraDogActor extends Container {
       .roundRect(-16, 24, 15, 18, 6)
       .fill(dogFurColor)
       .stroke(strokeThick);
-    this.feetG.circle(-8.5, 40, 5.5).fill(dogMuzzleColor);
+    this.feetG.circle(-8.5, 40, 5.5).fill(dogMuzzleColor).stroke(strokeInner);
 
     // Chân phải
     this.feetG
       .roundRect(4, 24, 15, 18, 6)
       .fill(dogFurColor)
       .stroke(strokeThick);
-    this.feetG.circle(11.5, 40, 5.5).fill(dogMuzzleColor);
+    this.feetG.circle(11.5, 40, 5.5).fill(dogMuzzleColor).stroke(strokeInner);
 
     // 3. Áo thiền / áo chẽn lãng khách
     this.bodyG.clear();
@@ -253,25 +277,25 @@ export class AuraDogActor extends Container {
     this.bodyG
       .roundRect(-26, 6, 52, 9, 3)
       .fill(WORLD_COLORS.accentPink)
-      .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // Cổ áo chữ V tao nhã
     this.bodyG
       .moveTo(-13, -10)
       .lineTo(0, 5)
       .lineTo(13, -10)
-      .stroke({ width: 2.2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // Quai đeo bao tải màu da cam vắt chéo qua vai
     this.strapG.clear();
     this.strapG
       .moveTo(16, -9)
       .lineTo(-24, 10)
-      .stroke({ width: 5.5, color: WORLD_COLORS.butter });
+      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, { width: 5.5, color: WORLD_COLORS.butter }));
     this.strapG
       .moveTo(16, -9)
       .lineTo(-24, 10)
-      .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // 4. Bao tải nằm sau lưng
     this.renderSack();
@@ -298,22 +322,22 @@ export class AuraDogActor extends Container {
     this.headG
       .ellipse(0, 8, 17, 13)
       .fill(dogMuzzleColor)
-      .stroke({ width: 2.2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // Mũi đen nhỏ xinh
     this.headG
       .ellipse(0, 3, 6, 4)
-      .fill(WORLD_COLORS.strokePlum);
+      .fill(STROKE_COLOR);
 
     // Mắt cười híp tít (mắt hiền giả kiểu anime)
     this.headG
       .moveTo(-14, -2)
       .quadraticCurveTo(-9, -9, -4, -2)
-      .stroke({ width: 3, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeThick);
     this.headG
       .moveTo(4, -2)
       .quadraticCurveTo(9, -9, 14, -2)
-      .stroke({ width: 3, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeThick);
 
     // Má hồng đào
     this.headG.circle(-16, 7, 5.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.75 });
@@ -322,14 +346,20 @@ export class AuraDogActor extends Container {
     // 6. Râu ria tiên ông bạc trắng
     this.beardG.clear();
     // Lông mày dài bay bổng
+    const browStroke = {
+      width: StyleKit.strokeFor(this.baseDogHeight, false),
+      color: 0xffffff,
+      join: 'round' as const,
+      cap: 'round' as const,
+    };
     this.beardG
       .moveTo(-16, -11)
       .quadraticCurveTo(-25, -20, -30, -13)
-      .stroke({ width: 2.8, color: 0xffffff });
+      .stroke(browStroke);
     this.beardG
       .moveTo(16, -11)
       .quadraticCurveTo(25, -20, 30, -13)
-      .stroke({ width: 2.8, color: 0xffffff });
+      .stroke(browStroke);
 
     // Chòm râu cằm dài trắng muốt mềm mại
     this.beardG
@@ -338,7 +368,7 @@ export class AuraDogActor extends Container {
       .bezierCurveTo(5, 44, 15, 34, 11, 14)
       .closePath()
       .fill(0xffffff)
-      .stroke({ width: 2.2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // 7. Nón lá / Nón truyền thống
     this.renderHeadwear();
@@ -351,10 +381,10 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Vẽ NÓN LÁ chuẩn xác hoặc nón tùy chỉnh theo hằng số
+   * Vẽ NÓN LÁ chuẩn xác hoặc nón tùy chỉnh theo hằng số qua StyleKit
    */
   public renderHeadwear(): void {
-    const strokeThick = { width: 2.8, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
     this.hatG.clear();
 
     if (this.headwearType === 'non_la') {
@@ -380,17 +410,22 @@ export class AuraDogActor extends Container {
         this.hatG
           .moveTo(-w, y)
           .quadraticCurveTo(0, y + 4.5 * ratio, w, y)
-          .stroke({ width: 1.4, color: WORLD_COLORS.strokePlum, alpha: 0.45 });
+          .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, { alpha: 0.45 }));
       });
 
       // Chóp nón
-      this.hatG.circle(0, hatPeakY, 4).fill(WORLD_COLORS.strokePlum);
+      this.hatG.circle(0, hatPeakY, 4).fill(STROKE_COLOR);
 
       // Quai nón hồng điều mềm mại dưới cằm
       this.hatG
         .moveTo(-19, hatBaseY - 2)
         .quadraticCurveTo(0, hatBaseY + 18, 19, hatBaseY - 2)
-        .stroke({ width: 2.2, color: WORLD_COLORS.accentPink });
+        .stroke({
+          width: StyleKit.strokeFor(this.baseDogHeight, true),
+          color: WORLD_COLORS.accentPink,
+          join: 'round',
+          cap: 'round',
+        });
     } else if (this.headwearType === 'farmer_hat') {
       // Kiểu nón tròn rộng vành
       this.hatG
@@ -405,27 +440,32 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Vẽ GIỎ TRE ĐEO LƯNG (gùi) SAU LƯNG (Layer sau thân)
+   * Vẽ GIỎ TRE ĐEO LƯNG (gùi) SAU LƯNG (Layer sau thân) qua StyleKit viền mận #6B3A5B
+   * Kích thước co giãn linh hoạt theo actorScale ('vua' 1.0, 'lon' 1.35, 'rat_lon' 1.7)
    * Giỏ tre đan nan mộc mạc phong cách Việt Nam, bám sát sau lưng, không bao giờ che mặt/thân kể cả khi Cụ quay ngang.
    * Đồng bộ từng frame: Độ co miệng giỏ, nắp đậy và độ dài dây rút cùng phụ thuộc vào cinchRatio.
    */
   public renderSack(): void {
-    const strokeThick = { width: 2.6, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
+    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
     this.sackG.clear();
     this.sackMouthG.clear();
     this.sackDrawstringG.clear();
 
-    // Giỏ tre phồng to dần theo số người đã hút + độ rung nảy đàn hồi
-    const expansion = Math.min(42, this.absorbedCount * 6 + this.sackBulge * 12);
-    const jiggleX = Math.sin(this.sackBulge * Math.PI * 4) * (this.sackBulge * 4);
-    const jiggleY = Math.cos(this.sackBulge * Math.PI * 4) * (this.sackBulge * 3);
+    // Hệ số co giãn theo actorScale (chuẩn 1.35)
+    const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
 
-    const sackRadiusX = 24 + expansion * 0.72;
-    const sackRadiusY = 28 + expansion;
+    // Giỏ tre phồng to dần theo số người đã hút + độ rung nảy đàn hồi
+    const expansion = Math.min(46 * scaleFactor, (this.absorbedCount * 6 + this.sackBulge * 12) * scaleFactor);
+    const jiggleX = Math.sin(this.sackBulge * Math.PI * 4) * (this.sackBulge * 4) * scaleFactor;
+    const jiggleY = Math.cos(this.sackBulge * Math.PI * 4) * (this.sackBulge * 3) * scaleFactor;
+
+    const sackRadiusX = (24 + expansion * 0.72) * scaleFactor;
+    const sackRadiusY = (28 + expansion) * scaleFactor;
 
     // Vị trí gắn bám chặt vào SAU LƯNG (bên trái trục x khi cụ nhìn sang phải)
-    const sx = -36 + jiggleX;
-    const sy = 10 + jiggleY;
+    const sx = (-36 + jiggleX) * scaleFactor;
+    const sy = (10 + jiggleY) * scaleFactor;
 
     // Thân giỏ tre đan mộc mạc màu vàng nứa ấm áp
     const bambooColor = 0xe2c48d; // Màu tre nứa vàng nhạt
@@ -442,7 +482,7 @@ export class AuraDogActor extends Container {
       this.sackG
         .moveTo(sx - ringW + 2, ringY)
         .quadraticCurveTo(sx, ringY + 4, sx + ringW - 2, ringY)
-        .stroke({ width: 1.4, color: WORLD_COLORS.strokePlum, alpha: 0.42 });
+        .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, { alpha: 0.42 }));
     }
 
     // Các nan tre đan dọc uốn cong theo bầu giỏ
@@ -450,34 +490,34 @@ export class AuraDogActor extends Container {
       this.sackG
         .moveTo(sx + offX, sy - sackRadiusY + 8)
         .quadraticCurveTo(sx + offX * 1.1, sy, sx + offX * 0.75, sy + sackRadiusY - 5)
-        .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha: 0.35 });
+        .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, { alpha: 0.35 }));
     });
 
     // Miếng vá hoạt hình có đường chỉ khâu ngộ nghĩnh giữ nét đáng yêu
     this.sackG
-      .roundRect(sx - 12, sy, 16, 14, 3)
+      .roundRect(sx - 12 * scaleFactor, sy, 16 * scaleFactor, 14 * scaleFactor, 3)
       .fill(WORLD_COLORS.accentPink)
-      .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // Đường chỉ khâu chữ X
     this.sackG
-      .moveTo(sx - 8, sy + 3).lineTo(sx - 2, sy + 9).stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+      .moveTo(sx - 8 * scaleFactor, sy + 3).lineTo(sx - 2 * scaleFactor, sy + 9).stroke(strokeInner);
     this.sackG
-      .moveTo(sx - 2, sy + 3).lineTo(sx - 8, sy + 9).stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+      .moveTo(sx - 2 * scaleFactor, sy + 3).lineTo(sx - 8 * scaleFactor, sy + 9).stroke(strokeInner);
 
     // Tọa độ cổ và miệng giỏ tre (nơi người chui vào hoặc được rút dây/đậy nắp)
-    const neckX = sx + 8;
-    const neckY = sy - sackRadiusY + 6;
+    const neckX = sx + 8 * scaleFactor;
+    const neckY = sy - sackRadiusY + 6 * scaleFactor;
 
     // ==============================================================
     // ĐỒNG BỘ MIỆNG GIỎ & DÂY RÚT/NẮP ĐẬY TỪNG FRAME THEO cinchRatio (0 -> 1)
     // ==============================================================
-    const openWidth = Math.max(4, 21 * (1 - this.cinchRatio * 0.85));
-    const openHeight = Math.max(2, 9.5 * (1 - this.cinchRatio * 0.85));
+    const openWidth = Math.max(4, 21 * (1 - this.cinchRatio * 0.85)) * scaleFactor;
+    const openHeight = Math.max(2, 9.5 * (1 - this.cinchRatio * 0.85)) * scaleFactor;
 
     // Cạp miệng giỏ tre dày dặn bo tròn
     this.sackMouthG
-      .ellipse(neckX, neckY, openWidth + 2.5, openHeight + 1.8)
+      .ellipse(neckX, neckY, openWidth + 2.5 * scaleFactor, openHeight + 1.8 * scaleFactor)
       .fill(0xd4a056)
       .stroke(strokeThick);
 
@@ -491,16 +531,16 @@ export class AuraDogActor extends Container {
       this.sackMouthG
         .ellipse(neckX, neckY, openWidth + 1, openHeight + 0.8)
         .fill(WORLD_COLORS.butter)
-        .stroke({ width: 1.8, color: WORLD_COLORS.strokePlum });
+        .stroke(strokeInner);
       this.sackMouthG
-        .moveTo(neckX - 6, neckY).lineTo(neckX + 6, neckY).stroke({ width: 1.6, color: WORLD_COLORS.strokePlum });
+        .moveTo(neckX - 6 * scaleFactor, neckY).lineTo(neckX + 6 * scaleFactor, neckY).stroke(strokeInner);
       this.sackMouthG
-        .moveTo(neckX, neckY - 3).lineTo(neckX, neckY + 3).stroke({ width: 1.6, color: WORLD_COLORS.strokePlum });
+        .moveTo(neckX, neckY - 3).lineTo(neckX, neckY + 3).stroke(strokeInner);
     }
 
     // Dây rút vàng bơ: Đầu dây gắn từ cổ bao neckX, neckY kéo dài đến tay Cụ Chó
-    const cordPullEndX = neckX + 16 + this.cinchRatio * 22;
-    const cordPullEndY = neckY + 12 + this.cinchRatio * 18;
+    const cordPullEndX = neckX + (16 + this.cinchRatio * 22) * scaleFactor;
+    const cordPullEndY = neckY + (12 + this.cinchRatio * 18) * scaleFactor;
 
     this.sackDrawstringG
       .moveTo(neckX, neckY)
@@ -510,7 +550,7 @@ export class AuraDogActor extends Container {
         cordPullEndX,
         cordPullEndY
       )
-      .stroke({ width: 3.2, color: WORLD_COLORS.butter });
+      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, { width: 3.2 * scaleFactor, color: WORLD_COLORS.butter }));
 
     this.sackDrawstringG
       .moveTo(neckX, neckY)
@@ -520,11 +560,17 @@ export class AuraDogActor extends Container {
         cordPullEndX,
         cordPullEndY
       )
-      .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+      .stroke(strokeInner);
 
     // Hạt cườm gỗ/tua rua ở đầu dây rút
-    this.sackDrawstringG.circle(cordPullEndX, cordPullEndY, 4.2).fill(WORLD_COLORS.butter).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-    this.sackDrawstringG.circle(cordPullEndX + 5, cordPullEndY + 6, 3.2).fill(WORLD_COLORS.accentPink).stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+    this.sackDrawstringG
+      .circle(cordPullEndX, cordPullEndY, 4.2 * scaleFactor)
+      .fill(WORLD_COLORS.butter)
+      .stroke(strokeInner);
+    this.sackDrawstringG
+      .circle(cordPullEndX + 5 * scaleFactor, cordPullEndY + 6 * scaleFactor, 3.2 * scaleFactor)
+      .fill(WORLD_COLORS.accentPink)
+      .stroke(strokeInner);
   }
 
   /**
@@ -539,14 +585,18 @@ export class AuraDogActor extends Container {
    * Lấy tọa độ toàn cục của miệng giỏ tre sau lưng
    */
   public getSackMouthPosition(): { x: number; y: number } {
-    const expansion = Math.min(42, this.absorbedCount * 6 + this.sackBulge * 12);
-    const sackRadiusY = 28 + expansion;
-    const localX = (-36 + 8) * this.dogBodyContainer.scale.x;
-    const localY = this.hoverOffset + (10 - sackRadiusY + 6);
+    const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
+    const expansion = Math.min(46 * scaleFactor, (this.absorbedCount * 6 + this.sackBulge * 12) * scaleFactor);
+    const sackRadiusY = (28 + expansion) * scaleFactor;
+    const localX = (-36 + 8) * scaleFactor * this.dogBodyContainer.scale.x;
+    const localY = this.hoverOffset + (10 * scaleFactor - sackRadiusY + 6 * scaleFactor);
 
     if (this.parent) {
       try {
-        const p = this.sackContainer.toGlobal({ x: -36 + 8, y: 10 - sackRadiusY + 6 });
+        const p = this.sackContainer.toGlobal({
+          x: (-36 + 8) * scaleFactor,
+          y: 10 * scaleFactor - sackRadiusY + 6 * scaleFactor,
+        });
         return { x: p.x, y: p.y };
       } catch {
         // fallback
@@ -576,7 +626,7 @@ export class AuraDogActor extends Container {
     const rad = this.staffArmContainer.rotation;
     const armX = 22 * dir;
     const armY = -12 + this.hoverOffset;
-    const rotX = (-Math.sin(rad) * -55) * dir;
+    const rotX = -Math.sin(rad) * -55 * dir;
     const rotY = Math.cos(rad) * -55;
     return {
       x: this.x + (armX + rotX) * this.scale.x,
@@ -585,64 +635,74 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Vẽ gậy trúc tiên ông và quả hồ lô ngọc phát sáng
+   * Vẽ gậy trúc tiên ông và quả hồ lô ngọc phát sáng qua StyleKit viền mận #6B3A5B
    */
   private renderStaff(): void {
-    const strokeThick = { width: 2, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
+    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
+    const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
     this.staffG.clear();
 
     // Thân gậy trúc uốn lượn phong trần
     this.staffG
       .moveTo(0, -28)
       .lineTo(5, 58)
-      .stroke({ width: 5.2, color: WORLD_COLORS.butter });
+      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, {
+        width: 5.2 * scaleFactor,
+        color: WORLD_COLORS.butter,
+      }));
 
     // Các đốt trúc
     [-12, 10, 32].forEach((y) => {
       this.staffG
-        .roundRect(-1.5, y, 8, 3.5, 1)
-        .fill(WORLD_COLORS.strokePlum);
+        .roundRect(-1.5, y, 8 * scaleFactor, 3.5, 1)
+        .fill(STROKE_COLOR);
     });
 
     // Đầu gậy gắn hồ lô tiên phong (Double Gourd)
     // Bầu dưới
     this.staffG
-      .circle(0, -35, 9)
+      .circle(0, -35, 9 * scaleFactor)
       .fill(WORLD_COLORS.butter)
       .stroke(strokeThick);
     // Bầu trên
     this.staffG
-      .circle(0, -48, 6.2)
+      .circle(0, -48, 6.2 * scaleFactor)
       .fill(WORLD_COLORS.butter)
       .stroke(strokeThick);
     // Nút hồ lô ngọc bích
-    this.staffG.circle(0, -55, 3.5).fill(WORLD_COLORS.mint);
+    this.staffG.circle(0, -55, 3.5 * scaleFactor).fill(WORLD_COLORS.mint).stroke(strokeInner);
 
     // Vòng phát sáng tại đỉnh gậy
     this.staffAuraG.clear();
     this.staffAuraG
-      .circle(0, -42, 18)
+      .circle(0, -42, 18 * scaleFactor)
       .fill({ color: WORLD_COLORS.butter, alpha: 0.38 });
   }
 
   /**
-   * Vẽ cánh tay vươn túm người
+   * Vẽ cánh tay vươn túm người qua StyleKit viền mận #6B3A5B
    */
   private renderHookArm(): void {
-    const strokeThick = { width: 2.6, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
+    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
     const dogFurColor = 0xe09f5a;
+    const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
 
     this.hookArmG.clear();
     if (this.hookArmProgress <= 0) return;
 
     // Tay vươn dài ra phía trước theo tiến trình hookArmProgress (0 -> 1)
-    const reachX = 18 + this.hookArmProgress * 28;
-    const reachY = -6 + Math.sin(this.hookArmProgress * Math.PI) * 12;
+    const reachX = (18 + this.hookArmProgress * 28) * scaleFactor;
+    const reachY = (-6 + Math.sin(this.hookArmProgress * Math.PI) * 12) * scaleFactor;
 
     this.hookArmG
       .moveTo(14, -8)
       .quadraticCurveTo(reachX * 0.6, reachY - 8, reachX, reachY)
-      .stroke({ width: 7, color: dogFurColor });
+      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, {
+        width: 7 * scaleFactor,
+        color: dogFurColor,
+      }));
     this.hookArmG
       .moveTo(14, -8)
       .quadraticCurveTo(reachX * 0.6, reachY - 8, reachX, reachY)
@@ -650,10 +710,13 @@ export class AuraDogActor extends Container {
 
     // Bàn chân/tay cụ xòe vuốt túm cổ áo
     this.hookArmG
-      .circle(reachX, reachY, 7)
+      .circle(reachX, reachY, 7 * scaleFactor)
       .fill(dogFurColor)
       .stroke(strokeThick);
-    this.hookArmG.circle(reachX + 3, reachY, 4).fill(0xffeedb);
+    this.hookArmG
+      .circle(reachX + 3, reachY, 4 * scaleFactor)
+      .fill(0xffeedb)
+      .stroke(strokeInner);
   }
 
   /**
@@ -717,15 +780,24 @@ export class AuraDogActor extends Container {
 
     this.haloRingsG
       .circle(0, -15, 72 * auraScale + pulse1)
-      .stroke({ width: 3.2, color: WORLD_COLORS.butter, alpha: 0.78 });
+      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, {
+        color: WORLD_COLORS.butter,
+        alpha: 0.78,
+      }));
 
     this.haloRingsG
       .circle(0, -15, 105 * auraScale + pulse2)
-      .stroke({ width: 2.2, color: WORLD_COLORS.mint, alpha: 0.5 });
+      .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, {
+        color: WORLD_COLORS.mint,
+        alpha: 0.5,
+      }));
 
     this.haloRingsG
       .circle(0, -15, 138 * auraScale + pulse1 * 0.5)
-      .stroke({ width: 1.6, color: WORLD_COLORS.accentPink, alpha: 0.35 });
+      .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, {
+        color: WORLD_COLORS.accentPink,
+        alpha: 0.35,
+      }));
 
     // 3. Các hạt bụi tiên (sparkle dust) lơ lửng quanh cụ
     this.sparklesG.clear();
@@ -758,7 +830,7 @@ export class AuraDogActor extends Container {
     const shadowScale = 1 - (this.hoverOffset + 25) / 100;
     this.groundShadowG
       .ellipse(0, 52, 44 * shadowScale, 11 * shadowScale)
-      .fill({ color: WORLD_COLORS.strokePlum, alpha: 0.28 * shadowScale });
+      .fill({ color: STROKE_COLOR, alpha: 0.28 * shadowScale });
 
     // Cập nhật gật đầu
     this.headContainer.rotation = this.nodAngle;
@@ -787,14 +859,14 @@ export class AuraDogActor extends Container {
     // Sóng chấn động hình elip trên mặt đất
     this.staffRippleG
       .ellipse(26, 50, r, r * 0.35)
-      .stroke({ width: 3.8 * (1 - progress), color: WORLD_COLORS.butter, alpha });
+      .stroke({ width: 3.8 * (1 - progress), color: WORLD_COLORS.butter, alpha, join: 'round', cap: 'round' });
 
     // Vòng thứ 2 màu ngọc bích
     if (progress > 0.15) {
       const r2 = (progress - 0.15) * maxRadius;
       this.staffRippleG
         .ellipse(26, 50, r2, r2 * 0.35)
-        .stroke({ width: 2.2 * (1 - progress), color: WORLD_COLORS.mint, alpha: alpha * 0.7 });
+        .stroke({ width: 2.2 * (1 - progress), color: WORLD_COLORS.mint, alpha: alpha * 0.7, join: 'round', cap: 'round' });
     }
   }
 

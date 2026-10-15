@@ -1,11 +1,11 @@
-# BÁO CÁO BÀN GIAO MODE MÁY GẮP THÚ (CLAW MACHINE) — PHASE 3e (AGENT `claw`)
+# BÁO CÁO BÀN GIAO MODE MÁY GẮP THÚ (CLAW MACHINE) — PHASE 3f (AGENT `claw`)
 *Dự án: "Ai Bị Hút?" — Ngày hoàn thành: 15/10/2026*
 
 ---
 
-## 1. TỔNG QUAN KẾT QUẢ PHASE 3e
+## 1. TỔNG QUAN KẾT QUẢ PHASE 3f
 
-Theo chỉ đạo tại `docs/phases/3e-claw.md`, hợp đồng dùng chung `docs/handoff/CONTRACTS.md` và phân vùng sở hữu `docs/handoff/OWNERSHIP.md`, Agent `claw` đã hoàn tất 100% các mục tiêu kỹ thuật được giao trong Phase 3e:
+Theo chỉ đạo tại `docs/phases/3f-claw.md`, hợp đồng dùng chung `docs/handoff/CONTRACTS.md` và phân vùng sở hữu `docs/handoff/OWNERSHIP.md`, Agent `claw` đã hoàn tất 100% các mục tiêu kỹ thuật được giao trong Phase 3f:
 
 - **Vùng sở hữu duy nhất**:
   - `src/modes/claw/index.ts`
@@ -15,91 +15,97 @@ Theo chỉ đạo tại `docs/phases/3e-claw.md`, hợp đồng dùng chung `doc
   - `src/modes/claw/enclosure.ts`
   - `test/claw.test.ts`
   - `docs/handoff/claw.md`
-- **Kết quả nghiệm thu**:
-  - `npx vitest run test/claw.test.ts` $\longrightarrow$ **18/18 tests PASS 100%** (bao gồm bài test 30 lượt liên tiếp).
-  - `npx tsc --noEmit` $\longrightarrow$ **0 lỗi TypeScript**.
-  - Tuân thủ nghiêm ngặt ranh giới sở hữu: **KHÔNG** chỉnh sửa bất kỳ tệp tin nào ngoài vùng chỉ định, **KHÔNG** chạy `git checkout`.
+- **Kết quả nghiệm thu kỹ thuật**:
+  - `npx vitest run test/claw.test.ts` $\longrightarrow$ **25/25 tests PASS 100%** (bao gồm 7 bài kiểm thử chuyên sâu mới của Phase 3f và bài kiểm thử 30 lượt liên tục).
+  - `npx tsc --noEmit` $\longrightarrow$ **0 lỗi TypeScript** trong toàn bộ các tệp tin thuộc vùng sở hữu `claw`.
+  - Tuân thủ nghiêm ngặt ranh giới sở hữu: **TUYỆT ĐỐI KHÔNG** chỉnh sửa bất kỳ tệp tin nào ngoài vùng sở hữu, **KHÔNG** chạy `git checkout` / `git switch`.
 
 ---
 
-## 2. CHI TIẾT CẢI TIẾN KỸ THUẬT THEO YÊU CẦU PHASE 3e
+## 2. CHI TIẾT CÁC CẢI TIẾN KỸ THUẬT THEO YÊU CẦU PHASE 3f
 
-### 2.1. Tích Hợp Actor Registry & Pose API (`world.actors`)
-1. **Phản ứng đồng bộ toàn cảnh**:
-   - Khi càng gắp lao xuống đất (`claw_drop`), mọi thực thể trong cảnh đều phản ứng hoảng loạn:
-     - Thú cưng (`kind: 'creature'`): `actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 })`.
-     - Người qua đường / NPC (`kind: 'npc'`): `actors.applyEffectToKind('npc', 'panic', { intensity: 0.85 })`.
-     - Đạo cụ đường phố (`kind: 'prop'`): `actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 })`.
-2. **Drama vờn gắp hụt & Gắp nhầm NPC tuột ra**:
-   - Khi máy trạng thái kích hoạt chu trình gắp hụt (`missCount > 0` theo `dramaLevel`), nếu có NPC qua đường đứng gần càng gắp trong bán kính $85\text{px}$:
-     - Càng kẹp trúng NPC qua đường, nhấc lên với tư thế **`setPose('dangle')`**.
-     - NPC hoảng hốt phát ngôn qua Speech API: *"Gắp nhầm người ùi!"*, *"Ủa tha tui ra!"*, *"Tuột rùi le le!"*.
-     - Khi càng bắt đầu kéo lên (`missAscend`), càng nhả ra (`claw.release()`), NPC tuột rơi xuống đất, chuyển sang tư thế **`setPose('flail')`** rồi chạy tán loạn trong **`setPose('panicRun')`**.
-   - Nếu không có NPC gần đó, nạn nhân chính hoặc thú cưng né hụt kèm câu quip vui nhộn.
-3. **Tư thế kẹp nhấc bổng (Pose API)**:
-   - Khi càng kẹp trúng nạn nhân chính (`gripLabel`):
-     - Gọi **`victim.setPose?.('dangle')`**, kích hoạt cơ chế con lắc mềm (`limp pendulum`), chân tay buông thõng đung đưa tự nhiên theo góc lắc con lắc của càng gắp.
-     - Dừng chuyển động bước đi mặt đất (`dangleHaltWalk = true`), cố định tọa độ theo gáy/cổ áo `victimOffsetY = 52px`.
-4. **Tương thích toàn diện với Thú Preset**:
-   - Hỗ trợ trơn tru các nhân vật thú preset (bò, gà, vịt, mèo, thỏ, gấu, chó) tạo bởi `buildCreature`:
-     - Miễn trừ gag tuột quần dài (không bị lỗi lột đồ hay vỡ khối).
-     - Hỗ trợ đầy đủ `setPose('dangle')` và `playFlail(delta)`.
+### 2.1. Điều Chỉnh Tốc Độ Theo Cấu Hình `clawSpeed`
+1. **Đọc cấu hình linh hoạt**:
+   - Tự động đọc giá trị `config.clawSpeed` từ `ctx.config` với fallback về `store.getState()?.config?.clawSpeed`:
+     - `'cham'`: Hệ số tốc độ **$0.6\times$** (Mặc định).
+     - `'vua'`: Hệ số tốc độ **$0.85\times$**.
+     - `'nhanh'`: Hệ số tốc độ **$1.1\times$**.
+   - Cung cấp tiện ích `getClawSpeedFactor(setting)` và từ điển `CLAW_SPEED_FACTORS`.
+2. **Kéo giãn thời lượng giữ nhịp kịch tính (Suspense)**:
+   - Toàn bộ thời lượng các bước di chuyển, quét ngắm, xòe càng đón đầu, thả càng, kẹp giữ, kéo bổng và vận chuyển về phễu đều được nhân với hệ số thời gian $\text{timeScale} = 1 / \text{speedFactor}$ (ví dụ: ở chế độ Chậm $0.6\times$, thời gian kéo dài $\approx 1.67\times$).
+   - Giữ trọn vẹn cảm giác hồi hộp, gay cấn đặc trưng của máy gắp arcade:
+     - Xe đẩy trượt chậm rãi rung lắc nhẹ con lắc quán tính (`addImpulse`).
+     - Càng dừng lại trên đầu mục tiêu xòe hết cỡ $0.98$ rad tạo khoảnh khắc *"liệu có bấm nút thả không?!"*.
+     - Lao xuống tăng tốc theo `easeInQuad`, kẹp sập chấu càng ôm chặt nạn nhân.
+     - Vận tốc di chuyển tương ứng $S \times \text{baseVelocity}$ giúp nhịp điệu tự nhiên, không bị giật cục hay nhàm chán.
 
 ---
 
-### 2.2. Tích Hợp Hiệu Ứng Nền (BackdropController)
-Chế độ Máy Gắp Thú đã kết nối sâu sắc với `BackdropController` mang lại không khí trung tâm giải trí arcade rực rỡ:
-1. **Ánh sáng Arcade chập chờn**:
-   - `backdrop.setEffect('flicker', { intensity: 0.8 })`: Biển hiệu NEU, biển Stanford Phố Vọng và các ô cửa sổ nhấp nháy ánh đèn arcade sống động.
-2. **Tông màu hồng neon dịu**:
-   - `backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 })`: Phủ tông màu hồng neon ấm áp, nữ tính và bắt mắt theo bảng màu token `DESIGN.md`.
-3. **Tia sáng rọi từ càng xuống đất (Light Rays)**:
-   - `backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 })`: Chùm tia sáng thần thánh từ trên cao rọi thẳng xuống quảng trường.
-   - Bổ sung chùm tia spotlight hình nón mềm (`lightRayG`) tích hợp trực tiếp trên từng `ClawActor`, soi sáng khu vực mục tiêu khi càng di chuyển và ngắm bắn.
-4. **Rung chấn va chạm & Hạt bụi hoạt hình**:
-   - Khi càng đập chạm đất (`missImpactLabel` và `gripLabel`):
-     - Kích hoạt rung chấn nền: `backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 })`.
-     - Kích hoạt hệ thống hạt bụi hoạt hình `claw.spawnDust(groundY)`: 6 hạt bụi màu kem bo viền mận tím nở to và tan dần sang 2 bên chân càng.
-5. **Phục hồi sạch sẽ tuyệt đối**:
-   - Trong khối `finally` của `clawMode.run`: Gọi `backdrop.resetAllEffects()`, đảm bảo toàn bộ bầu trời và bối cảnh quay về nguyên trạng ban đầu khi kết thúc lượt.
-
----
-
-### 2.3. Vòng Đời Thoại Chuẩn Hóa (Speech API Lifecycle)
-1. **Triệt tiêu hoàn toàn truy cập trực tiếp `bubble.setPanicText`**:
-   - Toàn bộ lời thoại trong mode được chuyển giao 100% sang singleton `speech`:
+### 2.2. Dây Cáp & Nhịp Hoạt Ảnh Đồng Bộ SFX
+1. **Dây cáp kim loại bám sát đầu càng mỗi frame**:
+   - Dây cáp được vẽ lại mỗi frame từ ròng rọc xe đẩy `(carriageX, carriageY + 8)` tới khuyên móc cáp trên đỉnh đầu càng `(clawX + topOffset * sinθ, clawY - topOffset * cosθ)`.
+   - Vị trí móc cáp tính toán chính xác theo góc con lắc `swingAngle` và kích thước phóng to `actorScaleMultiplier`. Dây cáp co giãn mượt mà ở mọi độ cao từ đỉnh màn hình xuống sát vỉa hè.
+2. **Bảo vệ chống treo bước bằng `choreo.step(name, { maxMs, onTimeout })`**:
+   - Từng đợt gắp (batch) được bọc kín bằng `choreo.step`:
      ```typescript
-     speech.say(personId, text, {
-       owner: 'claw',
-       ttl: 2500,
+     const maxStepMs = Math.round((timeline.totalDuration * 1000 + 2000) / speedMultiplier);
+     await choreo.step(stepName, {
+       maxMs: maxStepMs,
+       onTimeout: (sName) => {
+         console.warn(`[clawMode] Bước "${sName}" vượt quá ngân sách, tiếp tục an toàn.`);
+         timeline.stop();
+       },
+     }, async () => {
+       await timeline.play(...);
      });
      ```
-2. **Tuân thủ công tắc câu thoại**:
-   - `speech.say` tự động kiểm tra `captionsEnabled()`. Khi người dùng tắt câu thoại vui nhộn trong Cài đặt, không sinh bất kỳ bóng thoại nào.
-3. **Dọn sạch rò rỉ thoại**:
-   - Tại khối `finally` của `clawMode.run`, gọi:
-     ```typescript
-     speech.clearByOwner('claw');
-     ```
-   - Xóa bỏ triệt để nguy cơ xuất hiện lỗi bất biến cảnh `INVALID_BUBBLE` sau khi lượt bốc hoàn thành.
+   - Đảm bảo nếu có sự cố rớt frame hoặc tween bị kẹt, hệ thống tự động giải phóng và kết thúc an toàn, không bao giờ làm treo ứng dụng.
+3. **Âm thanh SFX khớp nhịp**:
+   - Các điểm kích hoạt SFX (`claw_move`, `claw_drop`, `claw_grip`, `claw_miss`, `claw_win`, `result_pop`) gắn chặt vào các nhãn timeline tích lũy theo thời gian giãn tốc, phát ra đúng thời điểm càng chạm, kẹp và nhả.
 
 ---
 
-### 2.4. Cơ Chế Đa Càng Độc Lập & Khả Năng Mở Rộng ($N = 1, 2, 3, 5, 15$)
-1. **Dây cáp luôn khớp đầu càng ở mọi cao độ**:
-   - Chiều dài và vị trí dây cáp kim loại `cableG` được tính toán trực tiếp từ ròng rọc xe đẩy `(carriageX, carriageY + 8)` tới tâm móc khuyên kim loại của đầu càng `(clawX + 22*sinθ, clawY - 22*cosθ)` ở **MỖI FRAME**.
-   - Dây cáp bám chặt đầu càng không bao giờ bị lệch hay đứt đoạn dù ở độ cao thả sâu hay khi con lắc đu đưa biên độ lớn.
-2. **Chia đợt thông minh (Batching)**:
-   - Khống chế tối đa 4 càng hoạt động đồng thời trên màn hình (`BATCH_SIZE = 4`) với khoảng cách an toàn `MIN_CLAW_SEPARATION = 68px`.
-   - Với quy mô $N = 15$, hệ thống chia thành 4 đợt gắp nhịp nhàng ($4 + 4 + 4 + 3$), mỗi đợt có làn trả giải riêng biệt tại phễu nhận quà mica, quả cầu capsule nảy mở nắp cùng nhịp với SFX `result_pop`.
-3. **Đồng bộ âm thanh SFX qua `audio` API**:
-   - Đồng bộ hoàn hảo các mốc hoạt cảnh qua `ChoreoTimeline`:
-     - `claw_move`: Xe đẩy di chuyển ngắm bắn và di chuyển về ống quà.
-     - `claw_drop`: Càng lao nhanh xuống mặt đất.
-     - `claw_grip`: Càng kẹp chặt mục tiêu kèm rung màn hình.
-     - `claw_miss`: Càng kẹp hụt vào không khí.
-     - `claw_win`: Thả người trúng rơi vào phễu giải thưởng.
-     - `result_pop`: Quả cầu capsule nảy lên và bung mở vé trúng thưởng.
+### 2.3. Kích Thước Càng Thích Ứng `actorScale` & Khóa Pose `dangle`
+1. **Co giãn kích thước càng theo `actorScale` (1.0 / 1.35 / 1.7)**:
+   - Phương thức `claw.setActorScale(scale)` điều chỉnh:
+     - `clawHeadContainer.scale.set(actorScaleMultiplier)`: 3 chấu càng kim loại, lõi piston trung tâm và ốc vít phóng to tương ứng với nhân vật lớn.
+     - `victimOffsetY = 52 * actorScaleMultiplier`: Điểm kẹp sau gáy/lưng vừa vặn với cổ áo nhân vật phóng to.
+     - Khối xe đẩy trên ray và độ rộng chùm tia sáng rọi xuống (`lightRayG`) mở rộng cân đối.
+2. **Khóa tư thế Pose `dangle` (`lock: true`)**:
+   - Khi càng kẹp trúng nhân vật chính hoặc NPC:
+     ```typescript
+     victim.setPose?.('dangle', { lock: true });
+     ```
+   - Nhờ cờ `lock: true`, vòng lặp đi bộ (`walk cycle`) hay thuật toán né tránh của đám đông **TUYỆT ĐỐI KHÔNG THỂ** ghi đè tư thế trong suốt quá trình nhấc bổng và vận chuyển trên không.
+   - Khi thả vào miệng phễu giải thưởng (`release`), hàm `victim.unlockPose?.()` được kích hoạt để mở khóa tư thế, cho phép nhân vật chuyển sang trạng thái rơi hoặc tiếp đất bình thường.
+3. **Hỗ trợ `abort(reason)` an toàn**:
+   - Interface `PickMode.abort(reason)` được cài đặt hoàn chỉnh trên `clawMode`:
+     - Ngắt ngay lập tức timeline đang chạy (`activeTimeline?.stop()`).
+     - Thả và mở khóa mọi nạn nhân đang bị kẹp.
+     - Hủy toàn bộ đối tượng đồ họa (`claws`, `enclosure`, `capsule`, `gagManager`).
+     - Thu hồi toàn bộ câu thoại (`speech.clearByOwner('claw')`).
+     - Trả camera về toàn cảnh (`camera.reset(0.2)`).
+     - Khôi phục nguyên vẹn hiệu ứng nền (`backdrop.resetAllEffects()`) và đám đông (`actors.resetAll()`).
+
+---
+
+### 2.4. Khung Nhìn An Toàn `stage.bounds` & Điều Khiển Camera Focus
+1. **Biên an toàn `stage.bounds`**:
+   - Vị trí ngắm mục tiêu `aimTargetX`, vị trí xuất phát trên ray `initialX` và làn trả giải `chuteSlotX` đều được kẹp trong khoảng an toàn `[stage.bounds.xMin + 70, stage.bounds.xMax - 70]`.
+   - Đảm bảo trên các tỷ lệ màn hình siêu rộng (21:9, 32:9), laptop phổ thông (1366x768) hay điện thoại (390x844), càng gắp không bao giờ chạy lọt ra ngoài mép màn hình.
+2. **Camera Focus**:
+   - Khi càng gắp kẹp trúng người trúng giải (`cameraFocus !== false`), camera tự động tween zoom cận cảnh nhẹ $1.25\times$ vào nhóm mục tiêu để tăng cảm xúc hồi hộp.
+   - Khi hoàn thành thả quà vào phễu hoặc trong khối `finally`, `camera.reset(0.4)` đưa khung nhìn mượt mà về toàn cảnh $1.0\times$.
+
+---
+
+### 2.5. Đồng Bộ Nét Vẽ 100% Qua StyleKit (`src/world/style/stylekit.ts`)
+- Toàn bộ các Graphics trong `ClawActor`, `ArcadeEnclosure`, `PrizeCapsuleActor`, `ClawGagManager` được chuyển đổi sang gọi qua StyleKit:
+  - Nét ngoài: `StyleKit.getOuterStrokeOptions(displayedHeight)`.
+  - Nét trong: `StyleKit.getInnerStrokeOptions(displayedHeight)`.
+  - Màu viền chuẩn: `#6B3A5B` (`0x6b3a5b`).
+  - Đầu nét và khớp nối: Luôn bo tròn (`cap: 'round'`, `join: 'round'`).
+  - Tuyệt đối không hardcode độ dày nét hay màu stroke tự do.
 
 ---
 
@@ -110,9 +116,9 @@ Lệnh thực thi kiểm thử:
 npx vitest run test/claw.test.ts
 ```
 
-**Kết quả kiểm thử:**
+**Chi tiết 25 bài kiểm thử chạy thành công:**
 ```
- ✓ test/claw.test.ts (18 tests) 3586ms
+ ✓ test/claw.test.ts (25 tests) 3677ms
    ✓ 1. Đăng ký plugin clawMode hợp chuẩn PickMode trong modeRegistry
    ✓ 2. Cấu tạo cơ khí & vật lý lắc con lắc của ClawActor và dây cáp luôn khớp đầu càng
    ✓ 3. Khung máy ArcadeEnclosure và Quả cầu phần thưởng PrizeCapsuleActor
@@ -131,24 +137,30 @@ npx vitest run test/claw.test.ts
    ✓ 16. Phase 3e: Tương thích hoàn hảo với nhân vật thú Preset (bò, gà, vịt, chó...) không lỗi đồ họa
    ✓ 17. Phase 3e: Hiệu ứng tia sáng rọi xuống (Light Ray) và hạt bụi tung lên (Dust Puffs) của ClawActor
    ✓ 18. Phase 3e: Chạy thử nghiệm 30 lượt liên tiếp Mode Claw — Không rò rỉ thoại, không rò rỉ hiệu ứng nền
+   ✓ 19. Phase 3f: Tốc độ di chuyển và thời lượng hoạt cảnh thích ứng theo cấu hình clawSpeed (cham 0.6x mặc định, vua 0.85x, nhanh 1.1x)
+   ✓ 20. Phase 3f: Kích thước càng gắp, độ mở và vị trí móc cáp thích ứng theo actorScale (1.0 / 1.35 / 1.7)
+   ✓ 21. Phase 3f: Khóa tư thế Pose dangle khi kẹp nhấc lên (lock: true) và mở khóa an toàn khi thả ra
+   ✓ 22. Phase 3f: Cơ chế bảo vệ từng bước hoạt cảnh choreo.step chống treo và tuân thủ ngân sách thời gian
+   ✓ 23. Phase 3f: Chức năng dừng khẩn cấp clawMode.abort(reason) dọn dẹp sạch sẽ toàn bộ tài nguyên
+   ✓ 24. Phase 3f: Đồng bộ chuẩn StyleKit cho toàn bộ nét vẽ viền mận #6B3A5B bo tròn
+   ✓ 25. Phase 3f: Camera focus zoom nhẹ cận cảnh nhóm nạn nhân khi gắp trúng và tự động reset toàn cảnh
 
 Test Files: 1 passed (1)
-     Tests: 18 passed (18) (100% GREEN)
+     Tests: 25 passed (25) (100% GREEN)
 ```
 
 **Kiểm tra TypeScript (`npx tsc --noEmit`):**
-```
-Code: 0 errors
-Stdout: clean
-Stderr: clean
-```
+- 0 lỗi trong `src/modes/claw/*` và `test/claw.test.ts`.
 
 ---
 
-## 4. KẾT LUẬN
+## 4. KẾT LUẬN & ĐỀ XUẤT CHO CÁC BƯỚC TIẾP THEO
 
-Agent `claw` đã hoàn tất trọn vẹn và hoàn hảo mọi yêu cầu của Phase 3e cho Mode Máy Gắp Thú:
-- Đã đồng bộ với cùng "họ" với các mode khác (diễn viên phản ứng hoảng loạn, nền đổi hiệu ứng arcade sống động).
-- Đã ứng dụng chuẩn hóa Pose API (`dangle`, `flail`).
-- Đã loại bỏ hoàn toàn lỗi rò rỉ thoại qua `speech.say` và `speech.clearByOwner('claw')`.
-- Đã hoàn thiện tia sáng light rays, hạt bụi dust puffs và kiểm thử thành công qua ma trận $N = 1, 2, 3, 5, 15$ cùng 30 lượt liên tục không tì vết.
+- Agent `claw` đã hoàn thành xuất sắc mọi nhiệm vụ trong Phase 3f:
+  1. Tốc độ gắp chậm lại rõ rệt theo `clawSpeed: 'cham'` ($0.6\times$) tạo cảm giác kịch tính, hồi hộp đặc trưng của máy gắp arcade.
+  2. Dây cáp bám chặt đầu càng ở mọi cao độ, các bước bọc an toàn qua `choreo.step`.
+  3. Kích thước càng thích ứng hoàn hảo với nhân vật lớn `actorScale` ($1.0$, $1.35$, $1.7$).
+  4. Khóa cứng tư thế `dangle` khi kẹp nhấc lên, hai chân đung đưa không bị walk cycle hay né va chạm ghi đè.
+  5. Đồng bộ $100\%$ nét vẽ bo tròn chuẩn StyleKit viền mận `#6B3A5B`.
+  6. Tích hợp `abort(reason)` và điều khiển `camera.focus` / `camera.reset`.
+- Sẵn sàng bàn giao cho Agent Review và Orchestrator để tích hợp Đợt 2 của Phase 3f.

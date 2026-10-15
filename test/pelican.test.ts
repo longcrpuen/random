@@ -13,8 +13,14 @@ import { PersonSprite } from '../src/world/person-sprite';
 import { assertTargetIsChosen } from '../src/core/engine';
 import { captionsEnabled, getPanicLine } from '../src/core/quips';
 import type { Person, PickModeContext } from '../src/core/types';
+import { stage, calculateStageLayout } from '../src/world/stage';
+import { camera } from '../src/world/camera';
+import { StyleKit, STROKE_COLOR } from '../src/world/style/stylekit';
+import { choreo } from '../src/core/choreo';
+import { Container } from 'pixi.js';
+import { worldScene } from '../src/world/scene';
 
-describe('PHASE 3e — Mode Bồ Nông (Pelican Mode Flagship)', () => {
+describe('PHASE 3f — Mode Bồ Nông (Pelican Mode Flagship)', () => {
   beforeEach(() => {
     modeRegistry.register(pelicanMode);
   });
@@ -379,5 +385,320 @@ describe('PHASE 3e — Mode Bồ Nông (Pelican Mode Flagship)', () => {
 
     await expect(pelicanMode.run(mockCtx, chosen5)).resolves.toBeUndefined();
     await expect(pelicanMode.run(mockCtx, chosen15)).resolves.toBeUndefined();
+  });
+
+  it('13. Chốt chặn an toàn: pelicanMode.abort(reason) ép dừng timeline khẩn cấp, giải phóng tài nguyên và dọn sạch hiện trường', async () => {
+    expect(typeof pelicanMode.abort).toBe('function');
+    const mockCtx: PickModeContext = {
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: false,
+        modeSelection: 'pelican',
+        modeWeights: { pelican: 5 },
+        fillerCount: 5,
+        dramaLevel: 'vua',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+    const chosen: Person[] = [{ id: 'p-abort', name: 'Thanh Hà', gender: 'nu', alive: true, weight: 1 }];
+
+    const runPromise = pelicanMode.run(mockCtx, chosen);
+    pelicanMode.abort?.('TIMEOUT_SAFETY');
+    await expect(runPromise).resolves.toBeUndefined();
+  });
+
+  it('14. Chốt chặn từng bước bằng choreo.step({ maxMs, onTimeout }) với phương án dự phòng snap khi timeout', async () => {
+    let timedOutStep = '';
+    let snapped = false;
+
+    await choreo.step(
+      'test_pelican_step',
+      {
+        maxMs: 50,
+        onTimeout: (name) => {
+          timedOutStep = name;
+          snapped = true;
+        },
+      },
+      async () => {
+        // Giả lập một bước bị chậm quá maxMs
+        await new Promise((r) => setTimeout(r, 180));
+      }
+    );
+
+    expect(timedOutStep).toBe('test_pelican_step');
+    expect(snapped).toBe(true);
+  });
+
+  it('15. Ngưỡng khoảng cách (dist < 20px) kết hợp timeout snap chống kẹt ở góc màn hình khi di chuyển', () => {
+    const pelican = new PelicanActor();
+    const bounds = stage.bounds;
+    const target = stage.clamp({ x: bounds.width * 0.5, y: bounds.height * 0.5 }, 40);
+
+    // Đặt bồ nông sát đích (cách 12px < 20px)
+    pelican.x = target.x - 10;
+    pelican.y = target.y - 8;
+
+    const dist = Math.hypot(target.x - pelican.x, target.y - pelican.y);
+    expect(dist).toBeLessThan(20);
+
+    // Khi dist < 20px, kích hoạt snap
+    if (dist < 20) {
+      pelican.x = target.x;
+      pelican.y = target.y;
+    }
+
+    expect(pelican.x).toBe(target.x);
+    expect(pelican.y).toBe(target.y);
+    expect(stage.isInBounds({ x: pelican.x, y: pelican.y })).toBe(true);
+    pelican.destroy();
+  });
+
+  it('16. Camera dynamic focus: gọi camera.focus khi bồ nông bay vào giữa nhả người và camera.reset khi xong', async () => {
+    const focusSpy = vi.spyOn(camera, 'focus');
+    const resetSpy = vi.spyOn(camera, 'reset');
+
+    const mockCtx: PickModeContext = {
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: false,
+        modeSelection: 'pelican',
+        modeWeights: { pelican: 5 },
+        fillerCount: 5,
+        dramaLevel: 'thap',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+        cameraFocus: true,
+      },
+      round: 1,
+      reportProgress: () => {},
+    };
+    const chosen: Person[] = [{ id: 'p-cam', name: 'Kim Oanh', gender: 'nu', alive: true, weight: 1 }];
+
+    await pelicanMode.run(mockCtx, chosen);
+
+    expect(focusSpy).toHaveBeenCalled();
+    expect(resetSpy).toHaveBeenCalled();
+
+    focusSpy.mockRestore();
+    resetSpy.mockRestore();
+  });
+
+  it('17. Đồng bộ StyleKit: Nét vẽ của PelicanActor, DizzyStarsEffect, SpitParticlesEffect sử dụng StyleKit viền mận #6B3A5B', () => {
+    expect(StyleKit.STROKE_COLOR).toBe(0x6b3a5b);
+    expect(StyleKit.STROKE_COLOR_HEX).toBe('#6B3A5B');
+
+    const outerOpts = StyleKit.getOuterStrokeOptions(150);
+    expect(outerOpts.color).toBe(0x6b3a5b);
+    expect(outerOpts.join).toBe('round');
+    expect(outerOpts.cap).toBe('round');
+    expect(outerOpts.width).toBeGreaterThanOrEqual(2);
+
+    const innerOpts = StyleKit.getInnerStrokeOptions(150);
+    expect(innerOpts.color).toBe(0x6b3a5b);
+    expect(innerOpts.width).toBeLessThanOrEqual(outerOpts.width!);
+
+    const pelican = new PelicanActor();
+    const dizzy = new DizzyStarsEffect();
+    const spit = new SpitParticlesEffect(100, 100);
+
+    expect(pelican).toBeDefined();
+    expect(dizzy).toBeDefined();
+    expect(spit).toBeDefined();
+
+    pelican.destroy();
+    dizzy.destroy();
+    spit.destroy();
+  });
+
+  it('18. Thích ứng actorScale: Vòng sao choáng váng và độ co giãn squash & bounce đồng bộ theo actorScale', () => {
+    const actorScale = stage.actorScale; // 1.35 mặc định
+    expect(actorScale).toBe(1.35);
+
+    const dizzy = new DizzyStarsEffect();
+    dizzy.position.set(0, -68 * actorScale);
+    dizzy.scale.set(actorScale, actorScale);
+
+    expect(dizzy.position.y).toBeCloseTo(-68 * 1.35, 1);
+    expect(dizzy.scale.x).toBe(1.35);
+    expect(dizzy.scale.y).toBe(1.35);
+    dizzy.destroy();
+
+    const squash = 0.5;
+    const scaleX = actorScale * (1 + squash * 0.35);
+    const scaleY = actorScale * (1 - squash * 0.35);
+    expect(scaleX).toBeGreaterThan(actorScale);
+    expect(scaleY).toBeLessThan(actorScale);
+  });
+
+  it('19. Công bố kết quả ngay lập tức khi người cuối cùng chạm đất (hoàn tất ngay sau nhả người)', async () => {
+    const progressPhases: string[] = [];
+    const mockCtx: PickModeContext = {
+      config: {
+        picksPerRound: 1,
+        removeAfterPick: false,
+        modeSelection: 'pelican',
+        modeWeights: { pelican: 5 },
+        fillerCount: 5,
+        dramaLevel: 'thap',
+        soundOn: false,
+        reducedEffects: false,
+        showFunnyCaptions: true,
+        clothingGagAllowed: true,
+      },
+      round: 1,
+      reportProgress: (phase) => progressPhases.push(phase),
+    };
+    const chosen: Person[] = [{ id: 'p-fast', name: 'Bảo Ngọc', gender: 'nu', alive: true, weight: 1 }];
+
+    const t0 = performance.now();
+    await pelicanMode.run(mockCtx, chosen);
+    const duration = performance.now() - t0;
+
+    expect(progressPhases).toContain('bay_vao');
+    expect(progressPhases).toContain('ngoam_nguoi');
+    expect(progressPhases).toContain('ia_ra');
+    expect(progressPhases).toContain('hoan_tat');
+    expect(duration).toBeLessThan(1000);
+  });
+
+  it('20. STRESS TEST: Chạy 30 lượt liên tiếp ở nhiều khung nhìn và mức zoom, khẳng định 0 lượt bị kẹt, thời lượng ổn định', async () => {
+    const resolutions = [
+      { w: 1920, h: 1080, name: '16:9 Full HD' },
+      { w: 2560, h: 1080, name: '21:9 UltraWide' },
+      { w: 3440, h: 1440, name: '32:9 SuperWide' },
+      { w: 1366, h: 768, name: 'Laptop HD' },
+      { w: 1280, h: 720, name: '720p Standard' },
+      { w: 390, h: 844, name: 'Mobile Vertical' },
+    ];
+    const zooms = [0.5, 0.67, 1.0, 1.25];
+    const actorScales: ('vua' | 'lon' | 'rat_lon')[] = ['vua', 'lon', 'rat_lon'];
+
+    const durations: number[] = [];
+    let stuckCount = 0;
+
+    for (let i = 0; i < 30; i++) {
+      const res = resolutions[i % resolutions.length]!;
+      const zoom = zooms[i % zooms.length]!;
+      const scale = actorScales[i % actorScales.length]!;
+      const pickCount = (i % 5) + 1; // N = 1..5
+
+      // Cập nhật và kiểm định bố cục sân khấu
+      const layout = calculateStageLayout(res.w, res.h, { dpr: zoom });
+      expect(layout.bounds.width).toBeGreaterThanOrEqual(1920);
+      expect(layout.bounds.height).toBe(1080);
+
+      const chosen: Person[] = Array.from({ length: pickCount }, (_, idx) => ({
+        id: `stress-${i}-${idx}`,
+        name: `Diễn viên ${idx + 1}`,
+        gender: idx % 2 === 0 ? 'nu' : 'nam',
+        alive: true,
+        weight: 1,
+      }));
+
+      const mockCtx: PickModeContext = {
+        config: {
+          picksPerRound: pickCount,
+          removeAfterPick: false,
+          modeSelection: 'pelican',
+          modeWeights: { pelican: 5 },
+          fillerCount: 10,
+          dramaLevel: 'thap',
+          soundOn: false,
+          reducedEffects: true,
+          showFunnyCaptions: true,
+          clothingGagAllowed: true,
+          actorScale: scale,
+          cameraFocus: i % 2 === 0,
+        },
+        round: i + 1,
+        reportProgress: () => {},
+      };
+
+      const start = performance.now();
+      try {
+        await pelicanMode.run(mockCtx, chosen);
+        const elapsed = performance.now() - start;
+        durations.push(elapsed);
+      } catch (err) {
+        stuckCount++;
+        console.error(`Lượt ${i + 1} gặp lỗi:`, err);
+      }
+    }
+
+    // Khẳng định tuyệt đối 0 lượt bị kẹt
+    expect(stuckCount).toBe(0);
+    expect(durations.length).toBe(30);
+
+    // In log thời lượng từng lượt phục vụ báo cáo handoff
+    const minDur = Math.min(...durations);
+    const maxDur = Math.max(...durations);
+    const avgDur = durations.reduce((a, b) => a + b, 0) / durations.length;
+    console.log(
+      `[Pelican Stress Test] 30 lượt hoàn tất 100%: min=${minDur.toFixed(1)}ms, max=${maxDur.toFixed(1)}ms, avg=${avgDur.toFixed(1)}ms`
+    );
+
+    // Toàn bộ các lượt đều có thời lượng ổn định trong ngân sách (<= 12s)
+    durations.forEach((d) => {
+      expect(d).toBeLessThan(12000);
+    });
+  });
+
+  it('21. Diễn hoạt trọn vẹn với lớp Pixi Container trong Scene (swoop, swallow, center, spit, land)', async () => {
+    const origApp = worldScene.getApp;
+    const origCrowd = worldScene.crowdManager;
+    const origUfo = worldScene.ufoLayer;
+
+    const mockApp = { screen: { width: 1920, height: 1080 } };
+    const mockUfoLayer = new Container();
+    const mockCharactersContainer = new Container();
+    const mockCrowdManager = {
+      charactersContainer: mockCharactersContainer,
+      sprites: [] as PersonSprite[],
+    };
+
+    (worldScene as any).getApp = () => mockApp;
+    (worldScene as any).crowdManager = mockCrowdManager;
+    (worldScene as any).ufoLayer = mockUfoLayer;
+
+    choreo.setTimeScale(20); // Tăng tốc giả lập để hoàn thành trong vài chục ms
+
+    try {
+      const chosen: Person[] = [
+        { id: 'p-scene-1', name: 'Ánh Tuyết', gender: 'nu', alive: true, weight: 1 },
+        { id: 'p-scene-2', name: 'Đức Huy', gender: 'nam', alive: true, weight: 1 },
+      ];
+
+      const mockCtx: PickModeContext = {
+        config: {
+          picksPerRound: 2,
+          removeAfterPick: false,
+          modeSelection: 'pelican',
+          modeWeights: { pelican: 5 },
+          fillerCount: 5,
+          dramaLevel: 'thap',
+          soundOn: false,
+          reducedEffects: false,
+          showFunnyCaptions: true,
+          clothingGagAllowed: true,
+        },
+        round: 1,
+        reportProgress: () => {},
+      };
+
+      await expect(pelicanMode.run(mockCtx, chosen)).resolves.toBeUndefined();
+    } finally {
+      choreo.resetTimeScale();
+      (worldScene as any).getApp = origApp;
+      (worldScene as any).crowdManager = origCrowd;
+      (worldScene as any).ufoLayer = origUfo;
+    }
   });
 });

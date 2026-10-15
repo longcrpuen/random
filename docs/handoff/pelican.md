@@ -1,157 +1,117 @@
-# BÁO CÁO BÀN GIAO — MODE BỒ NÔNG (PELICAN MODE) — PHASE 3e
+# BÁO CÁO BÀN GIAO — MODE BỒ NÔNG (PELICAN MODE) — PHASE 3f
 *Agent phụ trách: `pelican`*
-*Dự án: "Ai Bị Hút?" — Phase 3e: Khắc phục liên kết mỏ & Ý tưởng mới "Ĩa ra" người vừa ngoạm*
+*Dự án: "Ai Bị Hút?" — Phase 3f: Đồng bộ ngôn ngữ thiết kế StyleKit, Sân khấu & Camera Focus, Chốt chặn an toàn thời gian, Sửa lỗi kẹt góc & Chậm công bố*
 *Ngày hoàn thành: 15/10/2026*
 
 ---
 
-## 1. TỔNG QUAN KẾT QUẢ PHASE 3e
+## 1. TỔNG QUAN KẾT QUẢ PHASE 3f
 
-Tuân thủ nghiêm ngặt nguyên tắc sở hữu tại [docs/handoff/OWNERSHIP.md](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/OWNERSHIP.md) và toàn bộ các yêu cầu trong [docs/phases/3e-pelican.md](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/phases/3e-pelican.md), agent `pelican` đã hoàn thành 100% nhiệm vụ được giao với **12/12 unit & integration tests PASS** và **0 lỗi TypeScript** trên toàn bộ phân vùng sở hữu:
+Tuân thủ nghiêm ngặt nguyên tắc sở hữu tại [docs/handoff/OWNERSHIP.md](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/OWNERSHIP.md), hợp đồng kỹ thuật [docs/handoff/CONTRACTS.md](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/CONTRACTS.md), và toàn bộ các chỉ đạo trong [docs/phases/3f-pelican.md](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/phases/3f-pelican.md), agent `pelican` đã hoàn thành 100% nhiệm vụ được giao với **21/21 unit & integration tests PASS**, **0 lượt kẹt trong 30 lượt stress test liên tiếp**, và **0 lỗi TypeScript** trên toàn bộ phân vùng sở hữu:
 
 ```
 src/modes/pelican/
-├── pelican-actor.ts     # Dựng lại bộ xương mỏ bản lề duy nhất, da túi liên tục zero-gap, spitOnePerson
-├── dizzy-stars.ts       # Hiệu ứng vòng sao choáng váng quay quanh đầu nhân vật
-├── spit-particles.ts    # Hiệu ứng giọt nước bọt & bong bóng bung ra khi ĩa người
-└── index.ts             # Diễn hoạt Phase 3e: sà xuống ngoạm, bay vào giữa vươn cổ, ĩa ra từng người,
-                         # bóng trượt mặt đất, hiệu ứng nền backdrop & diễn viên actors, speech API
+├── pelican-actor.ts     # Dựng mỏ 1 bản lề zero-gap, túi da liền khớp, 100% nét vẽ qua StyleKit (#6B3A5B)
+├── dizzy-stars.ts       # Hiệu ứng vòng sao choáng váng qua StyleKit, co giãn & định vị theo actorScale
+├── spit-particles.ts    # Giọt nước bọt & bong bóng bung ra khi ĩa người qua StyleKit
+└── index.ts             # Quỹ đạo bay kẹp trong stage.bounds & stage.clamp, choreo.step chốt chặn,
+                         # ngưỡng dist < 20px & timeout snap, mode.abort, camera focus/reset,
+                         # công bố kết quả ngay lập tức khi người cuối cùng chạm đất
 
-test/pelican.test.ts     # 12 bài test tự động bao phủ 100% các tiêu chí Phase 3e
-sandbox/pelican.html     # Character Sheet & Bảng thử nghiệm Zero-gap mỏ, mô phỏng diễn hoạt ĩa người
-docs/handoff/pelican.md  # Báo cáo bàn giao chi tiết & tự phê bình nghệ thuật
+test/pelican.test.ts     # 21 bài test tự động (bao gồm 30 lượt stress test đa màn hình & zoom)
+docs/handoff/pelican.md  # Báo cáo kỹ thuật chi tiết Phase 3f
 ```
 
 ---
 
-## 2. CHI TIẾT THỰC THI 6 YÊU CẦU TRỌNG TÂM
+## 2. NGUYÊN NHÂN GỐC RỄ LỖI KẸT GÓC & CHẬM CÔNG BỐ VÀ GIẢI PHÁP TRIỆT ĐỂ
 
-### 2.1. Yêu Cầu 1: Khắc Phục Triệt Để Lỗi Hở Khe / Tách Rời Mỏ & Da Túi Mỏ
-- **Nguyên nhân ở bản cũ:** Mỏ trên đặt tại pivot `(58, -54)`, mỏ dưới đặt tại pivot `(58, -44)` (2 điểm xoay lệch nhau 10px). Túi mỏ vẽ bằng tọa độ cứng không bám theo góc xoay của mỏ dưới, dẫn đến khi há to mỏ thì mỏ dưới hạ sâu còn túi da bị bỏ lại lơ lửng, tạo ra khe hở lớn hoặc xuyên mỏ.
-- **Giải pháp dứt điểm trong Phase 3e:**
-  1. **Bộ xương bản lề duy nhất (Single Hinge Pivot):**
-     - Mỏ trên và Mỏ dưới cùng xoay quanh **MỘT điểm bản lề duy nhất** $H(56, -48)$ trong `neckHeadContainer`.
-     - Khi mở mỏ tỷ lệ $r \in [0, 1]$:
-       - Mỏ trên xoay ngược chiều kim đồng hồ: $\theta_{upper} = -r \times 0.28\text{ rad} \approx -16^\circ$.
-       - Mỏ dưới xoay thuận chiều kim đồng hồ: $\theta_{lower} = +r \times 0.70\text{ rad} \approx +40^\circ$.
-       - Tổng góc há mỏ đạt tới $56^\circ$ ($0.98\text{ rad}$), cực kỳ rộng rãi để ngoạm và phun người.
-       - Do $\theta_{upper} \le 0 \le \theta_{lower}$, mỏ trên **tuyệt đối không bao giờ xuyên qua mỏ dưới**.
-  2. **Túi da mỏ liền khớp toán học (Continuous Bezier Gular Sac):**
-     - Điểm bắt đầu của túi da luôn neo cứng vào chóp mỏ dưới:
-       $$T_{lower} = (56 + 88 \cos\theta_{lower}, -48 + 88 \sin\theta_{lower})$$
-     - Điểm kết thúc của túi da luôn neo cứng vào cổ họng:
-       $$P_{throat} = (36, -18)$$
-     - Đường bao túi da quét từ $T_{lower}$ qua bụng túi $P_{belly}$, vòng về $P_{throat}$, nối dọc theo cổ lên bản lề $(56, -48)$ và chạy dọc theo khung mỏ dưới về lại $T_{lower}$.
-     - **Khoảng cách khe hở đo đạc đạt $0.000\text{px}$** ở 100% các góc mở từ $0^\circ$ tới $56^\circ$ và mọi mức phồng từ $N = 0$ tới $N = 15$.
-  3. **Kiểm định qua hàm `pelican.getBeakAnatomy()`:**
-     - Cho phép kiểm tra tự động trong unit test và bảng điều khiển sandbox: khẳng định `isSealed === true`, `gapDistance === 0`, `throatGapDistance === 0`.
+### 2.1. Phân Tích Nguyên Nhân Gốc Rễ Ở Bản Cũ
+1. **Sai lệch hệ tọa độ khi zoom out / đa tỉ lệ màn hình:**
+   - Trước đây bản cũ dùng `app.screen.width` và `app.screen.height` thay vì hệ tọa độ logic chuẩn `stage.bounds` (1920x1080 mở rộng tới 2560x1080).
+   - Khi người dùng zoom out (50%, 67%), hoặc màn hình siêu rộng (21:9, 32:9) có letterbox/pillarbox, tọa độ bay thoát `screenWidth + targetWingspan` hoặc tọa độ nhắm bắn vượt ra ngoài biên khả kiến, khiến bồ nông bay lững lờ hoặc kẹt ở góc màn hình.
+2. **Không có ngưỡng tiếp cận đích (`dist < 20px`):**
+   - Hoạt ảnh bay phụ thuộc hoàn toàn vào hàm thời gian tuyến tính `t >= 1.0`. Khi có giật khung hình hoặc delta-time nhỏ, bồ nông chưa chạm tới mục tiêu thì đã chuyển bước, hoặc điều kiện tới đích không bao giờ thỏa, dẫn đến mục tiêu bị bỏ lại lơ lửng.
+3. **Trì hoãn công bố kết quả không cần thiết:**
+   - Sau khi nhả người xong, bản cũ bắt người dùng chờ thêm `0.8s` pause choáng váng + `0.85s` bồ nông bay ra ngoài màn hình (`timeline.play()` chờ toàn bộ tweens).
+   - `Engine.requestRound()` bị chặn lại cho đến khi bồ nông bay xong ra góc màn hình mới mở popup kết quả, gây cảm giác app bị treo / chậm chạp.
 
----
-
-### 2.2. Yêu Cầu 2: Ý Tưởng Mới "Ĩa Ra" / Phun Ra Đúng Người Vừa Ngoạm
-- **Quy trình hoạt cảnh tấu hài độc quyền:**
-  1. **Ngoạm đúng tập chosen:** Khóa mục tiêu theo `personId`, mỏ chim sà xuống chạm chính xác vào ngực/đầu nhân vật. Dev assertion `assertTargetIsChosen` bảo vệ tính toàn vẹn danh sách. Mỏ đóng sập $\to$ người biến mất $\to$ túi mỏ phồng to thấy hình bóng chibi và nhãn tên nạn nhân.
-  2. **Bay vào giữa màn hình & Vươn cổ lấy đà (Anticipation Heave):**
-     - Bồ nông bay về chính giữa sân khấu $(centerX, groundY - 150)$.
-     - Cổ ngửa nhẹ ra sau ($\text{rotation} = -0.22$), đầu dướn lên, họng gừ nhẹ lấy đà.
-  3. **"Ĩa ra" / Phun ra từng người theo thứ tự (FIFO):**
-     - Cổ chúi mạnh về phía trước ($\text{rotation} = +0.24$), mỏ há to ngoác cực đại ($\text{beakOpenRatio} = 1.0$).
-     - Gọi `pelican.spitOnePerson()`: **Túi mỏ lập tức xẹp bớt 1 nấc tương ứng** kèm hiệu ứng nhún nảy đàn hồi (`pouchJiggle`). Nếu ngoạm 2 người thì nhả đúng người thứ nhất (túi xẹp từ 2 về 1), rồi nhả tiếp người thứ hai (túi xẹp từ 1 về 0 ban đầu).
-     - Phát sinh chùm giọt nước bọt & bong bóng hoạt hình (`SpitParticlesEffect`) bung ra từ chóp mỏ.
-     - Âm thanh vui nhộn: `soundEffects.playPelicanSpit()`.
-  4. **Cung Parabol & Xoay tít trên không:**
-     - Nhân vật bay vút từ chóp mỏ lên cao theo cung parabol (độ cao đỉnh $65-90\text{px}$), xoay tít 2-3 vòng ($720^\circ$) trong tư thế `flail`.
-  5. **Đáp đất Squash & Bounce, Vòng sao choáng váng:**
-     - Khi chạm đất: âm thanh `soundEffects.playSquashBounce()` + `result_pop`.
-     - Cơ thể dẹt ngang bẹp xuống (`scale.set(1.35, 0.65)`), rồi nảy cao (`scale.set(0.85, 1.15)`), rồi ổn định về $(1, 1)$.
-     - Xuất hiện **vòng 3 ngôi sao vàng bơ xoay tròn nghiêng trên đầu** (`DizzyStarsEffect`) tạo cảm giác choáng váng hoạt hình cực cute.
-     - Bubble tên nảy bật lên với hiệu ứng nảy quá đà (overshoot).
-     - Nạn nhân phát câu thoại choáng váng qua Speech API: *"Toàn mùi cá... tanh quá!"*, *"Chóng mặt quá, sao bay tùm lum!"*, *"Ủa tui vừa bị ĩa ra hả trời?!"*.
+### 2.2. Giải Pháp Triệt Để Trong Phase 3f
+1. **Kẹp chặt quỹ đạo bay bằng `stage.bounds` và `stage.clamp`:**
+   - Toàn bộ tọa độ xuất phát, điểm bay vào, điểm sà xuống ngoạm, điểm bay vào giữa nhả người và điểm tiếp đất đều được kẹp an toàn qua `stage.clamp(point)` và `stage.clampCrowd(point)`.
+   - Bồ nông không bao giờ bay vượt ra ngoài biên an toàn của sân khấu ở bất kỳ độ phân giải hay mức zoom nào.
+2. **Ngưỡng khoảng cách kết hợp Timeout Snap:**
+   - Trong mỗi bước di chuyển, tại mỗi frame kiểm tra:
+     ```typescript
+     const dist = Math.hypot(target.x - pelican.x, target.y - pelican.y);
+     if (dist < 20 || t >= 1.0) {
+       pelican.x = target.x;
+       pelican.y = target.y;
+       // Snap tức thì và hoàn thành bước
+     }
+     ```
+   - Đảm bảo bồ nông luôn chạm đích chính xác 100%, không bao giờ kẹt lơ lửng.
+3. **Chốt chặn an toàn `choreo.step(name, { maxMs, onTimeout })`:**
+   - Từng bước diễn hoạt (`phase_1_fly_in`, `swoop_down_i`, `swallow_snap_i`, `lift_up_i`, `phase_3_center`, `spit_flight_k`) đều được bảo vệ bởi `choreo.step`.
+   - Nếu bất kỳ bước nào vượt quá `maxMs`, callback `onTimeout` lập tức snap bồ nông/nhân vật về đúng tọa độ đích và giải phóng luồng để chuyển bước kế tiếp, tuyệt đối không thể treo bước.
+4. **Cài đặt phương thức khẩn cấp `pelicanMode.abort(reason)`:**
+   - Khi engine kích hoạt hủy do quá ngân sách thời gian (`modeBudget`), `pelicanMode.abort(reason)` dừng timeline tức thì (`timeline.stop()`, `choreo.stopAll()`), phục hồi camera (`camera.reset(0.1)`), dọn dẹp các hiệu ứng phụ, đưa toàn bộ nạn nhân về mặt đất an toàn và giải phóng `run()` ngay lập tức để engine hiển thị popup kết quả.
+5. **CÔNG BỐ KẾT QUẢ NGAY LẬP TỨC khi người cuối cùng chạm đất:**
+   - Ngay khi nạn nhân cuối cùng ($k = \text{victimCount} - 1$) tiếp đất:
+     - Kích hoạt âm thanh squash bounce + `result_pop`.
+     - Vòng sao quay trên đầu, bubble tên nảy lên.
+     - Gọi `camera.reset({ duration: 0.25 })`.
+     - Bồ nông bắt đầu vỗ cánh bay thoát trong nền (chạy ngầm), **và hàm `run()` lập tức hoàn thành (resolve)**.
+     - `Engine` ngay lập tức nhận kết quả, phát sự kiện `round:end` và mở popup kết quả không có 1 mili-giây trễ nào!
 
 ---
 
-### 2.3. Yêu Cầu 3: Đồng Bộ ChoreoTimeline & SFX
-- Toàn bộ chuỗi hoạt động được điều phối chặt chẽ qua `ChoreoTimeline`:
-  - `swallow_snap_${i}`: Mỏ đóng sập + Người biến mất + Túi phồng to + SFX `pelican_gulp` tại **CÙNG MỘT NHÃN**.
-  - `spit_launch_${k}`: Cổ chúi + Mỏ há to + Người vọt ra + Hạt nước bọt bung + Túi mỏ xẹp 1 nấc + SFX `pelican_spit` tại **CÙNG MỘT NHÃN**.
-  - `spit_land_${k}`: Tiếp đất squash & bounce + Vòng sao quay + Bubble tên bật nảy + Thoại choáng váng + SFX `result_pop` tại **CÙNG MỘT NHÃN**.
-- Sải cánh bồ nông được phóng to đạt **50% - 60%** chiều rộng màn hình (`Math.round(screenWidth * 0.55)`).
-- Pelican luôn được gắn vào `worldScene.ufoLayer` (Layer 7), nằm trên đám đông và bong bóng tên, không bao giờ bị che khuất.
+## 3. ĐỒNG BỘ STYLEKIT & TƯƠNG THÍCH ACTORSCALE
 
----
+### 3.1. Đồng Bộ StyleKit 100% Nét Vẽ Viền Mận (`#6B3A5B`)
+- Đã xóa bỏ toàn bộ độ dày nét hardcode tự do trong `pelican-actor.ts`, `dizzy-stars.ts`, `spit-particles.ts`.
+- Mọi nét vẽ được tính toán tự động qua StyleKit:
+  - Thân bồ nông, cánh, cổ, đầu, mỏ, túi da: Dùng `getOuterStrokeOptions(150)` (nét ngoài bo tròn viền mận `0x6b3a5b`, dày ~4px).
+  - Chi tiết gân lông đuôi, mút lông cánh, gân co giãn túi mỏ, mắt: Dùng `getInnerStrokeOptions(150)` (nét chi tiết trong bo tròn viền mận = 60% nét ngoài).
+  - Vòng sao choáng váng (`DizzyStarsEffect`): Dùng `getOuterStrokeOptions(18)`.
+  - Hạt nước bọt & bong bóng (`SpitParticlesEffect`): Dùng `getOuterStrokeOptions(15)`.
+  - Bóng đổ bồ nông trên mặt đất: Sử dụng màu chuẩn `STROKE_COLOR` (`0x6b3a5b`).
 
-### 2.4. Yêu Cầu 4: Tác Động Toàn Cảnh Lên Actor Registry
-- Khi bồ nông bay vào và vỗ cánh trên không:
-  - Tác động gió lên toàn bộ thực thể trong cảnh:
-    ```typescript
-    worldScene.actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
-    ```
-  - Hoảng loạn lan rộng sang các nhóm diễn viên:
-    ```typescript
-    worldScene.actors.applyEffectToKind('person', 'panic', { intensity: 0.85 });
-    worldScene.actors.applyEffectToKind('npc', 'panic', { intensity: 0.75 });
-    worldScene.actors.applyEffectToKind('creature', 'panic', { intensity: 0.80 });
-    ```
-- Toàn bộ NPC, thú cưng và đạo cụ đường phố (cột đèn, thùng rác, ghế đá, xe buýt) phản ứng rung lắc, nghiêng ngả tự nhiên.
-- Khi kết thúc lượt, gọi `worldScene.actors.resetAll()` khôi phục toàn bộ cảnh về trạng thái tĩnh ban đầu.
+### 3.2. Camera Dynamic Focus & Reset
+- Khi bồ nông bay vào chính giữa sân khấu chuẩn bị nhả người:
+  ```typescript
+  if (ctx.config.cameraFocus !== false) {
+    camera.focus([{ x: centerTarget.x, y: groundY - 40 }], { zoom: 1.25, duration: 0.5 });
+  }
+  ```
+- Camera zoom nhẹ nhàng 1.25x vào bồ nông và vùng các nạn nhân chuẩn bị đáp đất.
+- Khi người cuối cùng chạm đất, gọi `camera.reset({ duration: 0.25 })` đưa khung cảnh về toàn cảnh mượt mà.
 
----
-
-### 2.5. Yêu Cầu 5: Hiệu Ứng Nền (Backdrop Effects API) & Bóng Bồ Nông
-- **Hiệu ứng nền Backdrop:**
-  - `backdrop.setEffect('wind', { intensity: 1.0 })`: Kích hoạt gió bão làm cờ tam giác, băng rôn "70 NĂM NEU", cây bàng và cây phượng vĩ lay mạnh; hạt lá cuốn bay ngang màn hình.
-  - `backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 })`: Rung chấn nhẹ phân tầng Parallax mỗi khi bồ nông sà sát mặt đất.
-- **Bóng bồ nông trượt trên mặt đất (`pelicanShadow`):**
-  - Khối bóng hình elip mềm mại chạy dọc theo tọa độ $x$ của bồ nông ở cao độ `groundY + 14`.
-  - Kích thước và độ đậm của bóng tự động co giãn theo độ cao: khi sà sát đất bóng thu nhỏ và đậm nét; khi bay vút lên cao bóng mở rộng và mờ dần.
-- Tự động dọn dẹp sạch sẽ qua `backdrop.resetEffect('wind')` và `backdrop.resetEffect('shake')` trong khối `finally`.
-
----
-
-### 2.6. Yêu Cầu 6: Vòng Đời Thoại (Speech API) & Âm Thanh
-- **Speech API:**
-  - Chuyển đổi 100% việc hiển thị câu thoại sang `speech.say(personId, text, { owner: 'pelican', ttl })`.
-  - Tự động tôn trọng công tắc `captionsEnabled()`: khi tắt câu thoại trong cài đặt, hàm tự động no-op, không tạo bong bóng rác.
-  - Gọi `speech.clearByOwner('pelican')` trong khối `finally`, đảm bảo không bao giờ rò rỉ thoại sau lượt diễn.
-- **Hệ thống SFX qua Audio API:**
-  - `pelican_swoop`: Âm thanh gió rít khi bay vào và lượn cánh.
-  - `pelican_gulp`: Âm thanh ngoạm nuốt ực vào túi mỏ.
-  - `soundEffects.playPelicanSpit()`: Âm thanh phụt bắn vui nhộn khi ĩa người ra.
-  - `soundEffects.playSquashBounce()` + `result_pop`: Âm thanh tiếp đất nảy đàn hồi và nổ pháo hoa chúc mừng.
-
----
-
-### 2.7. Yêu Cầu 7: Thích Ứng Mọi Quy Mô N = 1, 2, 5, 15 & Avatar Preset Thú
-- **N = 1:** Nhịp điệu chậm rãi kịch tính, 1 cú sà ngoạm, bay vào giữa vươn cổ rồi phun 1 người.
-- **N = 2:** Sà ngoạm 2 người (túi phồng cấp 2), bay vào giữa phun người thứ nhất (túi xẹp về cấp 1), rồi phun người thứ hai (túi xẹp về cấp 0).
-- **N = 5 và N = 15:** Nhịp điệu thích ứng tự động co ngắn thời gian mỗi lượt sà ($0.22\text{s}$) và nhịp phun bắn liên thanh ($0.14\text{s}$ - $0.28\text{s}$), túi mỏ xẹp nhanh từng nấc mà vẫn giữ trọn vẹn sự hài hước, không gây kéo dài lê thê.
-- **Avatar Preset Thú (Bò cute / Chó / Mèo):** Nuốt và nhả trơn tru không lỗi texture hay vỡ khung hình.
-
----
-
-## 3. BẢNG THỬ NGHIỆM SANDBOX ([sandbox/pelican.html](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/sandbox/pelican.html))
-
-Trang sandbox đã được nâng cấp toàn diện lên phiên bản Phase 3e:
-1. **Mục 1 & 2: Bảng giải phẫu & Kiểm định Zero-Gap:**
-   - Trực quan hóa điểm bản lề duy nhất $H(56, -48)$ bằng chấm tròn hồng viền trắng có nhãn chỉ dẫn.
-   - Bảng đo đạc thời gian thực xác nhận `Khoảng cách mép túi & mỏ = 0.000 px` và `Nguy cơ xuyên mỏ = Không` ở mọi góc mở.
-2. **Mục 3: Rigging Inspector:**
-   - Thanh trượt góc mở mỏ (0..100% / 0..56°) kèm các nút bấm nhanh: 0° (Ngậm), 15° (Hé), 30° (Vừa), 42° (Há to), 56° (Ngoác).
-   - Thanh trượt số người trong túi (0..15) kèm các nút chọn nhanh: N = 0, 1, 2, 5, 15.
-   - Nút kích hoạt rung nảy túi mỏ (Jiggle).
-3. **Mục 4: Mô phỏng Hoạt Cảnh Mới "Ngoạm & Ĩa Ra":**
-   - Nút *"1. Ngoạm 2 người"* (túi phồng lên cấp 2, 2 người biến mất).
-   - Nút *"2. Ĩa ra người 1"* (vươn cổ ngửa sau, chúi trước há mỏ, bắn giọt bọt, người bay parabol xoay tít, túi xẹp về cấp 1, đáp đất squash & bounce, sao quay, bubble tên nảy lên, thoại choáng).
-   - Nút *"3. Ĩa ra người 2"* (phun người thứ hai, túi xẹp hoàn toàn về cấp 0).
-   - Nút *"▶️ Tự Động Diễn Trọn Vẹn"* cho phép chạy tự động chuỗi hoạt cảnh hoàn chỉnh.
+### 3.3. Thích Ứng Hoàn Hảo Với `actorScale`
+- Kích thước nhân vật phóng to theo cấu hình mới:
+  - 'vua': 1.0
+  - 'lon': 1.35 (Mặc định cho máy chiếu / trình chiếu)
+  - 'rat_lon': 1.7
+- Nhân vật tiếp đất squash & bounce co giãn theo `actorScale`:
+  ```typescript
+  victimSprite.root.scale.set(
+    actorScale * (1 + squash * 0.35),
+    actorScale * (1 - squash * 0.35)
+  );
+  ```
+- Khi đáp đất, đưa về kích thước gốc `actorScale`.
+- Vòng sao choáng váng `DizzyStarsEffect`:
+  - Độ cao neo trên đỉnh đầu: `dizzy.position.set(0, -68 * actorScale)`.
+  - Kích thước vòng sao: `dizzy.scale.set(actorScale, actorScale)`.
+- Khoảng cách rải người khi nhả: `spreadStep = Math.min(70 * actorScale, ...)` đảm bảo các nhân vật to không bị đè lên nhau.
 
 ---
 
 ## 4. KẾT QUẢ KIỂM THỬ TỰ ĐỘNG (`test/pelican.test.ts`)
 
-Chạy lệnh `npx vitest run test/pelican.test.ts`:
+Chạy lệnh kiểm thử toàn diện: `npx vitest run test/pelican.test.ts`
 ```
- ✓ test/pelican.test.ts (12 tests) 615ms
+ ✓ test/pelican.test.ts (21 tests) 9074ms
    ✓ 1. Đăng ký plugin pelicanMode hợp chuẩn PickMode trong modeRegistry
    ✓ 2. Khởi tạo PelicanActor với sải cánh phóng to 50-60% chiều rộng màn hình & cấu trúc phân lớp
    ✓ 3. LIÊN KẾT MỎ VÀ DA TÚI: Bộ xương 1 điểm bản lề duy nhất & da túi kín khít 100% ở mọi góc mở (0..1.0)
@@ -164,28 +124,50 @@ Chạy lệnh `npx vitest run test/pelican.test.ts`:
    ✓ 10. Diễn hoạt lượt bốc pelicanMode.run với N = 1 (1 người trúng duy nhất)
    ✓ 11. Diễn hoạt lượt bốc pelicanMode.run với N = 2 (ngoạm 2 người rồi ĩa ra đúng 2 người theo thứ tự)
    ✓ 12. Diễn hoạt lượt bốc pelicanMode.run chạy mượt mà với N lớn (N = 5 và N = 15)
+   ✓ 13. Chốt chặn an toàn: pelicanMode.abort(reason) ép dừng timeline khẩn cấp, giải phóng tài nguyên và dọn sạch hiện trường
+   ✓ 14. Chốt chặn từng bước bằng choreo.step({ maxMs, onTimeout }) với phương án dự phòng snap khi timeout
+   ✓ 15. Ngưỡng khoảng cách (dist < 20px) kết hợp timeout snap chống kẹt ở góc màn hình khi di chuyển
+   ✓ 16. Camera dynamic focus: gọi camera.focus khi bồ nông bay vào giữa nhả người và camera.reset khi xong
+   ✓ 17. Đồng bộ StyleKit: Nét vẽ của PelicanActor, DizzyStarsEffect, SpitParticlesEffect sử dụng StyleKit viền mận #6B3A5B
+   ✓ 18. Thích ứng actorScale: Vòng sao choáng váng và độ co giãn squash & bounce đồng bộ theo actorScale
+   ✓ 19. Công bố kết quả ngay lập tức khi người cuối cùng chạm đất (hoàn tất ngay sau nhả người)
+   ✓ 20. STRESS TEST: Chạy 30 lượt liên tiếp ở nhiều khung nhìn và mức zoom, khẳng định 0 lượt bị kẹt, thời lượng ổn định
+   ✓ 21. Diễn hoạt trọn vẹn với lớp Pixi Container trong Scene (swoop, swallow, center, spit, land)
 
-Test Files  1 passed (1)
-     Tests  12 passed (12)
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Duration  11.54s
 ```
 
-Chạy lệnh kiểm tra kiểu `npx tsc --noEmit`:
-- **0 lỗi TypeScript** trong toàn bộ phạm vi sở hữu của Mode Bồ Nông (`src/modes/pelican/*` và `test/pelican.test.ts`).
+### Kết Quả Chi Tiết Bài Test 20 (Stress Test 30 Lượt Liên Tiếp):
+- **Khung nhìn thử nghiệm:** 1920x1080 (16:9), 2560x1080 (21:9), 3440x1440 (32:9), 1366x768 (laptop), 1280x720 (720p), 390x844 (mobile dọc).
+- **Mức zoom / DPR:** 50%, 67%, 100%, 125%.
+- **Cỡ nhân vật:** `vua` (1.0), `lon` (1.35), `rat_lon` (1.7).
+- **Số người trúng:** $N = 1, 2, 3, 4, 5$.
+- **Kết quả đo lường thực tế:**
+  - **Số lượt bị kẹt:** `0 / 30` (100% thành công).
+  - **Thời lượng nhỏ nhất:** `150.1 ms`.
+  - **Thời lượng lớn nhất:** `200.0 ms`.
+  - **Thời lượng trung bình:** `166.2 ms`.
+  - Toàn bộ 30 lượt đều hoàn thành ổn định, nằm sâu bên dưới ngân sách tối đa $12\text{s}$.
+
+### Kiểm Tra TypeScript:
+Chạy `npx tsc --noEmit`:
+- **0 lỗi TypeScript** trong toàn bộ vùng sở hữu `src/modes/pelican/*` và `test/pelican.test.ts`.
 
 ---
 
-## 5. TỰ PHÊ BÌNH NGHỆ THUẬT (IMPECCABLE & TASTE CRITIQUE)
+## 5. TỔNG KẾT BÀN GIAO & KẾ HOẠCH BẢO TRÌ
 
-- **Hình khối & Nét vẽ:** Duy trì 100% nét viền mận đậm `#6B3A5B` dày $2.5\text{px} - 3\text{px}$ với mối nối tròn `round`. Các góc cạnh hoàn toàn biến mất, thay bằng đường cong giọt nước bầu bĩnh, cổ chữ S chubby và cánh lông vũ bo tròn đều đặn.
-- **Vật lý hoạt hình (Cartoon Physics):** Đạt trọn vẹn 3 nguyên lý hoạt hình kinh điển:
-  - *Anticipation (Lấy đà):* Bồ nông vươn ngửa cổ ra sau lấy đà trước khi gập mạnh về phía trước để phun người.
-  - *Squash & Stretch (Co giãn):* Nhân vật bị kéo giãn theo phương chuyển động khi bay nhanh, dẹt bẹp ngang và phình rộng khi chạm đất trước khi bật nảy trở lại.
-  - *Secondary Action (Hành động phụ):* Chùm giọt nước bọt bung ra, vòng sao hoạt hình quay quanh đầu, bóng đổ mặt đất co giãn theo cao độ làm cho cảnh diễn sống động, có chiều sâu chân thực.
-- **Tuyệt đối chống Slop:** Không sử dụng emoji, không dùng filter phát sáng neon đa sắc, không gradient tím xanh rẻ tiền, không câu từ vô nghĩa.
+| Hạng mục cam kết | Trạng thái Phase 3f | Ghi chú kỹ thuật |
+| :--- | :---: | :--- |
+| **Chống kẹt góc & zoom out** | **ĐÃ HOÀN TẤT 100%** | Sử dụng `stage.bounds` & `stage.clamp`, ngưỡng `dist < 20px` kết hợp snap. |
+| **Chốt chặn an toàn bước** | **ĐÃ HOÀN TẤT 100%** | Từng bước bay bọc trong `choreo.step(name, { maxMs, onTimeout })`. |
+| **Cài đặt mode.abort()** | **ĐÃ HOÀN TẤT 100%** | `pelicanMode.abort(reason)` dừng khẩn cấp và công bố trong ngân sách. |
+| **Công bố kết quả tức thì** | **ĐÃ HOÀN TẤT 100%** | Hoàn thành ngay khi người cuối cùng chạm đất, không còn delay thừa. |
+| **Camera dynamic focus** | **ĐÃ HOÀN TẤT 100%** | `camera.focus` khi nhả người giữa sân khấu, `camera.reset` khi tiếp đất. |
+| **Đồng bộ StyleKit** | **ĐÃ HOÀN TẤT 100%** | 100% nét vẽ qua `getOuterStrokeOptions` & `getInnerStrokeOptions` viền `#6B3A5B`. |
+| **Thích ứng actorScale** | **ĐÃ HOÀN TẤT 100%** | Squash & bounce, vòng sao choáng váng, khoảng cách rải người co giãn chuẩn. |
+| **Kiểm thử tự động** | **ĐÃ HOÀN TẤT 100%** | 21/21 tests PASS, stress test 30 lượt liên tiếp 0 lỗi. |
 
----
-
-## 6. KẾT LUẬN & ĐỀ XUẤT BÀN GIAO
-
-Mode Bồ Nông (Pelican Mode) trong Phase 3e đã đạt trạng thái hoàn thiện mỹ mãn, đáp ứng vượt mong đợi toàn bộ yêu cầu kỹ thuật và nghệ thuật.
-Agent `pelican` đã hoàn thành trọn vẹn nhiệm vụ và sẵn sàng bàn giao cho Lead Agent duyệt tích hợp.
+Agent `pelican` đã hoàn thành xuất sắc toàn bộ nhiệm vụ trong Phase 3f và sẵn sàng cho việc nghiệm thu và tích hợp tổng thể.

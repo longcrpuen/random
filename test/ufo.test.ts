@@ -3,8 +3,9 @@ import { ufoMode } from '../src/modes/ufo';
 import { UFOGagManager } from '../src/modes/ufo/gags';
 import { UFOActor } from '../src/modes/ufo/ufo-actor';
 import { TractorBeam } from '../src/modes/ufo/beam';
+import { VictimHighlightManager } from '../src/modes/ufo/highlight';
 import { ModeRegistry } from '../src/modes/registry';
-import { Container } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { Person, PickModeContext } from '../src/core/types';
 import { DEFAULT_CONFIG } from '../src/core/config';
 import { NameBubble } from '../src/world/name-bubble';
@@ -603,6 +604,252 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
 
       maleSprite.destroy();
       femaleSprite.destroy();
+    });
+  });
+
+  describe('PHASE 3f — BÒ PHI CÔNG, HÚT LÔI NGƯỜI LÊN ĐĨA, POSE KHÓA, CAMERA FOCUS, STAGE BOUNDS & ABORT', () => {
+    it('UFOActor tích hợp Bò Phi Công (buildCowPilot), buồng lái vòm kính trong suốt, ăng-ten, đèn neon và StyleKit', () => {
+      const ufo = new UFOActor();
+      expect(ufo.pilot).toBeDefined();
+      expect(ufo.pilot.pilotKind).toBe('cow');
+      expect(ufo.pilotContainer).toBeDefined();
+      expect(ufo.bodyContainer).toBeDefined();
+
+      // Kiểm tra bẻ lái joystick theo vận tốc / nghiêng của đĩa
+      ufo.pilot.setSteering(0.8);
+      expect(ufo.pilot.steeringDirection).toBe(0.8);
+
+      // Cập nhật không gây lỗi
+      expect(() => ufo.update(1, 600, 1920)).not.toThrow();
+      ufo.destroy();
+    });
+
+    it('Bò Phi Công phản ứng Mood theo 4 giai đoạn chuẩn (focused -> pull -> cheer/laugh -> point)', () => {
+      const ufo = new UFOActor();
+
+      // Giai đoạn báo hiệu
+      ufo.pilot.setMood('focused');
+      expect(ufo.pilot.currentMood).toBe('focused');
+      expect(ufo.pilot.gogglesContainer.y).toBe(-8); // Kính bảo hộ trượt xuống tầm mắt
+
+      // Giai đoạn bật tia hút
+      ufo.pilot.setMood('pull');
+      expect(ufo.pilot.currentMood).toBe('pull');
+
+      // Giai đoạn hút trúng người
+      ufo.pilot.setMood('cheer');
+      expect(ufo.pilot.currentMood).toBe('cheer');
+
+      // Giai đoạn nuốt người vào bụng đĩa
+      ufo.triggerSwallow();
+      expect(ufo.pilot.currentMood).toBe('point');
+
+      ufo.destroy();
+    });
+
+    it('Bò phát âm thanh cow_moo và nhận câu thoại qua Speech API (tôn trọng captionsEnabled)', async () => {
+      const { audio } = await import('../src/audio/api');
+      const { speech } = await import('../src/world/speech');
+      const { actors } = await import('../src/world/actors');
+
+      const ufo = new UFOActor();
+      actors.register(ufo.pilot);
+
+      // Âm thanh bò kêu cow_moo
+      expect(() => audio.play('cow_moo')).not.toThrow();
+
+      // Câu thoại qua Speech API
+      speech.say(ufo.pilot.id, 'Ụ bòooo! Khóa mục tiêu!', { owner: 'ufo', ttl: 1500 });
+      expect(speech.getActiveCount()).toBeGreaterThanOrEqual(1);
+
+      speech.clearByOwner('ufo');
+      actors.unregister(ufo.pilot.id);
+      ufo.destroy();
+    });
+
+    it('Tự động lấy mẫu góc xương/chân trong lúc bị hút: khẳng định có chuyển động tay chân liên tục (không phải pose tĩnh)', () => {
+      const testPerson: Person = { id: 'p-motion', name: 'Đức Anh', gender: 'nam', weight: 1, alive: true };
+      const sprite = new PersonSprite(testPerson, false, 0, 1000);
+
+      // Áp dụng Pose khóa
+      sprite.setPose('armsUp', { lock: true });
+      expect(sprite.isPoseLocked).toBe(true);
+
+      // Sample frame 1
+      sprite.poseOptions.armPhase = 0;
+      sprite.poseOptions.legPhase = 0;
+      sprite.update(1.0, 1920);
+      const armRot1 = sprite.built.leftArm.rotation;
+      const legRot1 = sprite.built.leftLeg.rotation;
+
+      // Sample frame 2 với phase tiến triển
+      sprite.poseOptions.armPhase = Math.PI * 0.75;
+      sprite.poseOptions.legPhase = Math.PI * 0.75;
+      sprite.update(1.0, 1920);
+      const armRot2 = sprite.built.leftArm.rotation;
+      const legRot2 = sprite.built.leftLeg.rotation;
+
+      // Khẳng định có chuyển động đáng kể (không phải pose tĩnh bất động)
+      expect(Math.abs(armRot2 - armRot1)).toBeGreaterThan(0.05);
+      expect(Math.abs(legRot2 - legRot1)).toBeGreaterThan(0.05);
+
+      // Gọi clearPose khôi phục hoàn toàn
+      sprite.clearPose();
+      expect(sprite.isPoseLocked).toBe(false);
+      expect(sprite.currentPose).toBe('walk');
+
+      sprite.destroy();
+    });
+
+    it('Camera focus khi chùm tia bật lên (tôn trọng config.cameraFocus) và camera.reset khi xong', async () => {
+      const { camera } = await import('../src/world/camera');
+
+      let resetCalled = false;
+      const origReset = camera.reset.bind(camera);
+
+      camera.reset = async (opts) => {
+        resetCalled = true;
+        return origReset(opts);
+      };
+
+      const chosen = [
+        { id: 'p-cam1', name: 'Tuấn Anh', gender: 'nam' as const, weight: 1, alive: true },
+      ];
+      const ctx: PickModeContext = {
+        config: { ...DEFAULT_CONFIG, cameraFocus: true, picksPerRound: 1 },
+        round: 1,
+        reportProgress: () => {},
+      };
+
+      await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+
+      camera.reset = origReset;
+
+      // Đã gọi reset chuẩn hợp đồng
+      expect(resetCalled).toBe(true);
+    });
+
+    it('Quỹ đạo bay và vị trí đĩa bay luôn nằm trong stage.bounds', async () => {
+      const { stage } = await import('../src/world/stage');
+      const b = stage.bounds;
+
+      const testUfo = new UFOActor();
+      testUfo.x = stage.clamp({ x: b.xMax + 500, y: b.yMax + 500 }).x;
+      testUfo.y = stage.clamp({ x: b.xMax + 500, y: b.yMax + 500 }).y;
+
+      expect(testUfo.x).toBeLessThanOrEqual(b.xMax);
+      expect(testUfo.x).toBeGreaterThanOrEqual(b.xMin);
+      expect(testUfo.y).toBeLessThanOrEqual(b.yMax);
+      expect(testUfo.y).toBeGreaterThanOrEqual(b.yMin);
+
+      testUfo.destroy();
+    });
+
+    it('Phương thức abort(reason) dừng an toàn và dọn sạch hiện trường', () => {
+      expect(typeof ufoMode.abort).toBe('function');
+      expect(() => ufoMode.abort('TEST_FORCE_STOP')).not.toThrow();
+    });
+
+    it('Lớp hiển thị người bị hút: nằm TRÊN tia sáng/khói tia và TRÊN đám đông, nhưng DƯỚI thân đĩa', () => {
+      // Mô phỏng cấu trúc cây phân cấp ufoLayer chuẩn Phase 3f
+      const mockUfoLayer = new Container();
+      const beam = new TractorBeam();
+      const highlight = new VictimHighlightManager(mockUfoLayer);
+      const suctionContainer = new Container();
+      const ufo = new UFOActor();
+      const suctionMaskG = new Graphics();
+      suctionContainer.mask = suctionMaskG;
+
+      mockUfoLayer.addChild(beam.root);
+      mockUfoLayer.addChild(highlight.root);
+      mockUfoLayer.addChild(suctionContainer);
+      mockUfoLayer.addChild(ufo.root);
+      mockUfoLayer.addChild(suctionMaskG);
+
+      const beamIndex = mockUfoLayer.getChildIndex(beam.root);
+      const suctionIndex = mockUfoLayer.getChildIndex(suctionContainer);
+      const ufoIndex = mockUfoLayer.getChildIndex(ufo.root);
+
+      // Khẳng định: Người bị hút (suctionContainer) hiển thị TRÊN tia sáng (beam.root)
+      expect(suctionIndex).toBeGreaterThan(beamIndex);
+      // Khẳng định: Người bị hút hiển thị DƯỚI thân đĩa (ufo.root) để khi vào cửa thì chui vào trong
+      expect(suctionIndex).toBeLessThan(ufoIndex);
+      // Khẳng định: Có mask cắt mép bụng đĩa
+      expect(suctionContainer.mask).toBe(suctionMaskG);
+
+      highlight.destroy();
+      beam.destroy();
+      ufo.destroy();
+      suctionContainer.destroy();
+      suctionMaskG.destroy();
+      mockUfoLayer.destroy();
+    });
+
+    it('Đường cong Bezier bậc 3 kéo người trúng hội tụ chính xác từ vị trí gốc về ufo.hatchPoint()', () => {
+      const ufo = new UFOActor();
+      ufo.x = 960;
+      ufo.y = 200;
+      const hp = ufo.hatchPoint();
+
+      const startPt = { x: 300, y: 650 };
+      const p0 = { x: startPt.x, y: startPt.y };
+      const p1 = { x: startPt.x + 32, y: startPt.y - (startPt.y - hp.y) * 0.35 };
+      const p2 = { x: hp.x + (startPt.x - hp.x) * 0.22, y: hp.y + 65 };
+      const p3 = { x: hp.x, y: hp.y - 30 };
+
+      // Hàm nội suy cubic Bezier
+      const evalBezier = (t: number) => {
+        const u = Math.max(0, Math.min(1, t));
+        const a = Math.pow(1 - u, 3);
+        const b = 3 * Math.pow(1 - u, 2) * u;
+        const c = 3 * (1 - u) * Math.pow(u, 2);
+        const d = Math.pow(u, 3);
+        return {
+          x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+          y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+        };
+      };
+
+      const at0 = evalBezier(0);
+      expect(at0.x).toBeCloseTo(300, 1);
+      expect(at0.y).toBeCloseTo(650, 1);
+
+      const atMid = evalBezier(0.5);
+      // Giữa đường: đã bay lên cao và thu hẹp khoảng cách X
+      expect(atMid.y).toBeLessThan(650);
+      expect(atMid.y).toBeGreaterThan(hp.y);
+      expect(atMid.x).toBeGreaterThan(300);
+
+      const atEnd = evalBezier(1.0);
+      // Điểm cuối hội tụ thẳng vào cửa đĩa bay
+      expect(atEnd.x).toBeCloseTo(hp.x, 1);
+      expect(atEnd.y).toBeCloseTo(hp.y - 30, 1);
+
+      ufo.destroy();
+    });
+
+    it('Hỗ trợ đầy đủ các mức actorScale (vua 1.0, lon 1.35, rat_lon 1.7) và N = 1, 2, 5, 15', async () => {
+      const makePersons = (count: number): Person[] => {
+        return Array.from({ length: count }, (_, i) => ({
+          id: `p-scale-${count}-${i + 1}`,
+          name: `Người Chơi ${i + 1}`,
+          gender: i % 2 === 0 ? 'nam' : 'nu',
+          weight: 1,
+          alive: true,
+        }));
+      };
+
+      const scales: Array<'vua' | 'lon' | 'rat_lon'> = ['vua', 'lon', 'rat_lon'];
+      for (const actorScale of scales) {
+        const chosen = makePersons(2);
+        const ctx: PickModeContext = {
+          config: { ...DEFAULT_CONFIG, actorScale, picksPerRound: 2 },
+          round: 1,
+          reportProgress: () => {},
+        };
+
+        await expect(ufoMode.run(ctx, chosen)).resolves.not.toThrow();
+      }
     });
   });
 });

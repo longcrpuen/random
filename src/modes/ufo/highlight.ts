@@ -26,9 +26,9 @@ export interface SparkleParticle {
  */
 export class VictimHighlightManager {
   public root: Container;
-  private spotlightsContainer: Container;
-  private aurasContainer: Container;
-  private sparklesContainer: Container;
+  public spotlightsContainer: Container;
+  public aurasContainer: Container;
+  public sparklesContainer: Container;
   private particles: SparkleParticle[] = [];
   private time: number = 0;
 
@@ -127,12 +127,12 @@ export class VictimHighlightManager {
       // Viền rim neon rực rỡ ôm sát thân thể
       auraG
         .ellipse(x, y - 4, 32, 46)
-        .stroke({ width: 3.5, color: VictimHighlightManager.COLOR_PINK, alpha: 0.85 * pulse });
+        .stroke({ width: 3.5, color: VictimHighlightManager.COLOR_PINK, alpha: 0.85 * pulse, join: 'round', cap: 'round' });
 
       // Viền trắng trung tâm phát quang
       auraG
         .ellipse(x, y - 4, 28, 40)
-        .stroke({ width: 1.8, color: VictimHighlightManager.COLOR_WHITE, alpha: 0.95 });
+        .stroke({ width: 1.8, color: VictimHighlightManager.COLOR_WHITE, alpha: 0.95, join: 'round', cap: 'round' });
     }
 
     // 2. Vẽ Chùm tia sáng đậm hơn quanh người (Focused Spotlight Beam)
@@ -165,7 +165,7 @@ export class VictimHighlightManager {
       spotG
         .ellipse(x, y + 24, bottomHalfW * 1.15, 16)
         .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.38 * pulse })
-        .stroke({ width: 2, color: VictimHighlightManager.COLOR_PINK, alpha: 0.65 });
+        .stroke({ width: 2, color: VictimHighlightManager.COLOR_PINK, alpha: 0.65, join: 'round', cap: 'round' });
     }
 
     // 3. Vệt sao lấp lánh (Trailing sparkles) theo sau người khi bay lên
@@ -300,14 +300,14 @@ export class VictimHighlightManager {
     }
     this.particles = [];
 
-    for (const auraG of this.victimAuras.values()) {
+    this.victimAuras.forEach((auraG) => {
       auraG.destroy();
-    }
+    });
     this.victimAuras.clear();
 
-    for (const spotG of this.victimSpotlights.values()) {
+    this.victimSpotlights.forEach((spotG) => {
       spotG.destroy();
-    }
+    });
     this.victimSpotlights.clear();
     this.activeVictimIds.clear();
 

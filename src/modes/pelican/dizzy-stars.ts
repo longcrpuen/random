@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
+import { getOuterStrokeOptions, type StyleStrokeOptions } from '../../world/style/stylekit';
 
 /**
  * Hiệu ứng Vòng Sao Choáng Váng (Dizzy Stars Effect)
@@ -7,6 +8,7 @@ import { WORLD_COLORS } from '../../world/types';
  * Hiển thị 3-4 ngôi sao hoạt hình màu vàng bơ (#FFE082) với viền mận (#6B3A5B),
  * quay tròn theo quỹ đạo elip nghiêng trên đầu nhân vật sau khi bị bồ nông phun ra.
  * Tôn trọng triệt để Style Guide & Anti-Slop (không dùng emoji, không hiệu ứng glow neon rẻ tiền).
+ * Bắt buộc sử dụng StyleKit cho toàn bộ đường nét.
  */
 export class DizzyStarsEffect extends Container {
   private starGraphics: Graphics[] = [];
@@ -18,16 +20,12 @@ export class DizzyStarsEffect extends Container {
   constructor() {
     super();
 
-    const strokeThin = {
-      width: 1.5,
-      color: WORLD_COLORS.strokePlum,
-      cap: 'round' as const,
-      join: 'round' as const,
-    };
+    // Chuẩn hóa độ dày nét theo StyleKit cho kích thước ngôi sao ~18px
+    const starStroke = getOuterStrokeOptions(18);
 
     for (let i = 0; i < this.starCount; i++) {
       const g = new Graphics();
-      this.drawCartoonStar(g, strokeThin);
+      this.drawCartoonStar(g, starStroke);
       this.starGraphics.push(g);
       this.addChild(g);
     }
@@ -36,11 +34,11 @@ export class DizzyStarsEffect extends Container {
   }
 
   /**
-   * Vẽ ngôi sao 4 cánh mập mạp cute theo chuẩn Style Guide
+   * Vẽ ngôi sao 4 cánh mập mạp cute theo chuẩn Style Guide & StyleKit
    */
   private drawCartoonStar(
     g: Graphics,
-    stroke: { width: number; color: number; cap: 'round'; join: 'round' }
+    stroke: StyleStrokeOptions
   ): void {
     g.clear();
     // Ngôi sao 4 cánh bo tròn dễ thương

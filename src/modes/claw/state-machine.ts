@@ -1,12 +1,39 @@
 import { ChoreoTimeline, ChoreoEase } from '../../core/choreo';
 import type { PersonSprite } from '../../world/person-sprite';
-import type { Person } from '../../core/types';
+import type { Person, ClawSpeedSetting } from '../../core/types';
 import { actors } from '../../world/actors';
 import { speech } from '../../world/speech';
 import { backdrop } from '../../world/scene';
+import { camera } from '../../world/camera';
+import { stage, type ActorScaleSetting } from '../../world/stage';
+import { store } from '../../core/store';
 import type { ClawActor } from './claw-actor';
 import type { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 import type { ClawGagManager } from './gags';
+
+// Hệ số tốc độ di chuyển và hoạt ảnh theo cấu hình clawSpeed (Phase 3f)
+export const CLAW_SPEED_FACTORS: Record<ClawSpeedSetting, number> = {
+  cham: 0.6, // Mặc định 0.6x theo CONTRACTS.md
+  vua: 0.85,
+  nhanh: 1.1,
+};
+
+/**
+ * Trích xuất hệ số tốc độ (từ số, chuỗi cấu hình hoặc store)
+ */
+export function getClawSpeedFactor(setting?: ClawSpeedSetting | number): number {
+  if (typeof setting === 'number') {
+    return Math.max(0.2, Math.min(2.5, setting));
+  }
+  if (setting === 'nhanh') return CLAW_SPEED_FACTORS.nhanh;
+  if (setting === 'vua') return CLAW_SPEED_FACTORS.vua;
+  if (setting === 'cham') return CLAW_SPEED_FACTORS.cham;
+  const storeVal = store.getState()?.config?.clawSpeed;
+  if (storeVal && storeVal in CLAW_SPEED_FACTORS) {
+    return CLAW_SPEED_FACTORS[storeVal as ClawSpeedSetting];
+  }
+  return CLAW_SPEED_FACTORS.cham; // Mặc định 'cham' (0.6)
+}
 
 // Danh sách câu thoại hoảng hốt khi né càng gắp hụt hoặc bị kẹp tuột
 export const CLAW_PANIC_QUIPS = [
@@ -70,6 +97,7 @@ export const MIN_CLAW_SEPARATION = 68;
  * - Giữ khoảng cách tối thiểu giữa các càng để không đâm xuyên nhau.
  * - Các càng bắt đầu so le (stagger).
  * - Phân bổ làn trả giải (chuteSlotX) không bị đè chồng lên nhau.
+ * - Tọa độ tuân thủ biên an toàn stage.bounds.
  */
 export function planClawBatch(
   batch: { sprite: PersonSprite; person: Person }[],
@@ -88,6 +116,11 @@ export function planClawBatch(
   const rawPositions = batch.map((item) => item.sprite.x);
   const adjustedPositions = [...rawPositions];
 
+  const boundsMinX = stage.bounds?.xMin ?? 0;
+  const boundsMaxX = stage.bounds?.xMax ?? screenWidth;
+  const safeMinX = Math.max(70, boundsMinX + 70);
+  const safeMaxX = Math.min(screenWidth - 70, boundsMaxX - 70);
+
   // Điều chỉnh khoảng cách tối thiểu giữa các mục tiêu gần nhau
   for (let i = 0; i < count; i++) {
     for (let j = i + 1; j < count; j++) {
@@ -95,11 +128,11 @@ export function planClawBatch(
       if (Math.abs(diff) < MIN_CLAW_SEPARATION) {
         const push = (MIN_CLAW_SEPARATION - Math.abs(diff)) * 0.5;
         if (diff >= 0) {
-          adjustedPositions[i] = Math.max(80, adjustedPositions[i]! - push);
-          adjustedPositions[j] = Math.min(screenWidth - 80, adjustedPositions[j]! + push);
+          adjustedPositions[i] = Math.max(safeMinX, adjustedPositions[i]! - push);
+          adjustedPositions[j] = Math.min(safeMaxX, adjustedPositions[j]! + push);
         } else {
-          adjustedPositions[i] = Math.min(screenWidth - 80, adjustedPositions[i]! + push);
-          adjustedPositions[j] = Math.max(80, adjustedPositions[j]! - push);
+          adjustedPositions[i] = Math.min(safeMaxX, adjustedPositions[i]! + push);
+          adjustedPositions[j] = Math.max(safeMinX, adjustedPositions[j]! - push);
         }
       }
     }
@@ -107,7 +140,7 @@ export function planClawBatch(
 
   for (let i = 0; i < count; i++) {
     const item = batch[i]!;
-    const aimX = Math.max(70, Math.min(screenWidth - 70, adjustedPositions[i]!));
+    const aimX = Math.max(safeMinX, Math.min(safeMaxX, adjustedPositions[i]!));
     const stagger = i * STAGGER_STEP;
 
     // Vị trí đỗ xả giải thưởng lệch làn nhẹ quanh tâm phễu
@@ -116,7 +149,7 @@ export function planClawBatch(
     // Vị trí xuất phát trên ray nóc
     const initialX = count === 1
       ? screenWidth * 0.5
-      : screenWidth * 0.2 + (i * (screenWidth * 0.6)) / (count - 1);
+      : safeMinX + (i * (safeMaxX - safeMinX)) / (count - 1);
 
     const misses = determineMissCount(dramaLevel, rng);
 
@@ -148,6 +181,9 @@ export interface BuildBatchTimelineOptions {
   passerbySprites: PersonSprite[];
   groundY: number;
   clothingGagAllowed: boolean;
+  clawSpeed?: ClawSpeedSetting | number;
+  actorScale?: ActorScaleSetting | number;
+  cameraFocus?: boolean;
   onShake?: (durationMs: number, intensity: number) => void;
   onProgress?: (step: string, progress: number) => void;
 }
@@ -173,6 +209,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     onProgress,
   } = opts;
 
+  const speedFactor = getClawSpeedFactor(opts.clawSpeed);
+  const timeScale = 1 / speedFactor;
+
   timeline.addLabel('start', 0);
 
   const clawFinishTimes: number[] = [];
@@ -189,6 +228,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     claw.groundY = groundY;
     claw.showLightRay = true;
     claw.openRatio = 0.8;
+    if (opts.actorScale) {
+      claw.setActorScale(opts.actorScale);
+    }
     claw.updateClawPose();
 
     let t = staggerSeconds;
@@ -196,7 +238,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // -------------------------------------------------------------
     // 1. QUÉT & NGẮM (SWEEP & AIM)
     // -------------------------------------------------------------
-    const durAim = 0.6;
+    const durAim = 0.6 * timeScale;
     const aimLabel = `claw_${clawIndex}_aim`;
     timeline.addLabel(aimLabel, t);
     timeline.addCue(aimLabel, {
@@ -226,13 +268,13 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // -------------------------------------------------------------
     // 2. NGẮM NGHÍA / XÒE CÀNG (ANTICIPATE)
     // -------------------------------------------------------------
-    const durAnticipate = 0.25;
+    const durAnticipate = 0.25 * timeScale;
     const antLabel = `claw_${clawIndex}_anticipate`;
     timeline.addLabel(antLabel, t);
     timeline.addCue(antLabel, {
       label: `${antLabel}_cue`,
       visual: () => {
-        claw.openRatio = 0.95;
+        claw.openRatio = 0.98;
         claw.updateClawPose();
       },
     });
@@ -252,7 +294,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // 3. CÁC LẦN GẮP HỤT (MISS CYCLES) - 0 đến 2 lần theo dramaLevel
     // -------------------------------------------------------------
     for (let m = 0; m < missCount; m++) {
-      const durMissDrop = 0.38;
+      const durMissDrop = 0.38 * timeScale;
       const missDropLabel = `claw_${clawIndex}_miss_drop_${m}`;
       timeline.addLabel(missDropLabel, t);
       timeline.addCue(missDropLabel, {
@@ -283,7 +325,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissDrop;
 
       // MOMENT CÀNG HỤT & GAG HÀI HƯỚNG
-      const durMissGag = 0.32;
+      const durMissGag = 0.32 * timeScale;
       const missImpactLabel = `claw_${clawIndex}_miss_impact_${m}`;
       timeline.addLabel(missImpactLabel, t);
       timeline.addCue(missImpactLabel, {
@@ -293,8 +335,8 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
           claw.openRatio = 0.3; // Khép hờ vì hụt
           claw.addImpulse(0.12); // Rung giật kim loại
           claw.spawnDust(groundY);
-          backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 });
-          onShake?.(180, 2.0);
+          backdrop.setEffect('shake', { intensity: 0.4, duration: 0.25 * timeScale });
+          onShake?.(180 * timeScale, 2.0);
 
           // Diễn hoạt né đòn hài hước hoặc kẹp nhầm NPC rồi tuột ra
           const nearbyPasserby = passerbySprites.find(
@@ -302,18 +344,18 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
           );
 
           if (nearbyPasserby) {
-            // Người bị kẹp nhầm là NPC rồi tuột ra - gọi setPose 'dangle'
+            // Người bị kẹp nhầm là NPC rồi tuột ra - gọi setPose 'dangle' có lock: true
             claw.attach(nearbyPasserby);
-            nearbyPasserby.setPose?.('dangle');
+            nearbyPasserby.setPose?.('dangle', { lock: true });
             mistakenVictim = nearbyPasserby;
             const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
-            speech.say(nearbyPasserby.id, quip, { owner: 'claw', ttl: 2200 });
+            speech.say(nearbyPasserby.id, quip, { owner: 'claw', ttl: 2200 * timeScale });
           } else {
             // Nạn nhân chính cúi né hoảng loạn
             victim.setPose?.('panicRun', { direction: victim.x < claw.clawX ? -1 : 1 });
             actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
             const quip = CLAW_PANIC_QUIPS[Math.floor(Math.random() * CLAW_PANIC_QUIPS.length)]!;
-            speech.say(victim.id, quip, { owner: 'claw', ttl: 2200 });
+            speech.say(victim.id, quip, { owner: 'claw', ttl: 2200 * timeScale });
           }
         },
       });
@@ -330,7 +372,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissGag;
 
       // KÉO CÀNG LÊN LẠI ĐỂ THỬ LẠI - NẾU CÓ NPC BỊ KẸP THÌ TUỘT RA VÀ RƠI XUỐNG
-      const durMissAscend = 0.38;
+      const durMissAscend = 0.38 * timeScale;
       const missAscendLabel = `claw_${clawIndex}_miss_ascend_${m}`;
       timeline.addLabel(missAscendLabel, t);
       timeline.addCue(missAscendLabel, {
@@ -338,6 +380,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         visual: () => {
           if (mistakenVictim) {
             claw.release();
+            mistakenVictim.unlockPose?.();
             mistakenVictim.setPose?.('flail');
             mistakenVictim.y = groundY;
             mistakenVictim.setPose?.('panicRun', { direction: Math.random() > 0.5 ? 1 : -1 });
@@ -360,14 +403,14 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissAscend;
 
       // CĂN LẠI TỌA ĐỘ VÀ MỞ RỘNG CÀNG
-      const durReAim = 0.3;
+      const durReAim = 0.30 * timeScale;
       const reAimLabel = `claw_${clawIndex}_reaim_${m}`;
       timeline.addLabel(reAimLabel, t);
       timeline.addCue(reAimLabel, {
         label: `${reAimLabel}_cue`,
         sfx: 'claw_move',
         visual: () => {
-          claw.openRatio = 0.95;
+          claw.openRatio = 0.98;
           claw.updateClawPose();
         },
       });
@@ -389,7 +432,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // -------------------------------------------------------------
     // 4. LẦN GẮP CHỐT HẠ (HIT DROP) - LUÔN GẮP TRÚNG NGƯỜI CHOSEN
     // -------------------------------------------------------------
-    const durHitDrop = 0.4;
+    const durHitDrop = 0.40 * timeScale;
     const hitDropLabel = `claw_${clawIndex}_hit_drop`;
     timeline.addLabel(hitDropLabel, t);
     timeline.addCue(hitDropLabel, {
@@ -397,6 +440,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_drop',
       visual: () => {
         onProgress?.('gap_trung', 0.65);
+        if (opts.cameraFocus !== false) {
+          camera.focus([victim], { zoom: 1.25, duration: Math.min(1.0, 0.8 * timeScale) });
+        }
         actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
         actors.applyEffectToKind('npc', 'panic', { intensity: 0.85 });
         actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 });
@@ -419,7 +465,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     t += durHitDrop;
 
     // KẸP DÍNH MỤC TIÊU (GRIP) & KÍCH HOẠT GAG TRANG PHỤC VÀ POSE DANGLE
-    const durGrip = 0.25;
+    const durGrip = 0.25 * timeScale;
     const gripLabel = `claw_${clawIndex}_grip`;
     timeline.addLabel(gripLabel, t);
     timeline.addCue(gripLabel, {
@@ -428,12 +474,12 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       visual: () => {
         claw.attach(victim);
         victim.isControlled = true;
-        victim.setPose?.('dangle');
-        speech.say(victim.id, 'Cứu tuiii!', { owner: 'claw', ttl: 3000 });
+        victim.setPose?.('dangle', { lock: true });
+        speech.say(victim.id, 'Cứu tuiii!', { owner: 'claw', ttl: 3000 * timeScale });
         gagManager.triggerClawGag(victim, clothingGagAllowed);
         claw.spawnDust(groundY);
-        backdrop.setEffect('shake', { intensity: 0.45, duration: 0.3 });
-        onShake?.(220, 2.8);
+        backdrop.setEffect('shake', { intensity: 0.45, duration: 0.3 * timeScale });
+        onShake?.(220 * timeScale, 2.8);
         actors.applyEffectToKind('creature', 'panic', { intensity: 0.9 });
         actors.applyEffectToKind('npc', 'panic', { intensity: 0.9 });
       },
@@ -452,7 +498,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     t += durGrip;
 
     // KÉO NẠN NHÂN LÊN CAO (LIFT)
-    const durLift = 0.55;
+    const durLift = 0.55 * timeScale;
     const liftLabel = `claw_${clawIndex}_lift`;
     timeline.addLabel(liftLabel, t);
     const liftStartY = claw.clawY;
@@ -475,7 +521,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // -------------------------------------------------------------
     // 5. VẬN CHUYỂN VỀ ỐNG XẢ (TRANSPORT TO CHUTE)
     // -------------------------------------------------------------
-    const durTransport = 0.65;
+    const durTransport = 0.65 * timeScale;
     const transportLabel = `claw_${clawIndex}_transport`;
     timeline.addLabel(transportLabel, t);
     timeline.addCue(transportLabel, {
@@ -505,7 +551,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // -------------------------------------------------------------
     // 6. THẢ NẠN NHÂN VÀO MIỆNG ỐNG QUÀ (RELEASE)
     // -------------------------------------------------------------
-    const durRelease = 0.35;
+    const durRelease = 0.35 * timeScale;
     const releaseLabel = `claw_${clawIndex}_release`;
     timeline.addLabel(releaseLabel, t);
     timeline.addCue(releaseLabel, {
@@ -513,6 +559,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_win',
       visual: () => {
         claw.release();
+        victim.unlockPose?.();
       },
     });
 

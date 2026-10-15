@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
+import { StyleKit } from '../../world/style/stylekit';
 
 /**
  * Bảng màu sóng thần & nước dâng Pastel hài hòa với nền hồng phấn của app theo DESIGN.md
@@ -27,14 +28,25 @@ interface SprayParticle {
 
 export type WaveStyle = 'woodblock' | 'rising';
 
+export interface WaveStageBounds {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  width: number;
+  height: number;
+}
+
 /**
- * Diễn viên Nước Trào Từ Dưới Lên (Rising Water Actor — Phase 3e)
+ * Diễn viên Nước Trào Từ Dưới Lên (Rising Water Actor — Phase 3f)
  * - Tái hiện nước trào dâng ngoạn mục từ dưới đáy màn hình lên phủ ngập sân trường NEU
  * - 4 tầng mặt nước lượn (tổng sin) trong suốt chồng nhau:
  *   1. Lớp 1 (deepOcean): Tầng đáy sâu lệch pha, tạo độ sâu không gian biển
  *   2. Lớp 2 (midTeal): Tầng giữa teal pastel êm dịu
  *   3. Lớp 3 (mainAqua): Thân nước chính aqua pastel trong suốt
  *   4. Lớp 4 (lightAqua + foamCream): Mặt nước dập dềnh viền bọt kem mềm mại
+ * - Toàn bộ bề rộng nước thích ứng theo stage.bounds ở mọi tỷ lệ (16:9, 21:9, 32:9)
+ * - Nét vẽ 100% qua StyleKit (viền mận #6B3A5B, round join/cap)
  * - Hạt nước bắn tung tóe ở mặt nước (surface spray droplets)
  * - Ánh sáng caustics khúc xạ lấp lánh
  * - Hỗ trợ hiệu ứng báo hiệu: Vũng nước rỉ ra từ mép đường/cống, chim bay tán loạn
@@ -46,6 +58,7 @@ export class RisingWaterActor extends Container {
   public waveFrontX: number = 0; // Giữ tương thích ngược với interface cũ
   public waveStyle: WaveStyle = 'rising';
   public reducedEffects: boolean = false;
+  public stageBounds: WaveStageBounds | null = null;
 
   // Các tầng đồ họa
   private deepLayerG = new Graphics();
@@ -101,15 +114,22 @@ export class RisingWaterActor extends Container {
     this.warningG.clear();
     if (progress <= 0 || progress > 1) return;
 
-    const strokePlum = { width: 2, color: WORLD_COLORS.strokePlum };
+    const strokePlum = StyleKit.getOuterStrokeOptions(40, {
+      width: 1.8,
+      color: StyleKit.STROKE_COLOR,
+    });
     const p = Math.min(1, Math.max(0, progress));
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const width = maxX - minX;
 
     // 1. Nước rỉ ra từ mép đường và miệng cống
     const leakPositions = [
-      screenWidth * 0.15,
-      screenWidth * 0.38,
-      screenWidth * 0.62,
-      screenWidth * 0.85,
+      minX + width * 0.15,
+      minX + width * 0.38,
+      minX + width * 0.62,
+      minX + width * 0.85,
     ];
 
     for (let i = 0; i < leakPositions.length; i++) {
@@ -122,14 +142,26 @@ export class RisingWaterActor extends Container {
       this.warningG
         .ellipse(lx, ly, rX, rY)
         .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: 0.45 * p })
-        .stroke({ width: 1.8, color: WORLD_COLORS.mint, alpha: 0.7 * p });
+        .stroke(
+          StyleKit.getInnerStrokeOptions(40, {
+            width: 1.8,
+            color: WORLD_COLORS.mint,
+            alpha: 0.7 * p,
+          })
+        );
 
       // Gợn sóng lăn tăn đồng tâm trong vũng nước
       if (!this.reducedEffects && p > 0.3) {
         const ripplePhase = (p * 8 + i) % 1;
         this.warningG
           .ellipse(lx, ly, rX * ripplePhase, rY * ripplePhase)
-          .stroke({ width: 1.4, color: TSUNAMI_COLORS.foamCream, alpha: (1 - ripplePhase) * 0.6 });
+          .stroke(
+            StyleKit.getInnerStrokeOptions(40, {
+              width: 1.4,
+              color: TSUNAMI_COLORS.foamCream,
+              alpha: (1 - ripplePhase) * 0.6,
+            })
+          );
       }
 
       // Bong bóng khí nhỏ sủi tăm từ miệng cống
@@ -140,7 +172,12 @@ export class RisingWaterActor extends Container {
         this.warningG
           .circle(bx, by, 3 + (b % 2) * 2)
           .fill({ color: 0xffffff, alpha: 0.65 })
-          .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum });
+          .stroke(
+            StyleKit.getOuterStrokeOptions(20, {
+              width: 1.2,
+              color: StyleKit.STROKE_COLOR,
+            })
+          );
       }
     }
 
@@ -149,7 +186,7 @@ export class RisingWaterActor extends Container {
     for (let b = 0; b < birdCount; b++) {
       const angle = -Math.PI * 0.5 + (b - birdCount / 2) * 0.28;
       const speed = 180 + b * 45;
-      const startX = screenWidth * 0.5 + (b - birdCount / 2) * 60;
+      const startX = minX + width * 0.5 + (b - birdCount / 2) * 60;
       const startY = screenHeight * 0.35;
 
       const bx = startX + Math.cos(angle) * speed * p;
@@ -167,6 +204,7 @@ export class RisingWaterActor extends Container {
 
   /**
    * Cập nhật mực nước dâng từ dưới đáy màn hình lên (level: 0.0 -> 1.0)
+   * Phủ ngập toàn bộ bề ngang stage.bounds
    */
   public updateWaterLevel(
     level: number,
@@ -198,13 +236,16 @@ export class RisingWaterActor extends Container {
     // Giữ tương thích ngược với waveFrontX
     this.waveFrontX = screenWidth * (1 - this.waterLevel);
 
+    const minX = this.stageBounds ? this.stageBounds.xMin - 40 : -40;
+    const maxX = this.stageBounds ? this.stageBounds.xMax + 40 : screenWidth + 40;
+
     const step = this.reducedEffects ? 36 : 18;
     const pointsDeep: { x: number; y: number }[] = [];
     const pointsMid: { x: number; y: number }[] = [];
     const pointsMain: { x: number; y: number }[] = [];
 
-    // Tính toán tọa độ tổng các hàm sin cho từng lớp nước
-    for (let x = -20; x <= screenWidth + 40; x += step) {
+    // Tính toán tọa độ tổng các hàm sin cho từng lớp nước từ minX đến maxX
+    for (let x = minX; x <= maxX + step; x += step) {
       // Lớp 1 (Deep): sóng sin biên độ dài, tốc độ chậm
       const yDeep = surfaceY + Math.sin(this.phase * 1.4 + x * 0.012) * 14 + 12;
       pointsDeep.push({ x, y: yDeep });
@@ -226,19 +267,19 @@ export class RisingWaterActor extends Container {
     }
 
     // 1. Vẽ Lớp Nước Sâu (Deep Ocean Teal)
-    this.drawWaterPolygon(this.deepLayerG, pointsDeep, screenWidth, screenHeight, {
+    this.drawWaterPolygon(this.deepLayerG, pointsDeep, minX, maxX, screenHeight, {
       color: TSUNAMI_COLORS.deepOcean,
       alpha: 0.38,
     });
 
     // 2. Vẽ Lớp Chuyển Tiếp (Mid Teal)
-    this.drawWaterPolygon(this.midLayerG, pointsMid, screenWidth, screenHeight, {
+    this.drawWaterPolygon(this.midLayerG, pointsMid, minX, maxX, screenHeight, {
       color: TSUNAMI_COLORS.midTeal,
       alpha: 0.52,
     });
 
     // 3. Vẽ Thân Nước Chính (Aqua Pastel hợp tông hồng app)
-    this.drawWaterPolygon(this.mainLayerG, pointsMain, screenWidth, screenHeight, {
+    this.drawWaterPolygon(this.mainLayerG, pointsMain, minX, maxX, screenHeight, {
       color: TSUNAMI_COLORS.mainAqua,
       alpha: 0.68,
     });
@@ -253,14 +294,18 @@ export class RisingWaterActor extends Container {
       width: 4.5,
       color: TSUNAMI_COLORS.foamCream,
       alpha: 0.95,
+      cap: 'round',
+      join: 'round',
     });
 
-    // Đường viền nét mận đậm hoạt hình mỏng 1.8px ở rìa ngoài
-    this.foamLayerG.stroke({
-      width: 1.8,
-      color: WORLD_COLORS.strokePlum,
-      alpha: 0.45,
-    });
+    // Đường viền nét mận đậm hoạt hình StyleKit ở rìa ngoài
+    this.foamLayerG.stroke(
+      StyleKit.getOuterStrokeOptions(screenHeight, {
+        width: 1.8,
+        color: StyleKit.STROKE_COLOR,
+        alpha: 0.45,
+      })
+    );
 
     // Chấm bọt kem li ti dọc mào sóng
     if (!this.reducedEffects) {
@@ -281,30 +326,33 @@ export class RisingWaterActor extends Container {
         if (cy > screenHeight) break;
         const cPhase = this.phase * 1.8 + c * 1.2;
 
-        this.causticsG.moveTo(0, cy + Math.sin(cPhase) * 10);
-        for (let x = 60; x <= screenWidth; x += 80) {
+        this.causticsG.moveTo(minX, cy + Math.sin(cPhase) * 10);
+        for (let x = minX + 60; x <= maxX; x += 80) {
           const waveY = cy + Math.sin(cPhase + x * 0.02) * 12;
           this.causticsG.lineTo(x, waveY);
         }
-        this.causticsG.stroke({
-          width: 2.2,
-          color: TSUNAMI_COLORS.causticYellow,
-          alpha: 0.22,
-        });
+        this.causticsG.stroke(
+          StyleKit.getInnerStrokeOptions(screenHeight, {
+            width: 2.2,
+            color: TSUNAMI_COLORS.causticYellow,
+            alpha: 0.22,
+          })
+        );
       }
     }
 
     // 6. Cập nhật và vẽ hạt nước bắn ở mặt (Surface Spray)
-    this.updateSurfaceSpray(screenWidth, surfaceY, dt);
+    this.updateSurfaceSpray(minX, maxX, surfaceY, dt);
   }
 
   /**
-   * Vẽ khối nước polygon từ đường sóng xuống mép đáy màn hình
+   * Vẽ khối nước polygon từ đường sóng xuống mép đáy màn hình bao trọn stage.bounds
    */
   private drawWaterPolygon(
     g: Graphics,
     points: { x: number; y: number }[],
-    screenWidth: number,
+    minX: number,
+    maxX: number,
     screenHeight: number,
     opts: { color: number; alpha: number }
   ): void {
@@ -314,8 +362,8 @@ export class RisingWaterActor extends Container {
     for (let i = 1; i < points.length; i++) {
       g.lineTo(points[i]!.x, points[i]!.y);
     }
-    g.lineTo(screenWidth + 40, screenHeight + 20);
-    g.lineTo(-20, screenHeight + 20);
+    g.lineTo(maxX, screenHeight + 40);
+    g.lineTo(minX, screenHeight + 40);
     g.closePath();
     g.fill({ color: opts.color, alpha: opts.alpha });
   }
@@ -323,15 +371,22 @@ export class RisingWaterActor extends Container {
   /**
    * Cập nhật hạt nước bắn tung tóe ở mặt nước
    */
-  private updateSurfaceSpray(screenWidth: number, surfaceY: number, dt: number): void {
+  private updateSurfaceSpray(
+    minX: number,
+    maxX: number,
+    surfaceY: number,
+    dt: number
+  ): void {
     if (this.reducedEffects) return;
+
+    const span = maxX - minX;
 
     for (const p of this.sprayParticles) {
       p.life += dt;
       if (p.life >= p.maxLife || p.y > surfaceY + 20) {
         // Hồi sinh hạt nước tại một đỉnh sóng ngẫu nhiên
         p.life = 0;
-        p.x = Math.random() * screenWidth;
+        p.x = minX + Math.random() * span;
         p.y = surfaceY + (Math.random() - 0.5) * 8;
         p.vx = (Math.random() - 0.5) * 3.5;
         p.vy = -(2.5 + Math.random() * 4.0);
@@ -344,7 +399,13 @@ export class RisingWaterActor extends Container {
         this.sprayG
           .circle(p.x, p.y, p.radius)
           .fill({ color: TSUNAMI_COLORS.sprayDrop, alpha: alpha * 0.8 })
-          .stroke({ width: 1.0, color: WORLD_COLORS.strokePlum, alpha: alpha * 0.35 });
+          .stroke(
+            StyleKit.getOuterStrokeOptions(20, {
+              width: 1.0,
+              color: StyleKit.STROKE_COLOR,
+              alpha: alpha * 0.35,
+            })
+          );
       }
     }
   }

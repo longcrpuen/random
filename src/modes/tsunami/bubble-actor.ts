@@ -1,22 +1,25 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
-import type { Person } from '../../core/types';
+import type { Person, ActorScaleSetting } from '../../core/types';
+import { ACTOR_SCALE_VALUES } from '../../core/config';
 import { assertTargetIsChosen } from '../../core/engine';
 import { TSUNAMI_COLORS } from './wave-actor';
+import { StyleKit } from '../../world/style/stylekit';
 
 /**
- * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor — Phase 3e)
+ * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor — Phase 3f)
  * - Bao bọc nhân vật an toàn khô ráo giữa dòng nước biển sân trường NEU
  * - BONG BÓNG ÔM ĐÚNG NGƯỜI (liên tục, không dịch chuyển):
  *   + Khi nước dâng tới, bong bóng phình ra từ chính người đó tại tọa độ mặt đất/vỉa hè
  *   + Nhân vật là CON TRỰC TIẾP của Container bóng, thu nhỏ vừa vặn chính giữa
  *   + Kích hoạt Pose API 'flail' (hoặc creature.playFlail) đạp chân quẫy tay vùng vẫy
- *   + Viền sáng hào quang (glowRimG), vỏ mint ngọc, viền mận đậm và highlight phản quang ĐÈ LÊN NGƯỜI
+ *   + Viền sáng hào quang (glowRimG), vỏ mint ngọc, viền mận đậm StyleKit #6B3A5B và highlight phản quang ĐÈ LÊN NGƯỜI
  *   + Thẻ tên xinh xắn nổi bật đính trên đỉnh bóng
  *   + Nổi dần từ vị trí ban đầu và tản đều ra vị trí đẹp (không đè nhau)
- *   + Bung vỡ "POP!" tức thì tại nhãn 'pop_i' kèm giọt nước và chùm sao lấp lánh
- *   + Giải phóng nhân vật cùng khung hình, chuyển sang tư thế 'armsUp' ăn mừng
+ *   + Bung vỡ "POP!" tức thì tại nhãn 'pop_i' kèm giọt nước và chùm sao lấp lánh StyleKit
+ *   + Hỗ trợ releasePerson() nhả nhân vật để rơi tự do theo trọng lực g = 9.8 xuống mặt đất
+ *   + Kích thước bóng ôm vừa vặn theo actorScale (1.0 / 1.35 / 1.7)
  *   + Dev assertion: assertTargetIsChosen xác nhận nhân vật chính là chosen
  */
 export class AirBubbleActor extends Container {
@@ -27,6 +30,7 @@ export class AirBubbleActor extends Container {
   public targetX: number = 0;
   public targetY: number = 0;
   public reducedEffects: boolean = false;
+  public actorScale: number = 1.0;
 
   // Cấu trúc phân lớp nghiêm ngặt:
   // 1. glowRimG: Vầng sáng hào quang tỏa ra quanh bóng
@@ -35,7 +39,7 @@ export class AirBubbleActor extends Container {
   private backG = new Graphics();
   // 3. personHolder: Container chứa trực tiếp sprite.root của người trúng
   public personHolder = new Container();
-  // 4. frontG: Vỏ bong bóng trước (viền mận đậm + vành ngọc mint ĐÈ lên người)
+  // 4. frontG: Vỏ bong bóng trước (viền mận đậm StyleKit + vành ngọc mint ĐÈ lên người)
   private frontG = new Graphics();
   // 5. highlightG: Vệt sáng phản quang cong ĐÈ lên người
   private highlightG = new Graphics();
@@ -59,9 +63,22 @@ export class AirBubbleActor extends Container {
   private personOffsetY: number = 8;
   public isPopped: boolean = false;
 
-  constructor(public personName: string, radius: number = 66) {
+  public get currentPersonScale(): number {
+    return this.personScale;
+  }
+
+  public get currentPersonOffsetY(): number {
+    return this.personOffsetY;
+  }
+
+  constructor(
+    public personName: string,
+    radius: number = 66,
+    actorScale: number = 1.0
+  ) {
     super();
     this.bubbleRadius = radius;
+    this.actorScale = actorScale;
 
     // Thứ tự hiển thị phân lớp nghiêm ngặt theo hợp đồng:
     // Hào quang -> Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ
@@ -91,10 +108,9 @@ export class AirBubbleActor extends Container {
   }
 
   /**
-   * Vẽ quả bong bóng trong veo với viền hào quang, viền mận đậm, vành ngọc mint và highlight cong
+   * Vẽ quả bong bóng trong veo với viền hào quang, viền mận đậm StyleKit #6B3A5B, vành ngọc mint và highlight cong
    */
   private renderBubble(): void {
-    const strokePlumThick = { width: 3.2, color: WORLD_COLORS.strokePlum };
     const r = this.bubbleRadius;
 
     this.glowRimG.clear();
@@ -109,7 +125,13 @@ export class AirBubbleActor extends Container {
         .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.22 });
       this.glowRimG
         .circle(0, 0, r + 4)
-        .stroke({ width: 3.0, color: WORLD_COLORS.mint, alpha: 0.45 });
+        .stroke(
+          StyleKit.getInnerStrokeOptions(r * 2, {
+            color: WORLD_COLORS.mint,
+            alpha: 0.45,
+            width: 3.0,
+          })
+        );
     }
 
     // 1. NỀN SAU: Quả cầu nước trong veo ánh ngọc mint pastel mờ
@@ -126,12 +148,24 @@ export class AirBubbleActor extends Container {
     // Vành màu ngọc pastel bên trong
     this.frontG
       .circle(0, 0, r - 3)
-      .stroke({ width: 2.6, color: WORLD_COLORS.mint, alpha: 0.78 });
+      .stroke(
+        StyleKit.getInnerStrokeOptions(r * 2, {
+          color: WORLD_COLORS.mint,
+          alpha: 0.78,
+          width: 2.6,
+        })
+      );
 
-    // Vành mận đậm bao ngoài cùng
+    // Vành mận đậm bao ngoài cùng chuẩn StyleKit #6B3A5B
     this.frontG
       .circle(0, 0, r)
-      .stroke(strokePlumThick);
+      .stroke(
+        StyleKit.getOuterStrokeOptions(r * 2, {
+          width: StyleKit.strokeFor(r * 2, false),
+          color: StyleKit.STROKE_COLOR,
+          alpha: 1.0,
+        })
+      );
 
     // 3. ĐIỂM SÁNG PHẢN QUANG (ĐÈ LÊN CẢ NGƯỜI VÀ VỎ BÓNG):
     // Vệt cong lưỡi liềm ở góc trên bên trái
@@ -157,7 +191,6 @@ export class AirBubbleActor extends Container {
    * Khởi tạo nhãn tên nổi bật đính trên đỉnh quả bóng
    */
   private initNamePlate(): void {
-    const strokePlumMid = { width: 2.2, color: WORLD_COLORS.strokePlum };
     const r = this.bubbleRadius;
 
     this.namePlateContainer.y = -r - 14;
@@ -173,7 +206,7 @@ export class AirBubbleActor extends Container {
         text: this.personName,
         style: {
           fontFamily: 'Baloo 2, cursive, sans-serif',
-          fontSize: Math.max(11, Math.min(14, Math.round(r * 0.21))),
+          fontSize: Math.max(11, Math.min(15, Math.round(r * 0.22))),
           fontWeight: 'bold',
           fill: WORLD_COLORS.textBody,
           align: 'center',
@@ -188,7 +221,12 @@ export class AirBubbleActor extends Container {
       this.namePlateG
         .roundRect(-tw / 2, -th / 2, tw, th, 8)
         .fill(WORLD_COLORS.surfaceCard)
-        .stroke(strokePlumMid);
+        .stroke(
+          StyleKit.getOuterStrokeOptions(th, {
+            width: StyleKit.strokeFor(th, false),
+            color: StyleKit.STROKE_COLOR,
+          })
+        );
 
       this.namePlateContainer.addChild(this.namePlateText);
     } catch {
@@ -243,7 +281,7 @@ export class AirBubbleActor extends Container {
 
     // Đưa vào trạng thái vùng vẫy qua Pose API chuẩn hóa
     sprite.isControlled = true;
-    sprite.setPose('flail');
+    sprite.setPose('flail', { lock: true });
 
     // Gắn sprite.root làm con trực tiếp của personHolder
     this.personHolder.addChild(sprite.root);
@@ -251,6 +289,29 @@ export class AirBubbleActor extends Container {
 
     sprite.root.visible = true;
     sprite.root.alpha = 1;
+  }
+
+  /**
+   * Nhả nhân vật ra khỏi bong bóng để rơi tự do xuống đất
+   * Trả về sprite cùng tọa độ world (x, y) để chuyển giao sang animation rơi tự do
+   */
+  public releasePerson(): {
+    sprite: PersonSprite;
+    worldX: number;
+    worldY: number;
+    personScale: number;
+  } | null {
+    if (!this.attachedSprite) return null;
+
+    const sprite = this.attachedSprite;
+    const worldX = this.x;
+    const worldY = this.y + this.personOffsetY;
+    const personScale = this.personScale;
+
+    this.personHolder.removeChild(sprite.root);
+    this.attachedSprite = null;
+
+    return { sprite, worldX, worldY, personScale };
   }
 
   /**
@@ -323,7 +384,7 @@ export class AirBubbleActor extends Container {
   }
 
   /**
-   * Kích hoạt hiệu ứng bong bóng nổ "POP!" kèm giọt nước và chùm sao lấp lánh
+   * Kích hoạt hiệu ứng bong bóng nổ "POP!" kèm giọt nước và chùm sao lấp lánh StyleKit
    * Giải phóng nhân vật ra khỏi bong bóng ngay tại thời điểm gọi
    */
   public pop(onComplete?: () => void): void {
@@ -337,9 +398,9 @@ export class AirBubbleActor extends Container {
     this.highlightG.visible = false;
     this.namePlateContainer.visible = false;
 
-    // Khi bóng vỡ, nhân vật ăn mừng phấn khích (Victory Pose) qua Pose API
+    // Khi bóng vỡ, chuyển sang tư thế armsUp chuẩn Pose API nếu chưa nhả
     if (this.attachedSprite) {
-      this.attachedSprite.setPose('armsUp');
+      this.attachedSprite.setPose('armsUp', { lock: true });
       if (!this.attachedSprite.built?.isCustomAvatar && this.attachedSprite.built) {
         this.attachedSprite.built.leftArm.rotation = -2.2;
         this.attachedSprite.built.rightArm.rotation = 2.2;
@@ -391,6 +452,11 @@ export class AirBubbleActor extends Container {
 
       this.sparkleG.clear();
       const alpha = 1 - t;
+      const plumStroke = StyleKit.getOuterStrokeOptions(20, {
+        width: 1.2,
+        color: StyleKit.STROKE_COLOR,
+        alpha: alpha * 0.8,
+      });
 
       for (const p of particles) {
         p.x += p.vx;
@@ -400,7 +466,7 @@ export class AirBubbleActor extends Container {
         const s = p.size * (1 - t * 0.5);
 
         if (p.isStar) {
-          // Ngôi sao 4 cánh lấp lánh
+          // Ngôi sao 4 cánh lấp lánh bo tròn StyleKit
           this.sparkleG
             .poly([
               { x: p.x, y: p.y - s * 1.4 },
@@ -412,13 +478,14 @@ export class AirBubbleActor extends Container {
               { x: p.x - s * 1.4, y: p.y },
               { x: p.x - s * 0.4, y: p.y - s * 0.4 },
             ])
-            .fill({ color: p.color, alpha });
+            .fill({ color: p.color, alpha })
+            .stroke(plumStroke);
         } else {
-          // Giọt nước tròn viền mận mờ
+          // Giọt nước tròn viền mận StyleKit
           this.sparkleG
             .circle(p.x, p.y, s)
             .fill({ color: p.color, alpha })
-            .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha: alpha * 0.8 });
+            .stroke(plumStroke);
         }
       }
 
@@ -469,14 +536,22 @@ export interface BubbleSlot {
 /**
  * Thuật toán phân bổ vị trí các quả bong bóng khí thông minh
  * Đảm bảo N = 1, 2, 5, 15... quả bóng không bao giờ đè nhau và luôn nằm gọn trong khung hình
+ * Thích ứng linh hoạt theo tỉ lệ nhân vật actorScale ('vua' 1.0 / 'lon' 1.35 / 'rat_lon' 1.7)
  */
 export function computeBubbleLayout(
   count: number,
   screenWidth: number,
   screenHeight: number,
-  groundY: number
+  groundY: number,
+  actorScale: number | ActorScaleSetting = 1.0,
+  stageBounds?: { xMin: number; xMax: number; yMin: number; yMax: number; width: number; height: number }
 ): BubbleSlot[] {
   if (count <= 0) return [];
+
+  const scaleMultiplier =
+    typeof actorScale === 'string'
+      ? (ACTOR_SCALE_VALUES[actorScale] ?? 1.35)
+      : (actorScale || 1.0);
 
   // Xác định số cột và số hàng tối ưu
   let cols: number;
@@ -511,17 +586,24 @@ export function computeBubbleLayout(
     rows = Math.ceil(count / 5);
   }
 
+  // Sử dụng stage.bounds nếu có hoặc tính theo màn hình
+  const boundXMin = stageBounds ? stageBounds.xMin : 0;
+  const boundWidth = stageBounds ? stageBounds.width : screenWidth;
+  const boundYMin = stageBounds ? stageBounds.yMin : 0;
+
   // Vùng hiển thị an toàn trên không trung (dưới vỉa hè, trên thanh công cụ)
-  const availableWidth = screenWidth * 0.86;
-  const availableHeight = Math.min(screenHeight * 0.58, groundY - 50);
+  const availableWidth = boundWidth * 0.86;
+  const availableHeight = Math.min(screenHeight * 0.58, groundY - boundYMin - 50);
 
   const maxSpacingX = availableWidth / Math.max(1, cols);
   const maxSpacingY = availableHeight / Math.max(1, rows);
 
-  // Bán kính bóng tự thích ứng dựa trên mật độ để KHÔNG BAO GIỜ chạm hay đè nhau
+  // Bán kính bóng tự thích ứng theo mật độ và actorScale để KHÔNG BAO GIỜ chạm hay đè nhau
+  const maxScaleRadius = Math.round(74 * Math.min(1.25, scaleMultiplier));
+  const spacingLimitedRadius = Math.floor(Math.min(maxSpacingX * 0.40, maxSpacingY * 0.38));
   const baseRadius = Math.min(
-    74,
-    Math.max(34, Math.floor(Math.min(maxSpacingX * 0.40, maxSpacingY * 0.38)))
+    maxScaleRadius,
+    Math.max(32, spacingLimitedRadius)
   );
 
   const colSpacing = Math.min(maxSpacingX, baseRadius * 2.35);
@@ -529,7 +611,7 @@ export function computeBubbleLayout(
 
   const totalGridHeight = (rows - 1) * rowSpacing;
 
-  const centerY = Math.max(baseRadius + 50, (groundY - 20) * 0.52);
+  const centerY = Math.max(boundYMin + baseRadius + 50, (groundY - 20) * 0.52);
   const startY = centerY - totalGridHeight * 0.5;
 
   const slots: BubbleSlot[] = [];
@@ -541,7 +623,7 @@ export function computeBubbleLayout(
     // Căn giữa cho hàng cuối cùng nếu ít hơn số cột
     const itemsInThisRow = Math.min(cols, count - row * cols);
     const rowWidth = (itemsInThisRow - 1) * colSpacing;
-    const rowStartX = screenWidth * 0.5 - rowWidth * 0.5;
+    const rowStartX = boundXMin + boundWidth * 0.5 - rowWidth * 0.5;
 
     const x = rowStartX + col * colSpacing;
     const y = startY + row * rowSpacing;
@@ -555,4 +637,3 @@ export function computeBubbleLayout(
 
   return slots;
 }
-

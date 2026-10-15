@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { PersonSprite } from '../../world/person-sprite';
+import { StyleKit } from '../../world/style/stylekit';
 
 /**
  * Trình quản lý trò đùa trang phục (Gag) hợp ngữ cảnh Chế độ Máy Gắp Thú:
@@ -101,7 +102,7 @@ export class ClawGagManager {
    * Tạo chiếc quần dài rơi lơ lửng xoay tít khi bị càng móc tuột (dự phòng)
    */
   private spawnFallingPants(startX: number, startY: number): void {
-    const strokeThick = { width: 2.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(60);
     const g = new Graphics();
 
     // Vẽ chiếc quần dài mận sẫm / xanh navy

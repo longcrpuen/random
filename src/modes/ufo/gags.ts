@@ -65,6 +65,7 @@ export class UFOGagManager {
 
         const detachedPants = sprite.detachPants(colorToken);
         if (detachedPants) {
+          sprite.setPose?.('coverBoxers', { keepGag: true, lock: true, force: true });
           this.flyingPropsContainer.addChild(detachedPants);
           this.flyingProps.push({
             container: detachedPants,
@@ -82,22 +83,22 @@ export class UFOGagManager {
         const variant = available[Math.floor(Math.random() * available.length)]!;
         this.lastSkirtVariant = variant;
 
-        sprite.setPose?.('holdSkirt', { keepGag: true });
+        sprite.setPose?.('holdSkirt', { keepGag: true, lock: true, force: true });
         sprite.applySkirtGag?.(variant, 0);
         sprite.setSkirtHoldingReaction?.(true);
       } else {
         // --- GAG TRUNG TÍNH (KHÁC): Mũ bay / Khăn quàng bay thẳng vào không trung ---
         // C3: Nhân vật setPose 'flail' với mũ/khăn bay
-        sprite.setPose?.('flail');
+        sprite.setPose?.('flail', { lock: true, force: true });
         sprite.setNeutralCatchingReaction?.(true);
         const flyingHat = new Container();
         const g = new Graphics();
         g.roundRect(-8, -4, 16, 8, 3)
           .fill(WORLD_COLORS.butter)
-          .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+          .stroke({ width: 2, color: WORLD_COLORS.strokePlum, join: 'round', cap: 'round' });
         g.ellipse(0, 4, 14, 4)
           .fill(WORLD_COLORS.butter)
-          .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+          .stroke({ width: 2, color: WORLD_COLORS.strokePlum, join: 'round', cap: 'round' });
         flyingHat.addChild(g);
         flyingHat.position.set(sprite.root.x, sprite.root.y - 45);
 

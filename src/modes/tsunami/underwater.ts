@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
+import { StyleKit } from '../../world/style/stylekit';
 
 export interface BoidFish {
   x: number;
@@ -59,14 +60,25 @@ export interface FloatingProp {
   wobblePhase: number;
 }
 
+export interface UnderwaterStageBounds {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  width: number;
+  height: number;
+}
+
 /**
- * Môi trường Dưới Nước Hoạt Hình (Underwater Environment — Phase 3e)
+ * Môi trường Dưới Nước Hoạt Hình (Underwater Environment — Phase 3f)
  * - Tái hiện toàn cảnh ngập tràn dưới biển sâu sân trường NEU
  * - NỀN TOÀN CÁ: Đàn cá nhỏ bơi theo thuật toán Boids rẻ tiền (cohesion, separation, alignment)
  * - Sinh vật biển cute phong cách Kawaii anime:
  *   + Bé Sứa Biển (Jellyfish): Co bóp nhấp nhô, má hồng, xúc tua dập dờn
  *   + Bé Rùa Biển (Sea Turtle): Chèo 4 vây khoan thai, mai xanh ngọc mint
  *   + Bé Cá Mập Con Hiền Lành (Baby Shark): Mũi tròn cute, má hồng, vẫy đuôi thân thiện
+ * - Toàn bộ nét vẽ viền tuân thủ StyleKit viền mận #6B3A5B, bo tròn join: round, cap: round
+ * - Thích ứng theo stage.bounds ở mọi tỷ lệ (16:9, 21:9, 32:9)
  * - Bong bóng khí li ti sủi bọt liên tục từ đáy lên
  * - Ánh sáng Caustics khúc xạ lấp lánh và tia sáng nước
  * - Đồ vật đường phố trôi dạt dí dỏm (vịt cao su, trà sữa, lon nước, phao)
@@ -86,6 +98,7 @@ export class UnderwaterEnvironment extends Container {
   public babyShark: BabySharkActor;
   public bubbles: WaterBubble[] = [];
   public floatingProps: FloatingProp[] = [];
+  public stageBounds: UnderwaterStageBounds | null = null;
 
   private causticsTime: number = 0;
   public reducedEffects: boolean = false;
@@ -175,24 +188,38 @@ export class UnderwaterEnvironment extends Container {
   }
 
   /**
-   * Cập nhật kích thước màn nước khi resize
+   * Cập nhật kích thước màn nước khi resize bao trọn stage.bounds
    */
-  public resize(screenWidth: number, screenHeight: number): void {
+  public resize(
+    screenWidth: number,
+    screenHeight: number,
+    bounds?: UnderwaterStageBounds
+  ): void {
+    if (bounds) {
+      this.stageBounds = bounds;
+    }
+
     this.waterTintG.clear();
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const minY = this.stageBounds ? this.stageBounds.yMin : 0;
+    const width = maxX - minX;
+    const height = screenHeight;
 
     // Màn nước chính xanh ngọc aqua pastel trong suốt
     this.waterTintG
-      .rect(0, 0, screenWidth, screenHeight)
+      .rect(minX, minY, width, height)
       .fill({ color: TSUNAMI_COLORS.mainAqua, alpha: 0.38 });
 
     // Lớp gradient biển sâu ở đáy màn hình
     this.waterTintG
-      .rect(0, screenHeight * 0.45, screenWidth, screenHeight * 0.55)
+      .rect(minX, height * 0.45, width, height * 0.55)
       .fill({ color: TSUNAMI_COLORS.deepOcean, alpha: 0.22 });
 
     // Lớp ánh sáng mặt nước ở đỉnh
     this.waterTintG
-      .rect(0, 0, screenWidth, 80)
+      .rect(minX, minY, width, 80)
       .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.18 });
   }
 
@@ -226,13 +253,17 @@ export class UnderwaterEnvironment extends Container {
     this.causticsG.clear();
     if (this.reducedEffects) return;
 
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const width = maxX - minX;
+
     const t = this.causticsTime;
     const rayCount = 8;
-    const rayWidth = screenWidth / rayCount;
+    const rayWidth = width / rayCount;
 
     // Tia sáng nước chiếu xiên từ trên cao xuống
     for (let i = 0; i < rayCount; i++) {
-      const rx = i * rayWidth + Math.sin(t * 1.5 + i) * 35;
+      const rx = minX + i * rayWidth + Math.sin(t * 1.5 + i) * 35;
       const alpha = 0.08 + Math.sin(t * 2.2 + i * 1.4) * 0.04;
 
       this.causticsG
@@ -250,16 +281,18 @@ export class UnderwaterEnvironment extends Container {
       const ry = 90 + r * 110;
       if (ry > screenHeight) break;
 
-      this.causticsG.moveTo(0, ry + Math.sin(t * 2.5 + r) * 16);
-      for (let x = 60; x <= screenWidth + 60; x += 70) {
+      this.causticsG.moveTo(minX, ry + Math.sin(t * 2.5 + r) * 16);
+      for (let x = minX + 60; x <= maxX + 60; x += 70) {
         const wy = ry + Math.sin(t * 2.8 + x * 0.015 + r) * 14;
         this.causticsG.lineTo(x, wy);
       }
-      this.causticsG.stroke({
-        width: 2.2,
-        color: TSUNAMI_COLORS.lightAqua,
-        alpha: 0.24,
-      });
+      this.causticsG.stroke(
+        StyleKit.getInnerStrokeOptions(screenHeight, {
+          width: 2.2,
+          color: TSUNAMI_COLORS.lightAqua,
+          alpha: 0.24,
+        })
+      );
     }
   }
 
@@ -274,7 +307,9 @@ export class UnderwaterEnvironment extends Container {
     this.boidsFishG.clear();
 
     const fishCount = this.reducedEffects ? 10 : this.fishList.length;
-    const strokePlum = { width: 1.6, color: WORLD_COLORS.strokePlum };
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
 
     // Boids parameters
     const visualRange = 130;
@@ -334,8 +369,8 @@ export class UnderwaterEnvironment extends Container {
       boid.vy += closeDy * separationFactor;
 
       // Giữ boids trong khung màn hình
-      if (boid.x < margin) boid.vx += turnFactor;
-      if (boid.x > screenWidth - margin) boid.vx -= turnFactor;
+      if (boid.x < minX + margin) boid.vx += turnFactor;
+      if (boid.x > maxX - margin) boid.vx -= turnFactor;
       if (boid.y < 90) boid.vy += turnFactor;
       if (boid.y > screenHeight - 110) boid.vy -= turnFactor;
 
@@ -356,23 +391,25 @@ export class UnderwaterEnvironment extends Container {
       boid.y += boid.vy * dt;
       boid.finPhase += 0.25 * dt * (currentSpeed || 1);
 
-      // Vẽ chú cá nhỏ chibi
-      this.drawCuteFish(boid, strokePlum);
+      // Vẽ chú cá nhỏ chibi chuẩn StyleKit
+      this.drawCuteFish(boid);
     }
   }
 
   /**
-   * Vẽ một chú cá boid nhỏ tròn trịa đáng yêu
+   * Vẽ một chú cá boid nhỏ tròn trịa đáng yêu theo chuẩn StyleKit
    */
-  private drawCuteFish(
-    fish: BoidFish,
-    strokePlum: { width: number; color: number }
-  ): void {
+  private drawCuteFish(fish: BoidFish): void {
     const angle = Math.atan2(fish.vy, fish.vx);
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const s = fish.size;
     const tailWiggle = Math.sin(fish.finPhase) * (s * 0.35);
+
+    const strokePlum = StyleKit.getOuterStrokeOptions(s * 2, {
+      width: 1.6,
+      color: StyleKit.STROKE_COLOR,
+    });
 
     // Điểm đầu cá (front)
     const fx = fish.x + cos * (s * 0.8);
@@ -413,15 +450,20 @@ export class UnderwaterEnvironment extends Container {
     this.boidsFishG
       .circle(eyeX, eyeY, Math.max(2, s * 0.18))
       .fill(0xffffff)
-      .stroke({ width: 1.0, color: WORLD_COLORS.strokePlum });
+      .stroke(
+        StyleKit.getInnerStrokeOptions(s * 2, {
+          width: 1.0,
+          color: StyleKit.STROKE_COLOR,
+        })
+      );
 
     this.boidsFishG
       .circle(eyeX + cos * 0.6, eyeY + sin * 0.6, Math.max(1, s * 0.09))
-      .fill(WORLD_COLORS.strokePlum);
+      .fill(StyleKit.STROKE_COLOR);
   }
 
   /**
-   * Cập nhật & Vẽ các sinh vật cute: Sứa, Rùa biển, Cá mập con hiền lành
+   * Cập nhật & Vẽ các sinh vật cute: Sứa, Rùa biển, Cá mập con hiền lành chuẩn StyleKit
    */
   private updateAndRenderCuteCreatures(
     dt: number,
@@ -429,15 +471,25 @@ export class UnderwaterEnvironment extends Container {
     screenHeight: number
   ): void {
     this.cuteCreaturesG.clear();
-    const strokePlumThick = { width: 2.2, color: WORLD_COLORS.strokePlum };
-    const strokePlumThin = { width: 1.6, color: WORLD_COLORS.strokePlum };
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+
+    const strokePlumThick = StyleKit.getOuterStrokeOptions(60, {
+      width: 2.2,
+      color: StyleKit.STROKE_COLOR,
+    });
+    const strokePlumThin = StyleKit.getInnerStrokeOptions(60, {
+      width: 1.6,
+      color: StyleKit.STROKE_COLOR,
+    });
 
     // 1. BÉ SỨA BIỂN (JELLYFISH)
     for (const j of this.jellyfish) {
       j.pulsePhase += 0.05 * dt;
       j.x += j.vx * dt;
-      if (j.x < -60) j.x = screenWidth + 60;
-      if (j.x > screenWidth + 60) j.x = -60;
+      if (j.x < minX - 60) j.x = maxX + 60;
+      if (j.x > maxX + 60) j.x = minX - 60;
 
       // Dao động nhấp nhô theo nhịp thở (squash & stretch)
       const pulse = Math.sin(j.pulsePhase);
@@ -468,7 +520,7 @@ export class UnderwaterEnvironment extends Container {
       this.cuteCreaturesG
         .circle(j.x - r * 0.25 * sX, j.y - r * 0.45 * sY, 2.5)
         .circle(j.x + r * 0.25 * sX, j.y - r * 0.45 * sY, 2.5)
-        .fill(WORLD_COLORS.strokePlum);
+        .fill(StyleKit.STROKE_COLOR);
 
       // 4 xúc tua uốn lượn dập dềnh
       for (let t = 0; t < 4; t++) {
@@ -489,8 +541,8 @@ export class UnderwaterEnvironment extends Container {
     turtle.x += turtle.vx * dt;
     turtle.y += turtle.vy * dt;
 
-    if (turtle.x > screenWidth + 120) {
-      turtle.x = -120;
+    if (turtle.x > maxX + 120) {
+      turtle.x = minX - 120;
       turtle.y = 160 + Math.random() * (screenHeight * 0.5);
     }
 
@@ -508,7 +560,7 @@ export class UnderwaterEnvironment extends Container {
     // Họa tiết mai rùa hình lục giác
     this.cuteCreaturesG
       .circle(tX, tY, s * 0.2)
-      .stroke({ width: 1.5, color: TSUNAMI_COLORS.deepOcean, alpha: 0.6 });
+      .stroke({ width: 1.5, color: TSUNAMI_COLORS.deepOcean, alpha: 0.6, cap: 'round', join: 'round' });
 
     // Đầu rùa tròn hướng về phía trước
     this.cuteCreaturesG
@@ -519,7 +571,7 @@ export class UnderwaterEnvironment extends Container {
     // Mắt rùa tròn hiền từ
     this.cuteCreaturesG
       .circle(tX + s * 0.68, tY - s * 0.12, 2.8)
-      .fill(WORLD_COLORS.strokePlum);
+      .fill(StyleKit.STROKE_COLOR);
 
     // 2 vây trước chèo nước
     this.cuteCreaturesG
@@ -537,8 +589,8 @@ export class UnderwaterEnvironment extends Container {
     shark.tailPhase += 0.06 * dt;
     shark.x += shark.vx * dt;
 
-    if (shark.x < -160) {
-      shark.x = screenWidth + 160;
+    if (shark.x < minX - 160) {
+      shark.x = maxX + 160;
       shark.y = 200 + Math.random() * (screenHeight * 0.5);
     }
 
@@ -590,7 +642,7 @@ export class UnderwaterEnvironment extends Container {
     const shEyeY = shY - shS * 0.15;
     this.cuteCreaturesG
       .circle(shEyeX, shEyeY, 4.2)
-      .fill(WORLD_COLORS.strokePlum);
+      .fill(StyleKit.STROKE_COLOR);
 
     this.cuteCreaturesG
       .circle(shEyeX - 1.2, shEyeY - 1.2, 1.6)
@@ -610,11 +662,16 @@ export class UnderwaterEnvironment extends Container {
     this.cuteCreaturesG
       .rect(shX - shS * 0.45, shY + 8, 3, 3)
       .fill(0xffffff)
-      .stroke({ width: 0.8, color: WORLD_COLORS.strokePlum });
+      .stroke(
+        StyleKit.getInnerStrokeOptions(10, {
+          width: 0.8,
+          color: StyleKit.STROKE_COLOR,
+        })
+      );
   }
 
   /**
-   * Cập nhật & Vẽ các đồ vật đường phố trôi dạt
+   * Cập nhật & Vẽ các đồ vật đường phố trôi dạt chuẩn StyleKit
    */
   private updateAndRenderFloatingProps(
     dt: number,
@@ -623,15 +680,22 @@ export class UnderwaterEnvironment extends Container {
   ): void {
     void screenHeight;
     this.propsG.clear();
-    const strokePlum = { width: 1.8, color: WORLD_COLORS.strokePlum };
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+
+    const strokePlum = StyleKit.getOuterStrokeOptions(40, {
+      width: 1.8,
+      color: StyleKit.STROKE_COLOR,
+    });
 
     for (const prop of this.floatingProps) {
       prop.x += prop.speedX * dt;
       prop.rotation += prop.rotSpeed * dt;
       prop.wobblePhase += 0.04 * dt;
 
-      if (prop.x < -80) {
-        prop.x = screenWidth + 80;
+      if (prop.x < minX - 80) {
+        prop.x = maxX + 80;
         prop.y = 150 + Math.random() * 400;
       }
 
@@ -670,7 +734,7 @@ export class UnderwaterEnvironment extends Container {
           for (let b = 0; b < 4; b++) {
             this.propsG
               .circle(prop.x - 5 * s + (b % 2) * 10 * s, py + 5 * s + Math.floor(b / 2) * 6 * s, 2.5 * s)
-              .fill(WORLD_COLORS.strokePlum);
+              .fill(StyleKit.STROKE_COLOR);
           }
           break;
 
@@ -706,7 +770,7 @@ export class UnderwaterEnvironment extends Container {
   }
 
   /**
-   * Cập nhật & Vẽ bong bóng khí dâng lên liên tục từ đáy
+   * Cập nhật & Vẽ bong bóng khí dâng lên liên tục từ đáy chuẩn StyleKit
    */
   private updateAndRenderBubbles(
     dt: number,
@@ -715,6 +779,10 @@ export class UnderwaterEnvironment extends Container {
   ): void {
     this.bubblesG.clear();
     const count = this.reducedEffects ? 20 : this.bubbles.length;
+
+    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
+    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const span = maxX - minX;
 
     for (let i = 0; i < count; i++) {
       const b = this.bubbles[i]!;
@@ -725,13 +793,19 @@ export class UnderwaterEnvironment extends Container {
       // Khi nổi lên khỏi mặt nước thì hồi sinh dưới đáy
       if (b.y < -20) {
         b.y = screenHeight + 20 + Math.random() * 40;
-        b.x = Math.random() * screenWidth;
+        b.x = minX + Math.random() * span;
       }
 
       this.bubblesG
         .circle(b.x + wobbleX, b.y, b.r)
         .fill({ color: 0xffffff, alpha: 0.48 })
-        .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha: 0.45 });
+        .stroke(
+          StyleKit.getOuterStrokeOptions(b.r * 2, {
+            width: 1.2,
+            color: StyleKit.STROKE_COLOR,
+            alpha: 0.45,
+          })
+        );
 
       // Điểm phản quang tí hon trong bóng
       this.bubblesG

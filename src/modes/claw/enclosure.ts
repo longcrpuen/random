@@ -1,13 +1,16 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
+import { StyleKit } from '../../world/style/stylekit';
+import { stage } from '../../world/stage';
 
 /**
  * Khung máy gắp thú Arcade (Enclosure) & Ống trả giải thưởng (Prize Chute)
  * Đem lại bầu không khí trung tâm trò chơi arcade vui tươi, ấm áp:
- * - Thanh ray kim loại chạy ngang trên đỉnh
+ * - Thanh ray kim loại chạy ngang trên đỉnh tuân thủ StyleKit viền mận #6B3A5B
  * - Bảng hiệu đèn LED Arcade "GẮP LÀ TRÚNG?"
  * - Vách kính phản quang mờ nhẹ ở hai bên mép màn hình
  * - Ống xả giải thưởng (Prize Chute) ở góc màn hình có phễu đón và khay lấy quà
+ * - Căn cứ an toàn theo stage.bounds
  */
 export class ArcadeEnclosure extends Container {
   public chuteX: number = 90; // Vị trí tâm miệng ống trả giải ở góc trái
@@ -62,30 +65,34 @@ export class ArcadeEnclosure extends Container {
   }
 
   /**
-   * Cập nhật kích thước khung máy theo màn hình game
+   * Cập nhật kích thước khung máy theo màn hình game và stage.bounds
    */
   public resize(screenWidth: number, _screenHeight: number, groundY: number): void {
-    const strokeThick = { width: 3, color: WORLD_COLORS.strokePlum };
-    const strokeThin = { width: 1.5, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(120);
+    const strokeThin = StyleKit.getInnerStrokeOptions(120);
 
     // 1. THANH RAY KIM LOẠI TRÊN ĐỈNH
     this.railG.clear();
     const railY = 40;
+    const startX = Math.min(0, stage.bounds?.xMin ?? 0);
+    const endX = Math.max(screenWidth, stage.bounds?.xMax ?? screenWidth);
+    const totalW = endX - startX;
+
     // Thanh rầm chính
     this.railG
-      .rect(0, railY - 14, screenWidth, 24)
+      .rect(startX, railY - 14, totalW, 24)
       .fill(WORLD_COLORS.surfaceCard)
       .stroke(strokeThick);
 
     // Rãnh trượt ròng rọc
     this.railG
-      .rect(10, railY - 4, screenWidth - 20, 8)
+      .rect(startX + 10, railY - 4, totalW - 20, 8)
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThin);
 
     // Dãy đinh tán tròn cách đều nhau trên ray
     const rivetStep = 45;
-    for (let rx = 25; rx < screenWidth - 20; rx += rivetStep) {
+    for (let rx = startX + 25; rx < endX - 20; rx += rivetStep) {
       this.railG.circle(rx, railY - 8, 2.5).fill(WORLD_COLORS.strokePlum);
       this.railG.circle(rx, railY + 8, 2.5).fill(WORLD_COLORS.strokePlum);
     }
@@ -248,7 +255,7 @@ export class PrizeCapsuleActor extends Container {
   }
 
   private renderBall(): void {
-    const strokeThick = { width: 2.8, color: WORLD_COLORS.strokePlum };
+    const strokeThick = StyleKit.getOuterStrokeOptions(90);
     const r = this.ballRadius;
 
     // Khoảng cách tách 2 nửa khi bung mở
@@ -276,7 +283,7 @@ export class PrizeCapsuleActor extends Container {
       this.ticketG
         .roundRect(-ticketW / 2, ticketY - ticketH, ticketW, ticketH, 3)
         .fill(WORLD_COLORS.bgCream)
-        .stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
+        .stroke(StyleKit.getInnerStrokeOptions(60));
       // Ngôi sao vàng trên vé
       this.ticketG.circle(0, ticketY - ticketH * 0.5, 3).fill(WORLD_COLORS.butter);
     }
@@ -309,7 +316,7 @@ export class PrizeCapsuleActor extends Container {
         this.sparkleG
           .circle(sx, sy, 3.5)
           .fill({ color: WORLD_COLORS.butter, alpha })
-          .stroke({ width: 1.2, color: WORLD_COLORS.strokePlum, alpha });
+          .stroke(StyleKit.getInnerStrokeOptions(40, { alpha }));
       });
     }
   }

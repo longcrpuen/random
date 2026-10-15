@@ -12,6 +12,17 @@ import {
   createCloud,
 } from './props';
 import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
+import {
+  backdrop,
+  BackdropControllerImpl,
+  BackdropDebugModal,
+  backdropRegistry,
+  type BackdropController,
+  type BackdropEffectName,
+  type BackdropEffectOptions,
+} from './scene/backdrop';
+export { backdrop };
+export type { BackdropController, BackdropEffectName, BackdropEffectOptions };
 import { CrowdManager, type SceneInvariantViolation } from './crowd';
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
@@ -30,6 +41,7 @@ export class WorldScene {
   // Chế độ bối cảnh cảnh quan (Mặc định: 'neu' - Đại học Kinh tế Quốc dân)
   public backdropTheme: BackdropTheme = 'neu';
   public neuController: NEUBackdropController | null = null;
+  public debugModal: BackdropDebugModal | null = null;
 
   // Các lớp hiển thị theo thứ tự chiều sâu
   public skyLayer = new Container();
@@ -104,6 +116,8 @@ export class WorldScene {
     app.stage.addChild(this.nearShopsLayer);
     // 4. Lòng đường
     app.stage.addChild(this.streetLayer);
+    // 4b. Lớp Hiệu Ứng Nền (Backdrop Effects: nước ngập, lá/bụi gió, sương mù/dim/tint)
+    app.stage.addChild((backdrop as BackdropControllerImpl).container);
     // 5. TOÀN BỘ VẬT THỂ & NGƯỜI TRÊN MẶT ĐẤT (Sắp xếp theo đường chân footY)
     app.stage.addChild(this.crowdManager.charactersContainer);
     // 6. BONG BÓNG TÊN (Luôn nằm trên cùng, không bị che bởi cột đèn / cây / người)
@@ -112,6 +126,11 @@ export class WorldScene {
     app.stage.addChild(this.ufoLayer);
     // 8. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
+
+    // Khởi tạo phòng thử hiệu ứng nền (F6)
+    if (!this.debugModal && typeof document !== 'undefined') {
+      this.debugModal = new BackdropDebugModal();
+    }
 
     // Lắng nghe phím F2 (Debug Z-Order) và F4 (Chuyển đổi bối cảnh NEU / Phố chung)
     this.keydownHandler = (e: KeyboardEvent) => {
@@ -296,6 +315,14 @@ export class WorldScene {
       return c;
     };
 
+    // Đăng ký các tầng lớp hiển thị với backdropRegistry cho hiệu ứng Parallax shake
+    backdropRegistry.setLayers({
+      skyLayer: this.skyLayer,
+      farHousesLayer: this.farHousesLayer,
+      nearShopsLayer: this.nearShopsLayer,
+      streetLayer: this.streetLayer,
+    });
+
     if (this.backdropTheme === 'neu') {
       // --- BỐI CẢNH 1: TRƯỜNG ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU) ---
       // Chú chó nhỏ lon ton
@@ -430,6 +457,13 @@ export class WorldScene {
       this.dogDirection = 1;
 
       this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, dog];
+
+      // Đăng ký cây và đèn phố chung với backdropRegistry
+      backdropRegistry.registerTree({ container: tree1, baseX: tree1.x, baseY: tree1.y, baseRotation: 0, kind: 'regular', flexibility: 1.0 });
+      backdropRegistry.registerTree({ container: tree2, baseX: tree2.x, baseY: tree2.y, baseRotation: 0, kind: 'regular', flexibility: 1.0 });
+      backdropRegistry.registerLamp(lamp1);
+      backdropRegistry.registerLamp(lamp2);
+      backdropRegistry.registerLamp(lamp3);
     }
 
     for (const p of this.propsList) {
@@ -528,6 +562,9 @@ export class WorldScene {
     if (this.backdropTheme === 'neu' && this.neuController) {
       this.neuController.update(delta, width);
     }
+
+    // 8. Cập nhật hiệu ứng nền toàn cảnh (Backdrop effects: shake, dim, blackout, flicker, wind, tint, lightRays, glow, waterLevel)
+    (backdrop as BackdropControllerImpl).update(delta, width, height);
   }
 
   /**
@@ -681,10 +718,12 @@ export class WorldScene {
    * - Kiểm tra cảnh sạch sẽ
    * - Thu hồi toàn bộ bong bóng hoảng loạn, đưa mọi nhân vật về trạng thái đi bộ bình thường
    * - Tắt rung camera, xóa sạch ufoLayer
+   * - Khôi phục sạch sẽ toàn bộ hiệu ứng nền
    * - Chỉ cho phép lượt sau khi cảnh hoàn toàn sạch sẽ
    */
   public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
     const res = this.crowdManager.resetAll();
+    backdrop.resetAllEffects();
     this.shakeTimer = 0;
     if (this.app) {
       this.app.stage.position.set(0, 0);
@@ -740,6 +779,11 @@ export class WorldScene {
       this.anomalyOverlayElement.parentNode.removeChild(this.anomalyOverlayElement);
       this.anomalyOverlayElement = null;
     }
+    if (this.debugModal) {
+      this.debugModal.destroy();
+      this.debugModal = null;
+    }
+    (backdrop as BackdropControllerImpl).destroy();
     if (this.neuController) {
       this.neuController.destroy();
       this.neuController = null;

@@ -1,5 +1,8 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
+import { backdropRegistry } from './scene/backdrop/reactive-registry';
+export { backdrop } from './scene/backdrop';
+export type { BackdropController, BackdropEffectName, BackdropEffectOptions } from './scene/backdrop';
 import {
   createStoneBench,
   createPhoenixTree,
@@ -160,44 +163,63 @@ export function createNhaVanHoa(scale: number = 1): Container {
       .stroke(strokeThin);
   }
 
-  // 8. Dây cờ tam giác đỏ - vàng chăng ngang mặt tiền (Bunting flags)
+  // 8. Dây cờ tam giác đỏ - vàng chăng ngang mặt tiền (Bunting flags - Reactive to Wind)
+  const buntingG = new Graphics();
   const numFlags = 12;
   const flagSpan = (w - 30 * scale) / numFlags;
-  g.moveTo(15 * scale, 48 * scale)
-    .quadraticCurveTo(w / 2, 60 * scale, w - 15 * scale, 48 * scale)
-    .stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
 
-  for (let f = 0; f < numFlags; f++) {
-    const fx = 18 * scale + f * flagSpan;
-    // Độ võng tự nhiên của dây cờ
-    const t = f / numFlags;
-    const fy = 48 * scale + Math.sin(t * Math.PI) * 11 * scale;
-    const fColor = f % 2 === 0 ? WORLD_COLORS.dangerSoft : WORLD_COLORS.butter;
+  const renderBunting = (windStrength: number = 0, phase: number = 0) => {
+    buntingG.clear();
+    const sagBase = 11 * scale;
+    const windLift = Math.sin(phase * 3.5) * 6 * scale * windStrength;
 
-    g.poly([
-      fx, fy,
-      fx + flagSpan * 0.8, fy + 1 * scale,
-      fx + flagSpan * 0.4, fy + 14 * scale,
-    ])
-      .fill(fColor)
-      .stroke(strokeThin);
-  }
+    buntingG.moveTo(15 * scale, 48 * scale)
+      .quadraticCurveTo(w / 2, 60 * scale + windLift, w - 15 * scale, 48 * scale)
+      .stroke({ width: 2 * scale, color: WORLD_COLORS.strokePlum });
 
-  // 9. Băng rôn đỏ treo trang trọng: "70 NĂM NEU 1956-2026"
+    for (let f = 0; f < numFlags; f++) {
+      const fx = 18 * scale + f * flagSpan;
+      const t = f / numFlags;
+      const baseFy = 48 * scale + Math.sin(t * Math.PI) * sagBase;
+      const flagFlutterY = Math.sin(phase * 4.2 + f * 0.9) * 5 * scale * windStrength;
+      const flagFlutterX = Math.cos(phase * 3.0 + f * 0.7) * 4 * scale * windStrength;
+      const fy = baseFy + flagFlutterY;
+      const fColor = f % 2 === 0 ? WORLD_COLORS.dangerSoft : WORLD_COLORS.butter;
+
+      buntingG.poly([
+        fx, fy,
+        fx + flagSpan * 0.8, fy + 1 * scale,
+        fx + flagSpan * 0.4 + flagFlutterX, fy + 14 * scale + flagFlutterY,
+      ])
+        .fill(fColor)
+        .stroke(strokeThin);
+    }
+  };
+  renderBunting(0, 0);
+
+  // 9. Băng rôn đỏ treo trang trọng: "70 NĂM NEU 1956-2026" (Reactive to Wind)
+  const bannerContainer = new Container();
   const bannerW = 200 * scale;
   const bannerH = 24 * scale;
   const bannerX = (w - bannerW) / 2;
   const bannerY = 86 * scale;
+  const bannerG = new Graphics();
 
   // Dải băng rôn đỏ tươi
-  g.roundRect(bannerX, bannerY, bannerW, bannerH, 4 * scale)
+  bannerG.roundRect(-bannerW / 2, -bannerH / 2, bannerW, bannerH, 4 * scale)
     .fill(WORLD_COLORS.dangerSoft)
     .stroke(stroke);
   // Viền vàng kim loại bên trong băng rôn
-  g.roundRect(bannerX + 3 * scale, bannerY + 2.5 * scale, bannerW - 6 * scale, bannerH - 5 * scale, 2 * scale)
+  bannerG.roundRect(-bannerW / 2 + 3 * scale, -bannerH / 2 + 2.5 * scale, bannerW - 6 * scale, bannerH - 5 * scale, 2 * scale)
     .stroke({ width: 1.5 * scale, color: WORLD_COLORS.butter });
 
+  bannerContainer.addChild(bannerG);
+  bannerContainer.x = bannerX + bannerW / 2;
+  bannerContainer.y = bannerY + bannerH / 2;
+
   c.addChild(g);
+  c.addChild(buntingG);
+  c.addChild(bannerContainer);
 
   // Nhãn chữ trên biển "HỘI TRƯỜNG A"
   const labelHallA = new Text({
@@ -228,9 +250,20 @@ export function createNhaVanHoa(scale: number = 1): Container {
     }),
   });
   labelAnniversary.anchor.set(0.5, 0.5);
-  labelAnniversary.x = bannerX + bannerW / 2;
-  labelAnniversary.y = bannerY + bannerH / 2;
-  c.addChild(labelAnniversary);
+  bannerContainer.addChild(labelAnniversary);
+
+  // Đăng ký thành phần phản ứng cờ & băng rôn với backdropRegistry
+  backdropRegistry.registerBunting({
+    setWind: (windStrength, phase) => {
+      renderBunting(windStrength, phase);
+      bannerContainer.rotation = Math.sin(phase * 2.2) * 0.035 * windStrength;
+    },
+    reset: () => {
+      renderBunting(0, 0);
+      bannerContainer.rotation = 0;
+    },
+  });
+  backdropRegistry.registerLandmark('nhaVanHoa', c);
 
   return c;
 }
@@ -362,6 +395,52 @@ export function createToaA2(scale: number = 1): Container {
       .stroke(strokeThin);
   }
 
+  // --- CỬA SỔ PHẢN ỨNG HOẠT HÌNH (SÁNG/TỐI TỪNG Ô KHI BLACKOUT / FLICKER) ---
+  const windowsG = new Graphics();
+  const renderWindows = (flickerRate: number = 0, isBlackout: boolean = false) => {
+    windowsG.clear();
+    if (isBlackout && flickerRate <= 0.1) return;
+
+    // Tháp 1: 4 cột, 8 hàng
+    for (let col = 0; col < cols1; col++) {
+      for (let row = 0; row < rows1; row++) {
+        const seed = (col * 17 + row * 23) % 10;
+        let lit = false;
+        if (flickerRate > 0) {
+          lit = Math.sin(col * 3 + row * 7 + Date.now() * 0.01) > (0.6 - flickerRate * 0.8);
+        } else {
+          lit = seed === 2 || seed === 6 || seed === 8;
+        }
+        if (lit) {
+          const wx = glass1X + col * cellW1 + 2 * scale;
+          const wy = glass1Y + row * cellH1 + 2 * scale;
+          windowsG.roundRect(wx, wy, cellW1 - 4 * scale, cellH1 - 4 * scale, 2 * scale)
+            .fill({ color: flickerRate > 0 ? 0xffea8a : 0xbdf5ea, alpha: flickerRate > 0 ? 0.85 : 0.45 });
+        }
+      }
+    }
+
+    // Tháp 2: 6 cột, 7 hàng
+    for (let cIdx = 0; cIdx < cols2; cIdx++) {
+      for (let rIdx = 0; rIdx < rows2; rIdx++) {
+        const seed = (cIdx * 19 + rIdx * 31) % 11;
+        let lit = false;
+        if (flickerRate > 0) {
+          lit = Math.cos(cIdx * 5 + rIdx * 11 + Date.now() * 0.01) > (0.6 - flickerRate * 0.8);
+        } else {
+          lit = seed === 1 || seed === 5 || seed === 9;
+        }
+        if (lit) {
+          const wx = glass2X + cIdx * cellW2 + 2 * scale;
+          const wy = glass2Y + rIdx * cellH2 + 2 * scale;
+          windowsG.roundRect(wx, wy, cellW2 - 4 * scale, cellH2 - 4 * scale, 2 * scale)
+            .fill({ color: flickerRate > 0 ? 0xffea8a : 0xbdf5ea, alpha: flickerRate > 0 ? 0.85 : 0.45 });
+        }
+      }
+    }
+  };
+  renderWindows(0, false);
+
   // --- THÁP CẦU THANG HÌNH TRỤ BÊN PHẢI (CYLINDRICAL STAIRCASE TOWER) ---
   const cylX = t2X + t2W - 24 * scale;
   const cylY = 22 * scale;
@@ -394,8 +473,16 @@ export function createToaA2(scale: number = 1): Container {
   }
 
   c.addChild(g);
+  c.addChild(windowsG);
 
-  // Chữ "NEU" đơn giản, đậm chất vector trên đỉnh tháp
+  // Chữ "NEU" và biển hiệu có thể chớp tắt (Sign Container)
+  const neuSignContainer = new Container();
+  const neuSignBox = new Graphics();
+  neuSignBox.roundRect(signBoxX, signBoxY, signBoxW, signBoxH, 4 * scale)
+    .fill(0x3d70b2)
+    .stroke(strokeThin);
+  neuSignContainer.addChild(neuSignBox);
+
   const neuText = new Text({
     text: 'NEU',
     style: new TextStyle({
@@ -410,7 +497,24 @@ export function createToaA2(scale: number = 1): Container {
   neuText.anchor.set(0.5, 0.5);
   neuText.x = signBoxX + signBoxW / 2;
   neuText.y = signBoxY + signBoxH / 2;
-  c.addChild(neuText);
+  neuSignContainer.addChild(neuText);
+  c.addChild(neuSignContainer);
+
+  // Đăng ký với registry
+  backdropRegistry.registerLandmark('toaA2', c);
+  backdropRegistry.registerWindowsGrid({
+    setFlicker: (flickerRate, isBlackout) => renderWindows(flickerRate, isBlackout),
+    reset: () => renderWindows(0, false),
+  });
+  backdropRegistry.registerSign('neu', {
+    container: neuSignContainer,
+    setFlicker: (flickerRate, isBlackout) => {
+      neuSignContainer.alpha = isBlackout ? (flickerRate > 0.3 ? 0.75 : 0.15) : (1.0 - flickerRate * 0.45);
+    },
+    reset: () => {
+      neuSignContainer.alpha = 1.0;
+    },
+  });
 
   return c;
 }
@@ -521,6 +625,17 @@ export function createStanfordPhoVongStall(scale: number = 1): Container {
   signText.y = -11 * scale;
   c.addChild(signText);
 
+  backdropRegistry.registerLandmark('stanfordStall', c);
+  backdropRegistry.registerSign('stanford', {
+    container: c,
+    setFlicker: (flickerRate, isBlackout) => {
+      c.alpha = isBlackout ? (flickerRate > 0.3 ? 0.75 : 0.25) : (1.0 - flickerRate * 0.4);
+    },
+    reset: () => {
+      c.alpha = 1.0;
+    },
+  });
+
   return c;
 }
 
@@ -597,6 +712,8 @@ export function createBusStopShelter(scale: number = 1): Container {
   stopText.y = 16 * scale;
   c.addChild(stopText);
 
+  backdropRegistry.registerLandmark('busStop', c);
+
   return c;
 }
 
@@ -631,6 +748,7 @@ export function createDistantHanoiSkyline(width: number, plazaTopY: number): Con
 
   c.addChild(g);
   c.alpha = 0.75;
+  c.isRenderGroup = true;
   return c;
 }
 
@@ -743,6 +861,7 @@ export class NEUBackdropController {
     this.bus = null;
     this.lakeRipples = null;
     this.studentSprites = [];
+    backdropRegistry.clear();
   }
 }
 
@@ -816,6 +935,7 @@ export function buildNEUBackdropLayers(
   cuteBus.y = plazaTopY - 22 * baseScale;
   cuteBus.visible = false;
   nearLandmarks.push(cuteBus);
+  backdropRegistry.registerLandmark('bus', cuteBus);
 
   // 7. CÂY XANH & PROPS KHUÔN VIÊN TRƯỜNG (Rải vào propsList chuẩn footY)
   // Cây hoa phượng vĩ đỏ rực bên Hội trường A
@@ -824,6 +944,14 @@ export function buildNEUBackdropLayers(
   phoenixTree.y = plazaTopY + 14;
   assignEntity(phoenixTree, () => phoenixTree.y + 88 * baseScale * 1.05, 'prop');
   props.push(phoenixTree);
+  backdropRegistry.registerTree({
+    container: phoenixTree,
+    baseX: phoenixTree.x,
+    baseY: phoenixTree.y,
+    baseRotation: 0,
+    kind: 'phoenix',
+    flexibility: 1.15,
+  });
 
   // Cây bàng trường học tỏa bóng mát
   const terminaliaTree = createTerminaliaTree(baseScale * 1.0);
@@ -831,6 +959,14 @@ export function buildNEUBackdropLayers(
   terminaliaTree.y = plazaTopY + 18;
   assignEntity(terminaliaTree, () => terminaliaTree.y + 85 * baseScale * 1.0, 'prop');
   props.push(terminaliaTree);
+  backdropRegistry.registerTree({
+    container: terminaliaTree,
+    baseX: terminaliaTree.x,
+    baseY: terminaliaTree.y,
+    baseRotation: 0,
+    kind: 'terminalia',
+    flexibility: 1.0,
+  });
 
   // 2 Cây cọ bên hồ Tòa A2
   const palm1 = createPalmTree(baseScale * 0.95);
@@ -838,12 +974,28 @@ export function buildNEUBackdropLayers(
   palm1.y = plazaTopY + 10;
   assignEntity(palm1, () => palm1.y + 65 * baseScale * 0.95, 'prop');
   props.push(palm1);
+  backdropRegistry.registerTree({
+    container: palm1,
+    baseX: palm1.x,
+    baseY: palm1.y,
+    baseRotation: 0,
+    kind: 'palm',
+    flexibility: 1.25,
+  });
 
   const palm2 = createPalmTree(baseScale * 0.95);
   palm2.x = lake.x + lakeW + 16 * baseScale;
   palm2.y = plazaTopY + 12;
   assignEntity(palm2, () => palm2.y + 65 * baseScale * 0.95, 'prop');
   props.push(palm2);
+  backdropRegistry.registerTree({
+    container: palm2,
+    baseX: palm2.x,
+    baseY: palm2.y,
+    baseRotation: 0,
+    kind: 'palm',
+    flexibility: 1.25,
+  });
 
   // 2 Ghế đá sân trường NEU
   const bench1 = createStoneBench(baseScale * 0.98, 'KÍNH TẶNG NEU');
@@ -851,12 +1003,14 @@ export function buildNEUBackdropLayers(
   bench1.y = plazaTopY + 30;
   assignEntity(bench1, () => bench1.y + 24 * baseScale * 0.98, 'prop');
   props.push(bench1);
+  backdropRegistry.registerBench(bench1);
 
   const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
   bench2.x = width * 0.72;
   bench2.y = plazaTopY + 32;
   assignEntity(bench2, () => bench2.y + 24 * baseScale * 0.98, 'prop');
   props.push(bench2);
+  backdropRegistry.registerBench(bench2);
 
   // Xe đẩy trà đá / bánh mì que
   const teaStand = createTeaStand(baseScale * 0.95);
@@ -864,6 +1018,7 @@ export function buildNEUBackdropLayers(
   teaStand.y = plazaTopY + 30;
   assignEntity(teaStand, () => teaStand.y + 24 * baseScale * 0.95, 'prop');
   props.push(teaStand);
+  backdropRegistry.registerBench(teaStand);
 
   // 3 Sinh viên NEU đeo balo làm người qua đường
   const student1 = createBackpackStudent({

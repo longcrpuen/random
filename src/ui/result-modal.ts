@@ -162,6 +162,11 @@ export class ResultModal {
    * cho đến khi vừa khít khung chứa, hỗ trợ nhiều dòng nếu tên dài (1-40 ký tự),
    * cỡ tối thiểu >= 32px ở 1080p khi không gian cho phép.
    */
+  /**
+   * Thuật toán Fit-Text: Tự động đo bề rộng tên và giảm font-size từng bước
+   * cho đến khi vừa khít khung chứa, hỗ trợ nhiều dòng nếu tên dài (1-40 ký tự),
+   * cỡ tối thiểu >= 28px ở 1080p khi không gian cho phép (N=1 có thể lên đến 72px).
+   */
   public applyFitText(): void {
     const cardEl = this.container.querySelector('.result-compact-card') as HTMLElement | null;
     if (!cardEl) return;
@@ -181,14 +186,26 @@ export class ResultModal {
       let startSize = 24;
       let minSize = 14;
 
-      if (is1080pOrProjector) {
-        startSize = count <= 2 ? 56 : count <= 4 ? 44 : count <= 8 ? 36 : 32;
-        minSize = count <= 8 ? 32 : count <= 12 ? 26 : 22;
+      if (count === 1) {
+        // N = 1: TÊN cực lớn phong cách máy chiếu liền lạc
+        if (is1080pOrProjector) {
+          startSize = 68;
+          minSize = 32;
+        } else if (scale === 'large') {
+          startSize = 52;
+          minSize = 26;
+        } else {
+          startSize = 38;
+          minSize = 20;
+        }
+      } else if (is1080pOrProjector) {
+        startSize = count <= 2 ? 48 : count <= 4 ? 38 : count <= 8 ? 30 : 24;
+        minSize = count <= 4 ? 26 : count <= 8 ? 20 : 16;
       } else if (scale === 'large') {
-        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 24 : 18;
-        minSize = count <= 4 ? 24 : 16;
+        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 22 : 18;
+        minSize = count <= 4 ? 22 : 15;
       } else {
-        startSize = count <= 2 ? 24 : count <= 4 ? 20 : 16;
+        startSize = count <= 2 ? 26 : count <= 4 ? 20 : 16;
         minSize = 13;
       }
 
@@ -203,9 +220,10 @@ export class ResultModal {
 
         let currentSize = startSize;
         const availableWidth = parent.clientWidth - 8;
+        const maxAllowedHeight = count === 1 ? 180 : 110;
         if (availableWidth > 20) {
           while (
-            (el.scrollWidth > availableWidth || el.scrollHeight > 140) &&
+            (el.scrollWidth > availableWidth || el.scrollHeight > maxAllowedHeight) &&
             currentSize > minSize
           ) {
             currentSize -= 1;
@@ -417,15 +435,34 @@ export class ResultModal {
           const portraitUrl = renderPortraitDataUrl(p, 96);
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
 
+          if (chosenCount === 1) {
+            return `
+              <div class="compact-victim-row single-mode ${this.displayScale}">
+                <div class="hero-portrait-wrapper">
+                  <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar" alt="${this.escapeHtml(p.name)}" />
+                  <span class="hero-gender-badge">${genderLabel}</span>
+                </div>
+                <div class="compact-victim-info hero-info">
+                  <div class="compact-victim-name hero-name-box">
+                    <strong class="victim-name-fit hero-name">${this.escapeHtml(p.name)}</strong>
+                  </div>
+                  ${quip ? `<div class="compact-victim-quip hero-quip">"${this.escapeHtml(quip)}"</div>` : ''}
+                </div>
+              </div>
+            `;
+          }
+
           return `
-            <div class="compact-victim-row ${this.displayScale}">
-              <img src="${portraitUrl}" class="compact-victim-avatar" alt="${this.escapeHtml(p.name)}" />
+            <div class="compact-victim-row multi-mode ${this.displayScale}">
+              <div class="multi-portrait-wrapper">
+                <img src="${portraitUrl}" class="compact-victim-avatar" alt="${this.escapeHtml(p.name)}" />
+                <span class="compact-victim-gender">${genderLabel}</span>
+              </div>
               <div class="compact-victim-info">
                 <div class="compact-victim-name">
                   <strong class="victim-name-fit">${this.escapeHtml(p.name)}</strong>
-                  <span class="compact-victim-gender">${genderLabel}</span>
                 </div>
-                ${quip ? `<div class="compact-victim-quip">"${this.escapeHtml(quip)}"</div>` : ''}
+                ${quip && chosenCount <= 6 ? `<div class="compact-victim-quip">"${this.escapeHtml(quip)}"</div>` : ''}
               </div>
             </div>
           `;
@@ -436,7 +473,15 @@ export class ResultModal {
 
       this.container.innerHTML = `
         <div class="result-floating-overlay" id="result-floating-overlay">
-          <div class="result-compact-card scale-${this.displayScale} count-${chosenCount}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
+          <div class="result-compact-card scale-${this.displayScale} count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
+            <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng -->
+            <div class="result-cute-decorations" aria-hidden="true">
+              <span class="cute-petal petal-top-left">🌸</span>
+              <span class="cute-heart heart-top-right">💖</span>
+              <span class="cute-petal petal-bottom-right">🌸</span>
+              <span class="cute-confetti confetti-bottom-left">✨</span>
+            </div>
+
             <div class="result-compact-header">
               <span class="result-round-pill">Vòng ${res.round} · ${chosenCount} ${modeActionText}</span>
               
@@ -465,7 +510,7 @@ export class ResultModal {
 
             <div class="result-compact-actions">
               <button id="btn-result-pick-next" class="btn-pick btn-compact-pick">
-                <span>Tiếp tục</span>
+                <span>Bốc tiếp</span>
                 <span class="btn-shortcut-hint">Space</span>
               </button>
               <button id="btn-result-export" class="btn-secondary btn-compact-sub" title="Xuất ảnh kết quả độ nét cao để chia sẻ">

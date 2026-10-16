@@ -50,7 +50,10 @@ export class UFOGagManager {
     let maleCount = 0;
 
     for (const sprite of sprites) {
-      if (!sprite || !sprite.root || (sprite.root as any).destroyed || !sprite.root.position) {
+      if (!sprite) {
+        continue;
+      }
+      if (sprite.root && ((sprite.root as any).destroyed || !sprite.root.position)) {
         continue;
       }
       if (sprite.built?.isCustomAvatar) {

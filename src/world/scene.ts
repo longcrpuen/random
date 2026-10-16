@@ -1145,7 +1145,7 @@ export class WorldScene {
       { name: 'charactersContainer', container: this.crowdManager.charactersContainer },
       { name: 'bubblesContainer', container: this.crowdManager.bubblesContainer },
       { name: 'foregroundLayer', container: this.foregroundLayer },
-      { name: 'colorGradeLayer', container: this.colorGradeLayer },
+      ...(this.colorGradeLayer?.parent ? [{ name: 'colorGradeLayer', container: this.colorGradeLayer }] : []),
       { name: 'ufoLayer', container: this.ufoLayer },
     ];
 

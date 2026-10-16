@@ -71,7 +71,7 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
   - ảnh docs/handoff/evidence/L2-sidewalk-1080p.png: chụp từ bản production ở 1920x1080 Full HD; 10 vật thể vỉa hè được xếp thành hàng ngang trải đều trên dải vỉa hè theo slot; từ trái qua phải gồm: cây anh đào nở rộ -> chậu hoa sứ trái -> quán Stanford Phố Vọng -> ghế đá 1 -> trạm xe buýt 207 Giải Phóng -> xe đẩy bánh mì que -> cây anh đào vừa -> ghế đá 2 -> chậu hoa sứ phải -> cây anh đào non; giữa mỗi cặp vật thể liền kề đều có khoảng đệm trống rõ ràng (gap >= 50px), không có bất kỳ hai vật thể nào đè lên nhau, bố cục cân đối và tự nhiên.
   - ảnh docs/handoff/evidence/L2-sidewalk-ultrawide.png: chụp ở 2560x1080 Ultra-wide (21:9); khi khung hình mở rộng sang hai bên, hệ thống slot tự động dãn đều khoảng cách các vật thể theo tỷ lệ chiều rộng thực tế; toàn bộ dải vỉa hè và cảnh quan lấp đầy khung hình không hở viền, khoảng cách giữa các vật thể rộng rãi thanh thoát và độ giao nhau giữa các hộp bao hoàn toàn bằng 0%.
 - [x] L3 Tất cả cây đồng bộ hoa anh đào (3 biến thể StyleKit vector cute, cùng thân nâu mận, bảng màu hồng tokens)
-  Commit `f4e13bb`. Kiểm chứng:
+  Commit `dc15790`. Kiểm chứng:
   - Thiết kế và cài đặt hoàn chỉnh 3 biến thể hoa anh đào chuẩn vector cute bằng StyleKit trong `src/world/props.ts` (`export type CherryBlossomVariant = 'bloom' | 'medium' | 'young';`):
     + Biến thể 'bloom': Cổ thụ nở rộ xum xuê, dáng thấp xòe rộng, thân nâu mận cong tự nhiên tỏa 2 cành lớn, 7 cụm tán tròn bồng bềnh nhiều tầng, 7 bông hoa anh đào nở rộ nhụy vàng bơ, thảm cánh hoa rơi rụng dày dưới gốc.
     + Biến thể 'medium': Dáng chữ S uốn lượn thanh thoát, 2 cành vừa, 5 cụm tán tròn 3 tầng, 5 hoa nở nhụy vàng bơ, 3 cánh hoa rơi.

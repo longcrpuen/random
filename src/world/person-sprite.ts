@@ -17,6 +17,7 @@ import {
   solvePoseAngles,
   getActorScaleFactor,
 } from './character/rig';
+import { updateLocomotion, getActorFacing } from './locomotion';
 
 export type { PoseType, PoseOptions, ActorScaleSetting, RigBoneAngles };
 
@@ -459,14 +460,24 @@ export class PersonSprite implements Actor {
         this.y = this.baseY + this.nudgeY + wander;
       }
 
+      let vx = 0;
       if (this.isPanicking && !this.isControlled) {
-        this.x += this.panicDirection * this.speed * 2.8 * delta;
-        this.walkPhase += 0.22 * delta;
+        vx = this.panicDirection * this.speed * 2.8;
+        this.x += vx * delta;
         this.direction = this.panicDirection;
       } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
-        this.x += this.direction * this.speed * delta;
-        this.walkPhase += 0.08 * this.speed * delta;
+        vx = this.direction * this.speed;
+        this.x += vx * delta;
       }
+
+      const loco = updateLocomotion(
+        { direction: this.direction as 1 | -1, walkPhase: this.walkPhase, bodyLean: 0 },
+        vx,
+        delta,
+        { defaultFacing: 'left', stepFrequency: 0.08 }
+      );
+      this.direction = loco.direction;
+      this.walkPhase = loco.walkPhase;
 
       if (this.direction > 0 && this.x > maxX) {
         this.x = minX;
@@ -488,12 +499,13 @@ export class PersonSprite implements Actor {
         c.playWalk(delta);
       }
 
-      this.built.root.scale.x = this.direction * this.baseScale * this.actorScaleMultiplier;
+      const creatureScaleX = loco.scaleXMultiplier * this.baseScale * this.actorScaleMultiplier;
+      this.built.root.scale.x = creatureScaleX;
       this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier;
       if (this.isControlled) {
         this.built.root.y = this.floatOffsetY;
         this.built.root.rotation = this.floatRotation;
-        this.built.root.scale.x = this.direction * this.baseScale * this.actorScaleMultiplier * this.floatScaleX;
+        this.built.root.scale.x = creatureScaleX * this.floatScaleX;
         this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier * this.floatScaleY;
       } else {
         this.built.root.y = 0;
@@ -579,15 +591,25 @@ export class PersonSprite implements Actor {
       : 'walk';
 
     // Di chuyển vị trí x (dangle không di chuyển trên mặt đất)
+    let vx = 0;
     if (this.isPanicking && !this.isControlled) {
       // Chạy nhanh gấp 2.8 lần bình thường khi hoảng loạn
-      this.x += this.panicDirection * this.speed * 2.8 * delta;
-      this.walkPhase += 0.22 * delta;
+      vx = this.panicDirection * this.speed * 2.8;
+      this.x += vx * delta;
       this.direction = this.panicDirection;
     } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
-      this.x += this.direction * this.speed * delta;
-      this.walkPhase += 0.08 * this.speed * delta;
+      vx = this.direction * this.speed;
+      this.x += vx * delta;
     }
+
+    const loco = updateLocomotion(
+      { direction: this.direction as 1 | -1, walkPhase: this.walkPhase, bodyLean: 0 },
+      vx,
+      delta,
+      { defaultFacing: 'right', stepFrequency: this.isPanicking ? 0.08 : 0.07 }
+    );
+    this.direction = loco.direction;
+    this.walkPhase = loco.walkPhase;
 
     // Xử lý đi vòng lặp vô tận 2 chiều (Wrap-around)
     if (this.direction > 0 && this.x > maxX) {
@@ -677,7 +699,7 @@ export class PersonSprite implements Actor {
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
       this.built.headContainer.rotation = this.curHeadRot;
-      body.rotation = this.curBodyRot;
+      body.rotation = this.curBodyRot + this.direction * loco.bodyLean;
       body.y = this.curBodyY;
       if (!this.isControlled) {
         this.built.root.scale.x = totalScaleX;
@@ -702,6 +724,10 @@ export class PersonSprite implements Actor {
 
     this.root.x = this.x;
     this.root.y = this.y;
+  }
+
+  public getFacingDirection(): 1 | -1 {
+    return getActorFacing(this);
   }
 
   public getHeadOffsetY(): number {

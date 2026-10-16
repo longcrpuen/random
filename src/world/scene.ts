@@ -43,6 +43,7 @@ import {
 import { speech, type SpeechOptions } from './speech';
 import { buildCreature, type CreatureActor } from './character/creature';
 import { registerMetricsProvider } from '../core/engine';
+import { getActorFacing, drawDirectionArrow } from './locomotion';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
 export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions, ActorScaleSetting };
@@ -675,7 +676,8 @@ export class WorldScene {
     if (this.dogActor) {
       this.dogActor.playWalk(delta);
       this.dogActor.x += this.dogDirection * 0.75 * delta;
-      this.dogActor.root.scale.x = this.dogDirection * 0.95;
+      // Chú chó vẽ đầu bên trái, nên scale.x âm khi đi sang phải để đầu quay sang phải
+      this.dogActor.root.scale.x = -this.dogDirection * 0.95;
       // Nhún nhảy chân sáo khi đi
       this.dogActor.y = groundY + 48 + Math.sin(performance.now() * 0.008) * 1.8;
       this.dogActor.root.x = this.dogActor.x;
@@ -687,7 +689,7 @@ export class WorldScene {
       }
     } else if (this.dogProp) {
       this.dogProp.x += this.dogDirection * 0.75 * delta;
-      this.dogProp.scale.x = this.dogDirection * 0.95;
+      this.dogProp.scale.x = -this.dogDirection * 0.95;
       this.dogProp.y = groundY + 48 + Math.sin(performance.now() * 0.008) * 1.8;
       if (this.dogProp.x > width * 0.88) {
         this.dogDirection = -1;
@@ -861,7 +863,18 @@ export class WorldScene {
       this.debugLayer
         .roundRect(x - 14, footY - 14, 28, 12, 3)
         .fill(WORLD_COLORS.strokePlum);
+
+      // Mũi tên hướng đi (Mục 1.5)
+      const facing = getActorFacing(child as unknown as any);
+      drawDirectionArrow(this.debugLayer, x, footY - 32, facing, facing, 22);
     });
+
+    if (this.dogActor) {
+      const dogX = this.dogActor.x;
+      const dogY = this.dogActor.y;
+      const dogFacing = this.dogDirection as 1 | -1;
+      drawDirectionArrow(this.debugLayer, dogX, dogY - 16, dogFacing, this.dogDirection, 20);
+    }
   }
 
   /**

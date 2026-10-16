@@ -66,7 +66,8 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `45e649c`. Kiểm chứng: định nghĩa và export mảng hằng số UFO_LAYERS gồm đúng 9 tầng ['beam', 'antenna', 'cockpitInterior', 'cowBody', 'dashboard', 'joystickAndPaws', 'dome', 'saucerHull', 'hatch']; tái cấu trúc UFOActor với 9 container con khớp 100% mảng; tách biệt joystickAndPaws nằm TRƯỚC dashboard; thêm hàm ufo.getLayer(name); 5/5 tests test/phase3h-ufo-h2.test.ts PASS, 10/10 tests test/phase3g-ufo-cockpit.test.ts PASS, build 0 lỗi.
 - [x] H3 Hình dạng mái kính (bán cung đáy thẳng ngang mép thân đĩa, xóa đường cong lạ, mask chung cho buồng lái)
   Commit `cc4f3a4`. Kiểm chứng: vẽ lại mái kính thành hình bán cung đáy thẳng ngang mép thân đĩa (y = 0); stroke StyleKit viền mận chín chỉ chạy dọc cung cong trên, loại bỏ hoàn toàn stroke ở đáy cắt qua thân đĩa; tạo domeMaskG bán cung làm mask chung cho buồng lái (layers 3..6); 3/3 tests test/phase3h-ufo-h3.test.ts PASS, build 0 lỗi.
-- [ ] H4 Bò hiện đủ (bò ngồi đủ cao trên đáy mái kính, thấy rõ đầu/kính/móng/cần gạt, test getBounds)
+- [x] H4 Bò hiện đủ (bò ngồi đủ cao trên đáy mái kính, thấy rõ đầu/kính/móng/cần gạt, test getBounds)
+  Commit `1b3e8c2`. Kiểm chứng: đặt vị trí buồng lái pilot.setPosition(0, -44); hộp bao kết hợp của cụm (đầu bò + hai móng + cần gạt + mặt trên bàn điều khiển) nằm trọn trong hộp bao mái kính [-110.5, 110.5] x [-114.5, 0] và toàn bộ cụm nằm HẲN TRÊN đường đáy y = 0 (clusterMaxY = -9px < 0); kiểm tra ở 7 moods và các góc lái cực đại [-1, 1] đều không bị thân đĩa che; 2/2 tests test/phase3h-ufo-h4.test.ts PASS, build 0 lỗi.
 - [ ] H5 Cửa bụng có độ mở (hatchOpen 0..1, bò kéo cần gạt lever_pull rồi hatch_open, tia hiện khi mở 60%, người chỉ vào khi mở đủ)
 - [ ] H6 Thu nhỏ UFO (bề rộng 30-34% visibleRect, ăng-ten cách đỉnh >= 4% H, toàn bộ UFO trong visibleRect, test 4 độ phân giải)
 - [ ] H7 Kiểm tra cuối (chạy N=1,3,5,15, ufo và sandbox khớp, chụp 4 trạng thái vào docs/handoff/ufo-states/)

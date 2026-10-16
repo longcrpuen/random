@@ -1,22 +1,33 @@
 {
-  "timestamp": "2026-10-16T04:46:48.233Z",
+  "timestamp": "2026-10-16T05:06:38.955Z",
   "fps": {
-    "avgFps": 86.3,
+    "avgFps": 79.2,
     "estimatedHz": 72,
-    "totalFrames": 130
+    "totalFrames": 119
   },
-  "totalRounds": 12,
+  "totalRounds": 18,
   "timeoutCount": 0,
-  "errorCount": 0,
+  "errorCount": 2,
   "webglLostCount": 0,
-  "sceneHealthyCount": 12,
-  "errors": [],
+  "sceneHealthyCount": 18,
+  "errors": [
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi khi thực thi cue.visual: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:65160/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at qt.detachPants (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:522:20400)\n    at vn.triggerGagsForSprites (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:624:20115)\n    at Object.visual (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:624:34496)\n    at Le.update (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:378:37136)\n    at a (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:378:38736)",
+      "timestamp": 1792127023369
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi khi thực thi cue.visual: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:65160/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:624:35837\n    at Array.forEach (<anonymous>)\n    at Object.visual (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:624:35808)\n    at Le.update (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:378:37136)\n    at a (http://127.0.0.1:65160/assets/mode-ufo-uu_NPbYA.js:378:38736)",
+      "timestamp": 1792127024572
+    }
+  ],
   "results": [
     {
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 7882,
+      "durationMs": 8142,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -35,7 +46,7 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 9176,
+      "durationMs": 9475,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -52,9 +63,9 @@
     },
     {
       "index": 3,
-      "mode": "claw",
-      "picks": 1,
-      "durationMs": 8001,
+      "mode": "ufo",
+      "picks": 15,
+      "durationMs": 10043,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -72,8 +83,8 @@
     {
       "index": 4,
       "mode": "claw",
-      "picks": 5,
-      "durationMs": 18513,
+      "picks": 1,
+      "durationMs": 4154,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -90,9 +101,9 @@
     },
     {
       "index": 5,
-      "mode": "tsunami",
-      "picks": 1,
-      "durationMs": 8681,
+      "mode": "claw",
+      "picks": 5,
+      "durationMs": 9606,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -109,9 +120,9 @@
     },
     {
       "index": 6,
-      "mode": "tsunami",
-      "picks": 5,
-      "durationMs": 9873,
+      "mode": "claw",
+      "picks": 15,
+      "durationMs": 19322,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -128,9 +139,9 @@
     },
     {
       "index": 7,
-      "mode": "pelican",
+      "mode": "tsunami",
       "picks": 1,
-      "durationMs": 3785,
+      "durationMs": 8648,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -147,9 +158,9 @@
     },
     {
       "index": 8,
-      "mode": "pelican",
+      "mode": "tsunami",
       "picks": 5,
-      "durationMs": 6048,
+      "durationMs": 9904,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -166,9 +177,9 @@
     },
     {
       "index": 9,
-      "mode": "aura-dog",
-      "picks": 1,
-      "durationMs": 5334,
+      "mode": "tsunami",
+      "picks": 15,
+      "durationMs": 11613,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -185,9 +196,9 @@
     },
     {
       "index": 10,
-      "mode": "aura-dog",
-      "picks": 5,
-      "durationMs": 7783,
+      "mode": "pelican",
+      "picks": 1,
+      "durationMs": 3809,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -204,9 +215,9 @@
     },
     {
       "index": 11,
-      "mode": "surprise",
-      "picks": 1,
-      "durationMs": 3777,
+      "mode": "pelican",
+      "picks": 5,
+      "durationMs": 6321,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -223,9 +234,123 @@
     },
     {
       "index": 12,
+      "mode": "pelican",
+      "picks": 15,
+      "durationMs": 12493,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 13,
+      "mode": "aura-dog",
+      "picks": 1,
+      "durationMs": 5437,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 14,
+      "mode": "aura-dog",
+      "picks": 5,
+      "durationMs": 8038,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 15,
+      "mode": "aura-dog",
+      "picks": 15,
+      "durationMs": 13553,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 16,
+      "mode": "surprise",
+      "picks": 1,
+      "durationMs": 7510,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 17,
       "mode": "surprise",
       "picks": 5,
-      "durationMs": 9813,
+      "durationMs": 11880,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 59,
+        "crowdCount": 45,
+        "canvasValid": true,
+        "healthy": true,
+        "issues": []
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 18,
+      "mode": "surprise",
+      "picks": 15,
+      "durationMs": 16162,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {

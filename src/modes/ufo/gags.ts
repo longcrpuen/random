@@ -50,7 +50,10 @@ export class UFOGagManager {
     let maleCount = 0;
 
     for (const sprite of sprites) {
-      if (sprite.built.isCustomAvatar) {
+      if (!sprite || !sprite.root || (sprite.root as any).destroyed || !sprite.root.position) {
+        continue;
+      }
+      if (sprite.built?.isCustomAvatar) {
         // Nhân vật custom: KHÔNG áp dụng gag trang phục, chỉ nhún nhảy lộn nhào
         continue;
       }

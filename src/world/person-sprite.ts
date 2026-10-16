@@ -790,6 +790,12 @@ export class PersonSprite implements Actor {
     colorToken?: number,
     poseVariant?: 'cover_front' | 'hunch_cover' | 'turn_sideways' | 'run_and_cover'
   ): Container | null {
+    if (!this.root || (this.root as any).destroyed || !this.root.position) {
+      return null;
+    }
+    if (!this.built || !this.built.bottomsContainer || (this.built.bottomsContainer as any).destroyed) {
+      return null;
+    }
     if (this.built.isCustomAvatar || this.built.config.gender !== 'nam' || !this.built.bottomsContainer.visible) {
       return null;
     }

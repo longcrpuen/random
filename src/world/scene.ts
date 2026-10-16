@@ -43,6 +43,12 @@ import {
 import { speech, type SpeechOptions } from './speech';
 import { buildCreature, type CreatureActor } from './character/creature';
 import { registerMetricsProvider } from '../core/engine';
+import {
+  createPinkSkyGradient,
+  createAnimatedSun,
+  createWarmPinkColorGrade,
+  type AnimatedSunBundle,
+} from './scene/pink-theme';
 import { getActorFacing, drawDirectionArrow } from './locomotion';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
@@ -74,9 +80,13 @@ export class WorldScene {
   public roadLayer = new Container();
   public streetLayer = new Container();
   public foregroundLayer = new Container();
+  public colorGradeLayer = new Container();
   public crowdManager = new CrowdManager();
   public ufoLayer = new Container();
   public debugLayer = new Graphics();
+
+  // Mặt trời hoạt hình chuyển động & tia sáng nhấp nhô (Mục 3.2)
+  public sunBundle: AnimatedSunBundle | null = null;
 
   // Danh sách các vật thể đường phố (Cây, đèn, xe đạp, chó, thùng rác)
   public propsList: Container[] = [];
@@ -169,6 +179,8 @@ export class WorldScene {
     app.stage.addChild(this.crowdManager.bubblesContainer);
     // 5. Tiền cảnh: Cây hoa rủ bóng tiền cảnh
     app.stage.addChild(this.foregroundLayer);
+    // 5b. Lớp Phủ Màu Hồng Ấm Điện Ảnh (Color Grade 20/10)
+    app.stage.addChild(this.colorGradeLayer);
     // 6. Lớp Đĩa bay UFO
     app.stage.addChild(this.ufoLayer);
     // 7. Lớp Debug Z-Order (Đường chân)
@@ -292,24 +304,28 @@ export class WorldScene {
     const plazaTopY = Math.max(180, Math.round(height * 0.40));
     const groundY = plazaTopY + 80;
 
-    // 1. SKY LAYER
+    // 1. SKY LAYER (BẦU TRỜI TONE HỒNG & MẶT TRỜI HOẠT HÌNH - MỤC 3.2)
     this.skyLayer.removeChildren();
     this.clouds = [];
+    if (this.sunBundle) {
+      this.sunBundle.destroy();
+      this.sunBundle = null;
+    }
 
-    // Mặt trời buổi sáng dịu nắng
-    const sun = new Graphics();
-    sun.circle(width * 0.85, 90, 48)
-      .fill({ color: WORLD_COLORS.butter, alpha: 0.65 });
-    sun.circle(width * 0.85, 90, 32)
-      .fill(WORLD_COLORS.butter)
-      .stroke({ width: 2.5, color: WORLD_COLORS.strokePlum });
-    this.skyLayer.addChild(sun);
+    // 1.1 Bầu trời gradient hồng đào - hồng phấn siêu rộng
+    const pinkSky = createPinkSkyGradient(width, height, plazaTopY);
+    this.skyLayer.addChild(pinkSky);
 
-    // Đám mây trôi bồng bềnh
+    // 1.2 Mặt trời hoạt hình nhấp nhô & tia sáng tỏa nắng
+    this.sunBundle = createAnimatedSun(width * 0.82, 85);
+    this.skyLayer.addChild(this.sunBundle.container);
+
+    // 1.3 Đám mây trôi bồng bềnh êm ả
     const cloudConfigs = [
-      { x: width * 0.15, y: 70, scale: 0.9, speed: 0.25 },
-      { x: width * 0.45, y: 110, scale: 0.75, speed: 0.18 },
-      { x: width * 0.75, y: 55, scale: 1.1, speed: 0.3 },
+      { x: width * 0.12, y: 65, scale: 0.95, speed: 0.25 },
+      { x: width * 0.38, y: 105, scale: 0.8, speed: 0.18 },
+      { x: width * 0.65, y: 52, scale: 1.15, speed: 0.32 },
+      { x: width * 0.92, y: 118, scale: 0.85, speed: 0.22 },
     ];
     for (const cfg of cloudConfigs) {
       const c = createCloud(cfg.scale);
@@ -319,9 +335,14 @@ export class WorldScene {
       this.clouds.push({ container: c, speed: cfg.speed });
     }
 
-    // Đàn chim xa bay lượn
+    // 1.4 Đàn chim xa bay lượn
     this.birdsGraphics = new Graphics();
     this.skyLayer.addChild(this.birdsGraphics);
+
+    // 1.5 Lớp phủ màu hồng ấm điện ảnh toàn cảnh (Color Grade ấm hồng)
+    this.colorGradeLayer.removeChildren();
+    const colorGrade = createWarmPinkColorGrade(width, height);
+    this.colorGradeLayer.addChild(colorGrade);
 
     // 2. DỰNG CÁC LỚP BỐI CẢNH (Hỗ trợ chuyển đổi giữa 'neu' và 'street')
     if (this.neuController) {
@@ -661,9 +682,22 @@ export class WorldScene {
     const height = this.app.screen.height;
     const groundY = Math.max(320, height * 0.60);
 
-    // 1. Cập nhật mây trôi
+    const activeEffects = (backdrop as BackdropControllerImpl).getActiveEffects();
+    const isDim = activeEffects.has('dim') || activeEffects.has('blackout');
+    const dimIntensity = activeEffects.get('dim')?.intensity ?? (activeEffects.has('blackout') ? 0.95 : 0);
+    const tintColor = activeEffects.get('tint')?.color;
+    const isReduced = Boolean(store.getState()?.config?.reducedEffects);
+
+    // 0. Cập nhật mặt trời nhấp nhô & tia sáng tỏa nắng (phối hợp với backdrop effects)
+    if (this.sunBundle) {
+      this.sunBundle.update(delta, isReduced, { isDim, dimIntensity, tintColor });
+    }
+
+    // 1. Cập nhật mây trôi (gia tốc nhẹ nhàng khi có gió từ backdrop.setEffect('wind'))
+    const windOpt = activeEffects.get('wind');
+    const windFactor = windOpt ? (1 + (windOpt.intensity ?? 1.0) * 2.2) : 1;
     for (const cloud of this.clouds) {
-      cloud.container.x += cloud.speed * delta;
+      cloud.container.x += cloud.speed * delta * windFactor;
       if (cloud.container.x > width + 100) {
         cloud.container.x = -100;
       }
@@ -1054,6 +1088,7 @@ export class WorldScene {
       { name: 'charactersContainer', container: this.crowdManager.charactersContainer },
       { name: 'bubblesContainer', container: this.crowdManager.bubblesContainer },
       { name: 'foregroundLayer', container: this.foregroundLayer },
+      { name: 'colorGradeLayer', container: this.colorGradeLayer },
       { name: 'ufoLayer', container: this.ufoLayer },
     ];
 
@@ -1167,6 +1202,10 @@ export class WorldScene {
     if (this.neuController) {
       this.neuController.destroy();
       this.neuController = null;
+    }
+    if (this.sunBundle) {
+      this.sunBundle.destroy();
+      this.sunBundle = null;
     }
     this.crowdManager.clear();
     if (this.app) {

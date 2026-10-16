@@ -67,11 +67,13 @@ export class WorldScene {
   public neuController: NEUBackdropController | null = null;
   public debugModal: BackdropDebugModal | null = null;
 
-  // Các lớp hiển thị theo thứ tự chiều sâu
+  // Các lớp hiển thị theo thứ tự chiều sâu (Manifest 5 tầng không gian)
   public skyLayer = new Container();
   public farHousesLayer = new Container();
   public nearShopsLayer = new Container();
+  public roadLayer = new Container();
   public streetLayer = new Container();
+  public foregroundLayer = new Container();
   public crowdManager = new CrowdManager();
   public ufoLayer = new Container();
   public debugLayer = new Graphics();
@@ -149,24 +151,27 @@ export class WorldScene {
       globalEventBus.emit('scene:contextrestored', undefined);
     });
 
-    // Xây dựng cây phân cấp các lớp hiển thị theo chuẩn A2:
-    // 1. Trời & Mây
+    // Xây dựng cây phân cấp các lớp hiển thị theo manifest 5 tầng không gian:
+    // 1. Nền xa: Trời, mây, chim & skyline xa
     app.stage.addChild(this.skyLayer);
-    // 2. Nhà xa
     app.stage.addChild(this.farHousesLayer);
-    // 3. Tiệm phố gần
+    // 2. Nền giữa: Công trình kiến trúc nổi bật (Hội trường A, Tòa A2 7 lớp)
     app.stage.addChild(this.nearShopsLayer);
-    // 4. Lòng đường
+    // 3. Lòng đường: Dải mặt đường xe chạy & Xe buýt chạy ngang
+    app.stage.addChild(this.roadLayer);
+    // 4. Vỉa hè: Mặt vỉa hè lát đá + gờ curb
     app.stage.addChild(this.streetLayer);
     // 4b. Lớp Hiệu Ứng Nền (Backdrop Effects: nước ngập, lá/bụi gió, sương mù/dim/tint)
     app.stage.addChild((backdrop as BackdropControllerImpl).container);
-    // 5. TOÀN BỘ VẬT THỂ & NGƯỜI TRÊN MẶT ĐẤT (Sắp xếp theo đường chân footY)
+    // 4c. TOÀN BỘ VẬT THỂ & NGƯỜI TRÊN VỈA HÈ (Sắp xếp theo đường chân footY: Stanford, busStop, cây, ghế, người)
     app.stage.addChild(this.crowdManager.charactersContainer);
-    // 6. BONG BÓNG TÊN (Luôn nằm trên cùng, không bị che bởi cột đèn / cây / người)
+    // 4d. BONG BÓNG TÊN (Luôn nằm trên cùng người đi bộ, không bị che bởi cây/cột)
     app.stage.addChild(this.crowdManager.bubblesContainer);
-    // 7. Lớp Đĩa bay UFO
+    // 5. Tiền cảnh: Cây hoa rủ bóng tiền cảnh
+    app.stage.addChild(this.foregroundLayer);
+    // 6. Lớp Đĩa bay UFO
     app.stage.addChild(this.ufoLayer);
-    // 8. Lớp Debug Z-Order (Đường chân)
+    // 7. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
 
     // Kết nối speech manager với crowdManager
@@ -326,7 +331,9 @@ export class WorldScene {
 
     this.farHousesLayer.removeChildren();
     this.nearShopsLayer.removeChildren();
+    this.roadLayer.removeChildren();
     this.streetLayer.removeChildren();
+    this.foregroundLayer.removeChildren();
 
     // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching
     this.farHousesLayer.isRenderGroup = true;
@@ -438,8 +445,18 @@ export class WorldScene {
       this.propsList = neuResult.props;
       this.neuController = neuResult.controller;
 
-      // Đăng ký toàn bộ props và xe buýt, sinh viên NEU vào Actor Registry
+      // 3. LÒNG ĐƯỜNG: Dải đường nhựa và xe buýt chạy ngang (nằm sau vỉa hè, cột, cây, người)
+      const roadG = new Graphics();
+      const roadY = plazaTopY - 36;
+      const roadH = 40;
+      roadG.rect(-20, roadY, width + 40, roadH).fill(0xd0c4ba);
+      for (let rx = 10; rx < width + 30; rx += 60) {
+        roadG.rect(rx, roadY + roadH * 0.5 - 2, 28, 4).fill({ color: 0xffffff, alpha: 0.7 });
+      }
+      this.roadLayer.addChild(roadG);
+
       if (neuResult.controller.bus) {
+        this.roadLayer.addChild(neuResult.controller.bus);
         const busActor = new PropActor({
           id: 'prop-bus',
           name: 'Xe buýt 207 NEU',
@@ -942,15 +959,17 @@ export class WorldScene {
     this.app.stage.position.set(0, 0);
     this.app.stage.scale.set(1, 1);
 
-    // Đảm bảo đủ các lớp trong stage theo đúng thứ tự
+    // Đảm bảo đủ các lớp trong stage theo đúng thứ tự manifest
     const requiredLayers: Container[] = [
       this.skyLayer,
       this.farHousesLayer,
       this.nearShopsLayer,
+      this.roadLayer,
       this.streetLayer,
       (backdrop as BackdropControllerImpl).container,
       this.crowdManager.charactersContainer,
       this.crowdManager.bubblesContainer,
+      this.foregroundLayer,
       this.ufoLayer,
       this.debugLayer,
     ];
@@ -1024,15 +1043,17 @@ export class WorldScene {
       needRepair = true;
     }
 
-    // 2. Kiểm tra các lớp hiển thị
+    // 2. Kiểm tra các lớp hiển thị (Manifest 5 tầng)
     const requiredLayers: Array<{ name: string; container: Container }> = [
       { name: 'skyLayer', container: this.skyLayer },
       { name: 'farHousesLayer', container: this.farHousesLayer },
       { name: 'nearShopsLayer', container: this.nearShopsLayer },
+      { name: 'roadLayer', container: this.roadLayer },
       { name: 'streetLayer', container: this.streetLayer },
       { name: 'backdropEffects', container: (backdrop as BackdropControllerImpl).container },
       { name: 'charactersContainer', container: this.crowdManager.charactersContainer },
       { name: 'bubblesContainer', container: this.crowdManager.bubblesContainer },
+      { name: 'foregroundLayer', container: this.foregroundLayer },
       { name: 'ufoLayer', container: this.ufoLayer },
     ];
 

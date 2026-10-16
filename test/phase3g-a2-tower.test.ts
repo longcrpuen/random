@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { Container, Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import { createToaA2 } from '../src/world/neu-backdrop';
 import { toaA2LayerManager } from '../src/world/scene/backdrop/a2-layers';
 

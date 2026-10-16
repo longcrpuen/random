@@ -1130,26 +1130,28 @@ export function buildNEUBackdropLayers(
     lakeLayer.addChild(lakeRipples);
   }
 
-  // 3. QUÁN NƯỚC "STANFORD PHỐ VỌNG" (Nằm giữa khuôn viên)
+  // 3. QUÁN NƯỚC "STANFORD PHỐ VỌNG" (Chuyển xuống vỉa hè, cùng lớp/độ sâu với người đi bộ)
   const stanfordStall = createStanfordPhoVongStall(baseScale * 0.95);
   stanfordStall.isRenderGroup = true;
-  stanfordStall.x = Math.max(380 * baseScale, width * 0.38);
-  stanfordStall.y = plazaTopY - 95 * baseScale;
-  nearLandmarks.push(stanfordStall);
+  stanfordStall.x = Math.max(300 * baseScale, width * 0.34);
+  stanfordStall.y = plazaTopY + 16 * baseScale;
+  assignEntity(stanfordStall, () => stanfordStall.y + 28 * baseScale * 0.95, 'prop');
+  props.push(stanfordStall);
 
-  // 4. TRẠM XE BUÝT "207 GIẢI PHÓNG" (Bên lề đường)
+  // 4. TRẠM XE BUÝT "207 GIẢI PHÓNG" (Đặt ở mép vỉa hè, che trước xe buýt khi xe chạy ngang)
   const busStop = createBusStopShelter(baseScale * 0.95);
   busStop.isRenderGroup = true;
   busStop.x = Math.min(width * 0.52, toaA2.x - 110 * baseScale);
-  busStop.y = plazaTopY - 78 * baseScale;
-  nearLandmarks.push(busStop);
+  busStop.y = plazaTopY - 26 * baseScale;
+  assignEntity(busStop, () => busStop.y + 85 * baseScale * 0.95, 'prop');
+  props.push(busStop);
 
-  // 5. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG
+  // 5. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (Chạy trên lòng đường, sau vỉa hè/cột/cây/người)
   const cuteBus = createCuteBus(baseScale * 0.98);
   cuteBus.x = -160;
-  cuteBus.y = plazaTopY - 22 * baseScale;
+  cuteBus.y = plazaTopY - 24 * baseScale;
   cuteBus.visible = false;
-  nearLandmarks.push(cuteBus);
+  // cuteBus không push vào nearLandmarks (để không bị đè/lòi qua cây/cột); được quản lý trên roadLayer
   backdropRegistry.registerLandmark('bus', cuteBus);
 
   // 6. CÂY XANH & PROPS KHUÔN VIÊN TRƯỜNG (Rải vào propsList chuẩn footY)

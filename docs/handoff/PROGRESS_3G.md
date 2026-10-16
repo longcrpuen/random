@@ -22,7 +22,8 @@
   - Commit: e1013ee + Kiểm chứng 8/8 test trong test/phase3g-character-stroke.test.ts pass (stroke kẹp [1.5, 3.0] px ngoài màn hình cho cả 3 scale Vừa/Lớn/Rất lớn, nét chi tiết = 60% nét ngoài, áp dụng cho nhân vật có tên, người qua đường và thú cưng/creature) và 12/12 lượt verify-session pass sạch sẽ
 - [x] 2.2 Tòa A2 đường chéo lòi ra bất thường ở tháp trụ
   - Commit: 3138a8c + Sửa hình học tháp trụ (cylindricalTower) thành hình trụ chuẩn: hình chữ nhật bo + nắp elip đỉnh (closed shape) + nan sọc gom path, loại bỏ hoàn toàn đường arc mở gây stroke chéo lòi ra, kiểm chứng bằng 4/4 test test/phase3g-a2-tower.test.ts pass qua các tỉ lệ scale 0.75-2.0 và 12/12 lượt verify-session pass sạch sẽ
-- [ ] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt
+- [x] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt
+  - Commit: 5c914be + Chuyển bàn ghế Stanford Phố Vọng và Trạm xe buýt 207 xuống vỉa hè (props), cùng sắp xếp độ sâu sortDepth theo đường chân footY với người đi bộ; áp dụng Manifest 5 tầng không gian chuẩn: Nền xa < Nền giữa < Lòng đường (roadLayer + xe buýt) < Vỉa hè (mặt vỉa hè, cột trạm, cây cối, bàn ghế, người đi bộ) < Tiền cảnh; khẳng định xe buýt chạy ngang trên lòng đường không bao giờ đè/lòi qua cây, cột, người; kiểm chứng bằng 4/4 test test/phase3g-layer-manifest.test.ts pass và 12/12 lượt verify-session pass sạch sẽ
 - [ ] 2.4 Chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt (devicePixelRatio, resolution)
 - [ ] 3.1 Vòng quay chọn kiểu bốc (chế độ Bất ngờ)
 - [ ] 3.2 Nền tone hồng (gradient hồng đào-hồng phấn, color grade ấm hồng, mặt trời chuyển động, mây trôi)

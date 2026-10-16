@@ -28,14 +28,16 @@ describe('PHASE 3g — MỤC 1.4: SỨC KHỎE CẢNH & WEBGL CONTEXT RECOVERY',
     // Gán mockApp vào worldScene
     (worldScene as any).app = mockApp;
 
-    // Chuẩn bị các lớp hiển thị
+    // Chuẩn bị các lớp hiển thị theo manifest 5 tầng
     mockStage.addChild(worldScene.skyLayer);
     mockStage.addChild(worldScene.farHousesLayer);
     mockStage.addChild(worldScene.nearShopsLayer);
+    mockStage.addChild(worldScene.roadLayer);
     mockStage.addChild(worldScene.streetLayer);
     mockStage.addChild((backdrop as any).container);
     mockStage.addChild(worldScene.crowdManager.charactersContainer);
     mockStage.addChild(worldScene.crowdManager.bubblesContainer);
+    mockStage.addChild(worldScene.foregroundLayer);
     mockStage.addChild(worldScene.ufoLayer);
 
     // Thêm nội dung đồ họa tối thiểu

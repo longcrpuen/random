@@ -124,7 +124,7 @@ export function getActorFacing(actor: {
 }
 
 /**
- * Vẽ mũi tên chỉ hướng di chuyển và hướng nhìn trong Overlay Debug (Mục 1.5)
+ * Vẽ mũi tên vận tốc và mũi tên "hướng động tác" trong Overlay Debug (Mục 1.5, E1)
  */
 export function drawDirectionArrow(
   g: Graphics,
@@ -134,20 +134,31 @@ export function drawDirectionArrow(
   vx: number,
   length: number = 24
 ): void {
-  const isAligned = facing * vx >= 0;
-  const color = isAligned ? 0x22c55e : 0xef4444; // Xanh lá nếu đúng hướng, đỏ nếu đi giật lùi/ngược
+  const isAligned = vx === 0 || facing * vx > 0;
+  const motionColor = isAligned ? 0x22c55e : 0xef4444; // Xanh lá nếu cùng hướng, đỏ nếu ngược
+  const arrowSize = 5;
 
-  const targetX = x + facing * length;
-  const arrowSize = 6;
+  // 1. Mũi tên vận tốc thực tế (Velocity Arrow) ở trên (y - 7)
+  const velLen = Math.max(10, Math.min(32, Math.abs(vx) * 16));
+  const velDir = vx >= 0 ? 1 : -1;
+  const velTargetX = x + velDir * velLen;
+  const velColor = Math.abs(vx) > 0.05 ? 0x38bdf8 : 0x94a3b8; // Cyan khi di chuyển
 
-  // Thân mũi tên
-  g.moveTo(x, y).lineTo(targetX, y).stroke({ width: 2.5, color, alpha: 0.85 });
+  g.moveTo(x, y - 7).lineTo(velTargetX, y - 7).stroke({ width: 2, color: velColor, alpha: 0.9 });
+  g.moveTo(velTargetX, y - 7)
+    .lineTo(velTargetX - velDir * arrowSize, y - 7 - arrowSize * 0.6)
+    .stroke({ width: 2, color: velColor, alpha: 0.9 });
+  g.moveTo(velTargetX, y - 7)
+    .lineTo(velTargetX - velDir * arrowSize, y - 7 + arrowSize * 0.6)
+    .stroke({ width: 2, color: velColor, alpha: 0.9 });
 
-  // Đầu mũi tên
-  g.moveTo(targetX, y)
-    .lineTo(targetX - facing * arrowSize, y - arrowSize * 0.7)
-    .stroke({ width: 2.5, color, alpha: 0.85 });
-  g.moveTo(targetX, y)
-    .lineTo(targetX - facing * arrowSize, y + arrowSize * 0.7)
-    .stroke({ width: 2.5, color, alpha: 0.85 });
+  // 2. Mũi tên "hướng động tác" (Motion Facing Arrow) ở dưới (y + 5)
+  const facingTargetX = x + facing * length;
+  g.moveTo(x, y + 5).lineTo(facingTargetX, y + 5).stroke({ width: 2.5, color: motionColor, alpha: 0.95 });
+  g.moveTo(facingTargetX, y + 5)
+    .lineTo(facingTargetX - facing * arrowSize, y + 5 - arrowSize * 0.7)
+    .stroke({ width: 2.5, color: motionColor, alpha: 0.95 });
+  g.moveTo(facingTargetX, y + 5)
+    .lineTo(facingTargetX - facing * arrowSize, y + 5 + arrowSize * 0.7)
+    .stroke({ width: 2.5, color: motionColor, alpha: 0.95 });
 }

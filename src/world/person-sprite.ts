@@ -724,7 +724,7 @@ export class PersonSprite implements Actor {
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
       this.built.headContainer.rotation = this.curHeadRot;
-      body.rotation = this.curBodyRot + this.direction * loco.bodyLean;
+      body.rotation = this.curBodyRot + loco.bodyLean;
       body.y = this.curBodyY;
       if (!this.isControlled) {
         this.built.root.scale.x = totalScaleX;
@@ -743,12 +743,28 @@ export class PersonSprite implements Actor {
     }
 
     if (this.built.backHairContainer) {
-      // Giảm độ lắc đuôi tóc sau gáy để tóc suôn mượt, không chìa sang hai bên như bờm
-      this.built.backHairContainer.rotation = this.built.headContainer.rotation * 0.4;
+      // Tóc/đuôi tóc bay xuôi ra phía sau ngược chiều di chuyển (hướng về local -X)
+      this.built.backHairContainer.rotation = -0.05 - Math.min(0.2, 0.08 * (Math.abs(vx) || 0.5)) + Math.sin(this.walkPhase * 2) * 0.04;
     }
 
     this.root.x = this.x;
     this.root.y = this.y;
+  }
+
+  public get vx(): number {
+    if (this.isPaused || this.isControlled || this.currentPose === 'dangle') return 0;
+    return (this.isPanicking ? this.panicDirection * 2.8 : this.direction) * this.speed;
+  }
+
+  public get motionFacing(): 1 | -1 {
+    return this.getFacingDirection();
+  }
+
+  public get worldHeadLeanX(): number {
+    // Độ lệch X của đầu so với hông trong hệ tọa độ world (dương: lệch phải, âm: lệch trái)
+    const localLean = this.built.bodyContainer.rotation;
+    const scaleX = this.built.root.scale.x;
+    return 40 * Math.sin(localLean) * (scaleX >= 0 ? 1 : -1);
   }
 
   public getFacingDirection(): 1 | -1 {

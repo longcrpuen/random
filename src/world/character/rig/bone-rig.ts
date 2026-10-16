@@ -82,11 +82,11 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   switch (pose) {
     case 'panicRun': {
-      // 1. Chân sải rộng và guồng nhanh gấp đôi
-      leftLegRot = Math.sin(legPhase * 2.2) * 1.15;
-      rightLegRot = -Math.sin(legPhase * 2.2) * 1.15;
-      leftPantLegRot = leftLegRot;
+      // 1. Chân sải rộng và guồng nhanh gấp đôi (chân phải x = +6 là chân dẫn phía trước)
+      rightLegRot = Math.sin(legPhase * 2.2) * 1.15;
+      leftLegRot = -Math.sin(legPhase * 2.2) * 1.15;
       rightPantLegRot = rightLegRot;
+      leftPantLegRot = leftLegRot;
       // Ống quần co giãn rõ rệt ở khớp gối theo sải bước
       pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase * 2.2)) * 0.12;
 
@@ -284,11 +284,11 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleY = 1.0;
         customY = 0;
       } else {
-        // Chân bước đi bộ
-        leftLegRot = Math.sin(legPhase) * 0.48;
-        rightLegRot = -Math.sin(legPhase) * 0.48;
-        leftPantLegRot = leftLegRot;
+        // Chân bước đi bộ (chân phải ở x = +6 là chân dẫn phía trước)
+        rightLegRot = Math.sin(legPhase) * 0.48;
+        leftLegRot = -Math.sin(legPhase) * 0.48;
         rightPantLegRot = rightLegRot;
+        leftPantLegRot = leftLegRot;
         pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase)) * 0.05;
 
         // Váy nữ lắc ngược pha và trễ nhịp bước
@@ -301,8 +301,9 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
           leftArmRot = -Math.sin(legPhase) * 0.35;
           headRot = 0.12;
         } else {
-          leftArmRot = -Math.sin(armPhase) * 0.45;
-          rightArmRot = Math.sin(armPhase) * 0.45;
+          // Tay đánh chéo bên ngược chân để cân bằng trọng tâm
+          rightArmRot = -Math.sin(armPhase) * 0.45;
+          leftArmRot = Math.sin(armPhase) * 0.45;
           headRot = 0;
         }
 

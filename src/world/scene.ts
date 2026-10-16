@@ -30,6 +30,7 @@ import {
   assertOnlySpawnedHumans,
   type ActorScaleSetting,
 } from './crowd';
+import { PersonSprite } from './person-sprite';
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
 import { globalEventBus } from '../core/event-bus';
@@ -1024,9 +1025,11 @@ export class WorldScene {
         .roundRect(x - 14, footY - 14, 28, 12, 3)
         .fill(WORLD_COLORS.strokePlum);
 
-      // Mũi tên hướng đi (Mục 1.5)
+      // Mũi tên hướng đi & vận tốc (Mục 1.5, E1)
+      const person = child as unknown as PersonSprite;
       const facing = getActorFacing(child as unknown as any);
-      drawDirectionArrow(this.debugLayer, x, footY - 32, facing, facing, 22);
+      const vx = typeof person.vx === 'number' ? person.vx : (typeof (person as any).direction === 'number' ? (person as any).direction : facing);
+      drawDirectionArrow(this.debugLayer, x, footY - 32, facing, vx, 22);
     });
 
     if (this.dogActor) {

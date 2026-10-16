@@ -115,4 +115,69 @@ describe('PHASE 3g — MỤC 1.5: HƯỚNG NHÌN, ĐỘNG HỌC BƯỚC ĐI & T�
     expect(cowFacingLeft).toBe(-1);
     expect(cowFacingLeft * cowVxLeft).toBeGreaterThan(0);
   });
+
+  it('6. Nghiêng thân (worldHeadLeanX) luôn cùng chiều vận tốc (worldHeadLeanX · vx > 0) cho cả 2 hướng đi (E1)', () => {
+    const person = new PersonSprite(
+      { id: 'h_lean', name: 'Thanh Thảo', gender: 'nu', alive: true, weight: 1 },
+      false,
+      1200
+    );
+
+    // Đi sang phải (+X)
+    person.direction = 1;
+    person.update(1.0, 1200, 0, 2400);
+    expect(person.vx).toBeGreaterThan(0);
+    expect(person.worldHeadLeanX).toBeGreaterThan(0);
+    expect(person.worldHeadLeanX * person.vx).toBeGreaterThan(0);
+
+    // Đi sang trái (-X)
+    person.direction = -1;
+    person.update(1.0, 1200, 0, 2400);
+    expect(person.vx).toBeLessThan(0);
+    expect(person.worldHeadLeanX).toBeLessThan(0);
+    expect(person.worldHeadLeanX * person.vx).toBeGreaterThan(0);
+  });
+
+  it('7. Chân dẫn (lead leg) phía trước sải bước và tóc đuôi ngựa bay xuôi ra phía sau (E1)', () => {
+    const girl = new PersonSprite(
+      { id: 'h_hair', name: 'Mai Phương', gender: 'nu', alive: true, weight: 1 },
+      false,
+      1200
+    );
+
+    girl.direction = 1;
+    girl.update(1.0, 1200, 0, 2400);
+
+    // Chân phải ở x = +6 (phía trước) là chân dẫn
+    expect((girl as any).built.rightLeg.position.x).toBe(6);
+    expect((girl as any).built.leftLeg.position.x).toBe(-6);
+
+    // Đuôi tóc có góc xoay âm (hướng về local -X, tức phía sau lưng khi di chuyển)
+    if ((girl as any).built.backHairContainer) {
+      expect((girl as any).built.backHairContainer.rotation).toBeLessThan(0);
+    }
+  });
+
+  it('8. Động thái bước đi và nghiêng thân giữ đúng quy tắc ở mọi cỡ nhân vật actorScale (E1)', () => {
+    const scales = [1.0, 1.35, 1.7];
+
+    for (const scale of scales) {
+      const person = new PersonSprite(
+        { id: `h_scale_${scale}`, name: 'Cỡ ' + scale, gender: 'nam', alive: true, weight: 1 },
+        false,
+        1200
+      );
+      person.actorScaleMultiplier = scale;
+
+      // Đi sang phải
+      person.direction = 1;
+      person.update(1.0, 1200, 0, 2400);
+      expect(person.worldHeadLeanX * person.vx).toBeGreaterThan(0);
+
+      // Đi sang trái
+      person.direction = -1;
+      person.update(1.0, 1200, 0, 2400);
+      expect(person.worldHeadLeanX * person.vx).toBeGreaterThan(0);
+    }
+  });
 });

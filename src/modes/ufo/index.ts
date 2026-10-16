@@ -142,18 +142,27 @@ export const ufoMode: UFOPickMode = {
       return;
     }
 
-    const screenWidth = app.screen.width;
-    const screenHeight = app.screen.height;
-    const groundY = Math.max(320, Math.round(screenHeight * 0.60));
+    const visibleRect = stage.visibleRect;
+    const visWidth = (visibleRect && visibleRect.width > 0) ? visibleRect.width : app.screen.width;
+    const visHeight = (visibleRect && visibleRect.height > 0) ? visibleRect.height : app.screen.height;
+    const visX = (visibleRect && visibleRect.width > 0) ? visibleRect.x : 0;
+    const visY = (visibleRect && visibleRect.height > 0) ? visibleRect.y : 0;
 
-    // Biên sân khấu an toàn stage.bounds (CONTRACTS.md Section 1)
-    const bounds = stage.bounds;
-    const minSafeX = bounds.xMin + 220;
-    const maxSafeX = Math.max(minSafeX, bounds.xMax - 220);
-    const ufoTargetX = Math.max(minSafeX, Math.min(maxSafeX, screenWidth * 0.5));
+    const screenWidth = visWidth;
+    const groundY = Math.max(320, Math.round(visY + visHeight * 0.60));
 
-    // UFO nằm ở vị trí mà bụng đĩa nhìn thấy rõ trong khung hình (đáy đĩa cách mép trên màn hình đủ xa)
-    const ufoTargetY = Math.max(bounds.yMin + 140, Math.min(groundY - 180, Math.round(screenHeight * 0.25)));
+    // H6: Thu nhỏ UFO: bề rộng UFO khoảng 30 đến 34 phần trăm bề rộng vùng nhìn thấy (stage.visibleRect)
+    const targetUfoWidth = visWidth * 0.32; // Chuẩn 32% bề rộng (trong khoảng [0.30, 0.34])
+    const ufoResponsiveScale = targetUfoWidth / UFOActor.BASE_WIDTH;
+
+    // H6: Tâm UFO đặt tại centerX của visibleRect
+    const ufoTargetX = (visibleRect && visibleRect.centerX) ? visibleRect.centerX : (visX + visWidth * 0.5);
+
+    // H6: Vị trí lơ lửng sao cho ĂNG-TEN CÓ ĐỦ và cách mép trên vùng nhìn thấy tối thiểu 4% chiều cao (visHeight)
+    // Đỉnh ăng-ten ở vị trí ufoTargetY - 160 * ufoResponsiveScale.
+    // Khoảng cách từ đỉnh ăng-ten tới mép trên visibleRect.y tối thiểu là visHeight * 0.045 (> 4%).
+    const minSafeAntennaMargin = visHeight * 0.045;
+    const ufoTargetY = Math.round(visY + minSafeAntennaMargin + 160 * ufoResponsiveScale + 10);
 
     // Hệ số thời gian theo mức kịch tính (dramaLevel)
     let dramaFactor = 1.0;
@@ -177,7 +186,7 @@ export const ufoMode: UFOPickMode = {
     });
 
     ufo.x = ufoTargetX;
-    ufo.y = -220;
+    ufo.y = -260 * ufoResponsiveScale;
     // Theo C2: Đĩa bay hoàn toàn ẩn trong giai đoạn mở đầu
     ufo.root.visible = false;
     ufo.setShadowVisible(false);
@@ -349,12 +358,12 @@ export const ufoMode: UFOPickMode = {
 
           const dropEase = 1 - Math.pow(1 - t, 2.5);
           const dipBounce = t > 0.5 ? Math.sin(((t - 0.5) / 0.5) * Math.PI * 2) * Math.exp(-(t - 0.5) * 4) * 28 : 0;
-          const rawY = -220 + (ufoTargetY - (-220)) * dropEase + dipBounce;
+          const dropStartY = -260 * ufoResponsiveScale;
+          const rawY = dropStartY + (ufoTargetY - dropStartY) * dropEase + dipBounce;
           const rawX = ufoTargetX + Math.sin(t * Math.PI * 2) * 10;
 
-          const clamped = stage.clamp({ x: rawX, y: rawY }, 60);
-          ufo.x = clamped.x;
-          ufo.y = clamped.y;
+          ufo.x = rawX;
+          ufo.y = rawY;
 
           // Đung đưa nhẹ khi hạ cánh
           const tiltWobble = Math.sin(t * Math.PI * 4) * Math.max(0, 1 - t) * 0.08;

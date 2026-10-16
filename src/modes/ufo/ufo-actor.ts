@@ -94,6 +94,9 @@ export class UFOActor {
   private hatchFlashAlpha: number = 0;
   private flashRimTimer: number = 0;
 
+  // Scale tùy chỉnh nếu cần ép cố định (ví dụ trong test hoặc sandbox)
+  public customScale?: number;
+
   // Base dimensions chuẩn khung nhìn 1080p
   public static readonly BASE_WIDTH = 460;
   public static readonly BASE_HEIGHT = 160;
@@ -754,10 +757,12 @@ export class UFOActor {
     this.bodyContainer.y = this.y + hoverY;
     this.bodyContainer.rotation = tilt;
 
-    // Áp dụng tỷ lệ mở rộng responsive: chiều rộng khoảng 40-50% màn hình
+    // H6: Thu nhỏ UFO: bề rộng UFO khoảng 30 đến 34 phần trăm bề rộng vùng nhìn thấy (stage.visibleRect)
     let responsiveScale = 1.0;
-    if (screenWidth && screenWidth > 0) {
-      const targetW = Math.min(920, Math.max(450, screenWidth * 0.44));
+    if (this.customScale !== undefined) {
+      responsiveScale = this.customScale;
+    } else if (screenWidth && screenWidth > 0) {
+      const targetW = screenWidth * 0.32; // 32% visible width (nằm chuẩn trong khoảng [0.30, 0.34])
       responsiveScale = targetW / UFOActor.BASE_WIDTH;
     }
 
@@ -860,6 +865,43 @@ export class UFOActor {
     this.root.visible = visible;
   }
 
+  /**
+   * Bề rộng thực tế của UFO sau khi scale (đường kính thân đĩa)
+   */
+  public getEffectiveWidth(): number {
+    const scale = this.bodyContainer.scale.x || 1.0;
+    return UFOActor.BASE_WIDTH * scale;
+  }
+
+  /**
+   * Tọa độ Y đỉnh ăng-ten của UFO trong tọa độ thế giới
+   */
+  public getAntennaTipWorldY(): number {
+    const scaleY = this.bodyContainer.scale.y || 1.0;
+    return this.bodyContainer.y - 160 * scaleY;
+  }
+
+  /**
+   * Hộp bao toàn bộ UFO trong tọa độ thế giới (bao gồm ăng-ten, buồng lái, thân đĩa, cửa bụng)
+   */
+  public getUfoBounds(): { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number } {
+    const scaleX = this.bodyContainer.scale.x || 1.0;
+    const scaleY = this.bodyContainer.scale.y || 1.0;
+    const halfW = (UFOActor.BASE_WIDTH * 0.5) * scaleX;
+    const minX = this.bodyContainer.x - halfW;
+    const maxX = this.bodyContainer.x + halfW;
+    const minY = this.bodyContainer.y - 160 * scaleY;
+    const maxY = this.bodyContainer.y + 74 * scaleY;
+    return {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
+  }
+
   public destroy(): void {
     this.root.destroy({ children: true });
   }
@@ -881,6 +923,7 @@ export interface BuildUfoOptions {
 export function buildUfo(options: BuildUfoOptions = {}): UFOActor {
   const actor = new UFOActor();
   if (options.scale !== undefined) {
+    actor.customScale = options.scale;
     actor.root.scale.set(options.scale);
   }
   if (options.initialMood) {

@@ -24,19 +24,25 @@ interface ShockwaveRing extends Graphics {
 export class UFOActor {
   public root: Container;
   public bodyContainer: Container;
-  private saucerG: Graphics;
-  private domeG: Graphics;
-  private domeReflectionG: Graphics;
-  private antennaG: Graphics;
+  public saucerBackG: Graphics;
+  public cockpitInteriorG: Graphics;
+  public saucerFrontG: Graphics;
+  public domeG: Graphics;
+  public domeReflectionG: Graphics;
+  public antennaG: Graphics;
   public pilotContainer: Container;
   public pilot: CowPilotActor;
-  private lightsG: Graphics;
-  private hatchContainer: Container;
-  private hatchG: Graphics;
-  private hatchFlashG: Graphics;
-  private burstRingsContainer: Container;
-  private victimsContainer: Container;
-  private shadowG: Graphics;
+  public lightsG: Graphics;
+  public hatchContainer: Container;
+  public hatchG: Graphics;
+  public hatchFlashG: Graphics;
+  public burstRingsContainer: Container;
+  public victimsContainer: Container;
+  public shadowG: Graphics;
+
+  public get saucerG(): Graphics {
+    return this.saucerFrontG;
+  }
 
   public x: number = 0;
   public y: number = 0;
@@ -76,8 +82,12 @@ export class UFOActor {
     this.bodyContainer.label = 'UFOBodyContainer';
     this.root.addChild(this.bodyContainer);
 
-    this.domeG = new Graphics();
-    this.domeG.label = 'UFODomeBack';
+    // Khởi tạo các thành phần hình học và buồng lái
+    this.saucerBackG = new Graphics();
+    this.saucerBackG.label = 'UFOSaucerBackHull';
+
+    this.cockpitInteriorG = new Graphics();
+    this.cockpitInteriorG.label = 'UFOCockpitInterior';
 
     this.pilotContainer = new Container();
     this.pilotContainer.label = 'UFOPilotContainer';
@@ -88,14 +98,17 @@ export class UFOActor {
     this.victimsContainer = new Container();
     this.victimsContainer.label = 'UFOVictimsInDome';
 
+    this.saucerFrontG = new Graphics();
+    this.saucerFrontG.label = 'UFOSaucerFrontHull';
+
+    this.domeG = new Graphics();
+    this.domeG.label = 'UFODomeFront';
+
     this.domeReflectionG = new Graphics();
     this.domeReflectionG.label = 'UFODomeReflection';
 
     this.antennaG = new Graphics();
     this.antennaG.label = 'UFOAntenna';
-
-    this.saucerG = new Graphics();
-    this.saucerG.label = 'UFOSaucerHull';
 
     this.hatchContainer = new Container();
     this.hatchContainer.label = 'UFOHatchContainer';
@@ -109,14 +122,27 @@ export class UFOActor {
     this.lightsG = new Graphics();
     this.lightsG.label = 'UFONeonLights';
 
-    // Thứ tự lớp hiển thị trong thân đĩa:
-    // Dome kính (sau) -> Bò phi công -> Nạn nhân trong buồng -> Vòm phản quang -> Ăng-ten -> Vỏ đĩa bay -> Cửa hút & Vành đèn neon
-    this.bodyContainer.addChild(this.domeG);
+    // Thứ tự lớp hiển thị CHUẨN XÁC theo đặc tả Phase 3g (mục 1.6):
+    // Bò phi công nằm SAU KÍNH, TRƯỚC THÂN SAU. Thân trước ôm chân kính buồng lái.
+    // 1. Vỏ đĩa sau/đáy (saucerBackG)
+    // 2. Nền sàn buồng lái (cockpitInteriorG)
+    // 3. Bò phi công (pilotContainer)
+    // 4. Nạn nhân trong buồng (victimsContainer)
+    // 5. Mái kính trong suốt trước mặt phi công (domeG)
+    // 6. Vệt phản quang kính (domeReflectionG)
+    // 7. Vỏ đĩa trước / vành đai (saucerFrontG)
+    // 8. Ăng-ten đỉnh đĩa (antennaG)
+    // 9. Cửa hút đáy đĩa (hatchContainer)
+    // 10. Vòng sóng xung kích (burstRingsContainer)
+    // 11. Vành đèn neon (lightsG)
+    this.bodyContainer.addChild(this.saucerBackG);
+    this.bodyContainer.addChild(this.cockpitInteriorG);
     this.bodyContainer.addChild(this.pilotContainer);
     this.bodyContainer.addChild(this.victimsContainer);
+    this.bodyContainer.addChild(this.domeG);
     this.bodyContainer.addChild(this.domeReflectionG);
+    this.bodyContainer.addChild(this.saucerFrontG);
     this.bodyContainer.addChild(this.antennaG);
-    this.bodyContainer.addChild(this.saucerG);
     this.bodyContainer.addChild(this.hatchContainer);
     this.bodyContainer.addChild(this.burstRingsContainer);
     this.bodyContainer.addChild(this.lightsG);
@@ -130,19 +156,20 @@ export class UFOActor {
 
   /**
    * Buồng lái vòm kính trong suốt (Glass Cockpit Dome) theo StyleKit
+   * Vòm kính nằm phía trước Bò Phi Công, độ trong suốt tinh khiết để nhìn thấy rõ Bò bên trong.
    */
   private drawDome(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
     this.domeG.clear();
     this.domeReflectionG.clear();
 
-    // Vòm kính trong suốt màu xanh pastel ngọc bích nhạt
+    // Vòm kính trong suốt màu xanh ngọc bích pastel nhạt
     this.domeG
       .ellipse(0, -42, 108, 70)
-      .fill({ color: 0xebf8ff, alpha: 0.88 })
+      .fill({ color: 0xebf8ff, alpha: 0.38 })
       .stroke(strokeThick);
 
-    // Vệt bóng phản quang đôi trên kính tạo cảm giác cong 3D
+    // Vệt bóng phản quang đôi trên kính tạo cảm giác cong 3D bóng bẩy
     this.domeReflectionG
       .arc(-36, -60, 48, Math.PI * 0.72, Math.PI * 1.28, false)
       .stroke({ width: strokeFor(160, false), color: 0xffffff, alpha: 0.85, join: 'round', cap: 'round' });
@@ -179,46 +206,105 @@ export class UFOActor {
   }
 
   /**
-   * Vỏ đĩa bay chính (Saucer Hull) nhiều lớp kim loại pastel có highlight
+   * Vỏ đĩa bay chính (Saucer Hull) chia tách 2 lớp trước / sau:
+   * - saucerBackG: Vỏ đĩa sau/đáy
+   * - cockpitInteriorG: Sàn buồng lái 3D
+   * - saucerFrontG: Vỏ đĩa trước ôm lấy mép buồng lái, vành đai equatorial rim, gân đinh tán bo tròn StyleKit
    */
   private drawSaucer(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
     const strokeThin = StyleKit.getInnerStrokeOptions(160);
 
-    this.saucerG.clear();
-
-    // 1. Tầng đĩa dưới (Lower hull) màu tím lavender pastel ấm áp
-    this.saucerG
+    // 1. VỎ ĐĨA SAU / ĐÁY (saucerBackG)
+    this.saucerBackG.clear();
+    // Tầng đĩa dưới (Lower hull) màu tím lavender pastel ấm áp
+    this.saucerBackG
       .ellipse(0, 20, 182, 54)
       .fill(WORLD_COLORS.lavender)
       .stroke(strokeThick);
 
-    // 2. Tầng đĩa trên (Upper hull) màu kem hồng phấn sang trọng
-    this.saucerG
+    // Tầng đĩa trên nửa sau (Upper back hull) làm nền phía sau buồng lái
+    this.saucerBackG
       .ellipse(0, 0, 230, 64)
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
 
-    // 3. Highlight phản quang kim loại ánh ngọc trai trên nắp đĩa
-    this.saucerG
-      .arc(0, -14, 195, Math.PI * 0.78, Math.PI * 1.22, false)
+    // 2. SÀN BUỒNG LÁI (cockpitInteriorG)
+    this.cockpitInteriorG.clear();
+    this.cockpitInteriorG
+      .ellipse(0, -22, 104, 38)
+      .fill(0x35233e);
+
+    // 3. VỎ ĐĨA TRƯỚC / VÀNH ĐAI (saucerFrontG)
+    this.saucerFrontG.clear();
+
+    // Vành thân đĩa trước: ôm mép dưới buồng lái từ y = -10 xuống đáy y = 64
+    // Đường cong trên võng nhẹ (0, -10), nửa dưới elip cong mượt mà từ (230, 0) qua (0, 64) đến (-230, 0)
+    this.saucerFrontG
+      .moveTo(-230, 0)
+      .quadraticCurveTo(0, -12, 230, 0)
+      .bezierCurveTo(230, 35.3, 127, 64, 0, 64)
+      .bezierCurveTo(-127, 64, -230, 35.3, -230, 0)
+      .closePath()
+      .fill(WORLD_COLORS.surfaceElevated)
+      .stroke(strokeThick);
+
+    // Highlight phản quang kim loại ánh ngọc trai trên nắp đĩa phía trước
+    this.saucerFrontG
+      .arc(0, 10, 210, Math.PI * 0.1, Math.PI * 0.9, false)
       .stroke({ width: strokeFor(160, true), color: 0xffffff, alpha: 0.75, join: 'round', cap: 'round' });
 
-    // 4. Vành đai giữa (Equatorial bumper rim)
-    this.saucerG
+    // Vành đai giữa (Equatorial bumper rim)
+    this.saucerFrontG
       .ellipse(0, 4, 218, 38)
       .stroke({ width: strokeThin.width, color: STROKE_COLOR, alpha: 0.45, join: 'round', cap: 'round' });
 
-    // 5. Các đường gân ghép mảnh kim loại hoạt hình và đinh tán tròn
+    // Các đường gân ghép mảnh kim loại hoạt hình và đinh tán tròn ở nửa trước
     const ribs = [-150, -100, -50, 50, 100, 150];
     for (const rx of ribs) {
       const topY = Math.sin(Math.acos(Math.min(0.95, Math.abs(rx) / 230))) * 12;
-      this.saucerG
+      this.saucerFrontG
         .moveTo(rx, topY)
         .lineTo(rx * 0.75, topY + 28)
         .stroke(strokeThin);
       // Đinh tán kim loại bo tròn chuẩn StyleKit
-      this.saucerG.circle(rx * 0.75, topY + 26, 2.5).fill(STROKE_COLOR);
+      this.saucerFrontG.circle(rx * 0.75, topY + 26, 2.5).fill(STROKE_COLOR);
+    }
+  }
+
+  /**
+   * Điều khiển hiển thị từng bộ phận phục vụ trang debug "Lắp ráp UFO" và testing
+   */
+  public setPartVisibility(
+    part: 'hull' | 'dome' | 'hatch' | 'lights' | 'pilot' | 'shadow' | 'all',
+    visible: boolean
+  ): void {
+    switch (part) {
+      case 'hull':
+        this.saucerBackG.visible = visible;
+        this.cockpitInteriorG.visible = visible;
+        this.saucerFrontG.visible = visible;
+        break;
+      case 'dome':
+        this.domeG.visible = visible;
+        this.domeReflectionG.visible = visible;
+        this.antennaG.visible = visible;
+        break;
+      case 'hatch':
+        this.hatchContainer.visible = visible;
+        break;
+      case 'lights':
+        this.lightsG.visible = visible;
+        break;
+      case 'pilot':
+        this.pilotContainer.visible = visible;
+        break;
+      case 'shadow':
+        this.shadowG.visible = visible;
+        break;
+      case 'all':
+        this.root.visible = visible;
+        break;
     }
   }
 

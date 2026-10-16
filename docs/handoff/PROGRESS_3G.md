@@ -16,7 +16,8 @@
   - Commit: 3fb2d98 + Kiểm chứng bằng test/phase3g-scene-health.test.ts (5/5 pass) và 12 lượt verify-session.mjs (12/12 cảnh khỏe, 0 console error, khôi phục WebGL context lost an toàn)
 - [x] 1.5 Nhân vật, NPC, động vật đi ngược (hướng nhìn, hysteresis, chu kỳ đi, nghiêng thân, test & overlay debug)
   - Commit: 912757a + Kiểm chứng bằng test/phase3g-locomotion.test.ts (5/5 pass, khẳng định tích vô hướng facing · velocity > 0 cho cả người và thú), sửa scale.x cho creature, overlay debug vẽ mũi tên hướng đi (F2)
-- [ ] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO
+- [x] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO
+  - Commit: <pending_commit> + Đã sửa thứ tự z-order chuẩn (thân sau < sàn buồng lái < bò phi công < vòm kính trong suốt alpha 0.38 < thân trước), bò phi công nhìn rõ 100%, tia hút hình nón thẳng đứng đối xứng 0° từ bụng đĩa, tạo trang debug sandbox/ufo.html kèm trục X/Y và tương tác trực quan, chụp ảnh kiểm chứng docs/handoff/ufo-assembly-lab.png (161KB), 10/10 test phase3g-ufo-cockpit.test.ts pass và 12/12 lượt verify-session.mjs pass
 - [ ] 2.1 Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao, 60% nét chi tiết)
 - [ ] 2.2 Tòa A2 đường chéo lòi ra bất thường ở tháp trụ
 - [ ] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt

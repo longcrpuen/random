@@ -480,7 +480,7 @@ export class StageManager {
 
     if (typeof document !== 'undefined') {
       try {
-        const elem = this._container || document.documentElement;
+        const elem = document.documentElement || document.body;
         if (!document.fullscreenElement && elem.requestFullscreen) {
           await elem.requestFullscreen().catch(() => {
             /* Bỏ qua nếu trình duyệt từ chối do thiếu user gesture */

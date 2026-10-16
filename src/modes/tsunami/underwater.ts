@@ -116,14 +116,14 @@ export class UnderwaterEnvironment extends Container {
     this.addChild(this.propsG);
     this.addChild(this.bubblesG);
 
-    // 1. Khởi tạo đàn 24 chú cá nhỏ boids rực rỡ sắc màu pastel
+    // 1. Khởi tạo đàn 24 chú cá nhỏ boids rực rỡ sắc màu chuẩn StyleKit (4A-10)
     const fishPalette = [
-      WORLD_COLORS.accentPink,
-      WORLD_COLORS.butter,
-      WORLD_COLORS.mint,
-      WORLD_COLORS.lavender,
-      WORLD_COLORS.accentLotus,
-      TSUNAMI_COLORS.lightAqua,
+      0xFF9E7D, // Cá hề cam đào
+      0xFFEAA7, // Cá nóc vàng bơ
+      0xA8DADC, // Cá chuồn xanh bạc hà
+      0xFF8FAB, // Mực hồng phấn
+      0xD0BFFF, // Sao biển lavender
+      0x95D5B2, // Rùa biển xanh lá pastel
     ];
 
     for (let i = 0; i < 24; i++) {
@@ -429,10 +429,12 @@ export class UnderwaterEnvironment extends Container {
     const s = fish.size;
     const tailWiggle = Math.sin(fish.finPhase) * (s * 0.35);
 
-    const strokePlum = StyleKit.getOuterStrokeOptions(s * 2, {
-      width: 1.6,
+    const strokePlum = {
+      width: 2.5,
       color: StyleKit.STROKE_COLOR,
-    });
+      join: 'round' as const,
+      cap: 'round' as const,
+    };
 
     // Điểm đầu cá (front)
     const fx = fish.x + cos * (s * 0.8);
@@ -446,7 +448,7 @@ export class UnderwaterEnvironment extends Container {
     const tx = bx - cos * (s * 0.5) - sin * tailWiggle;
     const ty = by - sin * (s * 0.5) + cos * tailWiggle;
 
-    // 1. Vây đuôi tam giác
+    // 1. Vây đuôi tam giác viền mận đậm 2.5px
     this.boidsFishG
       .moveTo(bx, by)
       .lineTo(tx - sin * (s * 0.4), ty + cos * (s * 0.4))
@@ -455,7 +457,7 @@ export class UnderwaterEnvironment extends Container {
       .fill(fish.color)
       .stroke(strokePlum);
 
-    // 2. Thân cá hình elip bo tròn
+    // 2. Thân cá hình elip bo tròn viền mận đậm 2.5px
     const perpX = -sin * (s * 0.48);
     const perpY = cos * (s * 0.48);
 
@@ -466,23 +468,32 @@ export class UnderwaterEnvironment extends Container {
       .fill(fish.color)
       .stroke(strokePlum);
 
-    // 3. Mắt tròn có chấm sáng highlight
+    // 3. Mắt tròn kiểu anime/chibi: viền mận, đồng tử mận + sparkle dot trắng lấp lánh
     const eyeX = fish.x + cos * (s * 0.4) + perpX * 0.4;
     const eyeY = fish.y + sin * (s * 0.4) + perpY * 0.4;
+    const eyeR = Math.max(2.5, s * 0.2);
 
     this.boidsFishG
-      .circle(eyeX, eyeY, Math.max(2, s * 0.18))
+      .circle(eyeX, eyeY, eyeR)
       .fill(0xffffff)
-      .stroke(
-        StyleKit.getInnerStrokeOptions(s * 2, {
-          width: 1.0,
-          color: StyleKit.STROKE_COLOR,
-        })
-      );
+      .stroke({ width: 1.5, color: StyleKit.STROKE_COLOR, join: 'round', cap: 'round' });
 
+    // Đồng tử mận đậm
     this.boidsFishG
-      .circle(eyeX + cos * 0.6, eyeY + sin * 0.6, Math.max(1, s * 0.09))
+      .circle(eyeX + cos * 0.6, eyeY + sin * 0.6, Math.max(1.4, s * 0.12))
       .fill(StyleKit.STROKE_COLOR);
+
+    // Sparkle dot lấp lánh
+    this.boidsFishG
+      .circle(eyeX + cos * 0.3 - 0.5, eyeY + sin * 0.3 - 0.5, Math.max(0.8, s * 0.05))
+      .fill(0xffffff);
+
+    // Má hồng nhẹ (blush dot) dưới mắt
+    const blushX = eyeX - cos * 0.8;
+    const blushY = eyeY + Math.abs(perpY) * 0.6;
+    this.boidsFishG
+      .circle(blushX, blushY, Math.max(1.5, s * 0.12))
+      .fill({ color: 0xff8fab, alpha: 0.65 });
   }
 
   /**

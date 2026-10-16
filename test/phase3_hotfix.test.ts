@@ -12,19 +12,18 @@ import type { Person } from '../src/core/types';
 
 describe('PROMPT_FIX_PHASE_3 — Kiểm Tra Toàn Diện 7 Hạng Mục Vá Lỗi', () => {
   describe('LỖI 1: Walk Cycle & 2D Layering & Contralateral Opposition', () => {
-    it('Thứ tự zIndex tuyệt đối tuân thủ: backArm < backLeg < bottoms < torso < frontLeg < frontArm', () => {
+    it('Thứ tự zIndex tuyệt đối tuân thủ: backArm < legs < bottoms < torso < frontArm', () => {
       expect(CHARACTER_Z_LAYERS.BACK_ARM).toBe(20);
       expect(CHARACTER_Z_LAYERS.BACK_LEG).toBe(30);
       expect(CHARACTER_Z_LAYERS.BOTTOMS).toBe(50);
       expect(CHARACTER_Z_LAYERS.TORSO).toBe(60);
-      expect(CHARACTER_Z_LAYERS.FRONT_LEG).toBe(65);
       expect(CHARACTER_Z_LAYERS.FRONT_ARM).toBe(70);
 
       expect(CHARACTER_Z_LAYERS.BACK_ARM).toBeLessThan(CHARACTER_Z_LAYERS.BACK_LEG);
       expect(CHARACTER_Z_LAYERS.BACK_LEG).toBeLessThan(CHARACTER_Z_LAYERS.BOTTOMS);
+      expect(CHARACTER_Z_LAYERS.FRONT_LEG).toBeLessThan(CHARACTER_Z_LAYERS.BOTTOMS);
       expect(CHARACTER_Z_LAYERS.BOTTOMS).toBeLessThan(CHARACTER_Z_LAYERS.TORSO);
-      expect(CHARACTER_Z_LAYERS.TORSO).toBeLessThan(CHARACTER_Z_LAYERS.FRONT_LEG);
-      expect(CHARACTER_Z_LAYERS.FRONT_LEG).toBeLessThan(CHARACTER_Z_LAYERS.FRONT_ARM);
+      expect(CHARACTER_Z_LAYERS.TORSO).toBeLessThan(CHARACTER_Z_LAYERS.FRONT_ARM);
     });
 
     it('Nguyên lý đối nghịch tay - chân (Contralateral Opposition): tay trước và chân trước luôn ngược chiều nhau', () => {

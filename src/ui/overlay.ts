@@ -365,8 +365,16 @@ export class UIOverlay {
         <div class="presentation-dock presentation-pick-bar" data-ui>
           <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${presDisabled ? 'disabled' : ''} title="${presTitle}">
             <span>${pickBtnLabel}</span>
-            <span class="btn-shortcut-hint">Space</span>
           </button>
+          <select id="select-mode-presentation" class="stepper-select presentation-mode-select" title="Chọn chế độ bốc">
+            <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ</option>
+            ${allModes
+              .map((m) => {
+                const isOff = isModeDisabled(m.id, state.config.modeWeights);
+                return `<option value="${m.id}" ${state.config.modeSelection === m.id ? 'selected' : ''} ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (tắt)' : ''}</option>`;
+              })
+              .join('')}
+          </select>
           <span class="presentation-count-chip">Còn lại: ${eligibleCount}/${totalCount} người</span>
           <button id="btn-exit-presentation" class="btn-presentation-exit" title="Thoát chế độ trình chiếu (Phím P hoặc Esc)">
             ${icons.close} <span>Thoát (P)</span>
@@ -376,6 +384,13 @@ export class UIOverlay {
       const presPickBtn = document.getElementById('btn-presentation-pick');
       if (presPickBtn) {
         presPickBtn.onclick = () => this.handlePick();
+      }
+      const modeSelect = document.getElementById('select-mode-presentation') as HTMLSelectElement | null;
+      if (modeSelect) {
+        modeSelect.onchange = (e) => {
+          const val = (e.target as HTMLSelectElement).value;
+          store.updateConfig({ modeSelection: val as any });
+        };
       }
       const exitBtn = document.getElementById('btn-exit-presentation');
       if (exitBtn) {

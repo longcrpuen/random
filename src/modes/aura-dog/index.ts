@@ -9,6 +9,7 @@ import {
   DEFAULT_HEADWEAR_TYPE,
   getPersonCollarPosition,
 } from './aura-dog-actor';
+export { OogwayPeachVortex } from './oogway-vortex';
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
 import { WORLD_COLORS } from '../../world/types';
 import { StyleKit } from '../../world/style/stylekit';
@@ -494,6 +495,7 @@ export const auraDogMode: AuraDogModePlugin = {
           visual: () => {
             victimSprite.setPose('flail', { lock: true });
             victimSprite.root.position.y = victimOrig.y - 6;
+            victimSprite.triggerCaptureNameZoom(2200);
           },
         });
 

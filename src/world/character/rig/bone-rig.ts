@@ -24,6 +24,7 @@ export interface RigSolverContext {
   isPanicking?: boolean;
   isPaused?: boolean;
   isPhoneCalling?: boolean;
+  direction?: 1 | -1;
 }
 
 export function getActorScaleFactor(scaleSetting?: ActorScaleSetting | number): number {
@@ -55,6 +56,7 @@ export function computeFootY(y: number, baseScale: number = 1.0, actorScaleMulti
 export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneAngles {
   const armPhase = ctx.armPhase !== undefined ? ctx.armPhase : ctx.phase;
   const legPhase = ctx.legPhase !== undefined ? ctx.legPhase : ctx.phase;
+  const dir = ctx.direction !== undefined ? ctx.direction : 1;
 
   let leftLegRot = 0;
   let rightLegRot = 0;
@@ -70,8 +72,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   let leftArmRot = 0;
   let rightArmRot = 0;
-  let armLayerLeft: 'front' | 'back' = 'back';
-  let armLayerRight: 'front' | 'back' = 'front';
+  let armLayerLeft: 'front' | 'back' = dir === -1 ? 'front' : 'back';
+  let armLayerRight: 'front' | 'back' = dir === -1 ? 'back' : 'front';
 
   let headRot = 0;
   let bodyRot = 0;
@@ -349,9 +351,10 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         skirtSway = 0;
         skirtSkew = 0;
         skirtScaleY = 1.0;
-        leftArmRot = 0;
-        rightArmRot = 0;
-        headRot = Math.sin(ctx.phase * 2) * 0.2;
+        // Trạng thái nghỉ: hai tay buông xuôi tự nhiên sát thân (±0.10 rad)
+        leftArmRot = 0.08;
+        rightArmRot = -0.08;
+        headRot = Math.sin(ctx.phase * 2) * 0.15;
         bodyRot = 0;
         bodyY = 0;
         customRot = 0;
@@ -359,7 +362,7 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleY = 1.0;
         customY = 0;
       } else {
-        // Chu kỳ bước đi phi in [0, 2pi): Đối nghịch chân trước / chân sau
+        // Chu kỳ bước đi phi in [0, 2pi): Đối nghịch chân trước / chân sau (maxLegAngle 0.52 rad)
         const maxLegAngle = 0.52;
         const legSwing = -Math.sin(legPhase);
         rightLegRot = legSwing * maxLegAngle;
@@ -391,8 +394,7 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
           headRot = 0.12;
         } else {
           // Nguyên lý Đối nghịch Tay - Chân (Contralateral Arm-Leg Opposition) & Trễ pha (Overlapping Action):
-          // Tay trước (rightArm) ngược pha với chân trước (rightLeg), tay sau (leftArm) ngược pha với chân sau (leftLeg)
-          // có độ trễ pha nhẹ delta_lag = 0.18 rad tạo Overlapping Action và bất đối xứng 1.15x / 0.85x
+          // Tay trước ngược pha với chân trước, tay sau ngược pha với chân sau
           const maxArmAngle = 0.45;
           const frontArmWave = Math.sin(legPhase - 0.18);
           const backArmWave = Math.sin(legPhase + Math.PI - 0.18);
@@ -411,8 +413,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleX = 1.0;
         customScaleY = 1.0;
       }
-      armLayerLeft = 'back';
-      armLayerRight = 'front';
+      armLayerLeft = dir === -1 ? 'front' : 'back';
+      armLayerRight = dir === -1 ? 'back' : 'front';
       break;
     }
   }

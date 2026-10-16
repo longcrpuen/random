@@ -1,0 +1,20 @@
+# THEO DÕI TIẾN ĐỘ PHASE 4.A — "AI BỊ HÚT?"
+
+| Mã | Hạng mục công việc | Skill áp dụng | Trạng thái | File tác động | Kiểm thử (Unit + Visual) |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **4A-00** | Đọc 8 Skill trọng tâm, Merge chuẩn các nhánh Phase cũ & lập nhánh Phase 4.a | 8 Core Skills | [x] | Git repo | Build & Test pass sau merge (857 tests green, 0 tsc error) |
+| **4A-01** | Tư duy lại hướng đi Trái/Phải & đảo Layer Tay Trái / Tay Phải theo hướng đi | `animate`, `improve-animations` | [x] | `character-builder.ts`, `person-sprite.ts`, `bone-rig.ts` | Đi trái: tay trái z=70, chân trái z=42, đầu nghiêng trái; Đi phải: tay phải z=70, chân phải z=42 |
+| **4A-02** | Sửa dáng chân bị "tật" (chữ X) & lỗi Layer chân trong quần / chân ngoài quần | `animate`, `impeccable` | [x] | `character-builder.ts`, `person-sprite.ts`, `bone-rig.ts` | Chân (32, 42) < bottoms (58) < torso (60); stride kinematics mượt mà không vắt chéo chữ X |
+| **4A-03** | UFO Cockpit Layer: Bảng điều khiển nằm dưới mặt bò, lộ rõ biểu cảm & tay gạt cần | `impeccable`, `animate` | [x] | `ufo-actor.ts`, `pilot.ts` | Nhìn rõ mặt bò, mắt, mõm và 2 tay lắc cần gạt |
+| **4A-04** | UFO: Đồng bộ tốc độ hút mọi lượt (chậm như lần 1) & đưa người lên khoang tàu sau khi hút | `review-animations`, `animate` | [x] | `modes/ufo/index.ts`, `ufo-actor.ts` | Lần 1 = Lần 2 = Lần N; người hiện trong vòm kính UFO |
+| **4A-05** | UFO Bụng dưới: Đèn nằm sau cửa hầm & sửa hình elip trắng bị to/lệch layer khi đóng cửa | `impeccable`, `emil-design-eng` | [x] | `ufo-actor.ts` | Cửa đóng che kín elip trắng; đèn không đè lên cửa |
+| **4A-06** | ResultModal: Xóa cục `[Space]` lòi ở nút Bốc tiếp, tăng cỡ chữ tên & hỗ trợ N người | `emil-design-eng`, `break-ui` | [x] | `result-modal.ts`, `index.css` | Nút Bốc tiếp sạch đẹp, tên to rõ, không tràn khi N=1..20 |
+| **4A-07** | Sửa lỗi đám đông hỗn loạn (`panic`) bị dồn dính cứng vào 2 mép màn hình | `improve-animations` | [x] | `person-sprite.ts`, `crowd.ts` | Chạm biên trái/phải tự động đảo chiều `vx = -vx` chạy ngược lại |
+| **4A-08** | Mở khóa cử động UFO & Tsunami: Người bị bắt vùng vẫy, người ngoài che quần/ghì váy/đập nước | `animate`, `improve-animations` | [x] | `person-sprite.ts`, `ufo/index.ts`, `tsunami/index.ts` | 0 người đứng đơ; chạy pose animation liên tục mỗi frame |
+| **4A-09** | [BÁO ĐỘNG ĐỎ - LẦN 5] Hiệu ứng Nổ Bong Bóng Bắt Người ở cuối chế độ Sóng Thần | `animate`, `review-animations` | [x] | `tsunami/index.ts`, `bubble-actor.ts` | Await trọn vẹn 900ms phình to -> nổ sóng xung kích + giọt nước |
+| **4A-10** | Đồng bộ nét vẽ đàn cá & sinh vật biển trong Sóng Thần với `StyleKit` toàn app | `design-taste-frontend`, `impeccable` | [x] | `tsunami/underwater.ts` | Viền mận `#6B3A5B` 2.5px, bảng màu 12 tokens chuẩn `DESIGN.md` |
+| **4A-11** | Hạ thấp & chỉnh tỷ lệ Tòa nhà A2 NEU + Hội trường A để hiển thị trọn vẹn nóc | `impeccable`, `emil-design-eng` | [x] | `scene.ts`, `neu-backdrop.ts` | Thấy rõ 100% nóc tòa A2 NEU và Hội trường A ở chế độ thường (y >= 78px) |
+| **4A-12** | Sửa lỗi Chế độ Trình Chiếu: Ẩn Top Bar, thu nhỏ Bottom Bar, giữ nguyên Roll Mode & Popup Kết quả | `emil-design-eng`, `break-ui` | [x] | `overlay.ts`, `result-modal.ts`, `index.css` | Không gọi fullscreen riêng trên `<canvas>`; hiện đủ popup & roll |
+| **4A-13** | Phóng to Boxchat/Bảng tên trên đầu người bị bắt (2.35x) rồi mới biến mất | `animate`, `emil-design-eng` | [x] | `name-bubble.ts`, `person-sprite.ts`, `speech-manager.ts`, `modes/*` | Bị bắt -> phóng to tên 2.35x nổi bật (họ tên đầy đủ) -> giữ 1.6s -> biến mất |
+| **4A-14** | Hiệu ứng Hoa Đào Lốc Xoáy tụ quanh người Cụ Chó như Đại sư Oogway (Kung Fu Panda) | `animate`, `animation-performance` | [x] | `modes/aura-dog/oogway-vortex.ts`, `aura-dog-actor.ts`, `index.ts` | 58 cánh hoa đào 3D xoắn ốc trụ lượn quanh thân Cụ Chó (trước ngực và sau lưng) |
+| **4A-15** | Map UFO: Cho 6–10 cánh/nhánh hoa rơi bị hút ngược lên theo tia sáng UFO | `animate`, `animation-performance` | [x] | `modes/ufo/beam.ts`, `scene.ts` | 6–10 nhánh/cánh hoa bay xoáy ngược lên miệng đĩa bay |

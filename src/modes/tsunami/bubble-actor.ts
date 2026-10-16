@@ -34,22 +34,20 @@ export class AirBubbleActor extends Container {
   public reducedEffects: boolean = false;
   public actorScale: number = 1.0;
 
-  // Cấu trúc phân lớp nghiêm ngặt:
-  // 1. glowRimG: Vầng sáng hào quang tỏa ra quanh bóng
+  // Cấu trúc phân lớp nghiêm ngặt (4A-09):
+  // 1. shellGraphics: Vỏ bong bóng xà phòng ngũ sắc (chứa các màng cầu)
+  public shellGraphics = new Container();
   private glowRimG = new Graphics();
-  // 2. backG: Nền nước trong suốt phía sau nhân vật
   private backG = new Graphics();
-  // 3. personHolder: Container chứa trực tiếp sprite.root của người trúng
+  // personHolder: Container chứa trực tiếp sprite.root của người trúng
   public personHolder = new Container();
-  // 4. frontG: Vỏ bong bóng trước (viền mận đậm StyleKit + vành ngọc mint ĐÈ lên người)
   private frontG = new Graphics();
-  // 5. highlightG: Vệt sáng phản quang cong ĐÈ lên người
   private highlightG = new Graphics();
-  // 6. namePlateContainer: Thẻ tên người trúng trên đỉnh bóng
   private namePlateContainer = new Container();
   private namePlateG = new Graphics();
   private namePlateText: Text | null = null;
-  // 7. sparkleG: Hạt giọt nước và sao lấp lánh khi nổ
+  // 2. popExplosionContainer: Container chứa các mảnh vỡ hoạt họa nổ bong bóng (Z-index cao nhất = 9999)
+  public popExplosionContainer = new Container();
   private sparkleG = new Graphics();
 
   public get frontGraphic(): Graphics {
@@ -82,8 +80,13 @@ export class AirBubbleActor extends Container {
     this.bubbleRadius = radius;
     this.actorScale = actorScale;
 
-    // Thứ tự hiển thị phân lớp nghiêm ngặt theo hợp đồng:
-    // Hào quang -> Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ
+    this.shellGraphics.label = 'shellGraphics';
+    this.popExplosionContainer.label = 'popExplosionContainer';
+    this.popExplosionContainer.zIndex = 9999;
+    this.sortableChildren = true;
+
+    // Thứ tự hiển thị phân lớp nghiêm ngặt:
+    // Hào quang -> Nền sau -> Người nằm trong -> Vỏ bóng trước -> Vệt sáng phản quang -> Thẻ tên -> Hạt vỡ (popExplosionContainer)
     this.addChild(this.glowRimG);
     this.addChild(this.backG);
     this.addChild(this.personHolder);
@@ -91,7 +94,22 @@ export class AirBubbleActor extends Container {
     this.addChild(this.highlightG);
     this.addChild(this.namePlateContainer);
     this.namePlateContainer.addChild(this.namePlateG);
-    this.addChild(this.sparkleG);
+    this.addChild(this.shellGraphics);
+    this.addChild(this.popExplosionContainer);
+    this.popExplosionContainer.addChild(this.sparkleG);
+
+    // Đồng bộ thuộc tính visible của shellGraphics với toàn bộ màng cầu
+    Object.defineProperty(this.shellGraphics, 'visible', {
+      get: () => this.frontG.visible,
+      set: (val: boolean) => {
+        this.glowRimG.visible = val;
+        this.backG.visible = val;
+        this.frontG.visible = val;
+        this.highlightG.visible = val;
+        this.namePlateContainer.visible = val;
+      },
+      configurable: true,
+    });
 
     this.renderBubble();
     this.initNamePlate();
@@ -402,10 +420,19 @@ export class AirBubbleActor extends Container {
    *   5. 8 tia vỡ hoạt hình (Cartoon pop lines)
    *   6. Giải phóng nhân vật & kích hoạt revealAsCapturedWinner()
    */
-  public pop(onComplete?: () => void): void {
+  /**
+   * Hoạt cảnh nổ bong bóng (Burst & Pop Animation — 4A-09 trọn vẹn 900ms):
+   *   1. 0 - 250ms: Phình to 1.35x + rung lắc méo mó sin cao tần (Math.sin(p1 * 30) * 0.15)
+   *   2. 250ms: Pop Frame! Ẩn shellGraphics, phát âm thanh pop, giải phóng người & armsUp
+   *   3. 250ms - 900ms:
+   *      - 2 vòng sóng xung kích elip loang rộng từ tâm ra bán kính 160px
+   *      - 24 giọt nước li ti viền #6B3A5B (1px) thân màu pastel rơi parabol
+   *      - 12 tia nổ tia chớp truyện tranh phóng ra rồi co ngắn
+   */
+  public pop(onComplete?: () => void): Promise<void> {
     if (this.isPopped) {
       onComplete?.();
-      return;
+      return Promise.resolve();
     }
     this.isPopped = true;
 
@@ -414,8 +441,17 @@ export class AirBubbleActor extends Container {
       attached.setPose?.('armsUp', { lock: true });
     }
 
-    // Chuẩn bị 20 giọt nước radial
-    const numDroplets = this.reducedEffects ? 8 : 20;
+    // Chuẩn bị 24 giọt nước bắn bung toát 360 độ (4A-09)
+    const numDroplets = 24;
+    const dropColors = [
+      0xA8DADC, // Xanh pastel
+      0xD0BFFF, // Tím pastel
+      0x98E4D6, // Mint ngọc
+      0xFFEAA7, // Vàng bơ
+      0xFF8FAB, // Hồng phấn
+      WORLD_COLORS.bgCream,
+    ];
+
     const droplets: Array<{
       angle: number;
       vx: number;
@@ -424,150 +460,148 @@ export class AirBubbleActor extends Container {
       color: number;
     }> = [];
 
-    const dropColors = [
-      WORLD_COLORS.mint,
-      WORLD_COLORS.bgCream,
-      WORLD_COLORS.butter,
-      WORLD_COLORS.accentPink,
-    ];
-
     for (let i = 0; i < numDroplets; i++) {
       const angle = (i / numDroplets) * Math.PI * 2 + (Math.sin(i * 3.7) * 0.2);
-      const speed = 190 + (i % 5) * 28; // 190..302 px/s
+      const speed = 180 + (i % 6) * 28; // 180..320 px/s
       droplets.push({
         angle,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        size: 3.5 + (i % 4) * 1.5,
+        size: 3.2 + (i % 4) * 1.4,
         color: dropColors[i % dropColors.length]!,
       });
     }
 
-    const swellDuration = 220;
-    const popDuration = 500;
-    const totalDuration = swellDuration + popDuration;
+    const swellDuration = 250;
+    const popDuration = 650;
+    const totalDuration = 900;
     const startTime = performance.now();
     let explosionStarted = false;
 
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
+    return new Promise<void>((resolve) => {
+      const animate = (now: number) => {
+        const elapsed = now - startTime;
 
-      if (elapsed < swellDuration) {
-        // Giai đoạn 1: Swell & Wobble (220ms)
-        const p1 = Math.min(1, elapsed / swellDuration);
-        const swellX = 1.0 + 0.35 * Math.sin(p1 * Math.PI * 0.5);
-        const swellY = 1.0 + 0.28 * Math.sin(p1 * Math.PI * 0.5);
-        this.scale.set(swellX, swellY);
-        this.rotation = Math.sin(p1 * Math.PI * 4) * 0.08;
-      } else {
-        // Giai đoạn 2: Nổ BỤP! (500ms)
-        if (!explosionStarted) {
-          explosionStarted = true;
-          this.scale.set(1.0, 1.0);
-          this.rotation = 0;
+        if (elapsed < swellDuration) {
+          // Giai đoạn 1: Swell & Wobble (0 - 250ms)
+          const p1 = Math.min(1, elapsed / swellDuration);
+          const wobble = Math.sin(p1 * 30) * 0.15;
+          const swellX = 1.0 + 0.35 * Math.sin(p1 * Math.PI * 0.5) + wobble;
+          const swellY = 1.0 + 0.28 * Math.sin(p1 * Math.PI * 0.5) - wobble;
+          this.scale.set(swellX, swellY);
+          this.rotation = Math.sin(p1 * Math.PI * 6) * 0.1;
+        } else {
+          // Giai đoạn 2: Pop Frame (250ms) & Burst Particle Explosion (250ms - 900ms)
+          if (!explosionStarted) {
+            explosionStarted = true;
+            this.scale.set(1.0, 1.0);
+            this.rotation = 0;
 
-          try {
-            audio.play('bubble_pop');
-          } catch {
-            // Audio error safeguard
+            try {
+              audio.play('bubble_pop');
+            } catch {
+              // Audio error safeguard
+            }
+
+            // Ẩn toàn bộ màng cầu trong shellGraphics
+            this.shellGraphics.visible = false;
+            this.glowRimG.visible = false;
+            this.backG.visible = false;
+            this.frontG.visible = false;
+            this.highlightG.visible = false;
+            this.namePlateContainer.visible = false;
+
+            // Giải phóng nhân vật & Hiện tên to
+            if (attached) {
+              attached.setPose?.('armsUp', { lock: true });
+              attached.revealAsCapturedWinner?.();
+            }
           }
 
-          // Ẩn lớp màng cầu
-          this.glowRimG.visible = false;
-          this.backG.visible = false;
-          this.frontG.visible = false;
-          this.highlightG.visible = false;
-          this.namePlateContainer.visible = false;
+          const p2 = Math.min(1, (elapsed - swellDuration) / popDuration);
+          const alpha = Math.max(0, 1 - p2);
+          const r = this.bubbleRadius;
 
-          // Giải phóng nhân vật & Hiện tên to
-          if (attached) {
-            attached.setPose?.('armsUp', { lock: true });
-            attached.revealAsCapturedWinner?.();
-          }
-        }
+          this.sparkleG.clear();
 
-        const p2 = Math.min(1, (elapsed - swellDuration) / popDuration);
-        const alpha = Math.max(0, 1 - p2);
-        const r = this.bubbleRadius;
-
-        this.sparkleG.clear();
-
-        // 1. 2 vòng sóng xung kích (Expanding Shockwave Rings)
-        const ring1R = r * (1.0 + 1.2 * p2);
-        const ring1W = Math.max(1, 4 * (1 - p2));
-        this.sparkleG
-          .circle(0, 0, ring1R)
-          .stroke({ width: ring1W, color: WORLD_COLORS.mint, alpha });
-
-        const ring2R = r * (0.9 + 1.1 * p2);
-        const ring2W = Math.max(1, 3.5 * (1 - p2));
-        this.sparkleG
-          .circle(0, 0, ring2R)
-          .stroke({ width: ring2W, color: WORLD_COLORS.accentPink, alpha: alpha * 0.85 });
-
-        // 2. 8 Tia vỡ hoạt hình (Cartoon Pop Lines)
-        const popInner = r * (0.9 + 0.35 * p2);
-        const popLen = 14 * (1 - p2);
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + 0.2;
-          const x1 = Math.cos(a) * popInner;
-          const y1 = Math.sin(a) * popInner;
-          const x2 = Math.cos(a) * (popInner + popLen);
-          const y2 = Math.sin(a) * (popInner + popLen);
+          // 1. 2 vòng sóng xung kích elip loang rộng từ tâm ra bán kính 160px
+          const ring1R = r * 0.5 + (160 - r * 0.5) * p2;
+          const ring1W = Math.max(1, 4 * (1 - p2));
           this.sparkleG
-            .moveTo(x1, y1)
-            .lineTo(x2, y2)
-            .stroke({
-              width: Math.max(1.5, 3 * (1 - p2)),
-              color: StyleKit.STROKE_COLOR,
-              alpha,
-              cap: 'round',
-            });
-        }
+            .ellipse(0, 0, ring1R, ring1R * 0.88)
+            .stroke({ width: ring1W, color: 0x98E4D6, alpha });
 
-        // 3. 20 Giọt nước bắn tung tóe viền mận #6B3A5B dày 2px
-        const plumStroke = {
-          width: 2,
-          color: StyleKit.STROKE_COLOR,
-          alpha,
-        };
-        for (const drop of droplets) {
+          const ring2R = r * 0.4 + (145 - r * 0.4) * p2;
+          const ring2W = Math.max(1, 3.2 * (1 - p2));
+          this.sparkleG
+            .ellipse(0, 0, ring2R, ring2R * 0.88)
+            .stroke({ width: ring2W, color: 0xFF8FAB, alpha: alpha * 0.85 });
+
+          // 2. 12 tia nổ tia chớp truyện tranh (12 burst lines) phóng ra rồi co ngắn
+          const popInner = r * (0.8 + 0.45 * p2);
+          const popLen = 18 * (1 - p2);
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2 + 0.15;
+            const x1 = Math.cos(a) * popInner;
+            const y1 = Math.sin(a) * popInner;
+            const x2 = Math.cos(a) * (popInner + popLen);
+            const y2 = Math.sin(a) * (popInner + popLen);
+            this.sparkleG
+              .moveTo(x1, y1)
+              .lineTo(x2, y2)
+              .stroke({
+                width: Math.max(1.5, 3.2 * (1 - p2)),
+                color: StyleKit.STROKE_COLOR,
+                alpha,
+                cap: 'round',
+              });
+          }
+
+          // 3. 24 giọt nước li ti bắn bung toát 360 độ, viền #6B3A5B (1px), rơi cong theo trọng lực
           const dtSec = (elapsed - swellDuration) / 1000;
-          const dx = Math.cos(drop.angle) * (r * 0.4) + drop.vx * dtSec;
-          const dy = Math.sin(drop.angle) * (r * 0.4) + drop.vy * dtSec + 60 * dtSec * dtSec;
-          const s = drop.size * (1 - p2 * 0.45);
-          this.sparkleG
-            .circle(dx, dy, s)
-            .fill({ color: drop.color, alpha })
-            .stroke(plumStroke);
+          const plumStroke = {
+            width: 1.0,
+            color: StyleKit.STROKE_COLOR,
+            alpha,
+          };
+          for (const drop of droplets) {
+            const dx = Math.cos(drop.angle) * (r * 0.3) + drop.vx * dtSec;
+            const dy = Math.sin(drop.angle) * (r * 0.3) + drop.vy * dtSec + 140 * dtSec * dtSec;
+            const s = Math.max(1, drop.size * (1 - p2 * 0.48));
+            this.sparkleG
+              .circle(dx, dy, s)
+              .fill({ color: drop.color, alpha })
+              .stroke(plumStroke);
+          }
         }
-      }
 
-      if (elapsed < totalDuration) {
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(animate);
+        if (elapsed < totalDuration) {
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(animate);
+          } else {
+            this.sparkleG.clear();
+            onComplete?.();
+            resolve();
+          }
         } else {
           this.sparkleG.clear();
           onComplete?.();
+          resolve();
         }
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(animate);
       } else {
         this.sparkleG.clear();
         onComplete?.();
+        resolve();
       }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(animate);
-    } else {
-      this.sparkleG.clear();
-      onComplete?.();
-    }
+    });
   }
 
   public popExplosion(): Promise<void> {
-    return new Promise<void>((resolve) => {
-      this.pop(() => resolve());
-    });
+    return this.pop();
   }
 
   public override destroy(options?: Parameters<Container['destroy']>[0]): void {

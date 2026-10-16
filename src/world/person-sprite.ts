@@ -77,6 +77,8 @@ export class PersonSprite implements Actor {
   }
 
   private walkPhase: number = 0;
+  private animPhase: number = 0;
+  private panicFlipTimer: number = 1.2;
   private pauseTimer: number = 0;
   private isPaused: boolean = false;
   private isPhoneCalling: boolean = false;
@@ -246,8 +248,17 @@ export class PersonSprite implements Actor {
     this.resetPose();
   }
 
+  public triggerCaptureNameZoom(durationMs: number = 1600): void {
+    this.isCaptured = true;
+    this.root.zIndex = 9500;
+    if (this.bubble) {
+      this.bubble.triggerCaptureNameZoom(durationMs);
+    }
+  }
+
   public revealAsCapturedWinner(): void {
     this.isCaptured = true;
+    this.root.zIndex = 9999;
     if (this.bubble) {
       this.bubble.revealAsCapturedWinner();
     }
@@ -423,6 +434,8 @@ export class PersonSprite implements Actor {
     }
 
     this.walkPhase = (seed * 1.7) % (Math.PI * 2);
+    this.animPhase = (seed * 2.3) % (Math.PI * 2);
+    this.panicFlipTimer = 1.2 + ((seed * 19) % 100) / 100;
     this.pauseTimer = 90 + (seed * 37) % 180;
     this.x = ((seed * 137) % containerWidth);
   }
@@ -501,6 +514,14 @@ export class PersonSprite implements Actor {
 
       let vx = 0;
       if (this.isPanicking && !this.isControlled) {
+        const pad = 40;
+        const safeMinX = minX + pad;
+        const safeMaxX = maxX - pad;
+        if (this.x <= safeMinX && this.panicDirection < 0) {
+          this.panicDirection = 1;
+        } else if (this.x >= safeMaxX && this.panicDirection > 0) {
+          this.panicDirection = -1;
+        }
         vx = this.panicDirection * this.speed * 2.8;
         this.x += vx * delta;
         this.direction = this.panicDirection;
@@ -632,6 +653,24 @@ export class PersonSprite implements Actor {
     // Di chuyển vị trí x (dangle không di chuyển trên mặt đất)
     let vx = 0;
     if (this.isPanicking && !this.isControlled) {
+      const pad = 40;
+      const safeMinX = minX + pad;
+      const safeMaxX = maxX - pad;
+
+      this.panicFlipTimer -= 0.016 * delta;
+      if (this.panicFlipTimer <= 0) {
+        this.panicDirection = this.panicDirection > 0 ? -1 : 1;
+        this.panicFlipTimer = 1.2 + Math.random() * 1.0;
+      }
+
+      if (this.x <= safeMinX && this.panicDirection < 0) {
+        this.panicDirection = 1;
+        this.panicFlipTimer = 1.2 + Math.random() * 1.0;
+      } else if (this.x >= safeMaxX && this.panicDirection > 0) {
+        this.panicDirection = -1;
+        this.panicFlipTimer = 1.2 + Math.random() * 1.0;
+      }
+
       // Chạy nhanh gấp 2.8 lần bình thường khi hoảng loạn
       vx = this.panicDirection * this.speed * 2.8;
       this.x += vx * delta;
@@ -663,23 +702,41 @@ export class PersonSprite implements Actor {
       }
     }
 
-    const wp = this.walkPhase;
-    const body = this.built.bodyContainer;
+    this.animPhase += 0.08 * delta;
 
-    const armPhase = this.poseOptions.armPhase !== undefined ? this.poseOptions.armPhase : wp;
-    const legPhase = this.poseOptions.legPhase !== undefined ? this.poseOptions.legPhase : wp;
+    const isDynamicNonWalk = effectivePose !== 'walk';
+    const dynamicPhase = isDynamicNonWalk ? (this.walkPhase + this.animPhase) : this.walkPhase;
+
+    let armPhase = this.poseOptions.armPhase !== undefined ? this.poseOptions.armPhase : dynamicPhase;
+    let legPhase = this.poseOptions.legPhase !== undefined ? this.poseOptions.legPhase : dynamicPhase;
+
+    if (effectivePose === 'flail' || this.isStrugglingFloating) {
+      armPhase = this.animPhase * 2.2;
+      legPhase = this.animPhase * 2.5;
+    } else if (effectivePose === 'holdSkirt' || effectivePose === 'coverBoxers') {
+      armPhase = this.animPhase * 1.5;
+      legPhase = this.animPhase * 1.6;
+    } else if (effectivePose === 'swim') {
+      armPhase = this.animPhase * 1.2;
+      legPhase = this.animPhase * 1.35;
+    }
+
+    const body = this.built.bodyContainer;
+    const dir = (this.direction >= 0 ? 1 : -1) as 1 | -1;
 
     // Tính toán góc khớp qua Bone Rig Solver (thống nhất tuyệt đối động học)
     const angles = solvePoseAngles(effectivePose, {
-      phase: wp,
+      phase: dynamicPhase,
       armPhase,
       legPhase,
       isPanicking: this.isPanicking,
       isPaused: this.isPaused,
       isPhoneCalling: this.isPhoneCalling,
+      direction: dir,
     });
 
     this.built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
+    this.built.setLegLayers?.(dir === -1 ? 'front' : 'back', dir === -1 ? 'back' : 'front');
 
     const targetLeftLegRot = angles.leftLegRot;
     const targetRightLegRot = angles.rightLegRot;
@@ -740,17 +797,22 @@ export class PersonSprite implements Actor {
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
       this.built.headContainer.rotation = this.curHeadRot;
+
       body.rotation = this.curBodyRot + loco.bodyLean;
       body.y = this.curBodyY;
 
       // Cân bằng độ cao khớp háng 2 chân theo góc nghiêng thân để giữ háng ngang bằng trong world space
       const hipOffset = 6 * Math.tan(body.rotation);
+      this.built.leftLeg.x = -6;
       this.built.leftLeg.y = 18 + hipOffset;
+      this.built.rightLeg.x = 6;
       this.built.rightLeg.y = 18 - hipOffset;
       if (this.built.leftPantLeg) {
+        this.built.leftPantLeg.x = -6;
         this.built.leftPantLeg.y = 4 + hipOffset;
       }
       if (this.built.rightPantLeg) {
+        this.built.rightPantLeg.x = 6;
         this.built.rightPantLeg.y = 4 - hipOffset;
       }
 

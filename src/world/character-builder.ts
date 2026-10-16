@@ -14,10 +14,10 @@ export const CHARACTER_Z_LAYERS = {
   BACK_ARM: 20,
   BACK_LEG: 30,
   LEGS: 30,
-  UNDERWEAR: 40,
+  FRONT_LEG: 42,
+  UNDERWEAR: 48,
   BOTTOMS: 50,
   TORSO: 60,
-  FRONT_LEG: 65,
   FRONT_ARM: 70,
   HEAD: 80,
   ACCESSORY: 90,
@@ -45,6 +45,7 @@ export interface BuiltCharacter {
   creature?: CreatureActor;
   creatureKind?: CreatureKind;
   setArmLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
+  setLegLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
   config: CharacterVisualConfig;
   shadow?: Graphics;
 }
@@ -932,6 +933,11 @@ export function buildCharacter(
     rightArm.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
   };
 
+  const setLegLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
+    leftLeg.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
+    rightLeg.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
+  };
+
   const built: BuiltCharacter = {
     root,
     bodyContainer,
@@ -947,6 +953,7 @@ export function buildCharacter(
     underwearContainer,
     isCustomAvatar: false,
     setArmLayers,
+    setLegLayers,
     config,
     shadow,
   };

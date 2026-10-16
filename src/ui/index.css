@@ -2311,11 +2311,28 @@ body {
 .result-compact-card .result-compact-body {
   flex: 1;
   min-height: 0;
+  max-height: 58vh;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: grid;
   align-items: stretch;
   gap: 12px;
   margin: 10px 0;
-  overflow: hidden;
+  padding-right: 4px;
+}
+
+.result-compact-card .result-compact-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.result-compact-card .result-compact-body::-webkit-scrollbar-track {
+  background: rgba(107, 58, 91, 0.08);
+  border-radius: 999px;
+}
+
+.result-compact-card .result-compact-body::-webkit-scrollbar-thumb {
+  background: var(--color-stroke-plum);
+  border-radius: 999px;
 }
 
 /* N = 2: double-mode tăng nhẹ cỡ avatar và khoảng đệm */
@@ -2377,7 +2394,7 @@ body {
   animation: cuteFloat 3.5s ease-in-out infinite alternate;
 }
 
-.petal-top-left { top: 12px; left: 16px; font-size: clamp(20px, 2.5vw, 28px); animation-delay: 0s; }
+.petal-top-left { display: none !important; }
 .heart-top-right { top: 14px; right: 54px; font-size: clamp(18px, 2.2vw, 24px); animation-delay: 0.9s; }
 .petal-bottom-right { bottom: 58px; right: 18px; font-size: clamp(20px, 2.5vw, 28px); animation-delay: 1.7s; }
 .confetti-bottom-left { bottom: 60px; left: 18px; font-size: clamp(18px, 2.2vw, 24px); animation-delay: 2.4s; }
@@ -3632,6 +3649,19 @@ body.presentation-mode .presentation-pick-bar,
   border-radius: 9999px;
   padding: 5px 14px;
   white-space: nowrap;
+}
+
+.presentation-mode-select {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-stroke-plum);
+  background-color: var(--color-lavender);
+  border: 2px solid var(--color-stroke-plum);
+  border-radius: 9999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  outline: none;
 }
 
 .btn-presentation-pick {

@@ -1243,7 +1243,7 @@ export function buildNEUBackdropLayers(
   const targetBuildingBottom = roadTopY - buildingBottomMargin;
 
   // 1. NHÀ VĂN HÓA / HỘI TRƯỜNG A (Nằm nổi bật bên trái)
-  const nvhScale = baseScale * 0.92;
+  const nvhScale = baseScale * 0.78;
   const nhaVanHoa = createNhaVanHoa(nvhScale);
   nhaVanHoa.isRenderGroup = true;
   nhaVanHoa.x = Math.max(16, width * 0.02);
@@ -1252,7 +1252,7 @@ export function buildNEUBackdropLayers(
   nhaVanHoa.y = targetBuildingBottom - nvhLocalBottom;
 
   // 2. TÒA THẾ KỶ A2 (Phân 7 lớp chuẩn manifest, tích hợp hồ nước, phản chiếu và cây ven hồ)
-  const a2Scale = baseScale * 0.88;
+  const a2Scale = baseScale * 0.75;
   const toaA2 = createToaA2(a2Scale);
   toaA2.isRenderGroup = true;
   const a2Width = 440 * a2Scale;

@@ -526,8 +526,8 @@ export const tsunamiMode: PickMode = {
       const durLanding = 0.45 * dramaFactor;
 
       const durAllFalls = Math.max(
-        1.8,
-        N * staggerDelay + durFall + durLanding + 0.3
+        2.2,
+        N * staggerDelay + 0.25 + durFall + durLanding + 0.4
       ) * dramaFactor;
 
       timeline.addLabel('phase_drain_start', timeDrainStart);
@@ -562,7 +562,7 @@ export const tsunamiMode: PickMode = {
       for (let i = 0; i < bubbleActors.length; i++) {
         const bubble = bubbleActors[i]!;
         const popTime = timeDrainStart + i * staggerDelay;
-        const fallStartTime = popTime + 0.08;
+        const fallStartTime = popTime + 0.25;
         const landTime = fallStartTime + durFall;
         const popLabel = `pop_${i}`;
         const fallLabel = `fall_${i}`;

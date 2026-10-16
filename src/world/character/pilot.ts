@@ -77,21 +77,21 @@ export function buildCowPilot(): CowPilotActor {
   // 1. Dashboard / Bệ điều khiển buồng lái UFO (Console)
   const dashboardG = new Graphics();
   dashboardG
-    // Mặt bệ điều khiển bo cong mềm mại
-    .roundRect(-42, 6, 84, 28, 10)
+    // Mặt bệ điều khiển bo cong mềm mại, đặt chuẩn che ngực dưới mà không che mặt
+    .roundRect(-42, 6, 84, 23, 8)
     .fill(0x3d2b45)
     .stroke({ width: strokeThick, color: STROKE_COLOR, join: 'round', cap: 'round' });
   // Mép viền phản quang
   dashboardG
-    .moveTo(-36, 10)
-    .lineTo(36, 10)
+    .moveTo(-36, 9)
+    .lineTo(36, 9)
     .stroke({ width: strokeThin, color: 0x8ecae6, alpha: 0.8, join: 'round', cap: 'round' });
   // Các đèn LED báo tín hiệu nhỏ xinh
-  dashboardG.circle(-26, 20, 2.8).fill(0x06d6a0); // Xanh lá
-  dashboardG.circle(-14, 20, 2.8).fill(0xffd166); // Vàng
-  dashboardG.circle(-2, 20, 2.8).fill(0xff8fab);  // Hồng
-  dashboardG.roundRect(10, 16, 22, 8, 3).fill(0x1a1528).stroke({ width: 1, color: STROKE_COLOR }); // Màn hình radar mini
-  dashboardG.circle(21, 20, 2).fill({ color: 0x06d6a0, alpha: 0.7 });
+  dashboardG.circle(-26, 17, 2.5).fill(0x06d6a0); // Xanh lá
+  dashboardG.circle(-14, 17, 2.5).fill(0xffd166); // Vàng
+  dashboardG.circle(-2, 17, 2.5).fill(0xff8fab);  // Hồng
+  dashboardG.roundRect(10, 13, 22, 7, 3).fill(0x1a1528).stroke({ width: 1, color: STROKE_COLOR }); // Màn hình radar mini
+  dashboardG.circle(21, 16.5, 2).fill({ color: 0x06d6a0, alpha: 0.7 });
 
   // 2. Thân bò & Bộ đồ phi hành gia (Astronaut Flight Suit)
   const suitG = new Graphics();
@@ -415,7 +415,8 @@ export function buildCowPilot(): CowPilotActor {
     const isTilted = pullBack;
     const tiltAngle = isTilted ? (30 * Math.PI / 180) : 0;
     const stickLength = isTilted ? 16 * Math.cos(tiltAngle) : 16;
-    const steerAngle = steer * 0.45;
+    const clampedSteer = Math.max(-1.0, Math.min(1.0, steer));
+    const steerAngle = clampedSteer * 0.45;
     const knobX = Math.sin(steerAngle) * stickLength;
     const knobY = -Math.cos(steerAngle) * stickLength + (isTilted ? 5 : 0);
 
@@ -438,7 +439,8 @@ export function buildCowPilot(): CowPilotActor {
    * Cập nhật tư thế 2 móng trước theo mood và steering
    */
   const updateArms = (mood: CowPilotMood, steer: number, time: number): void => {
-    const steerAngle = steer * 0.45;
+    const clampedSteer = Math.max(-1.0, Math.min(1.0, steer));
+    const steerAngle = clampedSteer * 0.45;
     const knobX = Math.sin(steerAngle) * 16;
     const knobY = 14 - Math.cos(steerAngle) * 16;
 
@@ -574,13 +576,16 @@ export function buildCowPilot(): CowPilotActor {
     },
 
     update(delta: number): void {
-      animTime += 0.08 * delta;
+      const dt = delta > 3 ? delta / 16.6 : delta;
+      animTime += 0.08 * dt;
 
-      // 1. Mượt hóa hướng bẻ lái (Steering lerp)
-      curSteering += (targetSteering - curSteering) * 0.15 * delta;
+      // 1. Mượt hóa hướng bẻ lái (Steering lerp), đảm bảo hệ số <= 1.0 không vượt lố
+      const lerpT = Math.min(1.0, 0.25 * dt);
+      curSteering += (targetSteering - curSteering) * lerpT;
+      curSteering = Math.max(-1.0, Math.min(1.0, curSteering));
 
       // 2. Chớp mắt tự nhiên định kỳ (Blink cycle)
-      blinkTimer -= 0.02 * delta;
+      blinkTimer -= 0.02 * dt;
       if (blinkTimer <= 0) {
         if (!isBlinking) {
           isBlinking = true;
@@ -618,22 +623,24 @@ export function buildCowPilot(): CowPilotActor {
       leftEarContainer.rotation = -earWiggle + curSteering * 0.1;
       rightEarContainer.rotation = earWiggle + curSteering * 0.1;
 
-      // 5. Cập nhật cần gạt và tay lái
-      drawJoystick(curSteering, isPull);
-      updateArms(curMood, curSteering, animTime);
+      // 5. Cập nhật cần gạt và tay lái với chuyển động lắc cần sống động (Math.sin(t*6)*0.38)
+      const steerWobble = (curMood === 'idle' || curMood === 'focused') ? Math.sin(animTime * 6) * 0.38 : 0;
+      const effectiveSteer = curSteering + steerWobble * (targetSteering === 0 ? 0.6 : 0.2);
+      drawJoystick(effectiveSteer, isPull);
+      updateArms(curMood, effectiveSteer, animTime);
 
       this.x = this.root.x;
       this.y = this.root.y;
-      dashboardContainer.position.set(this.x, this.y);
-      joystickAndPawsContainer.position.set(this.x, this.y);
+      dashboardContainer.position.set(0, 0);
+      joystickAndPawsContainer.position.set(0, 0);
     },
 
     setPosition(x: number, y: number): void {
       this.x = x;
       this.y = y;
       this.root.position.set(x, y);
-      dashboardContainer.position.set(x, y);
-      joystickAndPawsContainer.position.set(x, y);
+      dashboardContainer.position.set(0, 0);
+      joystickAndPawsContainer.position.set(0, 0);
     },
 
     playIdle(delta: number): void {

@@ -4,6 +4,8 @@ import type { PersonSprite } from '../../world/person-sprite';
 import type { Person } from '../../core/types';
 import { StyleKit, STROKE_COLOR } from '../../world/style/stylekit';
 import type { ActorScaleSetting } from '../../world/stage';
+import { OogwayPeachVortex } from './oogway-vortex';
+export { OogwayPeachVortex } from './oogway-vortex';
 
 /**
  * Tính toán tọa độ thực tế của điểm cổ áo (collar point) của nhân vật theo từng frame.
@@ -59,6 +61,10 @@ export class AuraDogActor extends Container {
 
   // Bóng đổ lơ lửng dưới đất
   private groundShadowG = new Graphics();
+
+  // Lốc xoáy hoa đào Oogway 3D helical vortex quanh thân Cụ Chó (4A-14)
+  public peachVortex = new OogwayPeachVortex(58);
+  private lastAuraTime: number = 0;
 
   // Cụm thân nhân vật Cụ Chó
   public dogBodyContainer = new Container();
@@ -134,11 +140,17 @@ export class AuraDogActor extends Container {
     this.auraContainer.addChild(this.haloRingsG);
     this.auraContainer.addChild(this.sparklesG);
 
+    // Lốc xoáy hoa đào Oogway (Lớp sau Cụ Chó: depthZ < 0)
+    this.addChild(this.peachVortex.backContainer);
+
     // 3. Sóng chấn động khi gõ gậy
     this.addChild(this.staffRippleG);
 
     // 4. Cụm thân Cụ Chó
     this.addChild(this.dogBodyContainer);
+
+    // Lốc xoáy hoa đào Oogway (Lớp trước Cụ Chó: depthZ >= 0)
+    this.addChild(this.peachVortex.frontContainer);
 
     // Trong cụm thân (ĐẢM BẢO BAO TẢI Ở LỚP SAU THÂN):
     // Layer 1: Bao tải sau lưng
@@ -811,6 +823,11 @@ export class AuraDogActor extends Container {
         .rect(px - p.size / 2, py - p.size / 2, p.size, p.size)
         .fill({ color: 0xffffff, alpha: p.alpha });
     });
+
+    // 4. Lốc xoáy cánh hoa đào Oogway 3D cuốn quanh thân Cụ Chó (4A-14)
+    const dt = this.lastAuraTime > 0 ? Math.max(0.001, Math.min(0.05, timeSec - this.lastAuraTime)) : 0.016;
+    this.lastAuraTime = timeSec;
+    this.peachVortex.update(dt, timeSec, 0, 0);
   }
 
   /**

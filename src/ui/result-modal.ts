@@ -173,27 +173,27 @@ export class ResultModal {
       const parent = el.parentElement;
       if (!parent) return;
 
-      // MỐC M1: Cỡ tự thích nghi theo số người:
-      // - N=1 dùng cỡ "Vừa" hiện tại tăng nhẹ (start ~46px, min 28px ở 1080p)
-      // - N=2 dùng cỡ tương đương "Lớn" cũ (start ~34px, min 26px ở 1080p)
-      // - N>=3 dùng lưới tự chia cột, chữ không nhỏ hơn mức đọc rõ từ xa (min >= 24px ở 1080p)
+      // 4A-06: Cỡ tự thích nghi theo số người:
+      // - N=1..2: font-size >= 28px ở 1080p, font-weight 800
+      // - N=3..4: font-size >= 24px ở 1080p, font-weight 700
+      // - N>=5: font-size >= 20px ở 1080p, font-weight 700
       let startSize = 28;
-      let minSize = is1080p ? 24 : 14;
+      let minSize = is1080p ? 20 : 14;
 
       if (count === 1) {
         startSize = is1080p ? 46 : 36;
         minSize = is1080p ? 28 : 20;
       } else if (count === 2) {
-        startSize = is1080p ? 34 : 26;
-        minSize = is1080p ? 26 : 18;
+        startSize = is1080p ? 34 : 28;
+        minSize = is1080p ? 28 : 18;
       } else if (count <= 4) {
         startSize = is1080p ? 30 : 24;
         minSize = is1080p ? 24 : 16;
       } else if (count <= 8) {
-        startSize = is1080p ? 27 : 22;
+        startSize = is1080p ? 26 : 22;
         minSize = is1080p ? 24 : 14;
       } else {
-        startSize = is1080p ? 25 : 20;
+        startSize = is1080p ? 24 : 20;
         minSize = is1080p ? 24 : 14;
       }
 
@@ -291,13 +291,15 @@ export class ResultModal {
     }
 
     // TIER 1: Hạ cỡ chữ toàn bộ tên
+    const is1080p = typeof window !== 'undefined' && window.innerWidth >= 1800;
+    const minAllowed = is1080p ? 24 : 14;
     let step = 0;
     while (checkOverflow() && step < 6) {
       step++;
       nameEls.forEach((el) => {
         const cur = parseFloat(el.style.fontSize) || 24;
-        if (cur > 14) {
-          el.style.fontSize = `${cur - 2}px`;
+        if (cur > minAllowed) {
+          el.style.fontSize = `${Math.max(minAllowed, cur - 2)}px`;
         }
       });
     }
@@ -471,7 +473,6 @@ export class ResultModal {
           <div class="result-compact-card count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
             <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng -->
             <div class="result-cute-decorations" aria-hidden="true">
-              <span class="cute-petal petal-top-left">🌸</span>
               <span class="cute-heart heart-top-right">💖</span>
               <span class="cute-petal petal-bottom-right">🌸</span>
               <span class="cute-confetti confetti-bottom-left">✨</span>
@@ -499,7 +500,7 @@ export class ResultModal {
             <div class="result-compact-actions">
               <button id="btn-result-pick-next" class="btn-pick btn-compact-pick">
                 <span>Bốc tiếp</span>
-                <span class="btn-shortcut-hint">Space</span>
+                <span class="visually-hidden">Space</span>
               </button>
               <button id="btn-result-export" class="btn-secondary btn-compact-sub" title="Xuất ảnh kết quả độ nét cao để chia sẻ">
                 ${icons.camera} <span>Xuất ảnh</span>

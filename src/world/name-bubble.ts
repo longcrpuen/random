@@ -140,6 +140,122 @@ export class NameBubble {
   }
 
   public isCapturedWinner: boolean = false;
+  public isCaptureZooming: boolean = false;
+  private zoomRafId: number | null = null;
+  private zoomTimeoutId: any = null;
+
+  public triggerCaptureNameZoom(durationMs: number = 1600): void {
+    if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.zoomRafId);
+      this.zoomRafId = null;
+    }
+    if (this.zoomTimeoutId) {
+      clearTimeout(this.zoomTimeoutId);
+      this.zoomTimeoutId = null;
+    }
+
+    this.isCapturedWinner = true;
+    this.isCaptureZooming = true;
+    this.root.visible = true;
+    this.root.alpha = 1.0;
+    this.root.zIndex = 10000;
+
+    // Hiển thị đầy đủ 100% họ và tên nhân vật không bị cắt ngắn
+    this.textNode.text = this.originalName;
+    const len = this.originalName.length;
+    const fontSize = len <= 10 ? 14 : len <= 16 ? 12.5 : 11;
+    this.textNode.style.fontSize = fontSize;
+    this.textNode.style.fontWeight = '800';
+    this.textNode.style.fill = WORLD_COLORS.strokePlum;
+
+    this.drawWinnerBubble();
+
+    // Hiệu ứng đàn hồi Overshoot: 1.0 -> 2.6 -> 2.35 trong 220ms, giữ tới durationMs rồi tween biến mất
+    if (typeof performance !== 'undefined' && typeof requestAnimationFrame !== 'undefined') {
+      const startTime = performance.now();
+      const animLoop = () => {
+        const now = performance.now();
+        const elapsed = now - startTime;
+
+        if (elapsed < 220) {
+          const p = elapsed / 220;
+          let s = 1.0;
+          if (p < 0.65) {
+            s = 1.0 + (2.6 - 1.0) * (p / 0.65);
+          } else {
+            s = 2.6 - (2.6 - 2.35) * ((p - 0.65) / 0.35);
+          }
+          this.root.scale.set(s, s);
+          this.zoomRafId = requestAnimationFrame(animLoop);
+        } else if (elapsed < durationMs) {
+          this.root.scale.set(2.35, 2.35);
+          this.root.alpha = 1.0;
+          this.zoomRafId = requestAnimationFrame(animLoop);
+        } else if (elapsed < durationMs + 250) {
+          const shrinkP = (elapsed - durationMs) / 250;
+          const s = 2.35 * (1 - shrinkP);
+          this.root.scale.set(Math.max(0, s), Math.max(0, s));
+          this.root.alpha = Math.max(0, 1 - shrinkP);
+          this.zoomRafId = requestAnimationFrame(animLoop);
+        } else {
+          this.root.visible = false;
+          this.root.scale.set(1.0, 1.0);
+          this.root.alpha = 1.0;
+          this.isCapturedWinner = false;
+          this.isCaptureZooming = false;
+          this.zoomRafId = null;
+        }
+      };
+      this.zoomRafId = requestAnimationFrame(animLoop);
+    } else {
+      // Fallback môi trường test / headless
+      this.root.scale.set(2.35, 2.35);
+    }
+  }
+
+  public dismissCaptureNameZoom(shrinkDurationMs: number = 250): void {
+    if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.zoomRafId);
+      this.zoomRafId = null;
+    }
+    if (this.zoomTimeoutId) {
+      clearTimeout(this.zoomTimeoutId);
+      this.zoomTimeoutId = null;
+    }
+
+    if (typeof performance === 'undefined' || typeof requestAnimationFrame === 'undefined') {
+      this.root.visible = false;
+      this.root.scale.set(1.0, 1.0);
+      this.root.alpha = 1.0;
+      this.isCapturedWinner = false;
+      this.isCaptureZooming = false;
+      return;
+    }
+
+    const startTime = performance.now();
+    const startScale = this.root.scale.x;
+    const startAlpha = this.root.alpha;
+
+    const dismissLoop = () => {
+      const elapsed = performance.now() - startTime;
+      const p = Math.min(1, elapsed / shrinkDurationMs);
+      const s = startScale * (1 - p);
+      this.root.scale.set(Math.max(0, s), Math.max(0, s));
+      this.root.alpha = Math.max(0, startAlpha * (1 - p));
+
+      if (p < 1) {
+        this.zoomRafId = requestAnimationFrame(dismissLoop);
+      } else {
+        this.root.visible = false;
+        this.root.scale.set(1.0, 1.0);
+        this.root.alpha = 1.0;
+        this.isCapturedWinner = false;
+        this.isCaptureZooming = false;
+        this.zoomRafId = null;
+      }
+    };
+    this.zoomRafId = requestAnimationFrame(dismissLoop);
+  }
 
   public revealAsCapturedWinner(): void {
     this.isCapturedWinner = true;
@@ -159,32 +275,32 @@ export class NameBubble {
     const halfW = textW / 2;
 
     this.bgGraphics.clear();
-    const bgColor = WORLD_COLORS.butter; // #FFE082
-    const outerStrokeColor = WORLD_COLORS.strokePlum; // #6B3A5B
-    const innerStrokeColor = WORLD_COLORS.accentLotus; // #F72585
+    const bgColor = WORLD_COLORS.butter; // #FFE082 (Vàng bơ nổi bật)
+    const outerStrokeColor = WORLD_COLORS.accentLotus; // #F72585 (Hồng cánh sen đậm dày 4px)
+    const innerStrokeColor = WORLD_COLORS.strokePlum; // #6B3A5B (Viền mận dày 2px)
 
-    // Viền ngoài mận đậm dày 3.5px
+    // 1. Viền ngoài Hồng cánh sen đậm (#F72585, dày 4px)
     this.bgGraphics
       .roundRect(-halfW - 2, -textH - 2, textW + 4, textH + 4, r + 2)
       .fill(bgColor)
-      .stroke({ width: 3.5, color: outerStrokeColor, join: 'round', cap: 'round' });
+      .stroke({ width: 4.0, color: outerStrokeColor, join: 'round', cap: 'round' });
 
-    // Viền trong cánh sen rực rỡ
+    // 2. Viền trong Mận (#6B3A5B, dày 2px)
     this.bgGraphics
       .roundRect(-halfW, -textH, textW, textH, r)
       .stroke({ width: 2.0, color: innerStrokeColor, join: 'round', cap: 'round' });
 
-    // Đuôi tam giác hướng xuống
+    // 3. Đuôi tam giác hướng xuống đỉnh đầu nhân vật
     this.bgGraphics
       .poly([-7, 0, 7, 0, 0, 8])
       .fill(bgColor)
-      .stroke({ width: 3.5, color: outerStrokeColor, join: 'round', cap: 'round' });
+      .stroke({ width: 4.0, color: outerStrokeColor, join: 'round', cap: 'round' });
 
-    // Che nét phân cách đuôi
+    // 4. Che nét phân cách đuôi
     this.bgGraphics
       .moveTo(-5, 0)
       .lineTo(5, 0)
-      .stroke({ width: 4.5, color: bgColor });
+      .stroke({ width: 5.5, color: bgColor });
 
     this.textNode.style.fontWeight = '800';
     this.textNode.style.fill = WORLD_COLORS.strokePlum;
@@ -238,6 +354,14 @@ export class NameBubble {
   }
 
   public destroy(): void {
+    if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.zoomRafId);
+      this.zoomRafId = null;
+    }
+    if (this.zoomTimeoutId) {
+      clearTimeout(this.zoomTimeoutId);
+      this.zoomTimeoutId = null;
+    }
     this.root.destroy({ children: true });
   }
 }

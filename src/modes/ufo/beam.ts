@@ -14,6 +14,15 @@ export interface BeamParticle {
   color: number;
 }
 
+export interface BlossomBranchItem {
+  g: Graphics;
+  x: number;
+  y: number;
+  speed: number;
+  swirlPhase: number;
+  rotationSpeed: number;
+}
+
 export class TractorBeam {
   public root: Container;
   private coneGraphics: Graphics;
@@ -21,6 +30,8 @@ export class TractorBeam {
   private groundSpotGraphics: Graphics;
   private particlesContainer: Container;
   private particles: BeamParticle[] = [];
+  private blossomBranchesContainer: Container;
+  private blossomBranches: BlossomBranchItem[] = [];
   private phase: number = 0;
   public beamAlpha: number = 0;
 
@@ -35,13 +46,16 @@ export class TractorBeam {
     this.coneGraphics = new Graphics();
     this.ringsGraphics = new Graphics();
     this.particlesContainer = new Container();
+    this.blossomBranchesContainer = new Container();
 
     this.root.addChild(this.groundSpotGraphics);
     this.root.addChild(this.coneGraphics);
     this.root.addChild(this.ringsGraphics);
     this.root.addChild(this.particlesContainer);
+    this.root.addChild(this.blossomBranchesContainer);
 
     this.initParticles(55);
+    this.initBlossomBranches(8); // Đúng 8 nhánh/cánh hoa đào theo 4A-15
   }
 
   private initParticles(count: number): void {
@@ -91,6 +105,42 @@ export class TractorBeam {
         phase: Math.random() * Math.PI * 2,
         type,
         color,
+      });
+    }
+  }
+
+  private initBlossomBranches(count: number): void {
+    for (let i = 0; i < count; i++) {
+      const g = new Graphics();
+      const isTwig = i % 2 === 0;
+
+      if (isTwig) {
+        // Cành hoa mảnh có 2-3 bông hoa đào nhỏ
+        g.moveTo(-10, 8).quadraticCurveTo(-2, 0, 10, -6).stroke({ width: 1.5, color: 0x6B3A5B, join: 'round', cap: 'round' });
+        // Bông hoa 1
+        g.circle(-5, 4, 3.2).fill(WORLD_COLORS.accentPink).stroke({ width: 1, color: 0x6B3A5B });
+        g.circle(-5, 4, 1.2).fill(WORLD_COLORS.butter);
+        // Bông hoa 2
+        g.circle(4, -3, 3.5).fill(WORLD_COLORS.bgCream).stroke({ width: 1, color: 0x6B3A5B });
+        g.circle(4, -3, 1.2).fill(WORLD_COLORS.accentPink);
+        // Búp hoa 3
+        g.circle(9, -6, 2.2).fill(WORLD_COLORS.accentLotus);
+      } else {
+        // Cánh hoa đào vector đơn lẻ có khía nhẹ
+        g.poly([0, -6, 4, -4, 4, 3, 0, 6, -4, 3, -4, -4])
+          .fill(i % 3 === 0 ? WORLD_COLORS.accentPink : WORLD_COLORS.bgCream)
+          .stroke({ width: 1.2, color: 0x6B3A5B, join: 'round', cap: 'round' });
+        g.circle(0, 0, 1).fill(WORLD_COLORS.accentLotus);
+      }
+
+      this.blossomBranchesContainer.addChild(g);
+      this.blossomBranches.push({
+        g,
+        x: (Math.random() - 0.5) * 160,
+        y: 100 + Math.random() * 450,
+        speed: 1.4 + Math.random() * 1.6,
+        swirlPhase: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 0.08,
       });
     }
   }
@@ -245,6 +295,29 @@ export class TractorBeam {
       const s = 0.4 + progress * 0.8;
       p.g.scale.set(s, s);
       p.g.alpha = Math.min(1, progress * 1.6) * this.beamAlpha;
+    }
+
+    // 5. CẬP NHẬT 6-9 NHÁNH/CÁNH HOA ĐÀO BỊ HÚT NGƯỢC LÊN THEO TIA UFO (4A-15)
+    for (const b of this.blossomBranches) {
+      b.y -= b.speed * delta;
+      b.swirlPhase += 0.04 * delta;
+      b.g.rotation += b.rotationSpeed * delta;
+
+      if (b.y < 12) {
+        b.y = height + 10 + Math.random() * 30;
+        b.x = (Math.random() - 0.5) * (bottomW * 0.7);
+      }
+
+      const prog = Math.max(0, Math.min(1, b.y / height));
+      const coneW = (topW * 0.75 + (bottomW / 2 - topW * 0.75) * prog);
+      const swirl = Math.sin(b.swirlPhase + prog * Math.PI * 2.5) * (coneW * 0.65);
+
+      b.g.x = bottomCenterX + swirl;
+      b.g.y = hatchY + b.y;
+
+      const scale = 0.55 + prog * 0.55;
+      b.g.scale.set(scale);
+      b.g.alpha = Math.min(1, prog * 1.8) * this.beamAlpha;
     }
   }
 

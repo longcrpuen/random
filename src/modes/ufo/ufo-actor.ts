@@ -219,12 +219,18 @@ export class UFOActor {
     this.hatchLayer.addChild(this.hatchFlashG);
     this.hatchLayer.addChild(this.burstRingsContainer);
 
-    // 10. Layer 'lights' (Vòng đèn 10 bóng neon)
+    // 10. Layer 'lights' (Vòng đèn 10 bóng neon viền)
     this.lightsLayer = new Container();
     this.lightsLayer.label = 'lights';
     this.lightsG = new Graphics();
     this.lightsG.label = 'UFONeonLights';
     this.lightsLayer.addChild(this.lightsG);
+
+    // Sắp xếp thứ tự hiển thị: cửa hầm (hatchLayer z=10) nằm TRÊN vòng đèn (lightsLayer z=9)
+    // để khi cửa đóng/mở, các bóng đèn không đè lên mặt cửa hầm
+    this.container.sortableChildren = true;
+    this.lightsLayer.zIndex = 9;
+    this.hatchLayer.zIndex = 10;
 
     // Thêm các lớp vào container chính theo đúng 10 tầng của UFO_LAYERS
     this.container.addChild(
@@ -491,8 +497,12 @@ export class UFOActor {
 
     const ratio = Math.min(1, Math.max(0, this.hatchOpen));
 
-    if (ratio <= 0.05) {
-      // Trạng thái đóng: Dấu thập và chốt khóa tròn trung tâm
+    if (ratio <= 0.02) {
+      // Trạng thái đóng: Hai cánh cửa hầm khép kín hoàn toàn, chốt khóa tròn trung tâm, che kín tuyệt đối
+      this.hatchG
+        .ellipse(0, hatchY, 72, 20)
+        .fill(WORLD_COLORS.surfaceElevated)
+        .stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
       this.hatchG
         .moveTo(-68, hatchY)
         .lineTo(68, hatchY)
@@ -503,19 +513,22 @@ export class UFOActor {
         .stroke({ width: 3, color: STROKE_COLOR, join: 'round', cap: 'round' });
       this.hatchG
         .circle(0, hatchY, 9)
-        .fill(WORLD_COLORS.surfaceElevated)
+        .fill(WORLD_COLORS.butter)
         .stroke({ width: 3, color: STROKE_COLOR, join: 'round', cap: 'round' });
     } else {
-      // Trạng thái mở: 3 tầng elip mint, vàng, trắng phát sáng mở rộng dần
+      // Trạng thái mở: Lòng cửa tối và 3 tầng elip mint, vàng, trắng (bán kính luôn thu hẹp bên trong hốc 72x20)
       this.hatchG
-        .ellipse(0, hatchY, 60 * ratio, 16 * ratio)
+        .ellipse(0, hatchY, 72, 20)
+        .fill({ color: STROKE_COLOR, alpha: 0.25 });
+      this.hatchG
+        .ellipse(0, hatchY, 54 * ratio, 14 * ratio)
         .fill(WORLD_COLORS.mint)
         .stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
       this.hatchG
-        .ellipse(0, hatchY, 42 * ratio, 11 * ratio)
+        .ellipse(0, hatchY, 36 * ratio, 9 * ratio)
         .fill(WORLD_COLORS.butter);
       this.hatchG
-        .ellipse(0, hatchY, 24 * ratio, 6 * ratio)
+        .ellipse(0, hatchY, 18 * ratio, 4.5 * ratio)
         .fill(0xffffff);
     }
 
@@ -625,6 +638,11 @@ export class UFOActor {
     // Cập nhật vị trí bóng đĩa bay
     const groundLevelY = screenHeight - 60;
     this.shadowG.position.set(0, groundLevelY - this.y);
+
+    // Nhấp nhô nhẹ cho các nạn nhân trong vòm kính
+    this.victimsContainer.children.forEach((c, i) => {
+      c.y = (-36 - (i >= 4 ? 8 : 0)) + Math.sin(this.time * 4 + i) * 2;
+    });
   }
 
   /**
@@ -729,11 +747,46 @@ export class UFOActor {
     this.shadowG.visible = visible;
   }
 
-  public showCapturedVictims(_victims: Person[]): void {
-    void _victims;
+  public showCapturedVictims(victims: Person[]): void {
+    this.victimsContainer.removeChildren();
+    victims.forEach((v, i) => this.addSwallowedVictim(v, i));
   }
-  public addSwallowedVictim(_victim: Person): void {
-    void _victim;
+
+  public addSwallowedVictim(victim: Person, index?: number): void {
+    const idx = index !== undefined ? index : this.victimsContainer.children.length;
+    // Xếp các nạn nhân hai bên chú bò phi công bên trong vòm kính
+    const slotX = idx % 2 === 0 ? -46 - Math.floor(idx / 2) * 22 : 46 + Math.floor(idx / 2) * 22;
+    const slotY = -36 - (idx >= 4 ? 8 : 0);
+
+    const passenger = new Container();
+    passenger.label = `UFOVictim_${victim.id}`;
+    passenger.position.set(slotX, slotY);
+    passenger.scale.set(0.48);
+
+    const g = new Graphics();
+    const cfg = (victim as any).visualConfig;
+    const skinColor = cfg?.skinColor || 0xffe0bd;
+    const hairColor = cfg?.hairColor || 0x4a3b32;
+    const shirtColor = cfg?.shirtColor || WORLD_COLORS.mint;
+
+    // Thân áo chibi
+    g.roundRect(-10, 4, 20, 16, 5).fill(shirtColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+    // Đầu chibi
+    g.roundRect(-12, -18, 24, 22, 10).fill(skinColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+    // Tóc
+    g.roundRect(-13, -22, 26, 10, 4).fill(hairColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+    // Mắt xoáy @_@ hoạt hình
+    g.arc(-5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+    g.arc(5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+    // Má hồng
+    g.circle(-7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
+    g.circle(7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
+    // Hai bàn tay đập vào kính vòm
+    g.circle(-10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
+    g.circle(10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
+
+    passenger.addChild(g);
+    this.victimsContainer.addChild(passenger);
   }
 
   public destroy(): void {

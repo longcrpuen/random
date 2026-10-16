@@ -101,6 +101,8 @@ export const ufoMode: UFOPickMode = {
   },
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
+    // Ép tốc độ diễn hoạt cố định, triệt tiêu rò rỉ timeScale (4A-04)
+    choreo.setTimeScale(1.0);
     const app = worldScene.getApp();
 
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt an toàn đồng bộ
@@ -181,7 +183,7 @@ export const ufoMode: UFOPickMode = {
       id: ufo.pilot.id,
       root: ufo.pilot.root,
       name: 'Bò Phi Công',
-      headOffset: -38,
+      headOffset: -125,
     });
 
     ufo.x = ufoTargetX;
@@ -548,7 +550,10 @@ export const ufoMode: UFOPickMode = {
         (s) => s && s.root && !(s.root as any).destroyed && (s.root as any).position
       );
       const victimCount = validVictims.length;
-      const durSuction = (2.4 + Math.min(2.0, victimCount * 0.35)) * dramaFactor;
+      // Cố định tốc độ hút ở mọi lượt bốc (1.75s mỗi người như lượt 1 theo 4A-04)
+      const singleFlightSec = 1.75;
+      const staggerSec = 0.45;
+      const durSuction = (singleFlightSec + Math.max(0, victimCount - 1) * staggerSec) * dramaFactor;
       const timeSuction = timeBeam + durFullBeam;
       timeline.addLabel('phase_suction', timeSuction);
 
@@ -601,10 +606,11 @@ export const ufoMode: UFOPickMode = {
         },
       });
 
-      // Nhịp hút ufo_pull phân bổ đều theo số lượng nạn nhân kèm thoại
-      const staggerFraction = victimCount > 1 ? Math.min(0.68, 0.65 / Math.max(1, victimCount - 1)) : 0;
+      // Nhịp hút ufo_pull phân bổ theo từng nạn nhân kèm thoại
+      const staggerFraction = victimCount > 1 ? (staggerSec * dramaFactor) / durSuction : 0;
+      const flightFraction = (singleFlightSec * dramaFactor) / durSuction;
       validVictims.forEach((sprite, idx) => {
-        const pullTime = timeSuction + idx * staggerFraction * durSuction;
+        const pullTime = timeSuction + idx * (staggerSec * dramaFactor);
         timeline.addCue(pullTime, {
           label: `ufo_pull_${idx}`,
           sfx: 'ufo_pull',
@@ -644,10 +650,9 @@ export const ufoMode: UFOPickMode = {
             }
             const startPt = victimStartCoords[index] || { x: rootX, y: rootY };
             const startFrac = victimCount > 1 ? index * staggerFraction : 0;
-            const liftWindow = victimCount > 1 ? Math.max(0.24, 0.90 - startFrac) : 0.88;
 
             if (t >= startFrac) {
-              const rawProg = Math.min(1.0, (t - startFrac) / liftWindow);
+              const rawProg = Math.min(1.0, (t - startFrac) / flightFraction);
 
               // Đường cong Bezier bậc 3 hội tụ vào cửa đĩa
               const driftDir = startPt.x < hp.x ? -1 : 1;
@@ -825,14 +830,15 @@ export const ufoMode: UFOPickMode = {
             }
           }
 
-          if (t < 0.2) {
-            ufo.y = ufoTargetY + Math.sin((t / 0.2) * Math.PI) * 12;
+          if (t < 0.30) {
+            // Giữ nhịp 450ms để người xem thấy rõ các nạn nhân đang ở trong khoang đĩa bay cùng chú bò (4A-04)
+            ufo.y = ufoTargetY + Math.sin((t / 0.30) * Math.PI) * 8;
           } else {
             if (!flyAwayTriggered) {
               flyAwayTriggered = true;
               audio.play('result_pop');
             }
-            const blastT = (t - 0.2) / 0.8;
+            const blastT = (t - 0.30) / 0.70;
             const blastEase = Math.pow(blastT, 3);
             ufo.y = ufoTargetY - blastEase * 950;
             // UFO rocket stretch khi phóng vút lên trời

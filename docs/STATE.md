@@ -250,5 +250,39 @@
    - Unit & Integration Tests: `npx vitest run` $\longrightarrow$ **384/384 tests PASS (21/21 suites, 100% GREEN)**.
 
 ---
-**DỰ ÁN ĐÃ HOÀN THÀNH TOÀN DIỆN MỌI MỤC TIÊU CỦA PHASE 3e VÀ ĐỦ TIÊU CHUẨN PHÁT HÀNH!**
+
+## 11. HIỆN TRẠNG PHASE 4.A — HOÀN THIỆN TOÀN DIỆN 16/16 HẠNG MỤC SỬA LỖI & ĐỒ HỌA
+*Cập nhật: 17/10/2026 — Trạng thái: Đạt 100% 16 hạng mục Phase 4.A (4A-00 đến 4A-15), 865/865 tests PASS (67/67 suites, 100% GREEN)*
+
+1. **Layering Chibi 2.5D & Khớp động học Chân (4A-01, 4A-02):**
+   - Đảo động thứ tự `zIndex` tay & chân theo hướng bước đi (`dir = -1` -> `leftArm` z=70, `leftLeg` z=42; `dir = 1` -> `rightArm` z=70, `rightLeg` z=42).
+   - Phân cấp Layering: `legs (30, 42) < underwear (48) < bottoms (50) < torso (60)`.
+   - Khắc phục triệt để chân chữ X, ống quần nam gắn khớp xoay và co giãn theo chân.
+
+2. **Khoang lái UFO & Bụng đĩa bay (4A-03, 4A-04, 4A-05):**
+   - Bảng điều khiển đặt dưới mặt bò phi công, lộ rõ biểu cảm mặt, mõm, 2 cánh tay và cần gạt lắc lư theo chu kỳ dao động sin.
+   - Tốc độ hút UFO mọi lượt đạt chuẩn cố định 1.75s/người; người bị hút xuất hiện trong vòm kính đĩa bay với mắt xoay xoay `@_@`.
+   - Đèn bụng đĩa bay nằm sau cửa hầm; mask elip che kín miệng hút khi cửa đóng hoàn toàn không rò rỉ ánh sáng.
+
+3. **Giao diện Kết quả & Trình chiếu (4A-06, 4A-12):**
+   - Nút "Bốc tiếp" loại bỏ khối pill trắng `[Space]` thừa, giữ phím tắt ngầm; xóa bỏ icon cánh hoa đè dưới badge vòng.
+   - Cỡ chữ người trúng tự thích ứng không bao giờ cắt cụt, thanh cuộn mận `#6B3A5B` cho danh sách nhiều người.
+   - Chế độ Trình chiếu mở toàn màn hình trên `document.documentElement`, bảo toàn Popup kết quả và Vòng quay Bất ngờ.
+
+4. **Động lực học đám đông, Bong bóng Sóng thần & Cụ Chó Oogway (4A-07 -> 4A-11, 4A-13 -> 4A-15):**
+   - Đám đông hoảng loạn chạm biên `safeMinX/safeMaxX` tự động bật ngược lại kèm timer đổi hướng tự nhiên.
+   - Cử động vùng vẫy `flail`, giữ váy, che quần tiếp tục chuyển động sống động ngay cả khi sprite đứng yên.
+   - Nổ bong bóng bắt người ở cuối Sóng Thần duy trì trọn vẹn 900ms với sóng xung kích kép 160px và 24 giọt nước pastel.
+   - Sinh vật biển chuẩn StyleKit viền `#6B3A5B` 2.5px và má hồng; Tòa A2 NEU hạ thấp ~45px lộ trọn vẹn nóc.
+   - Bảng tên trên đầu phóng to 2.35x với viền kép vàng/hồng khi bị bắt; 58 cánh hoa đào 3D xoắn ốc Oogway quanh Cụ Chó; 8 nhánh hoa đào bay xoáy trong tia sáng UFO.
+
+5. **Tổng kết Kiểm tra Chất lượng Toàn diện:**
+   - TypeScript: `npx tsc --noEmit` $\longrightarrow$ **0 lỗi**.
+   - ESLint: `npm run lint` $\longrightarrow$ **0 lỗi, 311 warnings (đúng quy chuẩn).**
+   - Production Build: `npm run build` $\longrightarrow$ **PASS (5.54s, tối ưu bundle)**.
+   - Unit & Integration Tests: `npx vitest run` $\longrightarrow$ **865/865 tests PASS (67/67 suites, 100% GREEN)**.
+
+---
+**TOÀN BỘ 16/16 HẠNG MỤC PHASE 4.A ĐÃ HOÀN THÀNH HOÀN HẢO VÀ ĐƯỢC KIỂM ĐỊNH TOÀN DIỆN!**
+
 

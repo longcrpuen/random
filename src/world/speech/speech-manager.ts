@@ -138,6 +138,10 @@ export class SpeechManager {
       return;
     }
 
+    if (bubbleTarget.isCaptureZooming) {
+      return;
+    }
+
     bubbleTarget.setPanicText(text, true);
     bubbleTarget.setVisible(true);
 

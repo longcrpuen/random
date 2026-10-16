@@ -723,10 +723,17 @@ export class CrowdManager {
 
       // 4. Tuần tra trong stage.bounds: Quay đầu nhịp nhàng khi chạm mép biên an toàn
       if (!sprite.isControlled && !isOffscreen) {
-        if (sprite.direction > 0 && sprite.x >= patrolMaxX) {
+        const activeDir = sprite.isPanicking ? sprite.panicDirection : sprite.direction;
+        if (activeDir > 0 && sprite.x >= patrolMaxX) {
+          if (sprite.isPanicking) {
+            sprite.panicDirection = -1;
+          }
           sprite.direction = -1;
           sprite.x = patrolMaxX;
-        } else if (sprite.direction < 0 && sprite.x <= patrolMinX) {
+        } else if (activeDir < 0 && sprite.x <= patrolMinX) {
+          if (sprite.isPanicking) {
+            sprite.panicDirection = 1;
+          }
           sprite.direction = 1;
           sprite.x = patrolMinX;
         }

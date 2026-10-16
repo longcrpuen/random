@@ -339,8 +339,8 @@ export class WorldScene {
   public buildWorld(): void {
     const width = this.app?.screen?.width ?? 1200;
     const height = this.app?.screen?.height ?? 800;
-    // Mở rộng khu đi bộ sâu chiếm 55-60% chiều cao màn hình phía dưới
-    const plazaTopY = Math.max(180, Math.round(height * 0.40));
+    // Mở rộng khu đi bộ sâu chiếm 55-60% chiều cao màn hình phía dưới (hạ thấp trục nền 40-55px)
+    const plazaTopY = Math.max(225, Math.round(height * 0.455));
     const groundY = plazaTopY + 80;
 
     // 1. SKY LAYER (BẦU TRỜI TONE HỒNG & MẶT TRỜI HOẠT HÌNH - MỤC 3.2)

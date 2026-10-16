@@ -36,10 +36,6 @@ export class SettingsModal {
     const activeList = store.getActiveList();
     const allModes = modeRegistry.getAll();
 
-    const savedScale =
-      typeof localStorage !== 'undefined'
-        ? (localStorage.getItem('ai_bi_hut_result_scale') ?? 'large')
-        : 'large';
     const spaceDirectNext =
       typeof localStorage !== 'undefined'
         ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
@@ -275,43 +271,6 @@ export class SettingsModal {
             <input type="checkbox" id="check-tribute-banner" ${currentTributeBanner ? 'checked' : ''} />
             <span class="switch-slider"></span>
           </label>
-        </div>
-      </div>
-    `;
-
-    // 3. Cỡ hiển thị kết quả cho máy chiếu (Vertical Radio Cards)
-    const resultScaleHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
-          <span class="group-icon">${icons.presentation}</span>
-          <div class="group-title-box">
-            <h3 class="group-title">Cỡ hiển thị kết quả (Máy chiếu & Màn hình)</h3>
-            <span class="group-desc">Tối ưu cho máy chiếu hoặc màn hình hội trường từ xa</span>
-          </div>
-        </div>
-
-        <div class="vertical-radio-group" id="group-result-scale">
-          <div class="radio-card ${savedScale === 'projector' ? 'active' : ''}" data-scale-val="projector" role="radio" aria-checked="${savedScale === 'projector'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🖥️ Rất lớn (Máy chiếu / Hội trường)</span>
-              <span class="radio-card-desc">Chữ siêu to, tối ưu quan sát từ xa ở giảng đường hoặc phòng họp lớn</span>
-            </div>
-          </div>
-          <div class="radio-card ${savedScale === 'large' ? 'active' : ''}" data-scale-val="large" role="radio" aria-checked="${savedScale === 'large'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">📺 Lớn (Màn hình lớn / TV)</span>
-              <span class="radio-card-desc">Cân đối, nổi bật, thích hợp cho TV và màn hình ngoài</span>
-            </div>
-          </div>
-          <div class="radio-card ${savedScale === 'medium' ? 'active' : ''}" data-scale-val="medium" role="radio" aria-checked="${savedScale === 'medium'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">💻 Vừa (Laptop / Mặc định gọn)</span>
-              <span class="radio-card-desc">Gọn gàng, vừa tầm mắt trên màn hình laptop và điện thoại</span>
-            </div>
-          </div>
         </div>
       </div>
     `;
@@ -630,7 +589,6 @@ export class SettingsModal {
             ${actorScaleHtml}
             ${clawSpeedHtml}
             ${cameraAndTributeHtml}
-            ${resultScaleHtml}
             ${dramaHtml}
             ${qualityHtml}
             ${soundHtml}
@@ -868,20 +826,6 @@ export class SettingsModal {
         store.updateConfig({ showTributeBanner: tributeBannerCheck.checked } as any);
       };
     }
-
-    // 3. Result Scale Radio Cards (Cập nhật in-place)
-    this.container.querySelectorAll('#group-result-scale .radio-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        const target = (e.currentTarget as HTMLElement);
-        const scaleVal = target.getAttribute('data-scale-val');
-        if (scaleVal) {
-          updateRadioGroup('#group-result-scale', target);
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('ai_bi_hut_result_scale', scaleVal);
-          }
-        }
-      });
-    });
 
     // 4. Drama Level Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-drama-level .radio-card').forEach((card) => {

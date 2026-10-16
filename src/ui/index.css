@@ -2268,173 +2268,65 @@ body {
 }
 
 /* ==========================================================================
-   RESULT MODAL SCALING MODES (MEDIUM, LARGE, PROJECTOR)
+   RESULT MODAL — BỐ CỤC MỘT CHẾ ĐỘ TỰ THÍCH NGHI THEO N (MỐC M1)
+   Bỏ các chế độ Máy chiếu và Lớn cũ, thống nhất bố cục Vừa tinh chỉnh:
+   - N = 1: Cỡ Vừa tăng nhẹ, căn giữa sân khấu, avatar tròn lớn viền hồng, tên rõ nét
+   - N = 2: Cỡ tương đương Lớn cũ, 2 thẻ dàn đều, tên to nổi bật
+   - N >= 3: Lưới tự chia cột, chữ >= 24px ở 1080p, không ngắt giữa từ, không thanh cuộn
    ========================================================================== */
-.result-scale-selector {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--color-surface-elevated);
-  padding: 2px 4px;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-stroke-plum);
-  margin-left: auto;
-  margin-right: 8px;
-}
-
-.btn-scale-opt {
-  background: none;
-  border: none;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-stroke-plum);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.btn-scale-opt.active {
-  background: var(--color-accent-pink);
-  color: #ffffff;
-}
-
-/* 1. Medium scale (mặc định gọn) */
-.result-compact-card.scale-medium {
-  max-width: min(540px, 90vw);
-}
-
-/* 2. Large scale (phòng họp / TV) */
-.result-compact-card.scale-large {
-  max-width: min(720px, 90vw);
-  padding: 16px 20px;
-}
-
-.result-compact-card.scale-large .compact-victim-avatar {
-  width: 52px;
-  height: 52px;
-}
-
-.result-compact-card.scale-large .compact-victim-name strong {
-  font-size: clamp(1.4rem, 2.8vw, 2.2rem);
-  line-height: 1.15;
-}
-
-.result-compact-card.scale-large .compact-victim-quip {
-  font-size: clamp(0.95rem, 1.5vw, 1.25rem);
-}
-
-/* 3. Projector scale (Rất lớn cho máy chiếu / hội trường: lấp đầy khung 80vh theo F2) */
-.result-compact-card.scale-projector {
-  max-width: 94vw;
-  width: min(94vw, 1720px);
-  min-height: 75vh;
-  max-height: 85vh;
-  height: 80vh;
-  padding: 24px 32px 20px 32px;
-  background: linear-gradient(180deg, #fffdfc 0%, #fff3f6 100%);
-  border-width: 3.5px;
-  box-shadow: 0 12px 0 var(--color-stroke-plum), 0 24px 50px rgba(74, 21, 75, 0.38);
+.result-compact-card {
+  position: relative;
+  width: min(840px, 92vw);
+  max-width: 92vw;
+  max-height: 88vh;
+  background: linear-gradient(180deg, #fffdfc 0%, #fff5f8 100%);
+  border: 3px solid var(--color-stroke-plum);
+  border-radius: 26px;
+  box-shadow: 0 10px 0 var(--color-stroke-plum), 0 20px 45px rgba(74, 21, 75, 0.3);
+  padding: 18px 22px 16px 22px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   overflow: hidden !important;
+  box-sizing: border-box;
 }
 
-.result-compact-card.scale-projector .result-compact-body {
+.result-compact-card.count-1 {
+  width: min(580px, 90vw);
+}
+
+.result-compact-card.count-2 {
+  width: min(760px, 92vw);
+}
+
+.result-compact-card .result-compact-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 2;
+}
+
+.result-compact-card .result-compact-body {
   flex: 1;
   min-height: 0;
   display: grid;
   align-items: stretch;
+  gap: 12px;
+  margin: 10px 0;
+  overflow: hidden;
+}
+
+/* N = 2: double-mode tăng nhẹ cỡ avatar và khoảng đệm */
+.compact-victim-row.multi-mode.double-mode {
+  padding: 12px 18px;
   gap: 16px;
-  margin: 12px 0;
 }
 
-.result-compact-card.scale-projector .result-compact-body.grid-n-1 {
-  grid-template-columns: 1fr;
-  max-width: 720px;
-  margin: 0 auto;
-  height: 100%;
-}
-.result-compact-card.scale-projector .result-compact-body.grid-n-2 {
-  grid-template-columns: repeat(2, 1fr);
-  height: 100%;
-}
-.result-compact-card.scale-projector .result-compact-body.grid-n-3 {
-  grid-template-columns: repeat(3, 1fr);
-  height: 100%;
-}
-
-.result-compact-card.scale-projector .projector-card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 18px 24px;
-  background: #ffffff;
-  border: 3px solid var(--color-stroke-plum);
-  border-radius: 24px;
-  box-shadow: 0 8px 0 var(--color-stroke-plum), 0 12px 28px rgba(107, 58, 91, 0.15);
-  box-sizing: border-box;
-}
-
-.result-compact-card.scale-projector .projector-avatar {
-  width: clamp(70px, 7.5vw, 120px);
-  height: clamp(70px, 7.5vw, 120px);
-  border-radius: 50%;
-  border: 3.5px solid #ff7eb3;
-  box-shadow: 0 4px 14px rgba(255, 126, 179, 0.45);
-}
-
-.projector-name-garland-wrap {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 10px 0 6px 0;
-}
-
-.garland-svg {
-  width: min(240px, 85%);
-  height: 22px;
-  display: block;
-}
-
-.garland-svg.top {
-  margin-bottom: 2px;
-}
-.garland-svg.bottom {
-  margin-top: 2px;
-}
-
-.result-compact-card.scale-projector .projector-name {
-  font-family: var(--font-display);
-  font-weight: 900;
-  line-height: 1.15;
-  color: #4a154b;
-  text-shadow: 0 2px 4px rgba(74, 21, 75, 0.2), 0 1px 0 #ffffff;
-  letter-spacing: -0.3px;
-  white-space: normal;
-  word-break: normal;
-  overflow-wrap: break-word;
-}
-
-.result-compact-card.scale-projector .compact-victim-gender {
-  font-size: 1rem;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-butter);
-  border: 1.5px solid var(--color-stroke-plum);
-}
-
-.result-compact-card.scale-projector .compact-victim-quip {
-  font-size: clamp(1.05rem, 1.8vw, 1.45rem);
-  line-height: 1.25;
-  color: #6b3a5b;
-  font-weight: 700;
-  margin-top: 4px;
+.compact-victim-row.multi-mode.double-mode .compact-victim-avatar {
+  width: clamp(56px, 6vw, 76px);
+  height: clamp(56px, 6vw, 76px);
 }
 
 .result-compact-card .btn-compact-pick {

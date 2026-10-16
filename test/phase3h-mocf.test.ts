@@ -351,8 +351,8 @@ describe('PHASE 3h — MỐC F: POPUP KẾT QUẢ CHO TRÌNH CHIẾU & TỐI ƯU
     });
   });
 
-  describe('F2: Popup kết quả cỡ Máy chiếu: lấp đầy khung 80vh, SVG dây hoa trang trí, độ lấp đầy >= 70%', () => {
-    it('ở chế độ projector, hiển thị vòng hoa/dây hoa SVG tĩnh quanh tên và ẩn dải ribbon thừa', () => {
+  describe('F2 (thay bởi 3i-M1): Bố cục một chế độ tự thích nghi, bỏ chế độ projector cũ', () => {
+    it('hiển thị bố cục một chế độ tự thích nghi và giữ dải ribbon dự phòng trong DOM', () => {
       const mockResult: PickResult = {
         round: 5,
         modeId: 'pelican',
@@ -365,26 +365,20 @@ describe('PHASE 3h — MỐC F: POPUP KẾT QUẢ CHO TRÌNH CHIẾU & TỐI ƯU
         timestamp: Date.now(),
       };
 
-      modal.setDisplayScale('projector');
       modal.show(mockResult);
 
       const card = host.querySelector('.result-compact-card');
-      expect(card?.classList.contains('scale-projector')).toBe(true);
+      expect(card).toBeTruthy();
+      expect(card?.classList.contains('count-2')).toBe(true);
 
-      // Có SVG vòng hoa trang trí
-      const topGarlands = host.querySelectorAll('.garland-svg.top');
-      const bottomGarlands = host.querySelectorAll('.garland-svg.bottom');
-      expect(topGarlands.length).toBe(2);
-      expect(bottomGarlands.length).toBe(2);
-
-      // Dải ribbon thừa được ẩn trực quan (visually-hidden) nhưng vẫn có trong DOM
+      // Dải ribbon thừa được ẩn trực quan (visually-hidden) nhưng vẫn có trong DOM cho lan can
       const ribbon = host.querySelector('.result-backup-ribbon');
       expect(ribbon).toBeTruthy();
       expect(ribbon?.classList.contains('visually-hidden')).toBe(true);
       expect(ribbon?.textContent).toContain('Nguyễn Thị Minh Khai');
     });
 
-    it('N <= 3 trong chế độ projector xếp hàng ngang lấp đầy chiều ngang và chiều cao', () => {
+    it('N <= 3 trong bố cục một chế độ hiển thị đầy đủ thẻ và tên tương ứng', () => {
       for (const n of [1, 2, 3]) {
         const chosen: Person[] = Array.from({ length: n }, (_, i) => ({
           id: `p-${n}-${i}`,
@@ -394,7 +388,6 @@ describe('PHASE 3h — MỐC F: POPUP KẾT QUẢ CHO TRÌNH CHIẾU & TỐI ƯU
           weight: 1,
         }));
 
-        modal.setDisplayScale('projector');
         modal.show({
           round: n,
           modeId: 'claw',
@@ -404,7 +397,7 @@ describe('PHASE 3h — MỐC F: POPUP KẾT QUẢ CHO TRÌNH CHIẾU & TỐI ƯU
           timestamp: Date.now(),
         });
 
-        const rows = host.querySelectorAll('.projector-hero-row');
+        const rows = host.querySelectorAll('.compact-victim-row');
         expect(rows.length).toBe(n);
       }
     });

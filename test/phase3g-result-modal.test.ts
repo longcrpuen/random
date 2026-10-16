@@ -503,16 +503,11 @@ describe('PHASE 3g — Mục 4.1: UI Kết Quả Bố Cục Liền Lạc, Cute T
     };
 
     modal.show(mockResult);
-    expect(modal.displayScale).toBe('large');
+    expect(modal.displayScale).toBe('single');
 
-    modal.setDisplayScale('projector');
-    expect(modal.displayScale).toBe('projector');
-    const cardProjector = host.querySelector('.result-compact-card');
-    expect(cardProjector?.classList.contains('scale-projector')).toBe(true);
-
-    modal.setDisplayScale('medium');
-    expect(modal.displayScale).toBe('medium');
-    const cardMedium = host.querySelector('.result-compact-card');
-    expect(cardMedium?.classList.contains('scale-medium')).toBe(true);
+    modal.setDisplayScale('projector' as any);
+    expect(modal.displayScale).toBe('single');
+    const card = host.querySelector('.result-compact-card');
+    expect(card).not.toBeNull();
   });
 });

@@ -94,7 +94,21 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
     - ảnh docs/handoff/evidence/L4-buildings-21x9.png (2560x1080 Ultra-wide): sân trước kéo dài mượt mà theo toàn bộ chiều rộng 2560px, liên kết hài hòa giữa Nhà Văn hóa và Tòa A2; khoảng hở chân tòa nhà đạt chuẩn >= 2% H, các bồn hoa và lan can thấp viền mận StyleKit đồng bộ tuyệt đối với phong cách cute toàn cảnh.
 
 ## MỐC M: BẢNG KẾT QUẢ MỘT CHẾ ĐỘ
-- [ ] M1 Bảng kết quả một chế độ (bỏ Máy chiếu và Lớn, chỉ dùng bố cục Vừa tự thích nghi cỡ chữ và lưới theo N, không ngắt giữa từ, font >= 24px)
+- [x] M1 Bảng kết quả một chế độ (bỏ Máy chiếu và Lớn, chỉ dùng bố cục Vừa tự thích nghi cỡ chữ và lưới theo N, không ngắt giữa từ, font >= 24px)
+  - Loại bỏ hoàn toàn 2 chế độ hiển thị "Máy chiếu" và "Lớn" cũ khỏi `ResultModal`, `SettingsModal`, và `src/ui/index.css`. Xóa bỏ hoàn toàn bộ chọn cỡ (Vừa / Lớn / Máy chiếu) trong header modal kết quả và nhóm radio-card `group-result-scale` trong Cài đặt.
+  - Chuẩn hóa sang MỘT bố cục duy nhất (`displayScale = 'single'`) lấy cảm hứng từ chế độ "Vừa" thanh lịch, tăng nhẹ kích thước hiển thị và tự thích nghi kích thước chữ cùng lưới chia ô thông minh theo số người trúng $N$:
+    * $N = 1$: Chế độ thẻ danh dự đơn (`hero-single`), cỡ chữ khởi điểm 46px (kẹp tối thiểu $\ge 28\text{px}$ ở 1080p), hiển thị avatar tròn lớn viền hồng, huy hiệu giới tính, tên cực lớn và câu thoại dí dỏm.
+    * $N = 2$: Chế độ thẻ đôi (`double-mode`), cỡ chữ khởi điểm 34px (kẹp tối thiểu $\ge 26\text{px}$ ở 1080p, tương đương chế độ Lớn cũ), 2 cột cân xứng.
+    * $N = 3..4$: Lưới 3 cột / 4 ô, cỡ chữ 24-30px ($\ge 24\text{px}$ ở 1080p).
+    * $N \ge 5$: Lưới tự chia cột linh hoạt (3-5 cột), font-size $\ge 24\text{px}$ ở 1080p đảm bảo đọc rõ từ khoảng cách xa trên máy chiếu.
+  - Giữ vững các cam kết chất lượng: tên không ngắt giữa từ (`word-break: normal`, `overflow-wrap: break-word`), số dòng chữ tối đa $\le 2$ dòng, không blur, không thanh cuộn, lan can 3-tier fallback kiểm soát tràn hoàn hảo.
+  - Cập nhật toàn bộ test suites (`test/phase3i-m1.test.ts`, `test/phase3h-mocf.test.ts`, `test/phase3g-result-modal.test.ts`, `test/ui.test.ts`): Toàn bộ 65 test files (848 tests) PASS 100%, `npm run build` thành công 100%.
+  - Quan sát bằng lời qua view_file từ 4 ảnh evidence bản production (`node scripts/generate-m1-result-evidence.mjs`):
+    - ảnh docs/handoff/evidence/M1-result-N1.png ($N = 1$): Modal mở giữa màn hình 1080p với thẻ đơn liền lạc viền mận bo góc tròn 26px (`result-compact-card count-1 is-single`); chân dung đại diện của "Nguyễn Thị Hương Giang" hiển thị nổi bật với viền đôi hồng phấn; tên hiển thị cực lớn ở cỡ font 45px (vượt xa chuẩn $\ge 28\text{px}$), câu thoại "Bị hút mất tăm mất tích!" nghiêng đậm trang nhã; hoàn toàn không có thanh cuộn, không có bộ chọn cỡ thừa thãi ở góc phải; 100% chữ đọc rõ ràng từ xa.
+    - ảnh docs/handoff/evidence/M1-result-N2.png ($N = 2$): Lưới chia 2 cột đều đặn (`grid-double grid-n-2`) hiển thị hai nhân vật nữ "Đỗ Thị Mỹ Linh" và "Trần Thu Hà"; avatar kích thước vừa vặn cân đối, cỡ font 26px (chuẩn tương đương cỡ Lớn cũ $\ge 26\text{px}$); nền kem ấm hoa văn 20/10 tinh tế; không thanh cuộn, không cắt chữ.
+    - ảnh docs/handoff/evidence/M1-result-N3.png ($N = 3$): Lưới chia 3 cột ngang hoàn hảo (`grid-triple grid-n-3`) hiển thị 3 người trúng ("Lê Hoàng Cát Tường", "Phạm Ngọc Ánh", "Hoàng Minh Châu"); cỡ chữ 24px đạt chuẩn máy chiếu $\ge 24\text{px}$, căn giữa theo baseline; các thẻ viền mận nổi bật trên nền modal.
+    - ảnh docs/handoff/evidence/M1-result-N5.png ($N = 5$): Lưới tự động bố trí 5 thẻ theo 2 hàng (hàng trên 3, hàng dưới 2 căn giữa) với cỡ chữ 24px đồng đều; dải ruy băng dự phòng an toàn (Backup Ribbon) bên dưới liệt kê đầy đủ toàn bộ 5 cái tên; tuyệt đối không có thanh cuộn hay tràn chữ ra ngoài viewport.
 
 ## KẾT THÚC
 - [ ] K1 Kiểm chuẩn toàn diện và FINAL_3I.md
+

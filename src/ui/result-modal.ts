@@ -5,19 +5,12 @@ import { renderPortraitDataUrl } from '../world/character-builder';
 import { captionsEnabled } from '../core/quips';
 import { icons } from './icons';
 
-export type ResultDisplayScale = 'medium' | 'large' | 'projector';
+export type ResultDisplayScale = 'single';
 
 export interface ResultModalCallbacks {
   onPickNext: () => void;
   onReroll: () => void;
   onUndo: () => void;
-}
-
-function renderGarlandSvg(position: 'top' | 'bottom'): string {
-  if (position === 'top') {
-    return `<svg class="garland-svg top" viewBox="0 0 240 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M10 20 Q120 4 230 20" stroke="#f72585" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45"/><circle cx="120" cy="10" r="5" fill="#ff8fab"/><circle cx="120" cy="10" r="2" fill="#ffe082"/><circle cx="70" cy="14" r="4.2" fill="#ff758f"/><circle cx="70" cy="14" r="1.8" fill="#ffe082"/><circle cx="170" cy="14" r="4.2" fill="#ff758f"/><circle cx="170" cy="14" r="1.8" fill="#ffe082"/><ellipse cx="95" cy="12" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(-15 95 12)"/><ellipse cx="145" cy="12" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(15 145 12)"/></svg>`;
-  }
-  return `<svg class="garland-svg bottom" viewBox="0 0 240 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M10 8 Q120 24 230 8" stroke="#f72585" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45"/><circle cx="120" cy="18" r="5" fill="#ff8fab"/><circle cx="120" cy="18" r="2" fill="#ffe082"/><circle cx="70" cy="14" r="4.2" fill="#ff758f"/><circle cx="70" cy="14" r="1.8" fill="#ffe082"/><circle cx="170" cy="14" r="4.2" fill="#ff758f"/><circle cx="170" cy="14" r="1.8" fill="#ffe082"/><ellipse cx="95" cy="16" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(15 95 16)"/><ellipse cx="145" cy="16" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(-15 145 16)"/></svg>`;
 }
 
 export class ResultModal {
@@ -27,7 +20,7 @@ export class ResultModal {
   private currentResult: PickResult | null = null;
   private callbacks: ResultModalCallbacks;
   private autoCollapseTimeout: ReturnType<typeof setTimeout> | null = null;
-  public displayScale: ResultDisplayScale = 'large';
+  public readonly displayScale: string = 'single';
   private resizeObserver: ResizeObserver | null = null;
   private unsubscribeClose?: () => void;
 
@@ -41,21 +34,10 @@ export class ResultModal {
         this.close();
       }
     });
-
-    // Khôi phục cài đặt cỡ hiển thị từ localStorage
-    if (typeof localStorage !== 'undefined') {
-      const savedScale = localStorage.getItem('ai_bi_hut_result_scale') as ResultDisplayScale;
-      if (savedScale && ['medium', 'large', 'projector'].includes(savedScale)) {
-        this.displayScale = savedScale;
-      }
-    }
   }
 
-  public setDisplayScale(scale: ResultDisplayScale): void {
-    this.displayScale = scale;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('ai_bi_hut_result_scale', scale);
-    }
+  public setDisplayScale(_scale?: string): void {
+    // Mốc M1: Chỉ còn một bố cục duy nhất tự thích nghi theo N, bỏ qua các cỡ cũ
     if (this.isOpen) {
       this.render();
     }
@@ -183,49 +165,40 @@ export class ResultModal {
     if (!cardEl) return;
 
     const nameElements = cardEl.querySelectorAll<HTMLElement>('.victim-name-fit');
-    const scale = this.displayScale;
     const count = this.currentResult?.chosen.length || 1;
-    const is1080pOrProjector =
-      scale === 'projector' ||
-      (typeof window !== 'undefined' && window.innerWidth >= 1800);
+    const is1080p = typeof window !== 'undefined' ? window.innerWidth >= 1200 : true;
 
     nameElements.forEach((el) => {
       const parent = el.parentElement;
       if (!parent) return;
 
-      // Font size khởi điểm dựa theo scale và số lượng người trúng
+      // MỐC M1: Cỡ tự thích nghi theo số người:
+      // - N=1 dùng cỡ "Vừa" hiện tại tăng nhẹ (start ~46px, min 28px ở 1080p)
+      // - N=2 dùng cỡ tương đương "Lớn" cũ (start ~34px, min 26px ở 1080p)
+      // - N>=3 dùng lưới tự chia cột, chữ không nhỏ hơn mức đọc rõ từ xa (min >= 24px ở 1080p)
       let startSize = 28;
-      let minSize = is1080pOrProjector ? 24 : 14;
+      let minSize = is1080p ? 24 : 14;
 
-      if (scale === 'projector') {
-        startSize = count <= 2 ? 64 : count <= 4 ? 48 : count <= 8 ? 38 : 30;
-        minSize = 26;
-      } else if (count === 1) {
-        if (is1080pOrProjector) {
-          startSize = 68;
-          minSize = 28;
-        } else if (scale === 'large') {
-          startSize = 52;
-          minSize = 24;
-        } else {
-          startSize = 38;
-          minSize = 24;
-        }
-      } else if (is1080pOrProjector) {
-        startSize = count <= 2 ? 48 : count <= 4 ? 38 : count <= 8 ? 30 : 26;
-        minSize = 24;
-      } else if (scale === 'large') {
-        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 24 : 20;
-        minSize = 18;
+      if (count === 1) {
+        startSize = is1080p ? 46 : 36;
+        minSize = is1080p ? 28 : 20;
+      } else if (count === 2) {
+        startSize = is1080p ? 34 : 26;
+        minSize = is1080p ? 26 : 18;
+      } else if (count <= 4) {
+        startSize = is1080p ? 30 : 24;
+        minSize = is1080p ? 24 : 16;
+      } else if (count <= 8) {
+        startSize = is1080p ? 27 : 22;
+        minSize = is1080p ? 24 : 14;
       } else {
-        // scale === 'medium'
-        startSize = count <= 2 ? 28 : count <= 4 ? 26 : 24;
-        minSize = is1080pOrProjector ? 24 : 14;
+        startSize = is1080p ? 25 : 20;
+        minSize = is1080p ? 24 : 14;
       }
 
       if (el.style) {
         el.style.fontSize = `${startSize}px`;
-        // Cho phép xuống tối đa 2 dòng tại khoảng trắng theo F1, không ngắt giữa từ
+        // Cho phép xuống tối đa 2 dòng tại khoảng trắng theo M1/F1, không ngắt giữa từ
         el.style.whiteSpace = 'normal';
         el.style.wordBreak = 'normal';
         el.style.overflowWrap = 'break-word';
@@ -235,7 +208,7 @@ export class ResultModal {
 
         let currentSize = startSize;
         const availableWidth = parent.clientWidth - 4;
-        const getMaxHeight = (size: number) => size * 1.18 * 2.3; // Tối đa 2 dòng chữ theo F1
+        const getMaxHeight = (size: number) => size * 1.18 * 2.3; // Tối đa 2 dòng chữ
 
         if (availableWidth > 20) {
           while (
@@ -299,7 +272,12 @@ export class ResultModal {
       let hasNameOverflow = false;
       nameElements.forEach((el) => {
         const parent = el.parentElement;
-        if (parent && (el.scrollWidth > parent.clientWidth + 2 || el.scrollHeight > parent.clientHeight + 4)) {
+        const curSize = parseFloat(el.style.fontSize) || 24;
+        const maxH = curSize * 1.18 * 2.4; // Tối đa 2 dòng chữ theo mốc M1
+        if (
+          (parent && el.scrollWidth > parent.clientWidth + 4) ||
+          el.scrollHeight > maxH + 4
+        ) {
           hasNameOverflow = true;
         }
       });
@@ -451,28 +429,9 @@ export class ResultModal {
           const portraitUrl = renderPortraitDataUrl(p, 96);
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
 
-          if (this.displayScale === 'projector') {
-            return `
-              <div class="compact-victim-row projector-card vertical-card ${chosenCount <= 3 ? 'projector-hero-row' : ''}">
-                <div class="projector-portrait-wrap">
-                  <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar projector-avatar" alt="${this.escapeHtml(p.name)}" />
-                </div>
-                <div class="projector-name-garland-wrap">
-                  ${renderGarlandSvg('top')}
-                  <div class="compact-victim-name projector-name-box">
-                    <strong class="victim-name-fit hero-name projector-name">${this.escapeHtml(p.name)}</strong>
-                  </div>
-                  ${renderGarlandSvg('bottom')}
-                </div>
-                <span class="compact-victim-gender projector-gender">${genderLabel}</span>
-                ${quip ? `<div class="compact-victim-quip hero-quip projector-quip">"${this.escapeHtml(quip)}"</div>` : ''}
-              </div>
-            `;
-          }
-
           if (chosenCount === 1) {
             return `
-              <div class="compact-victim-row single-mode vertical-card ${this.displayScale}">
+              <div class="compact-victim-row single-mode vertical-card">
                 <div class="hero-portrait-wrapper">
                   <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar" alt="${this.escapeHtml(p.name)}" />
                 </div>
@@ -488,7 +447,7 @@ export class ResultModal {
           }
 
           return `
-            <div class="compact-victim-row multi-mode vertical-card ${this.displayScale}">
+            <div class="compact-victim-row multi-mode vertical-card ${chosenCount === 2 ? 'double-mode' : ''}">
               <div class="multi-portrait-wrapper">
                 <img src="${portraitUrl}" class="compact-victim-avatar" alt="${this.escapeHtml(p.name)}" />
               </div>
@@ -508,7 +467,7 @@ export class ResultModal {
 
       this.container.innerHTML = `
         <div class="result-floating-overlay" id="result-floating-overlay">
-          <div class="result-compact-card scale-${this.displayScale} count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
+          <div class="result-compact-card count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
             <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng -->
             <div class="result-cute-decorations" aria-hidden="true">
               <span class="cute-petal petal-top-left">🌸</span>
@@ -519,13 +478,6 @@ export class ResultModal {
 
             <div class="result-compact-header">
               <span class="result-round-pill">Vòng ${res.round} · ${chosenCount} ${modeActionText}</span>
-              
-              <!-- Nút chuyển đổi kích cỡ hiển thị nhanh (Vừa / Lớn / Máy chiếu) -->
-              <div class="result-scale-selector" role="group" aria-label="Cỡ hiển thị kết quả">
-                <button class="btn-scale-opt ${this.displayScale === 'medium' ? 'active' : ''}" data-scale="medium" title="Cỡ vừa">Vừa</button>
-                <button class="btn-scale-opt ${this.displayScale === 'large' ? 'active' : ''}" data-scale="large" title="Cỡ lớn">Lớn</button>
-                <button class="btn-scale-opt ${this.displayScale === 'projector' ? 'active' : ''}" data-scale="projector" title="Cỡ rất lớn cho máy chiếu">Máy chiếu</button>
-              </div>
 
               <button class="result-compact-close" id="btn-minimize-result" title="Thu gọn thành chip ở góc (Esc)">
                 ${icons.close}
@@ -624,17 +576,6 @@ export class ResultModal {
         this.callbacks.onReroll();
       };
     }
-
-    // Các nút chuyển đổi kích cỡ hiển thị nhanh
-    this.container.querySelectorAll?.('.btn-scale-opt')?.forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const scale = (btn as HTMLElement).getAttribute('data-scale') as ResultDisplayScale;
-        if (scale) {
-          this.setDisplayScale(scale);
-        }
-      });
-    });
   }
 
   private escapeHtml(str: string): string {

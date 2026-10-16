@@ -751,15 +751,13 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
       modal.close();
     });
 
-    it('cỡ hiển thị máy chiếu và mức độ kịch tính đều chọn bằng vertical radio-cards', () => {
+    it('mức độ kịch tính được chọn bằng vertical radio-cards và bỏ bộ chọn cỡ kết quả thừa (Phase 3i M1)', () => {
       const modal = new SettingsModal(host as any);
       modal.open();
 
-      // Result scale cards
+      // Phase 3i M1: Removed result scale cards from SettingsModal
       const projectorCard = host.querySelector('[data-scale-val="projector"]');
-      expect(projectorCard).not.toBeNull();
-      projectorCard?.click();
-      expect(localStorage.getItem('ai_bi_hut_result_scale')).toBe('projector');
+      expect(projectorCard).toBeNull();
 
       // Drama level cards
       const caoCard = host.querySelector('[data-drama-val="cao"]');
@@ -1086,8 +1084,6 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
 
       testCounts.forEach((count) => {
         it(`hiển thị đầy đủ 100% tên của N = ${count} người trúng, lưới chia ô phù hợp và dải ribbon dự phòng`, () => {
-          modal.setDisplayScale('projector');
-
           // Tạo danh sách người trúng với tên từ ngắn (1 ký tự) đến rất dài (40 ký tự)
           const chosen = Array.from({ length: count }, (_, i) => {
             const name =
@@ -1119,7 +1115,7 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
           // 1. Kiểm tra toàn bộ tên có mặt trong thẻ hiển thị chính
           const cardEl = host.querySelector('.result-compact-card');
           expect(cardEl).not.toBeNull();
-          expect(cardEl?.classList.contains('scale-projector')).toBe(true);
+          expect(modal.displayScale).toBe('single');
 
           const renderedNames = host.querySelectorAll('.victim-name-fit');
           expect(renderedNames.length).toBeGreaterThanOrEqual(count);
@@ -1224,16 +1220,13 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
 
         modal.show(mockResult);
 
-        // Bấm nút chuyển sang cỡ máy chiếu
-        const projectorBtn = host.querySelector('.btn-scale-opt[data-scale="projector"]') as any;
-        expect(projectorBtn).not.toBeNull();
-        projectorBtn.click();
-
-        expect(modal.displayScale).toBe('projector');
-        expect(localStorage.getItem('ai_bi_hut_result_scale')).toBe('projector');
+        // Phase 3i Milestone M1: Bỏ hoàn toàn bộ chọn cỡ (Vừa/Lớn/Máy chiếu), chỉ còn 1 bố cục tự thích nghi
+        const scaleSelector = host.querySelector('.result-scale-selector');
+        expect(scaleSelector).toBeNull();
+        expect(modal.displayScale).toBe('single');
 
         const card = host.querySelector('.result-compact-card');
-        expect(card?.classList.contains('scale-projector')).toBe(true);
+        expect(card).not.toBeNull();
       });
     });
 

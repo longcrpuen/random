@@ -13,62 +13,10 @@ import { createAutoFitText } from './scene/backdrop/text-autofit';
  */
 
 /**
- * 1. CÂY XANH ĐƯỜNG PHỐ BO TRÒN CUTE
+ * 1. CÂY XANH ĐƯỜNG PHỐ BO TRÒN CUTE (ĐỒNG BỘ HOA ANH ĐÀO - MỤC L3)
  */
 export function createTree(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const h = 120 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Thân cây nâu thống nhất theo E2
-  g.roundRect(-9 * scale, 28 * scale, 18 * scale, 56 * scale, 7 * scale)
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // Vân gỗ chi tiết trong
-  g.moveTo(-4 * scale, 48 * scale)
-    .lineTo(4 * scale, 53 * scale)
-    .stroke(inner);
-  g.moveTo(-3 * scale, 62 * scale)
-    .lineTo(3 * scale, 66 * scale)
-    .stroke(inner);
-
-  // Tán lá tròn bồng bềnh 3 sắc hồng từ token: hồng phấn, hồng đào, hồng cánh sen (E2)
-  g.circle(-22 * scale, 4 * scale, 26 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
-
-  g.circle(22 * scale, 4 * scale, 24 * scale)
-    .fill(WORLD_COLORS.coralHover)
-    .stroke(outer);
-
-  g.circle(0, -18 * scale, 32 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
-
-  // Hoa nhỏ điểm xuyết nhụy vàng bơ (thay cho quả đỏ theo E2)
-  g.circle(-10 * scale, -10 * scale, 5.5 * scale)
-    .fill(WORLD_COLORS.accentLotus)
-    .stroke(inner);
-  g.circle(-10 * scale, -10 * scale, 2.2 * scale)
-    .fill(WORLD_COLORS.butter);
-
-  g.circle(14 * scale, -4 * scale, 5.5 * scale)
-    .fill(WORLD_COLORS.accentLotus)
-    .stroke(inner);
-  g.circle(14 * scale, -4 * scale, 2.2 * scale)
-    .fill(WORLD_COLORS.butter);
-
-  g.circle(2 * scale, 8 * scale, 4.5 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(inner);
-  g.circle(2 * scale, 8 * scale, 1.8 * scale)
-    .fill(WORLD_COLORS.butter);
-
-  c.addChild(g);
-  return c;
+  return createCherryBlossomTree(scale, 'medium');
 }
 
 /**
@@ -500,126 +448,24 @@ export function createStoneBench(scale: number = 1, inscription: string = 'NEU 1
 }
 
 /**
- * 11. CÂY HOA PHƯỢNG VĨ ĐỎ RỰC RỠ
+ * 11. CÂY HOA PHƯỢNG VĨ (ĐỒNG BỘ HOA ANH ĐÀO NỞ RỘ - MỤC L3)
  */
 export function createPhoenixTree(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const h = 130 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Thân phượng nâu thống nhất theo E2
-  g.roundRect(-10 * scale, 24 * scale, 20 * scale, 66 * scale, 7.5 * scale)
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // Cành nhánh uốn lượn sang 2 bên
-  g.moveTo(-6 * scale, 44 * scale)
-    .quadraticCurveTo(-22 * scale, 30 * scale, -32 * scale, 15 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
-
-  g.moveTo(6 * scale, 40 * scale)
-    .quadraticCurveTo(24 * scale, 25 * scale, 34 * scale, 10 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
-
-  // Tán lá 3 sắc hồng từ token theo E2
-  g.circle(-28 * scale, 5 * scale, 26 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-  g.circle(28 * scale, 2 * scale, 28 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
-  g.circle(0, -22 * scale, 35 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-
-  // Chùm hoa hồng cánh sen nhụy vàng bơ (thay hoa đỏ theo E2)
-  const drawFlowerCluster = (x: number, y: number, r: number) => {
-    g.circle(x, y, r).fill(WORLD_COLORS.accentLotus).stroke(inner);
-    g.circle(x - 3 * scale, y - 2 * scale, r * 0.45).fill(WORLD_COLORS.butter);
-  };
-
-  drawFlowerCluster(-18 * scale, -15 * scale, 9 * scale);
-  drawFlowerCluster(16 * scale, -12 * scale, 10 * scale);
-  drawFlowerCluster(-32 * scale, -2 * scale, 8 * scale);
-  drawFlowerCluster(32 * scale, -4 * scale, 9 * scale);
-  drawFlowerCluster(0, -32 * scale, 11 * scale);
-  drawFlowerCluster(-8 * scale, 12 * scale, 7 * scale);
-  drawFlowerCluster(12 * scale, 14 * scale, 8 * scale);
-
-  // Cánh hoa rơi lấm tấm dưới gốc (hồng sen & hồng phấn theo E2)
-  g.circle(-14 * scale, 86 * scale, 2.5 * scale).fill(WORLD_COLORS.accentLotus);
-  g.circle(16 * scale, 88 * scale, 3 * scale).fill(WORLD_COLORS.accentPink);
-  g.circle(26 * scale, 85 * scale, 2 * scale).fill(WORLD_COLORS.accentLotus);
-
-  c.addChild(g);
-  return c;
+  return createCherryBlossomTree(scale, 'bloom');
 }
 
 /**
- * 12. CÂY BÀNG LÁ TRÒN TÁN TẦNG
+ * 12. CÂY BÀNG LÁ TRÒN (ĐỒNG BỘ HOA ANH ĐÀO NỞ RỘ - MỤC L3)
  */
 export function createTerminaliaTree(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const h = 125 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Thân bàng nâu thống nhất theo E2
-  g.roundRect(-8 * scale, 20 * scale, 16 * scale, 72 * scale, 6.5 * scale)
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // 3 Tầng tán lá bàng: 3 sắc hồng từ token theo E2
-  g.ellipse(0, 32 * scale, 48 * scale, 16 * scale).fill(WORLD_COLORS.accentLotus).stroke(outer);
-  g.ellipse(0, 2 * scale, 40 * scale, 14 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
-  g.ellipse(0, -26 * scale, 30 * scale, 12 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-
-  // Quả bàng nhỏ vàng bơ
-  g.circle(-16 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
-  g.circle(18 * scale, 34 * scale, 3.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
-  g.circle(12 * scale, 4 * scale, 3 * scale).fill(WORLD_COLORS.butter).stroke(inner);
-
-  c.addChild(g);
-  return c;
+  return createCherryBlossomTree(scale, 'bloom');
 }
 
 /**
- * 13. CÂY CỌ VEN HỒ TOÀ A2
+ * 13. CÂY CỌ VEN HỒ (ĐỒNG BỘ HOA ANH ĐÀO NON - MỤC L3)
  */
 export function createPalmTree(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const h = 110 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Thân cọ nâu thống nhất theo E2
-  g.moveTo(-4.5 * scale, 66 * scale)
-    .quadraticCurveTo(-11 * scale, 20 * scale, -2 * scale, -20 * scale)
-    .lineTo(4 * scale, -20 * scale)
-    .quadraticCurveTo(-2 * scale, 20 * scale, 4.5 * scale, 66 * scale)
-    .closePath()
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // Nấc sọc thân cọ
-  for (let y = 50; y > -15; y -= 12) {
-    g.moveTo(-6 * scale, y * scale)
-      .lineTo(3 * scale, y * scale)
-      .stroke(inner);
-  }
-
-  // Tán lá cọ xoè quạt (sắc bạc hà nhạt mintFresh theo E2)
-  const frondAngles = [-130, -95, -60, -25, 10, 45, 80];
-  for (const ang of frondAngles) {
-    const rad = (ang * Math.PI) / 180;
-    const fx = Math.cos(rad) * 33 * scale;
-    const fy = -20 * scale + Math.sin(rad) * 27 * scale;
-    g.moveTo(0, -20 * scale)
-      .quadraticCurveTo(fx * 0.5, fy - 8 * scale, fx, fy)
-      .stroke({ ...outer, width: strokeFor(h, false) + 0.6 * scale });
-    g.circle(fx, fy, 4.5 * scale).fill(WORLD_COLORS.mintFresh).stroke(inner);
-  }
-
-  c.addChild(g);
-  return c;
+  return createCherryBlossomTree(scale, 'young');
 }
 
 /**
@@ -1156,68 +1002,10 @@ export function createBackpackStudent(opts: BackpackStudentOptions = {}): Contai
 }
 
 /**
- * 19. CÂY HOA GIẤY / HOA ANH ĐÀO HỒNG PHẤN (TRI ÂN PHỤ NỮ 20/10)
- * Đặt ở tiền cảnh hoặc mép vỉa hè, tạo điểm nhấn lãng mạn mà không che diễn viên
+ * 19. CÂY HOA GIẤY / HOA ANH ĐÀO HỒNG PHẤN (ĐỒNG BỘ HOA ANH ĐÀO NỞ RỘ - MỤC L3)
  */
 export function createBougainvilleaTree(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const h = 135 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Thân cây gỗ nâu thống nhất theo E2
-  g.moveTo(-6 * scale, 40 * scale)
-    .quadraticCurveTo(-14 * scale, 10 * scale, -4 * scale, -25 * scale)
-    .lineTo(4 * scale, -25 * scale)
-    .quadraticCurveTo(-4 * scale, 10 * scale, 6 * scale, 40 * scale)
-    .closePath()
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // Các cành vươn tỏa ra 2 bên
-  g.moveTo(-4 * scale, -10 * scale)
-    .quadraticCurveTo(-26 * scale, -18 * scale, -38 * scale, -32 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
-
-  g.moveTo(2 * scale, -14 * scale)
-    .quadraticCurveTo(24 * scale, -22 * scale, 36 * scale, -38 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
-
-  // Tán lá 3 sắc hồng và điểm xuyết bạc hà nhạt theo E2
-  g.circle(-20 * scale, -30 * scale, 22 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-  g.circle(20 * scale, -34 * scale, 24 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
-  g.circle(0, -45 * scale, 28 * scale).fill(WORLD_COLORS.mintFresh).stroke(outer);
-
-  // Cụm hoa hồng phấn & sen rực rỡ (Tri ân phụ nữ)
-  const drawBlossomCluster = (x: number, y: number, r: number) => {
-    // 5 cánh hoa tròn bo quanh
-    for (let a = 0; a < 5; a++) {
-      const angle = (a * Math.PI * 2) / 5;
-      const petX = x + Math.cos(angle) * (r * 0.55);
-      const petY = y + Math.sin(angle) * (r * 0.55);
-      g.circle(petX, petY, r * 0.42).fill(WORLD_COLORS.accentPink).stroke(inner);
-    }
-    // Nhụy hoa vàng bơ
-    g.circle(x, y, r * 0.32).fill(WORLD_COLORS.butter).stroke(inner);
-  };
-
-  drawBlossomCluster(-24 * scale, -28 * scale, 9 * scale);
-  drawBlossomCluster(22 * scale, -32 * scale, 9.5 * scale);
-  drawBlossomCluster(0, -48 * scale, 11 * scale);
-  drawBlossomCluster(-10 * scale, -42 * scale, 8 * scale);
-  drawBlossomCluster(12 * scale, -40 * scale, 8.5 * scale);
-  drawBlossomCluster(-34 * scale, -20 * scale, 7.5 * scale);
-  drawBlossomCluster(32 * scale, -24 * scale, 8 * scale);
-
-  // Những cánh hoa rơi lãng mạn dưới gốc cây
-  g.circle(-18 * scale, 42 * scale, 2.5 * scale).fill(WORLD_COLORS.accentPink);
-  g.circle(-8 * scale, 45 * scale, 2.8 * scale).fill(WORLD_COLORS.accentLotus);
-  g.circle(14 * scale, 43 * scale, 2.6 * scale).fill(WORLD_COLORS.accentPink);
-  g.circle(22 * scale, 46 * scale, 2.4 * scale).fill(WORLD_COLORS.accentLotus);
-
-  c.addChild(g);
-  return c;
+  return createCherryBlossomTree(scale, 'bloom');
 }
 
 /**
@@ -1286,82 +1074,196 @@ export function createFlowerBed(width: number = 80, scale: number = 1): Containe
   return c;
 }
 
+export type CherryBlossomVariant = 'bloom' | 'medium' | 'young';
+
 /**
- * 22. CÂY ANH ĐÀO TÁN LÁ HỒNG VỈA HÈ (CHERRY BLOSSOM TREE - MỤC 3.3)
- * Cây anh đào bồng bềnh sắc hồng đào & hồng phấn, điểm xuyết hoa anh đào nhỏ xinh,
- * thân cây gỗ nâu ấm viền mận chuẩn StyleKit, sắp xếp trên vỉa hè theo đường chân footY.
+ * 22. CÂY ANH ĐÀO ĐỒNG BỘ STYLEKIT (CHERRY BLOSSOM TREE - MỤC L3)
+ * Một loài, 3 biến thể:
+ * - 'bloom': Cổ thụ nở rộ xum xuê, dáng thấp xòe rộng, 7 cụm tán tròn, 7 hoa lớn nhụy bơ, cánh hoa rơi dày
+ * - 'medium': Vừa vặn thanh thoát, thân chữ S uốn lượn, 5 cụm tán tròn 3 tầng, 5 hoa nở nhụy bơ, 3 cánh hoa rơi
+ * - 'young': Cây non mảnh mai, thân vươn cao, 4 cụm tán hoa trẻ trung, 4 hoa nhỏ + 2 nụ chúm chím, 2 cánh hoa rơi
+ * Thống nhất thân gỗ nâu mận WORLD_COLORS.hairBrown, viền mận chuẩn StyleKit, bảng màu hồng tokens.
  */
-export function createCherryBlossomTree(scale: number = 1): Container {
+export function createCherryBlossomTree(
+  scale: number = 1,
+  variant: CherryBlossomVariant = 'medium'
+): Container {
   const c = new Container();
   c.label = 'CherryBlossomTree';
+  (c as any).treeVariant = variant;
   const g = new Graphics();
   const h = 135 * scale;
   const outer = StyleKit.getOuterStrokeOptions(h);
   const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân cây nâu gỗ thống nhất theo E2
-  g.moveTo(-7 * scale, 30 * scale)
-    .quadraticCurveTo(-14 * scale, 5 * scale, -5 * scale, -22 * scale)
-    .lineTo(5 * scale, -22 * scale)
-    .quadraticCurveTo(-4 * scale, 5 * scale, 7 * scale, 30 * scale)
-    .closePath()
-    .fill(WORLD_COLORS.hairBrown)
-    .stroke(outer);
-
-  // Nhánh rẽ sang trái
-  g.moveTo(-6 * scale, -2 * scale)
-    .quadraticCurveTo(-20 * scale, -10 * scale, -28 * scale, -18 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
-
-  // Nhánh rẽ sang phải
-  g.moveTo(4 * scale, -8 * scale)
-    .quadraticCurveTo(20 * scale, -14 * scale, 26 * scale, -24 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
-
-  // Tán lá tròn bồng bềnh nhiều tầng MÀU HỒNG ĐÀO & HỒNG PHẤN (token theo E2)
-  // Tầng dưới (hồng phấn đậm ấm)
-  g.circle(-26 * scale, -18 * scale, 24 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
-  g.circle(26 * scale, -22 * scale, 22 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
-
-  // Tầng giữa (hồng đào tươi sáng từ token)
-  g.circle(-10 * scale, -38 * scale, 28 * scale)
-    .fill(WORLD_COLORS.coralHover)
-    .stroke(outer);
-  g.circle(14 * scale, -36 * scale, 26 * scale)
-    .fill(WORLD_COLORS.coralHover)
-    .stroke(outer);
-
-  // Tầng đỉnh (hồng kem phấn nhạt từ token)
-  g.circle(0, -54 * scale, 26 * scale)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
-
-  // Lớp khối sáng nổi bật bên trong
-  g.circle(-4 * scale, -32 * scale, 15 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
-    .stroke(inner);
-
-  // Chùm hoa anh đào nhỏ xinh nhụy vàng bơ
+  // Hàm vẽ hoa anh đào 5 cánh / tròn nở nhụy vàng bơ
   const drawSakuraFlower = (x: number, y: number, r: number) => {
-    g.circle(x, y, r).fill(WORLD_COLORS.accentLotus).stroke(inner);
-    g.circle(x, y, r * 0.4).fill(WORLD_COLORS.butter);
+    // 5 cánh hoa tròn xung quanh
+    for (let a = 0; a < 5; a++) {
+      const angle = (a * Math.PI * 2) / 5 - Math.PI / 2;
+      const petX = x + Math.cos(angle) * (r * 0.52);
+      const petY = y + Math.sin(angle) * (r * 0.52);
+      g.circle(petX, petY, r * 0.45).fill(WORLD_COLORS.accentPink);
+    }
+    // Tâm hoa màu hồng cánh sen viền inner
+    g.circle(x, y, r * 0.65).fill(WORLD_COLORS.accentLotus).stroke(inner);
+    // Nhụy hoa vàng bơ nổi bật
+    g.circle(x, y, r * 0.32).fill(WORLD_COLORS.butter);
   };
 
-  drawSakuraFlower(-22 * scale, -26 * scale, 6 * scale);
-  drawSakuraFlower(20 * scale, -30 * scale, 6.5 * scale);
-  drawSakuraFlower(-6 * scale, -48 * scale, 7 * scale);
-  drawSakuraFlower(12 * scale, -45 * scale, 6 * scale);
-  drawSakuraFlower(-14 * scale, -10 * scale, 5.5 * scale);
-  drawSakuraFlower(8 * scale, -20 * scale, 5 * scale);
+  if (variant === 'bloom') {
+    // 1. BIẾN THỂ 'bloom': Cây anh đào nở rộ xum xuê (dáng thấp xòe rộng, tán 7 cụm)
+    // Thân cây gỗ nâu mận cong tự nhiên vững chãi
+    g.moveTo(-10 * scale, 34 * scale)
+      .quadraticCurveTo(-18 * scale, 8 * scale, -7 * scale, -16 * scale)
+      .lineTo(7 * scale, -16 * scale)
+      .quadraticCurveTo(-2 * scale, 8 * scale, 10 * scale, 34 * scale)
+      .closePath()
+      .fill(WORLD_COLORS.hairBrown)
+      .stroke(outer);
 
-  // Cánh hoa rơi rụng lấm tấm quanh gốc cây
-  g.ellipse(-14 * scale, 34 * scale, 4 * scale, 2.2 * scale).fill(WORLD_COLORS.accentPink);
-  g.ellipse(12 * scale, 35 * scale, 3.8 * scale, 2 * scale).fill(WORLD_COLORS.accentLotus);
-  g.ellipse(22 * scale, 33 * scale, 3 * scale, 1.8 * scale).fill(WORLD_COLORS.accentPink);
+    // Vân gỗ thân cây
+    g.moveTo(-4 * scale, 10 * scale).lineTo(4 * scale, 14 * scale).stroke(inner);
+    g.moveTo(-5 * scale, 22 * scale).lineTo(3 * scale, 26 * scale).stroke(inner);
+
+    // Cành lớn vươn sang trái đỡ tán
+    g.moveTo(-6 * scale, 0)
+      .quadraticCurveTo(-22 * scale, -8 * scale, -34 * scale, -18 * scale)
+      .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+    // Cành lớn vươn sang phải đỡ tán
+    g.moveTo(5 * scale, -4 * scale)
+      .quadraticCurveTo(22 * scale, -12 * scale, 34 * scale, -22 * scale)
+      .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+    // 7 Cụm tán tròn bồng bềnh nhiều tầng
+    // Tầng đáy (hồng phấn đậm ấm)
+    g.circle(-34 * scale, -16 * scale, 25 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(34 * scale, -20 * scale, 24 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+
+    // Tầng giữa (hồng đào tươi sáng)
+    g.circle(-18 * scale, -38 * scale, 28 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+    g.circle(18 * scale, -36 * scale, 27 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+    g.circle(0, -26 * scale, 23 * scale).fill(WORLD_COLORS.accentLotus).stroke(outer);
+
+    // Tầng đỉnh (hồng kem phấn nhạt)
+    g.circle(-8 * scale, -56 * scale, 24 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(12 * scale, -54 * scale, 23 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+
+    // Khối sáng nổi bật bên trong tán
+    g.circle(-6 * scale, -34 * scale, 14 * scale).fill(WORLD_COLORS.surfaceCard).stroke(inner);
+    g.circle(10 * scale, -32 * scale, 12 * scale).fill(WORLD_COLORS.surfaceCard).stroke(inner);
+
+    // 7 Bông hoa anh đào nở rộ
+    drawSakuraFlower(-28 * scale, -22 * scale, 6.5 * scale);
+    drawSakuraFlower(28 * scale, -26 * scale, 7.0 * scale);
+    drawSakuraFlower(-14 * scale, -46 * scale, 7.5 * scale);
+    drawSakuraFlower(16 * scale, -44 * scale, 7.0 * scale);
+    drawSakuraFlower(0, -58 * scale, 6.5 * scale);
+    drawSakuraFlower(-4 * scale, -18 * scale, 6.0 * scale);
+    drawSakuraFlower(12 * scale, -16 * scale, 5.5 * scale);
+
+    // Cánh hoa rơi rụng dày dưới gốc cây
+    g.ellipse(-18 * scale, 37 * scale, 4.2 * scale, 2.2 * scale).fill(WORLD_COLORS.accentPink);
+    g.ellipse(-8 * scale, 39 * scale, 3.5 * scale, 1.9 * scale).fill(WORLD_COLORS.accentLotus);
+    g.ellipse(14 * scale, 38 * scale, 4.0 * scale, 2.1 * scale).fill(WORLD_COLORS.accentPink);
+    g.ellipse(24 * scale, 36 * scale, 3.2 * scale, 1.8 * scale).fill(WORLD_COLORS.accentLotus);
+    g.ellipse(5 * scale, 41 * scale, 3.0 * scale, 1.6 * scale).fill(WORLD_COLORS.accentPink);
+    g.ellipse(-26 * scale, 38 * scale, 2.8 * scale, 1.5 * scale).fill(WORLD_COLORS.accentPink);
+
+    (c as any).getFootY = () => c.y + 46 * scale;
+  } else if (variant === 'young') {
+    // 2. BIẾN THỂ 'young': Cây hoa anh đào non (thanh mảnh, vươn cao, nụ hoa chúm chím)
+    // Thân cây thon thả vươn cao
+    g.moveTo(-5.5 * scale, 30 * scale)
+      .quadraticCurveTo(-9 * scale, 5 * scale, -3.5 * scale, -18 * scale)
+      .lineTo(4 * scale, -18 * scale)
+      .quadraticCurveTo(-1.5 * scale, 5 * scale, 5.5 * scale, 30 * scale)
+      .closePath()
+      .fill(WORLD_COLORS.hairBrown)
+      .stroke(outer);
+
+    // Vân gỗ nhỏ
+    g.moveTo(-2 * scale, 8 * scale).lineTo(2 * scale, 11 * scale).stroke(inner);
+    g.moveTo(-2.5 * scale, 20 * scale).lineTo(2 * scale, 23 * scale).stroke(inner);
+
+    // Nhánh non nhỏ vươn sang phải
+    g.moveTo(3 * scale, -4 * scale)
+      .quadraticCurveTo(14 * scale, -10 * scale, 18 * scale, -18 * scale)
+      .stroke({ ...outer, width: strokeFor(h, false) + 0.8 * scale });
+
+    // 4 Cụm tán tròn gọn gàng, thanh thoát
+    g.circle(-16 * scale, -18 * scale, 19 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(16 * scale, -22 * scale, 18 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+    g.circle(-2 * scale, -36 * scale, 22 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(8 * scale, -48 * scale, 17 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+
+    // Vệt sáng trong tán
+    g.circle(2 * scale, -28 * scale, 10 * scale).fill(WORLD_COLORS.surfaceCard).stroke(inner);
+
+    // 4 Hoa nhỏ + 2 nụ hoa chúm chím
+    drawSakuraFlower(-14 * scale, -22 * scale, 5.0 * scale);
+    drawSakuraFlower(14 * scale, -26 * scale, 5.5 * scale);
+    drawSakuraFlower(0, -42 * scale, 5.5 * scale);
+    drawSakuraFlower(6 * scale, -52 * scale, 4.5 * scale);
+
+    // 2 nụ hoa chúm chím
+    g.circle(-18 * scale, -10 * scale, 3.2 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+    g.circle(18 * scale, -14 * scale, 3.4 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+
+    // Cánh hoa rơi rải rác dưới gốc
+    g.ellipse(-10 * scale, 33 * scale, 3.2 * scale, 1.8 * scale).fill(WORLD_COLORS.accentPink);
+    g.ellipse(10 * scale, 34 * scale, 3.0 * scale, 1.6 * scale).fill(WORLD_COLORS.accentLotus);
+
+    (c as any).getFootY = () => c.y + 44 * scale;
+  } else {
+    // 3. BIẾN THỂ 'medium' (mặc định): Cây anh đào vừa, thanh thoát, cân đối
+    // Thân cây dáng chữ S nhẹ nhàng
+    g.moveTo(-7 * scale, 32 * scale)
+      .quadraticCurveTo(-14 * scale, 6 * scale, -5 * scale, -22 * scale)
+      .lineTo(5 * scale, -22 * scale)
+      .quadraticCurveTo(-4 * scale, 6 * scale, 7 * scale, 32 * scale)
+      .closePath()
+      .fill(WORLD_COLORS.hairBrown)
+      .stroke(outer);
+
+    // Vân gỗ thân cây
+    g.moveTo(-3 * scale, 10 * scale).lineTo(3 * scale, 14 * scale).stroke(inner);
+    g.moveTo(-4 * scale, 22 * scale).lineTo(2 * scale, 26 * scale).stroke(inner);
+
+    // Cành nhánh uốn lượn sang 2 bên
+    g.moveTo(-6 * scale, -2 * scale)
+      .quadraticCurveTo(-18 * scale, -10 * scale, -26 * scale, -18 * scale)
+      .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+    g.moveTo(4 * scale, -8 * scale)
+      .quadraticCurveTo(18 * scale, -14 * scale, 24 * scale, -22 * scale)
+      .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+    // 5 Cụm tán tròn bồng bềnh 3 tầng màu hồng tokens
+    g.circle(-26 * scale, -18 * scale, 24 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(26 * scale, -22 * scale, 22 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+    g.circle(-10 * scale, -38 * scale, 28 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+    g.circle(14 * scale, -36 * scale, 26 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
+    g.circle(0, -54 * scale, 26 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+
+    // Vệt sáng trong tán
+    g.circle(-4 * scale, -32 * scale, 15 * scale).fill(WORLD_COLORS.surfaceCard).stroke(inner);
+
+    // 5 Bông hoa anh đào nở
+    drawSakuraFlower(-22 * scale, -26 * scale, 6.0 * scale);
+    drawSakuraFlower(20 * scale, -30 * scale, 6.5 * scale);
+    drawSakuraFlower(-6 * scale, -48 * scale, 7.0 * scale);
+    drawSakuraFlower(12 * scale, -45 * scale, 6.0 * scale);
+    drawSakuraFlower(4 * scale, -18 * scale, 5.0 * scale);
+
+    // Cánh hoa rơi rụng
+    g.ellipse(-14 * scale, 35 * scale, 4.0 * scale, 2.2 * scale).fill(WORLD_COLORS.accentPink);
+    g.ellipse(12 * scale, 36 * scale, 3.8 * scale, 2.0 * scale).fill(WORLD_COLORS.accentLotus);
+    g.ellipse(22 * scale, 34 * scale, 3.0 * scale, 1.8 * scale).fill(WORLD_COLORS.accentPink);
+
+    (c as any).getFootY = () => c.y + 46 * scale;
+  }
 
   c.addChild(g);
   return c;

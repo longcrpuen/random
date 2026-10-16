@@ -1,7 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
 import {
-  createTree,
   createLampPost,
   createTrashCan,
   createBicycle,
@@ -626,13 +625,13 @@ export class WorldScene {
         }
       }
 
-      // Tầng 1: Sát mép tiệm phố (xa)
-      const tree1 = createTree(1.05);
+      // Tầng 1: Sát mép tiệm phố (xa) — Hoa anh đào bồng bềnh
+      const tree1 = createCherryBlossomTree(1.05, 'medium');
       tree1.x = 40;
       tree1.y = plazaTopY + 12;
       assignEntity(tree1, () => tree1.y + 85 * 1.05, 'prop');
 
-      const tree2 = createTree(1.02);
+      const tree2 = createCherryBlossomTree(1.02, 'young');
       tree2.x = width - 65;
       tree2.y = plazaTopY + 15;
       assignEntity(tree2, () => tree2.y + 85 * 1.02, 'prop');
@@ -688,7 +687,7 @@ export class WorldScene {
       this.dogDirection = 1;
       this.actors.register(dogActor);
 
-      const cherryTree = createCherryBlossomTree(1.05);
+      const cherryTree = createCherryBlossomTree(1.05, 'bloom');
       cherryTree.x = width * 0.42;
       cherryTree.y = plazaTopY + 16;
       assignEntity(cherryTree, () => cherryTree.y + 85 * 1.05, 'prop');

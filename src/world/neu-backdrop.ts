@@ -1176,9 +1176,9 @@ export function buildNEUBackdropLayers(
   const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
   const teaStand = createTeaStand(baseScale * 0.95);
 
-  const cherryTreeLeft = createCherryBlossomTree(baseScale * 1.05);
-  const cherryTreeMid = createCherryBlossomTree(baseScale * 1.02);
-  const cherryTreeRight = createCherryBlossomTree(baseScale * 0.98);
+  const cherryTreeLeft = createCherryBlossomTree(baseScale * 1.05, 'bloom');
+  const cherryTreeMid = createCherryBlossomTree(baseScale * 1.02, 'medium');
+  const cherryTreeRight = createCherryBlossomTree(baseScale * 0.98, 'young');
 
   const pot1 = createFlowerPot(baseScale * 0.95);
   const pot2 = createFlowerPot(baseScale * 0.95);

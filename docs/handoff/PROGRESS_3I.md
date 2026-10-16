@@ -70,7 +70,19 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
   Quan sát bằng lời qua view_file từ 2 ảnh evidence bản production:
   - ảnh docs/handoff/evidence/L2-sidewalk-1080p.png: chụp từ bản production ở 1920x1080 Full HD; 10 vật thể vỉa hè được xếp thành hàng ngang trải đều trên dải vỉa hè theo slot; từ trái qua phải gồm: cây anh đào nở rộ -> chậu hoa sứ trái -> quán Stanford Phố Vọng -> ghế đá 1 -> trạm xe buýt 207 Giải Phóng -> xe đẩy bánh mì que -> cây anh đào vừa -> ghế đá 2 -> chậu hoa sứ phải -> cây anh đào non; giữa mỗi cặp vật thể liền kề đều có khoảng đệm trống rõ ràng (gap >= 50px), không có bất kỳ hai vật thể nào đè lên nhau, bố cục cân đối và tự nhiên.
   - ảnh docs/handoff/evidence/L2-sidewalk-ultrawide.png: chụp ở 2560x1080 Ultra-wide (21:9); khi khung hình mở rộng sang hai bên, hệ thống slot tự động dãn đều khoảng cách các vật thể theo tỷ lệ chiều rộng thực tế; toàn bộ dải vỉa hè và cảnh quan lấp đầy khung hình không hở viền, khoảng cách giữa các vật thể rộng rãi thanh thoát và độ giao nhau giữa các hộp bao hoàn toàn bằng 0%.
-- [ ] L3 Tất cả cây đồng bộ hoa anh đào (3 biến thể StyleKit vector cute, cùng thân nâu mận, bảng màu hồng tokens)
+- [x] L3 Tất cả cây đồng bộ hoa anh đào (3 biến thể StyleKit vector cute, cùng thân nâu mận, bảng màu hồng tokens)
+  Commit `f4e13bb`. Kiểm chứng:
+  - Thiết kế và cài đặt hoàn chỉnh 3 biến thể hoa anh đào chuẩn vector cute bằng StyleKit trong `src/world/props.ts` (`export type CherryBlossomVariant = 'bloom' | 'medium' | 'young';`):
+    + Biến thể 'bloom': Cổ thụ nở rộ xum xuê, dáng thấp xòe rộng, thân nâu mận cong tự nhiên tỏa 2 cành lớn, 7 cụm tán tròn bồng bềnh nhiều tầng, 7 bông hoa anh đào nở rộ nhụy vàng bơ, thảm cánh hoa rơi rụng dày dưới gốc.
+    + Biến thể 'medium': Dáng chữ S uốn lượn thanh thoát, 2 cành vừa, 5 cụm tán tròn 3 tầng, 5 hoa nở nhụy vàng bơ, 3 cánh hoa rơi.
+    + Biến thể 'young': Cây non mảnh mai, thân vươn cao, 4 cụm tán hoa trẻ trung, 4 hoa nhỏ + 2 nụ chúm chím, 2 cánh hoa rơi rải rác.
+  - Đồng bộ toàn bộ thân cây bằng gỗ nâu mận (`WORLD_COLORS.hairBrown`), viền mận chín (`StyleKit.STROKE_COLOR`), bảng màu hồng từ tokens (`WORLD_COLORS.accentPink`, `WORLD_COLORS.coralHover`, `WORLD_COLORS.accentLotus`, `WORLD_COLORS.butter`), không dùng màu xanh ngọc hay quả đỏ.
+  - Chuyển hướng triệt để toàn bộ các hàm tạo cây cũ (`createTree`, `createPhoenixTree`, `createTerminaliaTree`, `createPalmTree`, `createBougainvilleaTree`) trả về hoa anh đào tương ứng, loại bỏ 100% cây cọ và cây xanh ngọc khỏi toàn bộ ứng dụng.
+  - Cập nhật cả bối cảnh NEU (`buildNEUBackdropLayers`) và Phố chung (`src/world/scene.ts`) sử dụng đầy đủ 3 biến thể hoa anh đào.
+  - 4/4 tests trong `test/phase3i-l3.test.ts` PASS, toàn bộ 63 test files (836 tests) PASS 100%, `npm run build` thành công 100%.
+  Quan sát bằng lời qua view_file từ 2 ảnh evidence bản production:
+  - ảnh docs/handoff/evidence/L3-cherry-3variants.png: bảng đối chiếu chi tiết 3 biến thể hoa anh đào kết xuất từ app bản production; từ trái sang phải: (1) Cây nở rộ 'bloom' thân nâu mận vững chãi, 2 cành lớn đỡ lấy 7 cụm tán tròn xum xuê màu hồng đào/hồng phấn bồng bềnh, 7 hoa nở rực rỡ với nhụy vàng bơ, cánh hoa rơi rụng dày dưới chân; (2) Cây vừa 'medium' thân chữ S uốn cong nhẹ nhàng, 5 cụm tán 3 tầng cân đối thanh thoát, 5 hoa nở nhụy bơ; (3) Cây non 'young' thân mảnh khảnh thon thả, 4 cụm tán hoa tươi sáng, 4 hoa nhỏ và 2 nụ chúm chím đáng yêu; cả 3 đều có viền mận StyleKit đồng nhất, nét vẽ tròn trịa cute, tuyệt đối không còn bóng dáng cây cọ hay cây xanh ngọc cũ.
+  - ảnh docs/handoff/evidence/L3-cherry-trees-overview.png: chụp toàn cảnh sân trường NEU ở 1920x1080 Full HD; 3 cây hoa anh đào được bố trí dọc vỉa hè theo slot: bên trái là cây anh đào nở rộ 'bloom', ở giữa là cây 'medium', bên phải là cây non 'young'; các tán hoa hồng pastel bồng bềnh hài hòa tuyệt đối với tone màu tri ân phụ nữ 20/10 của toàn bộ khung cảnh.
 - [ ] L4 Chân Nhà Văn hóa và Tòa A2 không bị cụt (sân trước bậc thềm/bồn cây, đáy công trình cao hơn lòng đường >= 2% H)
 
 ## MỐC M: BẢNG KẾT QUẢ MỘT CHẾ ĐỘ

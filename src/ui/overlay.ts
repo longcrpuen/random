@@ -404,6 +404,9 @@ export class UIOverlay {
             <div class="debug-dropdown-item debug-metrics-info" id="debug-metrics-info" title="Giám sát rò rỉ ticker, tweens, listeners">
               <span>Timelines: <strong>${metrics.activeTickers}</strong> · Tweens: <strong>${metrics.activeTweens}</strong> · Bus: <strong>${metrics.activeListeners}</strong></span>
             </div>
+            <button id="btn-open-pick-stats" class="debug-dropdown-item">
+              📊 Thống Kê Bốc
+            </button>
             <button id="btn-open-style-inspector" class="debug-dropdown-item">
               ${icons.palette} Soi Phong Cách (F4)
             </button>
@@ -668,6 +671,16 @@ export class UIOverlay {
       };
     }
 
+    const openPickStatsBtn = document.getElementById('btn-open-pick-stats');
+    if (openPickStatsBtn) {
+      openPickStatsBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        const menu = document.getElementById('debug-menu-dropdown');
+        if (menu) menu.classList.remove('show');
+        this.showPickStatsModal();
+      };
+    }
+
     const openStyleInspectorBtn = document.getElementById('btn-open-style-inspector');
     if (openStyleInspectorBtn) {
       openStyleInspectorBtn.onclick = () => {
@@ -899,6 +912,96 @@ export class UIOverlay {
         }
       });
     });
+  }
+
+  private showPickStatsModal(): void {
+    const data = PickEngine.getSessionPickStats();
+    const existing = document.getElementById('pick-stats-modal');
+    if (existing) {
+      existing.remove();
+    }
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'pick-stats-modal';
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.zIndex = '99999';
+
+    const rowsHtml = data.stats
+      .map((s) => {
+        const diffColor = Math.abs(s.diffPct) <= 2 ? '#2b9348' : '#e63946';
+        const diffSign = s.diffPct > 0 ? `+${s.diffPct.toFixed(1)}%` : `${s.diffPct.toFixed(1)}%`;
+        return `
+        <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.15);">
+          <td style="padding: 10px; font-weight: bold; color: #4a154b;">${this.escapeHtml(s.name)}</td>
+          <td style="padding: 10px; text-align: center;">${s.weight}</td>
+          <td style="padding: 10px; text-align: center;">${s.expectedPct.toFixed(1)}%</td>
+          <td style="padding: 10px; text-align: center;"><strong>${s.actualCount}</strong> (${s.actualPct.toFixed(1)}%)</td>
+          <td style="padding: 10px; text-align: center; color: ${diffColor}; font-weight: bold;">${diffSign}</td>
+        </tr>
+      `;
+      })
+      .join('');
+
+    backdrop.innerHTML = `
+      <div class="modal" style="max-width: 600px; width: 92vw; padding: 20px; background: #FFF7F2; border: 3px solid #6B3A5B; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h2 style="margin: 0; font-size: 20px; color: #4a154b; display: flex; align-items: center; gap: 8px;">
+            📊 <span>Thống Kê Bốc Thăm (Phiên này)</span>
+          </h2>
+          <button id="btn-close-pick-stats" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6B3A5B;">✕</button>
+        </div>
+        <div style="margin-bottom: 12px; font-size: 14px; color: #666;">
+          Tổng số lượt đã bốc: <strong>${data.totalPicks}</strong> lượt
+        </div>
+        <div style="overflow-x: auto; margin-bottom: 16px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+            <thead>
+              <tr style="background: rgba(107, 58, 91, 0.08); border-bottom: 2px solid #6B3A5B;">
+                <th style="padding: 8px 10px; text-align: left;">Chế độ</th>
+                <th style="padding: 8px 10px; text-align: center;">Hệ số</th>
+                <th style="padding: 8px 10px; text-align: center;">Kỳ vọng</th>
+                <th style="padding: 8px 10px; text-align: center;">Thực tế</th>
+                <th style="padding: 8px 10px; text-align: center;">Lệch</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-reset-pick-stats" style="padding: 8px 16px; border: 2px solid #6B3A5B; border-radius: 10px; background: #fff; color: #6B3A5B; font-weight: bold; cursor: pointer;">
+            Đặt lại thống kê
+          </button>
+          <button id="btn-close-pick-stats-ok" style="padding: 8px 20px; border: 2px solid #6B3A5B; border-radius: 10px; background: #FFB7B2; color: #4a154b; font-weight: bold; cursor: pointer;">
+            Đóng
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    const close = () => {
+      if (backdrop.parentElement) backdrop.parentElement.removeChild(backdrop);
+    };
+
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) close();
+    };
+    const closeBtn = backdrop.querySelector('#btn-close-pick-stats') as HTMLElement | null;
+    if (closeBtn) closeBtn.onclick = close;
+    const closeOkBtn = backdrop.querySelector('#btn-close-pick-stats-ok') as HTMLElement | null;
+    if (closeOkBtn) closeOkBtn.onclick = close;
+
+    const resetBtn = backdrop.querySelector('#btn-reset-pick-stats') as HTMLElement | null;
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        PickEngine.resetSessionPickStats();
+        close();
+        this.showPickStatsModal();
+      };
+    }
   }
 
   private escapeHtml(str: string): string {

@@ -1,8 +1,10 @@
 import type { PickMode } from './types';
-import { secureRandomFloat } from '../core/rng';
+import { ModeShuffleBag } from '../core/shuffle-bag';
 
 export class ModeRegistry {
   private modes: Map<string, PickMode> = new Map();
+  private lastPickedModeId: string | null = null;
+  private shuffleBag = new ModeShuffleBag();
 
   /**
    * Đăng ký một chế độ bốc thăm mới (plugin)
@@ -20,6 +22,7 @@ export class ModeRegistry {
   public clear(): void {
     this.modes.clear();
     this.lastPickedModeId = null;
+    this.shuffleBag.reset();
   }
 
   /**
@@ -36,8 +39,6 @@ export class ModeRegistry {
     return Array.from(this.modes.values());
   }
 
-  private lastPickedModeId: string | null = null;
-
   /**
    * Lấy ID của chế độ đã chọn trong lượt gần nhất
    */
@@ -50,13 +51,14 @@ export class ModeRegistry {
    */
   public resetHistory(): void {
     this.lastPickedModeId = null;
+    this.shuffleBag.reset();
   }
 
   /**
    * Chọn chế độ bốc thăm cho lượt hiện tại:
    * - Nếu `selectionId` là một ID cụ thể và tồn tại: chọn trực tiếp mode đó.
-   * - Nếu là 'surprise' (Bất ngờ) hoặc không tìm thấy: chọn ngẫu nhiên có trọng số.
-   *   Đặc biệt: Nếu có > 2 mode đang bật, không bao giờ lặp lại 2 lần liên tiếp cùng một mode!
+   * - Nếu là 'surprise' (Bất ngờ) hoặc không tìm thấy: chọn qua giỏ xáo (shuffle bag) có trọng số.
+   *   Đặc biệt: Nếu có >= 2 mode đang bật, không bao giờ lặp lại 2 lần liên tiếp cùng một mode!
    */
   public selectMode(
     selectionId: string = 'surprise',
@@ -75,44 +77,8 @@ export class ModeRegistry {
       }
     }
 
-    // Lọc danh sách ứng viên có trọng số hợp lệ (> 0)
-    // Nếu có các mode chính thức (ufo, claw, tsunami, pelican, aura-dog), ưu tiên loại trừ placeholder
-    const realModes = all.filter((m) => m.id !== 'placeholder');
-    const pool = realModes.length > 0 ? realModes : all;
-
-    const activeList = pool
-      .map((m) => {
-        const customW = customWeights[m.id];
-        const weight = typeof customW === 'number' ? Math.max(0, customW) : Math.max(1, m.weight);
-        return { mode: m, weight };
-      })
-      .filter((item) => item.weight > 0);
-
-    const candidates = activeList.length > 0 ? activeList : pool.map((m) => ({ mode: m, weight: 1 }));
-
-    // Quy tắc: Nếu có > 2 mode bật, loại bỏ mode vừa bốc ở vòng trước để không lặp 2 lần liền
-    let eligibleList = candidates;
-    if (candidates.length > 2 && this.lastPickedModeId) {
-      const filtered = candidates.filter((c) => c.mode.id !== this.lastPickedModeId);
-      if (filtered.length > 0) {
-        eligibleList = filtered;
-      }
-    }
-
-    const totalWeight = eligibleList.reduce((sum, item) => sum + item.weight, 0);
-    const target = secureRandomFloat() * totalWeight;
-
-    let accumulated = 0;
-    let selectedMode = eligibleList[0]!.mode;
-
-    for (const item of eligibleList) {
-      accumulated += item.weight;
-      if (accumulated >= target) {
-        selectedMode = item.mode;
-        break;
-      }
-    }
-
+    // Chọn Bất ngờ (surprise) qua Giỏ xáo (Shuffle Bag)
+    const selectedMode = this.shuffleBag.draw(all, customWeights, this.lastPickedModeId);
     this.lastPickedModeId = selectedMode.id;
     return selectedMode;
   }

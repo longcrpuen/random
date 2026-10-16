@@ -31,11 +31,19 @@ export function getClawSpeedMultiplier(setting?: ClawSpeedSetting): number {
   return CLAW_SPEED_VALUES[setting || 'cham'] ?? 0.6;
 }
 
+export const DEFAULT_MODE_WEIGHTS: Record<string, number> = {
+  ufo: 1,
+  claw: 1,
+  tsunami: 1,
+  pelican: 1,
+  'aura-dog': 1,
+};
+
 export const DEFAULT_CONFIG: Config = {
   picksPerRound: 1,
   removeAfterPick: true,
   modeSelection: 'surprise',
-  modeWeights: {},
+  modeWeights: { ...DEFAULT_MODE_WEIGHTS },
   fillerCount: 15,
   dramaLevel: 'vua',
   soundOn: true,
@@ -69,10 +77,10 @@ export function sanitizeModeWeight(rawWeight: unknown): number {
 }
 
 /**
- * Lấy trọng số của một mode. Nếu chưa được cấu hình, mặc định trả về 1.
+ * Lấy trọng số của một mode. Nếu chưa được cấu hình hoặc không hợp lệ, mặc định trả về 1.
  */
 export function getModeWeight(modeId: string, modeWeights?: Record<string, number>): number {
-  if (!modeWeights || typeof modeWeights[modeId] !== 'number') {
+  if (!modeWeights || typeof modeWeights[modeId] !== 'number' || !Number.isFinite(modeWeights[modeId])) {
     return 1;
   }
   return sanitizeModeWeight(modeWeights[modeId]);
@@ -97,7 +105,7 @@ export function isModeEnabled(modeId: string, modeWeights?: Record<string, numbe
  */
 export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config {
   if (!raw || typeof raw !== 'object') {
-    return { ...DEFAULT_CONFIG };
+    return { ...DEFAULT_CONFIG, modeWeights: { ...DEFAULT_MODE_WEIGHTS } };
   }
 
   // Giới hạn số người bốc mỗi lượt từ 1 đến 20
@@ -119,11 +127,17 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? Math.max(0, Math.min(1, raw.soundVolume))
     : DEFAULT_CONFIG.soundVolume;
 
-  const sanitizedModeWeights: Record<string, number> = {};
+  // Migrate cài đặt cũ: khởi tạo với DEFAULT_MODE_WEIGHTS đều nhau = 1
+  const sanitizedModeWeights: Record<string, number> = { ...DEFAULT_MODE_WEIGHTS };
   if (raw.modeWeights && typeof raw.modeWeights === 'object') {
     for (const [key, val] of Object.entries(raw.modeWeights)) {
       if (typeof key === 'string' && key.trim().length > 0) {
-        sanitizedModeWeights[key.trim()] = sanitizeModeWeight(val);
+        const trimmedKey = key.trim();
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          sanitizedModeWeights[trimmedKey] = sanitizeModeWeight(val);
+        } else if (val === undefined || val === null || (typeof val === 'number' && isNaN(val))) {
+          sanitizedModeWeights[trimmedKey] = 1;
+        }
       }
     }
   }

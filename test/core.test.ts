@@ -527,6 +527,100 @@ describe('HỆ SỐ CHẾ ĐỘ (modeWeights) & Engine.selectMode', () => {
     expect(count2).toBeGreaterThan(45000);
   });
 
+  it('B1: 10.000 lần chọn qua "Bất ngờ" (Shuffle Bag) sai số <= ±2% & mode tắt không bao giờ trúng & không lặp liền', () => {
+    Engine.resetHistory();
+    const modes: PickMode[] = [
+      { id: 'ufo', name: 'Đĩa Bay UFO', description: '', weight: 1, run: async () => {} },
+      { id: 'claw', name: 'Máy Gắp Thú', description: '', weight: 1, run: async () => {} },
+      { id: 'tsunami', name: 'Sóng Thần', description: '', weight: 1, run: async () => {} },
+      { id: 'pelican', name: 'Bồ Nông', description: '', weight: 1, run: async () => {} },
+      { id: 'aura-dog', name: 'Cụ Chó', description: '', weight: 1, run: async () => {} },
+    ];
+
+    // Case 1: 5 chế độ đều nhau hệ số = 1 (kỳ vọng 20% mỗi mode)
+    const equalWeights = { ufo: 1, claw: 1, tsunami: 1, pelican: 1, 'aura-dog': 1 };
+    const countsEqual: Record<string, number> = { ufo: 0, claw: 0, tsunami: 0, pelican: 0, 'aura-dog': 0 };
+    const TOTAL_PICKS = 10_000;
+    let lastId: string | null = null;
+
+    for (let i = 0; i < TOTAL_PICKS; i++) {
+      const chosen = Engine.selectMode(modes, 'surprise', equalWeights, lastId);
+      expect(chosen.id).not.toBe(lastId); // Tuyệt đối không lặp 2 lần liền
+      countsEqual[chosen.id] = (countsEqual[chosen.id] ?? 0) + 1;
+      lastId = chosen.id;
+    }
+
+    // Kiểm tra sai số <= ±2% (18% - 22% <=> 1800 - 2200 lần)
+    for (const [, count] of Object.entries(countsEqual)) {
+      const pct = (count / TOTAL_PICKS) * 100;
+      expect(pct).toBeGreaterThanOrEqual(18.0);
+      expect(pct).toBeLessThanOrEqual(22.0);
+      expect(count).toBeGreaterThanOrEqual(1800);
+      expect(count).toBeLessThanOrEqual(2200);
+    }
+
+    // Case 2: Trọng số khác nhau và có mode tắt hệ số = 0
+    // ufo: 1 (10%), claw: 2 (20%), tsunami: 0 (0%), pelican: 3 (30%), aura-dog: 4 (40%) -> Tổng 10
+    Engine.resetHistory();
+    const customWeights = { ufo: 1, claw: 2, tsunami: 0, pelican: 3, 'aura-dog': 4 };
+    const countsCustom: Record<string, number> = { ufo: 0, claw: 0, tsunami: 0, pelican: 0, 'aura-dog': 0 };
+    lastId = null;
+
+    for (let i = 0; i < TOTAL_PICKS; i++) {
+      const chosen = Engine.selectMode(modes, 'surprise', customWeights, lastId);
+      expect(chosen.id).not.toBe(lastId); // Tuyệt đối không lặp 2 lần liền
+      countsCustom[chosen.id] = (countsCustom[chosen.id] ?? 0) + 1;
+      lastId = chosen.id;
+    }
+
+    // Mode hệ số 0 (tsunami) KHÔNG BAO GIỜ xuất hiện
+    expect(countsCustom['tsunami']).toBe(0);
+
+    // Kiểm tra từng mode trong khoảng ±2% so với kỳ vọng:
+    // ufo: kỳ vọng 10% -> [8%, 12%] (800 - 1200)
+    const ufoPct = (countsCustom['ufo']! / TOTAL_PICKS) * 100;
+    expect(ufoPct).toBeGreaterThanOrEqual(8.0);
+    expect(ufoPct).toBeLessThanOrEqual(12.0);
+
+    // claw: kỳ vọng 20% -> [18%, 22%] (1800 - 2200)
+    const clawPct = (countsCustom['claw']! / TOTAL_PICKS) * 100;
+    expect(clawPct).toBeGreaterThanOrEqual(18.0);
+    expect(clawPct).toBeLessThanOrEqual(22.0);
+
+    // pelican: kỳ vọng 30% -> [28%, 32%] (2800 - 3200)
+    const pelicanPct = (countsCustom['pelican']! / TOTAL_PICKS) * 100;
+    expect(pelicanPct).toBeGreaterThanOrEqual(28.0);
+    expect(pelicanPct).toBeLessThanOrEqual(32.0);
+
+    // aura-dog: kỳ vọng 40% -> [38%, 42%] (3800 - 4200)
+    const dogPct = (countsCustom['aura-dog']! / TOTAL_PICKS) * 100;
+    expect(dogPct).toBeGreaterThanOrEqual(38.0);
+    expect(dogPct).toBeLessThanOrEqual(42.0);
+  });
+
+  it('B1: Thống kê bốc (Engine.getSessionPickStats) & resetSessionPickStats', () => {
+    Engine.resetSessionPickStats();
+    Engine.recordModePick('ufo');
+    Engine.recordModePick('ufo');
+    Engine.recordModePick('claw');
+
+    const stats = Engine.getSessionPickStats({ ufo: 1, claw: 1, tsunami: 1, pelican: 1, 'aura-dog': 1 });
+    expect(stats.totalPicks).toBe(3);
+
+    const ufoStat = stats.stats.find((s) => s.id === 'ufo');
+    expect(ufoStat).toBeDefined();
+    expect(ufoStat?.actualCount).toBe(2);
+    expect(ufoStat?.actualPct).toBeCloseTo(66.67, 1);
+
+    const clawStat = stats.stats.find((s) => s.id === 'claw');
+    expect(clawStat).toBeDefined();
+    expect(clawStat?.actualCount).toBe(1);
+    expect(clawStat?.actualPct).toBeCloseTo(33.33, 1);
+
+    Engine.resetSessionPickStats();
+    expect(Engine.getSessionPickStats().totalPicks).toBe(0);
+  });
+
   it('Tất cả mode có hệ số 0 -> Engine ném NO_MODE_ENABLED', () => {
     const modes: PickMode[] = [
       { id: 'm1', name: 'M1', description: '', weight: 1, run: async () => {} },

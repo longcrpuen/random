@@ -1,44 +1,43 @@
 import type { Person, Config, PickResult, PickModeContext, PickMode, EngineMetrics } from './types';
-import { isEligible, pickRandomPersons, secureRandomFloat } from './rng';
+import { isEligible, pickRandomPersons } from './rng';
 import { globalEventBus } from './event-bus';
 import { store } from './store';
 import { getQuip } from './quips';
-import { getModeWeight, isModeDisabled, isModeEnabled } from './config';
+import { DEFAULT_MODE_WEIGHTS, getModeWeight, isModeDisabled, isModeEnabled } from './config';
 import { getActiveTimelineCount, getActiveTweensCount, stopAllTimelines } from './choreo';
 import { modeRegistry } from '../modes/registry';
 import { showSurpriseRoulette } from '../ui/surprise-roulette';
+import { ModeShuffleBag } from './shuffle-bag';
 
-export const NO_ELIGIBLE = 'NO_ELIGIBLE' as const;
-export type NoEligibleCode = typeof NO_ELIGIBLE;
-
-export const NO_MODE_ENABLED = 'NO_MODE_ENABLED' as const;
-export type NoModeEnabledCode = typeof NO_MODE_ENABLED;
-
-/**
- * Lỗi đặc thù khi không còn ai đủ điều kiện để bốc thăm
- * (pool rỗng, tất cả đã bị loại, hoặc tất cả đều có hệ số weight = 0).
- */
-export class NoEligibleError extends Error {
-  public readonly code: NoEligibleCode = NO_ELIGIBLE;
-
-  constructor(message: string = 'Không còn ai hợp lệ để bốc thăm') {
-    super(message);
-    this.name = 'NoEligibleError';
-  }
+export interface ModePickStat {
+  id: string;
+  name: string;
+  weight: number;
+  expectedPct: number;
+  actualCount: number;
+  actualPct: number;
+  diffPct: number;
 }
 
-/**
- * Lỗi đặc thù khi không có chế độ bốc thăm nào đang bật
- * (tất cả các mode đều có modeWeights = 0 hoặc mode được chọn đang bị tắt).
- */
-export class NoModeEnabledError extends Error {
-  public readonly code: NoModeEnabledCode = NO_MODE_ENABLED;
-
-  constructor(message: string = 'Không có chế độ bốc thăm nào đang bật') {
-    super(message);
-    this.name = 'NoModeEnabledError';
-  }
+export interface SessionPickStats {
+  totalPicks: number;
+  stats: ModePickStat[];
 }
+
+export {
+  NO_ELIGIBLE,
+  type NoEligibleCode,
+  NO_MODE_ENABLED,
+  type NoModeEnabledCode,
+  NoEligibleError,
+  NoModeEnabledError,
+} from './errors';
+import {
+  NO_ELIGIBLE,
+  NO_MODE_ENABLED,
+  NoEligibleError,
+  NoModeEnabledError,
+} from './errors';
 
 export interface EnginePickSuccess {
   status: 'SUCCESS';
@@ -223,6 +222,55 @@ export class Engine {
   private static registeredModes: Map<string, PickMode> = new Map();
   private static lastPickedModeId: string | null = null;
   private static containerElement: HTMLElement | undefined = undefined;
+  private static shuffleBag = new ModeShuffleBag();
+  private static sessionModePicks: Record<string, number> = {};
+
+  public static recordModePick(modeId: string): void {
+    this.sessionModePicks[modeId] = (this.sessionModePicks[modeId] || 0) + 1;
+  }
+
+  public static getSessionPickStats(modeWeights?: Record<string, number>): SessionPickStats {
+    const weights = modeWeights || store.getState().config.modeWeights || {};
+    const knownModeIds = new Set<string>([
+      ...Object.keys(DEFAULT_MODE_WEIGHTS),
+      ...Object.keys(weights),
+      ...Object.keys(this.sessionModePicks),
+      ...this.getAllModes().filter((m) => m.id !== 'placeholder').map((m) => m.id),
+    ]);
+
+    let totalPicks = 0;
+    for (const count of Object.values(this.sessionModePicks)) {
+      totalPicks += count;
+    }
+
+    const totalWeight = Array.from(knownModeIds).reduce((sum, id) => sum + getModeWeight(id, weights), 0);
+
+    const stats: ModePickStat[] = Array.from(knownModeIds).map((id) => {
+      const mode = this.getMode(id);
+      const name = mode?.name || id;
+      const w = getModeWeight(id, weights);
+      const expectedPct = totalWeight > 0 ? (w / totalWeight) * 100 : 0;
+      const actualCount = this.sessionModePicks[id] || 0;
+      const actualPct = totalPicks > 0 ? (actualCount / totalPicks) * 100 : 0;
+      const diffPct = actualPct - expectedPct;
+
+      return {
+        id,
+        name,
+        weight: w,
+        expectedPct,
+        actualCount,
+        actualPct,
+        diffPct,
+      };
+    });
+
+    return { totalPicks, stats };
+  }
+
+  public static resetSessionPickStats(): void {
+    this.sessionModePicks = {};
+  }
 
   public static isEligible(person: Person): boolean {
     return isEligible(person);
@@ -269,6 +317,7 @@ export class Engine {
 
   public static resetHistory(): void {
     this.lastPickedModeId = null;
+    this.shuffleBag.reset();
   }
 
   public static isModeDisabled(modeId: string, modeWeights?: Record<string, number>): boolean {
@@ -361,43 +410,10 @@ export class Engine {
       return specific;
     }
 
-    // Chọn Bất ngờ (surprise) theo modeWeights
-    // Lọc các mode có hệ số > 0. Mode có hệ số = 0 TUYỆT ĐỐI không bao giờ được chọn!
-    const activeCandidates = pool
-      .map((m) => ({
-        mode: m,
-        weight: getModeWeight(m.id, modeWeights),
-      }))
-      .filter((item) => item.weight > 0);
-
-    if (activeCandidates.length === 0) {
-      throw new NoModeEnabledError('Tất cả các chế độ bốc thăm đều đang bị tắt (hệ số = 0)!');
-    }
-
-    // Quy tắc: Không lặp 2 lần liên tiếp cùng một mode, NHƯNG chỉ áp dụng khi còn >= 2 mode có hệ số > 0
-    let eligibleList = activeCandidates;
+    // Chọn Bất ngờ (surprise) qua Giỏ xáo (Shuffle Bag)
+    // Đảm bảo vừa không lặp liền khi >= 2 mode bật, vừa duy trì 100% tỉ lệ kỳ vọng theo hệ số
     const effectiveLastModeId = lastModeId !== undefined ? lastModeId : this.lastPickedModeId;
-    if (activeCandidates.length >= 2 && effectiveLastModeId) {
-      const nonRepeating = activeCandidates.filter((item) => item.mode.id !== effectiveLastModeId);
-      if (nonRepeating.length > 0) {
-        eligibleList = nonRepeating;
-      }
-    }
-
-    // Bốc ngẫu nhiên có trọng số sử dụng crypto RNG
-    const totalWeight = eligibleList.reduce((sum, item) => sum + item.weight, 0);
-    const target = secureRandomFloat() * totalWeight;
-
-    let accumulated = 0;
-    let chosenMode = eligibleList[0]!.mode;
-
-    for (const item of eligibleList) {
-      accumulated += item.weight;
-      if (accumulated >= target) {
-        chosenMode = item.mode;
-        break;
-      }
-    }
+    const chosenMode = this.shuffleBag.draw(pool, modeWeights, effectiveLastModeId);
 
     this.lastPickedModeId = chosenMode.id;
     return chosenMode;
@@ -699,6 +715,7 @@ export class Engine {
       };
 
       store.addHistory(result);
+      this.recordModePick(selectedMode.id);
 
       if (state.config.removeAfterPick) {
         store.eliminatePersons(chosen.map((p) => p.id));

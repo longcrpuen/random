@@ -72,6 +72,7 @@ describe('BỘ KIỂM THỬ TỐI ƯU HIỆU NĂNG & FPS (PHASE 3e — PERF)', (
     it('tự động hạ hiệu ứng khi FPS < 45 liên tục trong 2 giây ở chế độ auto', () => {
       store.updateConfig({ qualityLevel: 'auto', reducedEffects: false });
       adaptiveQuality.reset();
+      adaptiveQuality.setAutoEffectiveLevelForTesting('vua');
 
       // Giả lập 1 giây ở 38 FPS -> chưa đủ 2s -> chưa trigger
       const res1 = adaptiveQuality.reportFPS(38, true);

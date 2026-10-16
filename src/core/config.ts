@@ -128,7 +128,7 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     }
   }
 
-  const validQuality: QualityLevel[] = ['auto', 'cao', 'vua', 'thap'];
+  const validQuality: QualityLevel[] = ['auto', 'toi_da', 'cao', 'vua', 'thap'];
   const qualityLevel = validQuality.includes(raw.qualityLevel as QualityLevel)
     ? (raw.qualityLevel as QualityLevel)
     : DEFAULT_CONFIG.qualityLevel ?? 'auto';

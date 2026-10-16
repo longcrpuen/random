@@ -12,17 +12,17 @@ export class SakuraPetalsSystem {
   public container = new Container();
   private graphics = new Graphics();
 
-  private readonly maxParticles = 32;
-  private posX = new Float32Array(32);
-  private posY = new Float32Array(32);
-  private velX = new Float32Array(32);
-  private velY = new Float32Array(32);
-  private rot = new Float32Array(32);
-  private vRot = new Float32Array(32);
-  private size = new Float32Array(32);
-  private alpha = new Float32Array(32);
-  private phase = new Float32Array(32);
-  private colorType = new Uint8Array(32); // 0 = hồng phấn, 1 = hồng đào sen, 2 = hồng kem
+  private readonly maxParticles = 80;
+  private posX = new Float32Array(80);
+  private posY = new Float32Array(80);
+  private velX = new Float32Array(80);
+  private velY = new Float32Array(80);
+  private rot = new Float32Array(80);
+  private vRot = new Float32Array(80);
+  private size = new Float32Array(80);
+  private alpha = new Float32Array(80);
+  private phase = new Float32Array(80);
+  private colorType = new Uint8Array(80); // 0 = hồng phấn, 1 = hồng đào sen, 2 = hồng kem
 
   private initialized = false;
 
@@ -64,13 +64,14 @@ export class SakuraPetalsSystem {
     width: number,
     height: number,
     windIntensity: number = 0,
-    reducedEffects: boolean = false
+    reducedEffects: boolean = false,
+    targetParticleCount?: number
   ): void {
     if (!this.initialized) {
       this.initParticles(width, height);
     }
 
-    const count = reducedEffects ? 8 : this.maxParticles;
+    const count = reducedEffects ? 8 : Math.min(this.maxParticles, targetParticleCount ?? 48);
     this.graphics.clear();
 
     const windBoost = windIntensity * 4.2; // Gió thổi cuốn cánh hoa bay nhanh

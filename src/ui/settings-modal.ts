@@ -367,7 +367,14 @@ export class SettingsModal {
             <span class="radio-indicator"></span>
             <div class="radio-card-content">
               <span class="radio-card-title">⚡ Tự động (Khuyên dùng)</span>
-              <span class="radio-card-desc">Tự động duy trì ≥ 55 FPS; tự hạ hiệu ứng khi FPS < 45 liên tục 2 giây (có thể bật lại bất kỳ lúc nào)</span>
+              <span class="radio-card-desc">Tự động duy trì ≥ 55 FPS; tự hạ hiệu ứng khi FPS < 45 liên tục 2 giây (máy mạnh tự động hướng lên Tối đa)</span>
+            </div>
+          </div>
+          <div class="radio-card ${activeQuality === 'toi_da' ? 'active' : ''}" data-quality-val="toi_da" role="radio" aria-checked="${activeQuality === 'toi_da'}">
+            <span class="radio-indicator"></span>
+            <div class="radio-card-content">
+              <span class="radio-card-title">💎 Tối đa — 120 FPS & Đồ họa đỉnh cao</span>
+              <span class="radio-card-desc">Tận dụng GPU card rời (DPR tới 2.0, antialias bật, hạt tối đa, đầy đủ hiệu ứng ánh sáng & caustic)</span>
             </div>
           </div>
           <div class="radio-card ${activeQuality === 'cao' ? 'active' : ''}" data-quality-val="cao" role="radio" aria-checked="${activeQuality === 'cao'}">
@@ -801,7 +808,7 @@ export class SettingsModal {
     this.container.querySelectorAll('#group-quality-selection .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
-        const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'cao' | 'vua' | 'thap';
+        const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'toi_da' | 'cao' | 'vua' | 'thap';
         if (qualityVal) {
           const reducedEffects = qualityVal === 'thap';
           store.updateConfig({ qualityLevel: qualityVal, reducedEffects });

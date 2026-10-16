@@ -33,6 +33,7 @@ import {
 import type { Person, Config } from '../core/types';
 import { store } from '../core/store';
 import { globalEventBus } from '../core/event-bus';
+import { adaptiveQuality, QUALITY_PROFILES } from '../core/adaptive-quality';
 import {
   actors,
   PropActor,
@@ -139,14 +140,16 @@ export class WorldScene {
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
     const config = store.getState()?.config;
     const qLevel = config?.qualityLevel ?? (config?.reducedEffects ? 'thap' : 'auto');
-    const maxDpr = (qLevel === 'thap' || config?.reducedEffects) ? 1.0 : qLevel === 'vua' ? 1.25 : 1.5;
-    const effectiveResolution = Math.min(dpr, maxDpr);
+    const effectiveQ = qLevel === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : qLevel;
+    const profile = QUALITY_PROFILES[effectiveQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
+    const effectiveResolution = Math.min(dpr, profile.maxDpr);
+    const isAntialias = profile.antialias;
 
     const app = new Application();
     await app.init({
       resizeTo: container,
       backgroundColor: WORLD_COLORS.bgCream, // Tone kem nắng sớm ấm áp theo DESIGN.md
-      antialias: false, // Tắt khử răng cưa phần cứng để tiết kiệm băng thông fill-rate GPU, bù bằng resolution
+      antialias: isAntialias,
       powerPreference: 'high-performance', // Ưu tiên GPU hiệu năng cao / card rời
       preference: 'webgl',
       resolution: effectiveResolution,
@@ -271,8 +274,9 @@ export class WorldScene {
     this.configUnsub = globalEventBus.on('config:updated', (payload) => {
       if (this.app?.renderer) {
         const q = payload.config.qualityLevel ?? (payload.config.reducedEffects ? 'thap' : 'auto');
-        const nextMaxDpr = (q === 'thap' || payload.config.reducedEffects) ? 1.0 : q === 'vua' ? 1.25 : 1.5;
-        const nextRes = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, nextMaxDpr);
+        const effectiveQ = q === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : q;
+        const profile = QUALITY_PROFILES[effectiveQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
+        const nextRes = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, profile.maxDpr);
         if (this.app.renderer.resolution !== nextRes) {
           this.app.renderer.resolution = nextRes;
           this.app.renderer.resize(this.app.screen.width, this.app.screen.height);
@@ -778,9 +782,12 @@ export class WorldScene {
       }
     }
 
-    // 1b. Cập nhật cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3)
+    // 1b. Cập nhật cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3 & 5.2)
     const windIntensity = windOpt ? (windOpt.intensity ?? 1.0) : 0;
-    this.sakuraPetals.update(delta, width, height, windIntensity, isReduced);
+    const configQ = store.getState()?.config?.qualityLevel ?? 'auto';
+    const currentQ = configQ === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : configQ;
+    const activeProfile = QUALITY_PROFILES[currentQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
+    this.sakuraPetals.update(delta, width, height, windIntensity, isReduced, activeProfile.sakuraPetalsCount);
 
     // 2. Cập nhật chim lượn
     this.birdPhase += 0.04 * delta;

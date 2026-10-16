@@ -20,7 +20,7 @@ export interface NamedList {
 
 export type DramaLevel = 'thap' | 'vua' | 'cao';
 
-export type QualityLevel = 'auto' | 'cao' | 'vua' | 'thap';
+export type QualityLevel = 'auto' | 'toi_da' | 'cao' | 'vua' | 'thap';
 
 export type ActorScaleSetting = 'vua' | 'lon' | 'rat_lon';
 

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { UFOActor, buildUfo } from '../src/modes/ufo/ufo-actor';
 import { TractorBeam } from '../src/modes/ufo/beam';
-import { stage } from '../src/world/stage';
 
 describe('PHASE 3h — MỐC H6: THU NHỎ UFO & CĂN LỀ AN TOÀN ĂNG-TEN', () => {
   let ufo: UFOActor;

@@ -12,13 +12,13 @@ describe('PHASE 3b — Group B: UFO Lớn hơn + Hút rộng hơn + Chui vào đ
     const screenWidth = 1200;
     ufo.update(1, 500, screenWidth);
 
-    // Kích thước mong đợi khoảng 40-50% của 1200px (480-600px)
+    // Kích thước mong đợi khoảng 30-34% của 1200px (theo Mốc H6: 30-34% visibleRect)
     const currentScale = ufo.bodyContainer.scale.x;
     const computedWidth = UFOActor.BASE_WIDTH * currentScale;
     const ratio = computedWidth / screenWidth;
 
-    expect(ratio).toBeGreaterThanOrEqual(0.38);
-    expect(ratio).toBeLessThanOrEqual(0.52);
+    expect(ratio).toBeGreaterThanOrEqual(0.30);
+    expect(ratio).toBeLessThanOrEqual(0.35);
 
     ufo.destroy();
   });

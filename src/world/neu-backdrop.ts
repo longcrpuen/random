@@ -424,6 +424,8 @@ export function createToaA2(scale: number = 1): Container {
 
   // =========================================================================
   // LỚP 2: THÁP TRỤ CẦU THANG TRÒN BÊN SƯỜN PHẢI (CYLINDRICAL TOWER)
+  // Sửa hình học bằng hình trụ chuẩn: hình chữ nhật bo + elip đỉnh,
+  // loại bỏ hoàn toàn đường arc hở gây stroke chéo lòi ra bất thường.
   // =========================================================================
   const layerCylindrical = new Container();
   const gCyl = new Graphics();
@@ -433,22 +435,40 @@ export function createToaA2(scale: number = 1): Container {
   const cylW = 55 * scale;
   const cylH = 235 * scale;
 
-  // Khối trụ tròn bo cong
-  gCyl.roundRect(cylX, cylY, cylW, cylH, 20 * scale)
+  const capRx = cylW / 2 - 1 * scale;
+  const capRy = 9 * scale;
+  const capCx = cylX + cylW / 2;
+  const capCy = cylY + capRy;
+
+  // 1. Thân hình trụ chữ nhật bo đáy và sườn
+  gCyl.roundRect(cylX, cylY + capRy, cylW, cylH - capRy, 10 * scale)
     .fill(0xf4eae3)
     .stroke(outer);
 
-  // Mái vòm tròn đỉnh tháp trụ
-  gCyl.arc(cylX + cylW / 2, cylY + 18 * scale, cylW / 2 - 2 * scale, Math.PI, 0, false)
+  // 2. Mái vòm nắp elip đỉnh tháp chuẩn xác (closed shape, không gây đường chéo)
+  gCyl.ellipse(capCx, capCy, capRx, capRy)
     .fill(WORLD_COLORS.surfaceElevated)
+    .stroke(outer);
+
+  // Gờ nắp trang trí elip tầng trong
+  gCyl.ellipse(capCx, capCy, capRx - 3 * scale, capRy * 0.65)
+    .fill(0xede0d8)
     .stroke(inner);
 
-  // Nan sọc đứng thông gió chạy dài theo thân trụ
+  // 3. Đai chia tầng bo cong theo hình trụ (tạo chiều sâu 2.5D)
+  const band1Y = cylY + cylH * 0.38;
+  const band2Y = cylY + cylH * 0.70;
+  gCyl.ellipse(capCx, band1Y, capRx, capRy * 0.5).stroke(inner);
+  gCyl.ellipse(capCx, band2Y, capRx, capRy * 0.5).stroke(inner);
+
+  // 4. Nan sọc đứng thông gió chạy dài theo thân trụ (vẽ trong một path duy nhất)
+  const startY = capCy + capRy + 4 * scale;
+  const endY = cylY + cylH - 12 * scale;
   for (let lx = cylX + 10 * scale; lx < cylX + cylW - 8 * scale; lx += 9 * scale) {
-    gCyl.moveTo(lx, cylY + 30 * scale)
-      .lineTo(lx, cylY + cylH - 15 * scale)
-      .stroke(inner);
+    gCyl.moveTo(lx, startY)
+      .lineTo(lx, endY);
   }
+  gCyl.stroke(inner);
 
   layerCylindrical.addChild(gCyl);
   toaA2LayerManager.registerLayer('cylindricalTower', layerCylindrical);

@@ -1,748 +1,22 @@
 {
-  "timestamp": "2026-10-16T04:25:29.831Z",
+  "timestamp": "2026-10-16T04:37:11.045Z",
   "fps": {
-    "avgFps": 79.1,
+    "avgFps": 80.5,
     "estimatedHz": 72,
-    "totalFrames": 119
+    "totalFrames": 121
   },
   "totalRounds": 12,
   "timeoutCount": 0,
-  "errorCount": 145,
+  "errorCount": 0,
   "webglLostCount": 0,
   "sceneHealthyCount": 12,
-  "errors": [
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124645993
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646039
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646059
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646067
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646098
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646114
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646136
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646311
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646353
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646381
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646401
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646419
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646438
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646462
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646482
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646507
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646525
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646544
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646562
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646581
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646600
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646617
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646637
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646660
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646680
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646698
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646718
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646733
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646752
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646771
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646789
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646813
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646833
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646853
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646877
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646899
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646917
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646937
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646957
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646975
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124646994
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647014
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647039
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647061
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647083
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647106
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647125
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647153
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647172
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647190
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647207
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647227
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647251
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647272
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647291
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647316
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647336
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647355
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647381
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647398
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647417
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647437
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647463
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647485
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647503
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647529
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647550
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647574
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647606
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647617
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647635
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647654
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647682
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647701
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647723
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647741
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647762
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647781
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647798
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647823
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647841
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647862
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647886
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647904
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647924
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647940
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647958
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647978
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124647996
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648014
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648032
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648050
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648068
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648091
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648125
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648151
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648174
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648201
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648222
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648246
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648271
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648291
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648311
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648335
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648355
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648375
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648402
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648422
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648441
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648459
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648478
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648504
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648526
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648545
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648565
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648585
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648613
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648633
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648653
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648673
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648691
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648708
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648727
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648747
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648770
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648790
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648805
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648825
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648843
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648867
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648887
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648905
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648923
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648941
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648958
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648976
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124648995
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649018
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649037
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649062
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649081
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649100
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649118
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649135
-    },
-    {
-      "type": "console.error",
-      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:522:20761)\n    at sn.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:624:38100)\n    at Te.update (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:37159)\n    at a (http://127.0.0.1:57099/assets/mode-ufo-1BxZrsNZ.js:378:38022)",
-      "timestamp": 1792124649164
-    }
-  ],
+  "errors": [],
   "results": [
     {
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 8049,
+      "durationMs": 8001,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -761,7 +35,7 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 9404,
+      "durationMs": 9467,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -780,7 +54,7 @@
       "index": 3,
       "mode": "claw",
       "picks": 1,
-      "durationMs": 5052,
+      "durationMs": 4090,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -799,7 +73,7 @@
       "index": 4,
       "mode": "claw",
       "picks": 5,
-      "durationMs": 9664,
+      "durationMs": 9638,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -818,7 +92,7 @@
       "index": 5,
       "mode": "tsunami",
       "picks": 1,
-      "durationMs": 8734,
+      "durationMs": 8656,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -837,7 +111,7 @@
       "index": 6,
       "mode": "tsunami",
       "picks": 5,
-      "durationMs": 9938,
+      "durationMs": 9901,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -856,7 +130,7 @@
       "index": 7,
       "mode": "pelican",
       "picks": 1,
-      "durationMs": 3783,
+      "durationMs": 3799,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -875,7 +149,7 @@
       "index": 8,
       "mode": "pelican",
       "picks": 5,
-      "durationMs": 6128,
+      "durationMs": 5933,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -894,7 +168,7 @@
       "index": 9,
       "mode": "aura-dog",
       "picks": 1,
-      "durationMs": 5365,
+      "durationMs": 5413,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -913,7 +187,7 @@
       "index": 10,
       "mode": "aura-dog",
       "picks": 5,
-      "durationMs": 7919,
+      "durationMs": 7954,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -932,7 +206,7 @@
       "index": 11,
       "mode": "surprise",
       "picks": 1,
-      "durationMs": 8638,
+      "durationMs": 4061,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -951,7 +225,7 @@
       "index": 12,
       "mode": "surprise",
       "picks": 5,
-      "durationMs": 7831,
+      "durationMs": 8037,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {

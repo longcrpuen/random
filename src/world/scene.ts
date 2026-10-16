@@ -52,6 +52,7 @@ import {
   type AnimatedSunBundle,
 } from './scene/pink-theme';
 import { SakuraPetalsSystem } from './scene/sakura-petals';
+import { NEUFaunaController } from './scene/neu-fauna';
 import { getActorFacing, drawDirectionArrow } from './locomotion';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
@@ -93,6 +94,9 @@ export class WorldScene {
 
   // Hệ thống cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3)
   public sakuraPetals = new SakuraPetalsSystem();
+
+  // Đàn chim bồ câu & đàn gà đặc trưng khuôn viên NEU (Mục 3.4)
+  public faunaController: NEUFaunaController | null = null;
 
   // Danh sách các vật thể đường phố (Cây, đèn, xe đạp, chó, thùng rác)
   public propsList: Container[] = [];
@@ -702,6 +706,19 @@ export class WorldScene {
     fgBranchRight.x = width + 15;
     fgBranchRight.y = -5;
     this.foregroundLayer.addChild(fgBranchRight);
+
+    // 6. ĐÀN CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU (MỤC 3.4)
+    if (this.faunaController) {
+      this.faunaController.destroy();
+      this.faunaController = null;
+    }
+    this.faunaController = new NEUFaunaController(
+      this.actors,
+      assignEntity,
+      this.crowdManager.charactersContainer,
+      width,
+      plazaTopY
+    );
   }
 
   /**
@@ -782,6 +799,11 @@ export class WorldScene {
       } else if (this.dogProp.x < width * 0.12) {
         this.dogDirection = 1;
       }
+    }
+
+    // 3b. Cập nhật đàn chim bồ câu và đàn gà NEU (Mục 3.4)
+    if (this.faunaController) {
+      this.faunaController.update(delta, width, isReduced);
     }
 
     // 4. Cập nhật đám đông (bước đi, bobbing, Y-sorting đường chân)
@@ -1241,6 +1263,10 @@ export class WorldScene {
     if (this.sunBundle) {
       this.sunBundle.destroy();
       this.sunBundle = null;
+    }
+    if (this.faunaController) {
+      this.faunaController.destroy();
+      this.faunaController = null;
     }
     this.sakuraPetals.destroy();
     this.crowdManager.clear();

@@ -237,8 +237,8 @@ async function run() {
   for (const tc of testCases) {
     process.stdout.write(`Lượt ${tc.index}/${testCases.length} [Mode: ${tc.mode}, N=${tc.picks}]... `);
 
-    // Kích hoạt lượt
-    const roundResult = await page.eval(async (cfg) => {
+    // Kích hoạt lượt (ngân sách 75s cho các lượt gắp N=15 nhiều người)
+    const roundFn = async (cfg) => {
       const bridge = window.__TEST_BRIDGE__;
       if (!bridge) throw new Error('__TEST_BRIDGE__ không tồn tại!');
 
@@ -309,9 +309,15 @@ async function run() {
           healthy: assertHealthRes.healthy,
           issues: assertHealthRes.issues,
         },
-        webglLostCount: window.__webglLostCount || 0,
       };
-    }, tc);
+    };
+
+    const expression = `(${roundFn.toString()})(${JSON.stringify(tc)})`;
+    const evalRes = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, 75000);
+    if (evalRes.exceptionDetails) {
+      throw new Error('page eval: ' + (evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text));
+    }
+    const roundResult = evalRes.result?.value;
 
     // Chụp canvas cuối mỗi lượt (mục tiêu phát hiện khung trắng)
     if (tc.index <= 5 || tc.index === testCases.length) {

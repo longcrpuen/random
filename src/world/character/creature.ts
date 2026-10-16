@@ -19,7 +19,7 @@ export type CreatureKind =
   | 'bear'
   | 'dog';
 
-export type BackgroundCreatureKind = CreatureKind | 'bird';
+export type BackgroundCreatureKind = CreatureKind | 'bird' | 'pigeon';
 
 export type ActorKind = 'person' | 'npc' | 'creature' | 'prop';
 
@@ -104,6 +104,7 @@ export function parseCreatureKind(input?: string): BackgroundCreatureKind | null
     'bear',
     'dog',
     'bird',
+    'pigeon',
   ];
 
   if (validKinds.includes(clean as BackgroundCreatureKind)) {
@@ -587,6 +588,81 @@ function buildCreatureParts(
       headG.circle(3, 0, 2.2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
       // Mỏ vàng cam nhọn xinh
       headG.poly([-8, -3, -15, 0, -8, 2]).fill(0xffb703).stroke(outerStroke);
+      headContainer.addChild(headG);
+      bodyContainer.addChild(headContainer);
+      break;
+    }
+
+    case 'pigeon': {
+      // --- CHIM BỒ CÂU ĐẶC TRƯNG NEU (MỤC 3.4) ---
+      // Lông xám tro ấm / kem trắng, cổ ánh xanh tím/sen, chân hồng nhỏ, mỏ xinh
+      const pigeonColor = variant % 2 === 0 ? 0x9ca3af : WORLD_COLORS.bgCream; // Xám tro hoặc trắng kem
+      const neckColor = variant % 2 === 0 ? 0x8b5cf6 : WORLD_COLORS.accentPink; // Cổ ánh tím/hồng
+      const bodyG = new Graphics();
+      bodyG.roundRect(-16, -10, 32, 22, 11).fill(pigeonColor).stroke(outerStroke);
+      // Ngực cổ ánh xanh tím
+      bodyG.ellipse(-4, -2, 10, 7).fill({ color: neckColor, alpha: 0.35 }).stroke(innerStroke);
+      // Bụng kem nhạt
+      bodyG.ellipse(-2, 3, 11, 6).fill(WORLD_COLORS.surfaceCard);
+      bodyContainer.addChild(bodyG);
+
+      // Đuôi lông bồ câu xếp bằng
+      tailContainer = new Container();
+      tailContainer.position.set(13, -2);
+      const tailG = new Graphics();
+      tailG.poly([0, 0, 14, -6, 12, 4]).fill(pigeonColor).stroke(outerStroke);
+      tailG.moveTo(2, -1).lineTo(12, -2).stroke(innerStroke);
+      tailContainer.addChild(tailG);
+      bodyContainer.addChild(tailContainer);
+
+      // 2 Cánh bồ câu có sọc cánh mận đậm StyleKit
+      const wingBack = new Container();
+      wingBack.position.set(2, -3);
+      const wingBackG = new Graphics();
+      wingBackG.roundRect(-7, -4, 14, 10, 5).fill(pigeonColor).stroke(innerStroke);
+      wingBack.addChild(wingBackG);
+
+      const wingFront = new Container();
+      wingFront.position.set(-2, -1);
+      const wingFrontG = new Graphics();
+      wingFrontG.roundRect(-9, -4, 18, 12, 6).fill(pigeonColor).stroke(outerStroke);
+      wingFrontG.moveTo(-5, 2).lineTo(5, 2).stroke(innerStroke);
+      wingFrontG.moveTo(-3, 6).lineTo(3, 6).stroke(innerStroke);
+      wingFront.addChild(wingFrontG);
+
+      wings = [wingBack, wingFront];
+      bodyContainer.addChild(wingBack, wingFront);
+
+      // 2 Chân bồ câu màu hồng đào nhảy nhót
+      const legL = new Container();
+      legL.position.set(-5, 9);
+      const legLG = new Graphics();
+      legLG.moveTo(0, 0).lineTo(0, 9).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legLG.moveTo(0, 9).lineTo(-3, 11).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legLG.moveTo(0, 9).lineTo(3, 11).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legL.addChild(legLG);
+
+      const legR = new Container();
+      legR.position.set(5, 9);
+      const legRG = new Graphics();
+      legRG.moveTo(0, 0).lineTo(0, 9).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legRG.moveTo(0, 9).lineTo(-3, 11).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legRG.moveTo(0, 9).lineTo(3, 11).stroke({ width: 1.8, color: WORLD_COLORS.accentPink, join: 'round', cap: 'round' });
+      legR.addChild(legRG);
+
+      legs.push(legL, legR);
+      bodyContainer.addChild(legL, legR);
+
+      // Đầu bồ câu: tròn xinh, mắt cườm tròn, mỏ hồng cam
+      headContainer.position.set(-13, -9);
+      const headG = new Graphics();
+      headG.roundRect(-9, -10, 18, 16, 8).fill(pigeonColor).stroke(outerStroke);
+      // Mắt bồ câu (viền cam/hồng, lòng đen, đốm trắng long lanh)
+      headG.circle(-1, -2, 3).fill(WORLD_COLORS.butter);
+      headG.circle(-1, -2, 2).fill(STROKE_COLOR);
+      headG.circle(-2, -3, 0.8).fill(0xffffff);
+      // Mỏ bồ câu nhọn xinh
+      headG.poly([-8, -2, -15, 0, -8, 2]).fill(0xffb703).stroke(outerStroke);
       headContainer.addChild(headG);
       bodyContainer.addChild(headContainer);
       break;

@@ -359,8 +359,15 @@ export class AirBubbleActor extends Container {
     const breathe = Math.sin(this.floatPhase * 1.4) * 0.022;
     this.scale.set(1 + breathe, 1 - breathe);
 
-    // Giữ chắc nhân vật luôn ở tâm bóng và duy trì động tác đạp chân bơi lội
-    if (this.attachedSprite) {
+    // Giữ chắc nhân vật luôn ở tâm bóng và duy trì động tác đạp chân bơi lội (chỉ khi còn gắn trong bóng)
+    if (
+      this.attachedSprite &&
+      this.attachedSprite.root &&
+      !(this.attachedSprite.root as any).destroyed &&
+      this.attachedSprite.root.position &&
+      this.attachedSprite.root.scale &&
+      this.attachedSprite.root.parent === this
+    ) {
       const isCustom = this.attachedSprite.built?.isCustomAvatar ?? false;
       const creature = this.attachedSprite.built?.creature;
 

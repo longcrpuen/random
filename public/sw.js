@@ -20,6 +20,13 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+// Lắng nghe lệnh SKIP_WAITING từ client để cập nhật tức thì
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 // 2. Kích hoạt và dọn dẹp các phiên bản cache cũ
 self.addEventListener('activate', (event) => {
   event.waitUntil(

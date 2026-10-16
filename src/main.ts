@@ -15,6 +15,7 @@ import { perfStats } from './core/perf-stats';
 import { engine, PickEngine } from './core/engine';
 import { detectDisplayRefreshRate, getRefreshRateReport } from './core/display-refresh-rate';
 import { stage } from './world/stage';
+import { BUILD_INFO } from './core/build-info';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -140,18 +141,66 @@ async function bootstrap(): Promise<void> {
   }
 
   console.log(
+    `%c[BUILD VERSION] Mã commit: ${BUILD_INFO.commit} | Giờ build: ${BUILD_INFO.time}`,
+    'color: #00B4D8; font-weight: bold; background: #EBF8FF; padding: 3px 8px; border-radius: 4px; border: 1px solid #90E0EF;'
+  );
+
+  console.log(
     '%c[AI BỊ HÚT?] ✨ Thế giới và đám đông 45 nhân vật đang hoạt động mượt mà 60fps!',
     'color: #F72585; font-weight: bold;'
   );
 
-  // 7. Đăng ký PWA Service Worker (hỗ trợ offline và cài vào màn hình chính)
+  // 7. Quản lý PWA Service Worker (O0: chống kẹt cache trên localhost & preview)
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker
-        .register('/sw.js')
-        .then((reg) => console.log('[PWA] Service Worker đã đăng ký thành công:', reg.scope))
-        .catch((err) => console.warn('[PWA] Không thể đăng ký Service Worker:', err));
-    });
+    const isLocalhostOrPreview = Boolean(
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === '[::1]' ||
+      window.location.port === '4173' ||
+      window.location.port === '5173' ||
+      window.location.search.includes('no-sw')
+    );
+
+    if (isLocalhostOrPreview) {
+      // Trên môi trường dev & preview: hủy đăng ký mọi service worker và xóa sạch cache để luôn thấy bản mới
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          registration.unregister().then((unregistered) => {
+            if (unregistered) {
+              console.log('[PWA] Đã gỡ Service Worker cũ để tránh giữ cache bản build mới.');
+            }
+          });
+        }
+      });
+      if ('caches' in window) {
+        caches.keys().then((cacheNames) => {
+          for (const cacheName of cacheNames) {
+            caches.delete(cacheName);
+          }
+        });
+      }
+    } else {
+      // Trên production: đăng ký kèm cơ chế tự động cập nhật (autoUpdate, skipWaiting, clientsClaim)
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('/sw.js')
+          .then((reg) => {
+            console.log('[PWA] Service Worker đã đăng ký thành công:', reg.scope);
+            reg.onupdatefound = () => {
+              const installingWorker = reg.installing;
+              if (installingWorker) {
+                installingWorker.onstatechange = () => {
+                  if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    console.log('[PWA] Đã có bản build mới, tự động kích hoạt skipWaiting...');
+                    installingWorker.postMessage({ type: 'SKIP_WAITING' });
+                  }
+                };
+              }
+            };
+          })
+          .catch((err) => console.warn('[PWA] Không thể đăng ký Service Worker:', err));
+      });
+    }
   }
 }
 

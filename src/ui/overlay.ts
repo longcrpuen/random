@@ -15,6 +15,7 @@ import { isModeDisabled } from '../core/config';
 import { getChoreoTimeScale, resetChoreoTimeScale } from '../core/choreo';
 import { perfHUD } from './perf-hud';
 import { stage } from '../world/stage';
+import { BUILD_INFO } from '../core/build-info';
 import './overflow-audit';
 
 export class UIOverlay {
@@ -403,6 +404,10 @@ export class UIOverlay {
             <!-- Chỉ báo tài nguyên Engine Metrics -->
             <div class="debug-dropdown-item debug-metrics-info" id="debug-metrics-info" title="Giám sát rò rỉ ticker, tweens, listeners">
               <span>Timelines: <strong>${metrics.activeTickers}</strong> · Tweens: <strong>${metrics.activeTweens}</strong> · Bus: <strong>${metrics.activeListeners}</strong></span>
+            </div>
+            <!-- Dấu phiên bản Build (O0: Giờ build + mã commit ngắn) -->
+            <div class="debug-dropdown-item debug-build-badge" id="debug-build-badge" title="Dấu phiên bản build">
+              <span style="font-size: 11px; opacity: 0.85;">📦 Build: <strong style="color: var(--color-stroke-plum);">${BUILD_INFO.commit}</strong> · ${BUILD_INFO.time}</span>
             </div>
             <button id="btn-open-pick-stats" class="debug-dropdown-item">
               📊 Thống Kê Bốc

@@ -1191,6 +1191,19 @@ body {
   background-color: var(--color-surface-elevated);
 }
 
+[data-ui] .debug-build-badge {
+  cursor: default;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+  border-bottom: 1px dashed var(--color-surface-elevated);
+  padding: 6px 12px 8px 12px;
+  margin-bottom: 4px;
+}
+
+[data-ui] .debug-build-badge:hover {
+  background: none !important;
+}
+
 /* ==========================================================================
    ANIMATIONS & RESPONSIVE — Group D4
    ========================================================================== */

@@ -642,11 +642,11 @@ export function createToaA2(scale: number = 1): Container {
   // LỚP 5: HỒ NƯỚC KHUÔN VIÊN & PHẢN CHIẾU A2 (LAKE & REFLECTION)
   // =========================================================================
   const layerLake = new Container();
-  const lakeW = 380 * scale;
-  const lakeH = 70 * scale;
+  const lakeW = 340 * scale;
+  const lakeH = 28 * scale;
   const lakeContainer = createCampusLake(lakeW, lakeH);
   lakeContainer.x = t1X + 10 * scale;
-  lakeContainer.y = t2Y + t2H + 12 * scale;
+  lakeContainer.y = t2Y + t2H + 4 * scale;
   layerLake.addChild(lakeContainer);
 
   toaA2LayerManager.registerLayer('lakeAndReflection', layerLake);
@@ -659,7 +659,7 @@ export function createToaA2(scale: number = 1): Container {
   // Bồn hoa ven bờ kè hồ
   const flowerBed = createFlowerBed(lakeW * 0.5, scale);
   flowerBed.x = lakeContainer.x + lakeW * 0.25;
-  flowerBed.y = lakeContainer.y + lakeH - 4 * scale;
+  flowerBed.y = lakeContainer.y + 6 * scale;
   layerTrees.addChild(flowerBed);
 
   toaA2LayerManager.registerLayer('trees', layerTrees);
@@ -1105,6 +1105,109 @@ export interface NEUBackdropBuildResult {
   controller: NEUBackdropController;
   pinkOverlay?: Container;
   sidewalkBounds?: Map<string, { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number }>;
+  buildingMetrics?: {
+    roadTopY: number;
+    nhaVanHoaBottom: number;
+    toaA2Bottom: number;
+    nhaVanHoaClearance: number;
+    toaA2Clearance: number;
+    minRequiredClearance: number;
+  };
+}
+
+/**
+ * 23. SÂN TRƯỚC KHUÔN VIÊN NEU (FORECOURT PLAZA - MỤC L4)
+ * Bố cục dọc hoàn chỉnh giữa đáy công trình và lòng đường Giải Phóng:
+ * - Mặt sân lát đá granite kem ấm, đường ron chỉ đá thanh lịch
+ * - Bậc thềm tam cấp vươn rộng từ sảnh công trình xuống sân
+ * - Bồn cây hoa thấp (flowerbed) trang trí
+ * - Hàng rào/cột đá thấp trang trí viền mận chuẩn StyleKit
+ * - Bóng đổ tiếp xúc (contact shadow) chân tòa nhà
+ */
+export function createForecourtPlaza(
+  width: number,
+  forecourtTopY: number,
+  roadTopY: number,
+  baseScale: number,
+  nhaVanHoaX: number,
+  nhaVanHoaW: number,
+  toaA2X: number,
+  toaA2W: number
+): Container {
+  const c = new Container();
+  c.label = 'CampusForecourtPlaza';
+  const g = new Graphics();
+  const plazaH = Math.max(16, roadTopY - forecourtTopY);
+
+  // 1. Mặt sân lát đá granite kem ấm
+  g.rect(-40, forecourtTopY, width + 80, plazaH + 4)
+    .fill(0xebe2d8);
+
+  // Các đường ron chỉ đá lát sân nằm ngang
+  const numJoints = Math.max(2, Math.floor(plazaH / (10 * baseScale)));
+  const jointSpacing = plazaH / numJoints;
+  for (let j = 1; j <= numJoints; j++) {
+    const jy = forecourtTopY + j * jointSpacing;
+    g.moveTo(-40, jy).lineTo(width + 40, jy).stroke({ width: 1, color: 0xd8cbbe });
+  }
+
+  // 2. Bóng đổ chân công trình (Ambient Contact Shadow)
+  g.ellipse(nhaVanHoaX + nhaVanHoaW * 0.5, forecourtTopY + 2, nhaVanHoaW * 0.52, 5 * baseScale)
+    .fill({ color: 0x562b46, alpha: 0.22 });
+  g.ellipse(toaA2X + toaA2W * 0.5, forecourtTopY + 2, toaA2W * 0.52, 6 * baseScale)
+    .fill({ color: 0x562b46, alpha: 0.22 });
+
+  // 3. Bậc thềm tam cấp sân trước Nhà Văn hóa (vươn xuống sân)
+  const nvhSteps = 3;
+  for (let s = 0; s < nvhSteps; s++) {
+    const stepW = nhaVanHoaW * 0.7 + s * 14 * baseScale;
+    const stepH = 4 * baseScale;
+    const sx = nhaVanHoaX + (nhaVanHoaW - stepW) / 2;
+    const sy = forecourtTopY + s * stepH;
+    g.roundRect(sx, sy, stepW, stepH + 1.5 * baseScale, 2 * baseScale)
+      .fill(s % 2 === 0 ? 0xb57052 : 0xc78265)
+      .stroke({ width: 1.2 * baseScale, color: STROKE_COLOR });
+  }
+
+  // 4. Bồn hoa thấp hai bên sân trước Nhà Văn hóa
+  const fb1 = createFlowerBed(75 * baseScale, baseScale * 0.85);
+  fb1.x = nhaVanHoaX + 10 * baseScale;
+  fb1.y = forecourtTopY + plazaH * 0.40;
+  c.addChild(fb1);
+
+  const fb2 = createFlowerBed(75 * baseScale, baseScale * 0.85);
+  fb2.x = nhaVanHoaX + nhaVanHoaW - 85 * baseScale;
+  fb2.y = forecourtTopY + plazaH * 0.40;
+  c.addChild(fb2);
+
+  // 5. Cột đá và hàng rào thấp trang trí ven sân trước
+  const postSpacing = 38 * baseScale;
+  const numPosts = Math.floor((width - 80) / postSpacing);
+  for (let p = 0; p < numPosts; p++) {
+    const px = 40 + p * postSpacing;
+    const inNvhEntrance = px > nhaVanHoaX + 110 * baseScale && px < nhaVanHoaX + nhaVanHoaW - 110 * baseScale;
+    const inA2Entrance = px > toaA2X + 140 * baseScale && px < toaA2X + toaA2W - 140 * baseScale;
+    if (!inNvhEntrance && !inA2Entrance) {
+      g.roundRect(px - 3 * baseScale, roadTopY - 10 * baseScale, 6 * baseScale, 10 * baseScale, 1.5 * baseScale)
+        .fill(0xa89382)
+        .stroke({ width: 1 * baseScale, color: STROKE_COLOR });
+      g.circle(px, roadTopY - 11 * baseScale, 2.5 * baseScale)
+        .fill(WORLD_COLORS.butter);
+      if (p > 0) {
+        const prevPx = px - postSpacing;
+        const prevInNvh = prevPx > nhaVanHoaX + 110 * baseScale && prevPx < nhaVanHoaX + nhaVanHoaW - 110 * baseScale;
+        const prevInA2 = prevPx > toaA2X + 140 * baseScale && prevPx < toaA2X + toaA2W - 140 * baseScale;
+        if (!prevInNvh && !prevInA2) {
+          g.moveTo(prevPx + 3 * baseScale, roadTopY - 6 * baseScale)
+            .lineTo(px - 3 * baseScale, roadTopY - 6 * baseScale)
+            .stroke({ width: 1.2 * baseScale, color: STROKE_COLOR });
+        }
+      }
+    }
+  }
+
+  c.addChildAt(g, 0);
+  return c;
 }
 
 /**
@@ -1132,20 +1235,44 @@ export function buildNEUBackdropLayers(
   const baseScale = Math.min(1.0, Math.max(0.75, width / 1150));
   const vRect = visibleRect ?? { x: 0, y: 0, width, height };
 
+  // --- MỐC L4: BỐ CỤC DỌC KHÔNG BỊ CỤT CHÂN CÔNG TRÌNH ---
+  // Lòng đường Giải Phóng bắt đầu từ roadTopY = plazaTopY - 36
+  const roadTopY = plazaTopY - 36;
+  // Khoảng đệm an toàn giữa đáy công trình và mép trên lòng đường: tối thiểu >= 2% chiều cao khung (chọn 2.5%)
+  const buildingBottomMargin = Math.max(22, Math.round(height * 0.025));
+  const targetBuildingBottom = roadTopY - buildingBottomMargin;
+
   // 1. NHÀ VĂN HÓA / HỘI TRƯỜNG A (Nằm nổi bật bên trái)
-  const nhaVanHoa = createNhaVanHoa(baseScale * 0.96);
+  const nvhScale = baseScale * 0.92;
+  const nhaVanHoa = createNhaVanHoa(nvhScale);
   nhaVanHoa.isRenderGroup = true;
   nhaVanHoa.x = Math.max(16, width * 0.02);
-  nhaVanHoa.y = plazaTopY - 180 * baseScale;
-  nearLandmarks.push(nhaVanHoa);
+  const nvhW = 340 * nvhScale;
+  const nvhLocalBottom = 210 * nvhScale;
+  nhaVanHoa.y = targetBuildingBottom - nvhLocalBottom;
 
   // 2. TÒA THẾ KỶ A2 (Phân 7 lớp chuẩn manifest, tích hợp hồ nước, phản chiếu và cây ven hồ)
-  const a2Scale = baseScale * 0.94;
+  const a2Scale = baseScale * 0.88;
   const toaA2 = createToaA2(a2Scale);
   toaA2.isRenderGroup = true;
   const a2Width = 440 * a2Scale;
   toaA2.x = Math.max(width * 0.52, width - a2Width - 10);
-  toaA2.y = plazaTopY - 225 * a2Scale;
+  const a2LocalBottom = 290 * a2Scale;
+  toaA2.y = targetBuildingBottom - a2LocalBottom;
+
+  // 3. SÂN TRƯỚC (Bậc thềm, bồn cây thấp, hàng rào thấp, bóng đổ chân tòa nhà) (Mục L4)
+  const forecourt = createForecourtPlaza(
+    width,
+    targetBuildingBottom,
+    roadTopY,
+    baseScale,
+    nhaVanHoa.x,
+    nvhW,
+    toaA2.x,
+    a2Width
+  );
+  nearLandmarks.push(forecourt);
+  nearLandmarks.push(nhaVanHoa);
   nearLandmarks.push(toaA2);
 
   // Lấy hồ nước và gợn sóng từ lớp 5 của Tòa A2 để controller cập nhật
@@ -1352,5 +1479,13 @@ export function buildNEUBackdropLayers(
     controller,
     pinkOverlay,
     sidewalkBounds: slotResult.allocatedBounds,
+    buildingMetrics: {
+      roadTopY,
+      nhaVanHoaBottom: nhaVanHoa.y + nvhLocalBottom,
+      toaA2Bottom: toaA2.y + a2LocalBottom,
+      nhaVanHoaClearance: roadTopY - (nhaVanHoa.y + nvhLocalBottom),
+      toaA2Clearance: roadTopY - (toaA2.y + a2LocalBottom),
+      minRequiredClearance: height * 0.02,
+    },
   };
 }

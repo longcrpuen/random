@@ -59,3 +59,12 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Kiểm chứng: chạy type-check (`tsc`), lint (`eslint` 0 error), test toàn bộ 45 files (714/714 tests PASS), build production thành công (`npm run build`); tạo tài liệu tổng kết chi tiết `docs/handoff/FINAL_3H.md` đánh giá ĐẠT cho toàn bộ 15 hạng mục và 5 hướng dẫn test tay trên máy chiếu.
 - [x] K2 Tích hợp / merge vào thư mục chính theo quy trình mục "KẾT THÚC VÀ TÍCH HỢP"
   Kiểm chứng: toàn bộ mã nguồn Phase 3h đã hoàn tất và commit trực tiếp trên nhánh `integration` tại thư mục chính `C:/racruoi/linhtinh/rachhh/llll/anti/random`; git status sạch sẽ; tạo tag sao lưu `phase3h-final`; chạy `npm run build` thành công, 100% build và tests xanh.
+
+## MỐC H: SỬA UFO CHO KHỚP SANDBOX VÀ ĐÚNG THỨ TỰ LAYER
+- [ ] H1 Một nguồn duy nhất (sandbox và app dùng chung buildUfo, liệt kê sai khác, bò là con UFO không thuộc world.actors, test hồi quy ảnh)
+- [ ] H2 Thứ tự layer (mảng UFO_LAYERS 9 tầng chuẩn từ sau ra trước, test tự động thứ tự con)
+- [ ] H3 Hình dạng mái kính (bán cung đáy thẳng ngang mép thân đĩa, xóa đường cong lạ, mask chung cho buồng lái)
+- [ ] H4 Bò hiện đủ (bò ngồi đủ cao trên đáy mái kính, thấy rõ đầu/kính/móng/cần gạt, test getBounds)
+- [ ] H5 Cửa bụng có độ mở (hatchOpen 0..1, bò kéo cần gạt lever_pull rồi hatch_open, tia hiện khi mở 60%, người chỉ vào khi mở đủ)
+- [ ] H6 Thu nhỏ UFO (bề rộng 30-34% visibleRect, ăng-ten cách đỉnh >= 4% H, toàn bộ UFO trong visibleRect, test 4 độ phân giải)
+- [ ] H7 Kiểm tra cuối (chạy N=1,3,5,15, ufo và sandbox khớp, chụp 4 trạng thái vào docs/handoff/ufo-states/)

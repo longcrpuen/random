@@ -13,6 +13,13 @@ export interface ResultModalCallbacks {
   onUndo: () => void;
 }
 
+function renderGarlandSvg(position: 'top' | 'bottom'): string {
+  if (position === 'top') {
+    return `<svg class="garland-svg top" viewBox="0 0 240 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M10 20 Q120 4 230 20" stroke="#f72585" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45"/><circle cx="120" cy="10" r="5" fill="#ff8fab"/><circle cx="120" cy="10" r="2" fill="#ffe082"/><circle cx="70" cy="14" r="4.2" fill="#ff758f"/><circle cx="70" cy="14" r="1.8" fill="#ffe082"/><circle cx="170" cy="14" r="4.2" fill="#ff758f"/><circle cx="170" cy="14" r="1.8" fill="#ffe082"/><ellipse cx="95" cy="12" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(-15 95 12)"/><ellipse cx="145" cy="12" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(15 145 12)"/></svg>`;
+  }
+  return `<svg class="garland-svg bottom" viewBox="0 0 240 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M10 8 Q120 24 230 8" stroke="#f72585" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45"/><circle cx="120" cy="18" r="5" fill="#ff8fab"/><circle cx="120" cy="18" r="2" fill="#ffe082"/><circle cx="70" cy="14" r="4.2" fill="#ff758f"/><circle cx="70" cy="14" r="1.8" fill="#ffe082"/><circle cx="170" cy="14" r="4.2" fill="#ff758f"/><circle cx="170" cy="14" r="1.8" fill="#ffe082"/><ellipse cx="95" cy="16" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(15 95 16)"/><ellipse cx="145" cy="16" rx="3.5" ry="1.8" fill="#98e4d6" transform="rotate(-15 145 16)"/></svg>`;
+}
+
 export class ResultModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
@@ -60,6 +67,7 @@ export class ResultModal {
     this.isChipVisible = false;
     this.render();
     globalEventBus.emit('modal:result:show', { result });
+    globalEventBus.emit('modal:result:visibility', { visible: true });
 
     // Lắng nghe phím tắt Space & Escape khi modal mở
     if (typeof window !== 'undefined') {
@@ -83,6 +91,7 @@ export class ResultModal {
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.handleKeyDown, true);
     }
+    globalEventBus.emit('modal:result:visibility', { visible: false });
     this.render();
   }
 
@@ -93,6 +102,7 @@ export class ResultModal {
       window.removeEventListener('keydown', this.handleKeyDown, true);
       window.addEventListener('keydown', this.handleKeyDown, true);
     }
+    globalEventBus.emit('modal:result:visibility', { visible: true });
     this.render();
   }
 
@@ -107,6 +117,7 @@ export class ResultModal {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+    globalEventBus.emit('modal:result:visibility', { visible: false });
     this.container.innerHTML = '';
   }
 
@@ -183,47 +194,52 @@ export class ResultModal {
       if (!parent) return;
 
       // Font size khởi điểm dựa theo scale và số lượng người trúng
-      let startSize = 24;
-      let minSize = 14;
+      let startSize = 28;
+      let minSize = is1080pOrProjector ? 24 : 14;
 
-      if (count === 1) {
-        // N = 1: TÊN cực lớn phong cách máy chiếu liền lạc
+      if (scale === 'projector') {
+        startSize = count <= 2 ? 64 : count <= 4 ? 48 : count <= 8 ? 38 : 30;
+        minSize = 26;
+      } else if (count === 1) {
         if (is1080pOrProjector) {
           startSize = 68;
-          minSize = 32;
+          minSize = 28;
         } else if (scale === 'large') {
           startSize = 52;
-          minSize = 26;
+          minSize = 24;
         } else {
           startSize = 38;
-          minSize = 20;
+          minSize = 24;
         }
       } else if (is1080pOrProjector) {
-        startSize = count <= 2 ? 48 : count <= 4 ? 38 : count <= 8 ? 30 : 24;
-        minSize = count <= 4 ? 26 : count <= 8 ? 20 : 16;
+        startSize = count <= 2 ? 48 : count <= 4 ? 38 : count <= 8 ? 30 : 26;
+        minSize = 24;
       } else if (scale === 'large') {
-        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 22 : 18;
-        minSize = count <= 4 ? 22 : 15;
+        startSize = count <= 2 ? 36 : count <= 4 ? 28 : count <= 8 ? 24 : 20;
+        minSize = 18;
       } else {
-        startSize = count <= 2 ? 26 : count <= 4 ? 20 : 16;
-        minSize = 13;
+        // scale === 'medium'
+        startSize = count <= 2 ? 28 : count <= 4 ? 26 : 24;
+        minSize = is1080pOrProjector ? 24 : 14;
       }
 
       if (el.style) {
         el.style.fontSize = `${startSize}px`;
-        // Cho phép xuống nhiều dòng nếu cần cho tên dài đến 40 ký tự
+        // Cho phép xuống tối đa 2 dòng tại khoảng trắng theo F1, không ngắt giữa từ
         el.style.whiteSpace = 'normal';
-        el.style.wordBreak = 'break-word';
-        el.style.lineHeight = '1.15';
+        el.style.wordBreak = 'normal';
+        el.style.overflowWrap = 'break-word';
+        el.style.lineHeight = '1.18';
         el.style.display = 'block';
         el.style.maxWidth = '100%';
 
         let currentSize = startSize;
-        const availableWidth = parent.clientWidth - 8;
-        const maxAllowedHeight = count === 1 ? 180 : 110;
+        const availableWidth = parent.clientWidth - 4;
+        const getMaxHeight = (size: number) => size * 1.18 * 2.3; // Tối đa 2 dòng chữ theo F1
+
         if (availableWidth > 20) {
           while (
-            (el.scrollWidth > availableWidth || el.scrollHeight > maxAllowedHeight) &&
+            (el.scrollWidth > availableWidth || el.scrollHeight > getMaxHeight(currentSize)) &&
             currentSize > minSize
           ) {
             currentSize -= 1;
@@ -435,17 +451,36 @@ export class ResultModal {
           const portraitUrl = renderPortraitDataUrl(p, 96);
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
 
+          if (this.displayScale === 'projector') {
+            return `
+              <div class="compact-victim-row projector-card vertical-card ${chosenCount <= 3 ? 'projector-hero-row' : ''}">
+                <div class="projector-portrait-wrap">
+                  <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar projector-avatar" alt="${this.escapeHtml(p.name)}" />
+                </div>
+                <div class="projector-name-garland-wrap">
+                  ${renderGarlandSvg('top')}
+                  <div class="compact-victim-name projector-name-box">
+                    <strong class="victim-name-fit hero-name projector-name">${this.escapeHtml(p.name)}</strong>
+                  </div>
+                  ${renderGarlandSvg('bottom')}
+                </div>
+                <span class="compact-victim-gender projector-gender">${genderLabel}</span>
+                ${quip ? `<div class="compact-victim-quip hero-quip projector-quip">"${this.escapeHtml(quip)}"</div>` : ''}
+              </div>
+            `;
+          }
+
           if (chosenCount === 1) {
             return `
-              <div class="compact-victim-row single-mode ${this.displayScale}">
+              <div class="compact-victim-row single-mode vertical-card ${this.displayScale}">
                 <div class="hero-portrait-wrapper">
                   <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar" alt="${this.escapeHtml(p.name)}" />
-                  <span class="hero-gender-badge">${genderLabel}</span>
                 </div>
                 <div class="compact-victim-info hero-info">
                   <div class="compact-victim-name hero-name-box">
                     <strong class="victim-name-fit hero-name">${this.escapeHtml(p.name)}</strong>
                   </div>
+                  <span class="hero-gender-badge compact-victim-gender">${genderLabel}</span>
                   ${quip ? `<div class="compact-victim-quip hero-quip">"${this.escapeHtml(quip)}"</div>` : ''}
                 </div>
               </div>
@@ -453,15 +488,15 @@ export class ResultModal {
           }
 
           return `
-            <div class="compact-victim-row multi-mode ${this.displayScale}">
+            <div class="compact-victim-row multi-mode vertical-card ${this.displayScale}">
               <div class="multi-portrait-wrapper">
                 <img src="${portraitUrl}" class="compact-victim-avatar" alt="${this.escapeHtml(p.name)}" />
-                <span class="compact-victim-gender">${genderLabel}</span>
               </div>
               <div class="compact-victim-info">
                 <div class="compact-victim-name">
                   <strong class="victim-name-fit">${this.escapeHtml(p.name)}</strong>
                 </div>
+                <span class="compact-victim-gender">${genderLabel}</span>
                 ${quip && chosenCount <= 6 ? `<div class="compact-victim-quip">"${this.escapeHtml(quip)}"</div>` : ''}
               </div>
             </div>
@@ -501,8 +536,8 @@ export class ResultModal {
               ${cardsHtml}
             </div>
 
-            <!-- Dải băng thông báo dự phòng an toàn (Backup Ribbon) -->
-            <div class="result-backup-ribbon" role="status" aria-label="Danh sách dự phòng người trúng">
+            <!-- Dải băng thông báo dự phòng an toàn (ẩn theo F2 nhưng giữ trong DOM cho lan can) -->
+            <div class="result-backup-ribbon visually-hidden" role="status" aria-label="Danh sách dự phòng người trúng">
               <span class="ribbon-sparkle">${icons.sparkle}</span>
               <span class="ribbon-label">Người trúng Vòng ${res.round}:</span>
               <strong class="ribbon-names-list">${namesListJoined}</strong>
@@ -530,17 +565,21 @@ export class ResultModal {
       // 2. Kích hoạt Lan Can Bảo Vệ (Guardrails) kiểm soát tràn và khôi phục
       this.applyGuardrails();
 
-      // Quan sát thay đổi kích cỡ để tự động fit lại chữ
+      // Quan sát thay đổi kích cỡ để tự động fit lại chữ (debounce 120ms chống lag theo F3)
       if (typeof ResizeObserver !== 'undefined') {
         if (this.resizeObserver) {
           this.resizeObserver.disconnect();
           this.resizeObserver = null;
         }
+        let resizeDebounce: ReturnType<typeof setTimeout> | null = null;
         const cardEl = this.container.querySelector('.result-compact-card');
         if (cardEl) {
           this.resizeObserver = new ResizeObserver(() => {
-            this.applyFitText();
-            this.applyGuardrails();
+            if (resizeDebounce) clearTimeout(resizeDebounce);
+            resizeDebounce = setTimeout(() => {
+              this.applyFitText();
+              this.applyGuardrails();
+            }, 120);
           });
           this.resizeObserver.observe(cardEl);
         }

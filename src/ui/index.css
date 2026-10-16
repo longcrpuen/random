@@ -806,22 +806,27 @@ body {
 
 .compact-victim-row {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 12px 14px;
   background-color: var(--color-surface-elevated);
   border: var(--stroke-thin) solid var(--color-stroke-plum);
-  border-radius: 14px;
+  border-radius: 18px;
+  box-shadow: 0 3px 0 var(--color-stroke-plum);
   box-sizing: border-box;
   min-width: 0;
   overflow: hidden;
 }
 
 .compact-victim-avatar {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  border: 2px solid var(--color-stroke-plum);
+  border: 2.5px solid #ff7eb3;
+  box-shadow: 0 2px 8px rgba(255, 126, 179, 0.35);
   object-fit: cover;
   flex-shrink: 0;
   background-color: #fff;
@@ -838,49 +843,74 @@ body {
 }
 
 .compact-victim-info {
-  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   min-width: 0;
   overflow: hidden;
 }
 
 .compact-victim-name {
-  font-size: 15px;
+  width: 100%;
+  font-size: 16px;
   font-weight: 700;
   color: var(--color-text-body);
   display: flex;
-  gap: 6px;
+  justify-content: center;
   align-items: center;
   min-width: 0;
   overflow: hidden;
+  margin: 4px 0 2px 0;
 }
 
 .compact-victim-name strong.victim-name-fit {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
+  width: 100%;
+  text-align: center;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  line-height: 1.18;
+  display: block;
   font-family: var(--font-display);
 }
 
 .compact-victim-gender {
   font-size: 11px;
-  color: var(--color-text-subtle);
+  color: var(--color-stroke-plum);
   font-weight: 700;
-  background-color: rgba(107, 58, 91, 0.08);
-  padding: 1px 6px;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-stroke-plum);
+  padding: 1px 8px;
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .compact-victim-quip {
   font-size: 12.5px;
   color: var(--color-stroke-plum);
   font-style: italic;
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 2px;
+  margin-top: 4px;
+  line-height: 1.2;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
 }
 
 .result-compact-actions {
@@ -2281,38 +2311,101 @@ body {
   font-size: clamp(0.95rem, 1.5vw, 1.25rem);
 }
 
-/* 3. Projector scale (Rất lớn cho máy chiếu / hội trường: tối đa 92vw x 88vh) */
+/* 3. Projector scale (Rất lớn cho máy chiếu / hội trường: lấp đầy khung 80vh theo F2) */
 .result-compact-card.scale-projector {
-  max-width: 92vw;
-  max-height: 88vh;
-  width: min(92vw, 1680px);
-  padding: 18px 28px;
+  max-width: 94vw;
+  width: min(94vw, 1720px);
+  min-height: 75vh;
+  max-height: 85vh;
+  height: 80vh;
+  padding: 24px 32px 20px 32px;
   background: linear-gradient(180deg, #fffdfc 0%, #fff3f6 100%);
   border-width: 3.5px;
   box-shadow: 0 12px 0 var(--color-stroke-plum), 0 24px 50px rgba(74, 21, 75, 0.38);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   overflow: hidden !important;
 }
 
-.result-compact-card.scale-projector .compact-victim-row {
-  padding: 10px 16px;
-  gap: 14px;
-  border-width: 2.5px;
+.result-compact-card.scale-projector .result-compact-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: stretch;
+  gap: 16px;
+  margin: 12px 0;
 }
 
-.result-compact-card.scale-projector .compact-victim-avatar {
+.result-compact-card.scale-projector .result-compact-body.grid-n-1 {
+  grid-template-columns: 1fr;
+  max-width: 720px;
+  margin: 0 auto;
+  height: 100%;
+}
+.result-compact-card.scale-projector .result-compact-body.grid-n-2 {
+  grid-template-columns: repeat(2, 1fr);
+  height: 100%;
+}
+.result-compact-card.scale-projector .result-compact-body.grid-n-3 {
+  grid-template-columns: repeat(3, 1fr);
+  height: 100%;
+}
+
+.result-compact-card.scale-projector .projector-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px 24px;
+  background: #ffffff;
+  border: 3px solid var(--color-stroke-plum);
+  border-radius: 24px;
+  box-shadow: 0 8px 0 var(--color-stroke-plum), 0 12px 28px rgba(107, 58, 91, 0.15);
+  box-sizing: border-box;
+}
+
+.result-compact-card.scale-projector .projector-avatar {
+  width: clamp(70px, 7.5vw, 120px);
+  height: clamp(70px, 7.5vw, 120px);
   border-radius: 50%;
-  border: 3px solid #ff7eb3;
-  box-shadow: 0 3px 10px rgba(255, 126, 179, 0.4);
+  border: 3.5px solid #ff7eb3;
+  box-shadow: 0 4px 14px rgba(255, 126, 179, 0.45);
 }
 
-.result-compact-card.scale-projector .compact-victim-name strong {
+.projector-name-garland-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0 6px 0;
+}
+
+.garland-svg {
+  width: min(240px, 85%);
+  height: 22px;
+  display: block;
+}
+
+.garland-svg.top {
+  margin-bottom: 2px;
+}
+.garland-svg.bottom {
+  margin-top: 2px;
+}
+
+.result-compact-card.scale-projector .projector-name {
   font-family: var(--font-display);
   font-weight: 900;
   line-height: 1.15;
   color: #4a154b;
   text-shadow: 0 2px 4px rgba(74, 21, 75, 0.2), 0 1px 0 #ffffff;
   letter-spacing: -0.3px;
-  word-break: break-word;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .result-compact-card.scale-projector .compact-victim-gender {

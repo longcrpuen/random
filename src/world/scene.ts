@@ -133,6 +133,7 @@ export class WorldScene {
   private invariantFrameCounter: number = 0;
   private isDebugLayerClean: boolean = false;
   private configUnsub: (() => void) | null = null;
+  private resultVisibilityUnsub: (() => void) | null = null;
   private anomalyOverlayElement: HTMLElement | null = null;
 
   public async init(container: HTMLElement): Promise<Application> {
@@ -300,6 +301,13 @@ export class WorldScene {
       }
       if ((payload.config as unknown as { actorScale?: ActorScaleSetting }).actorScale) {
         this.crowdManager.setActorScale((payload.config as unknown as { actorScale: ActorScaleSetting }).actorScale);
+      }
+    });
+
+    // Lắng nghe trạng thái mở popup kết quả để tiết kiệm CPU/GPU theo F3
+    this.resultVisibilityUnsub = globalEventBus.on('modal:result:visibility', (data: { visible: boolean }) => {
+      if (this.sakuraPetals) {
+        this.sakuraPetals.isThrottled = Boolean(data?.visible);
       }
     });
 
@@ -1298,6 +1306,10 @@ export class WorldScene {
     if (this.configUnsub) {
       this.configUnsub();
       this.configUnsub = null;
+    }
+    if (this.resultVisibilityUnsub) {
+      this.resultVisibilityUnsub();
+      this.resultVisibilityUnsub = null;
     }
     this.clearSceneViolations();
     registerPreActionHook(null);

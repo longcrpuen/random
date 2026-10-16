@@ -101,6 +101,7 @@ export type CoreEventMap = {
   };
   'modal:result:close': void;
   'modal:result:show': { result: PickResult };
+  'modal:result:visibility': { visible: boolean };
   'mode:selected': { modeId: string; modeName: string };
   'mode:progress': { phase: string; progress: number };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string };

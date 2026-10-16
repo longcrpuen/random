@@ -1,24 +1,21 @@
-# Trạng Thái Khôi Phục & Bàn Giao Dự Án (Phase 3g — Hoàn Tất Mốc 1)
+# Trạng Thái Khôi Phục & Bàn Giao Dự Án (Phase 3g — Hoàn Tất Mốc 2)
 
 ## 1. Trạng Thái Hiện Tại
 - **Nhánh:** `implement_phase_3g`
-- **Tình trạng:** **HOÀN TẤT TOÀN BỘ MỐC 1 (ỔN ĐỊNH)**:
-  - 1.1: Hợp đồng vòng đời mới `intro -> action -> outro -> result:show` (outro >= 0.8s) trọn vẹn ở cả 5 mode.
-  - 1.2: Chốt chặn thời gian theo "không tiến triển" (8s stall watchdog) + trần cứng x3 an toàn.
-  - 1.3: Bộ test thứ tự sự kiện cho mọi mode x N = 1, 2, 5, 15 (20/20 test pass, 0 rò rỉ ticker/tween).
-  - 1.4: Tự phục hồi WebGL Context Lost và kiểm tra sức khỏe cảnh `assertSceneHealth` (12/12 lượt sạch sẽ, 0 console error).
-  - 1.5: Module `locomotion.ts` đồng nhất hướng nhìn, hysteresis chống rung, chu kỳ đi và độ nghiêng thân về trước, test dot product > 0 và overlay F2.
-  - 1.6: Tách z-order UFO chuẩn xác: thân sau < sàn buồng lái < Bò Phi Công < vòm kính trong suốt alpha 0.38 < thân trước ôm mép; Bò phi công to rõ 100%, tia hút hình nón thẳng đứng đối xứng 0°, trang debug `sandbox/ufo.html` kèm trục X/Y, ảnh chụp kiểm chứng `docs/handoff/ufo-assembly-lab.png` (161KB).
+- **Tình trạng:** **HOÀN TẤT 100% MỐC 1 (ỔN ĐỊNH) VÀ MỐC 2 (LỖI HÌNH ẢNH)**:
+  - **Mục 2.1:** Công thức StyleKit nét nhân vật và động vật kẹp theo chiều cao hiển thị `[1.5, 3.0]` px ở 1080p, nét chi tiết 60%, bù trừ phóng to ở cả 3 cỡ Vừa (1.0x), Lớn (1.35x), Rất lớn (1.7x). (Commit `e1013ee`, test 8/8 pass).
+  - **Mục 2.2:** Sửa triệt để lỗi đường chéo tháp trụ Tòa A2 (`cylindricalTower`) thành hình trụ chuẩn: hình chữ nhật bo + nắp elip đỉnh (closed shape) + nan sọc gom path, loại bỏ hoàn toàn đường arc mở gây stroke chéo lòi ra. (Commit `3138a8c`, test 4/4 pass).
+  - **Mục 2.3:** Bàn ghế quán nước "Stanford Phố Vọng" và Trạm xe buýt 207 chuyển xuống vỉa hè (`props`), cùng sắp xếp độ sâu `sortDepth` theo đường chân `footY` với người đi bộ; áp dụng Manifest 5 tầng không gian chuẩn: Nền xa < Nền giữa < Lòng đường (`roadLayer` + xe buýt) < Vỉa hè (`streetLayer` + `charactersContainer`) < Tiền cảnh (`foregroundLayer`); khẳng định xe buýt chạy ngang trên lòng đường không bao giờ đè/lòi qua cây, cột, người. (Commit `a9cf3fa`, test 4/4 pass).
+  - **Mục 2.4:** Khử triệt để chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt, xe buýt và Stanford Phố Vọng: tích hợp `getEffectiveTextResolution` tính `resolution` theo `devicePixelRatio` x tỉ lệ hiển thị (2.0 đến 4.0), bật `roundPixels = true` và làm tròn số nguyên tọa độ tránh nội suy nửa pixel ở 1080p, 4K và zoom 125%. (Commit `0533ad6`, test 6/6 pass).
 - **TypeScript:** 0 lỗi compilation (`npx tsc --noEmit` PASS).
-- **Test Suite:** 632/632 tests PASS qua 31 tệp kiểm thử (`npm test` PASS).
-- **Production Build:** `npm run build` thành công trong 5.24s sạch sẽ.
-- **FPS Thực Tế:** 123.3 FPS ổn định trên bản production preview.
+- **Test Suite:** 654/654 tests PASS qua 35 tệp kiểm thử (`npm test` PASS 100%).
+- **Production Build:** `npm run build` thành công trong 3.57s sạch sẽ.
+- **FPS Thực Tế:** 86-123 FPS ổn định trên bản production preview, 0 lỗi timeout, 0 lỗi console, sức khỏe cảnh 12/12 hoàn hảo.
 
 ## 2. Việc Còn Lại
-- **Mốc 2: Lỗi hình ảnh** (2.1 Nét nhân vật theo chiều cao hiển thị; 2.2 Tháp trụ tòa A2; 2.3 Bàn ghế Stanford vỉa hè & xe buýt; 2.4 Khử chữ mờ).
-- **Mốc 3: Tính năng & nền** (3.1 Vòng quay chọn kiểu bốc; 3.2 Bầu trời hồng, mặt trời trôi; 3.3 Cây anh đào & cánh hoa; 3.4 Bồ câu và gà NEU).
-- **Mốc 4: UI kết quả** (4.1 Thẻ kết quả máy chiếu liền lạc, fit-text, lưới N>1).
-- **Mốc 5: Hiệu năng** (5.1-5.4 FPS 120Hz, Graphic Quality preset, Atlas/ParticleContainer/HashGrid, tài liệu perf.md).
+- **Mốc 3: Tính năng & nền** (3.1 Vòng quay chọn kiểu bốc; 3.2 Nền tone hồng ấm, mặt trời chuyển động, mây trôi; 3.3 Cây anh đào tán hồng & cánh hoa rơi lay theo gió; 3.4 Bồ câu và gà đặc trưng NEU).
+- **Mốc 4: UI kết quả** (4.1 Thẻ kết quả máy chiếu liền lạc, fit-text, lưới N>1, cute confetti/tim).
+- **Mốc 5: Hiệu năng** (5.1-5.4 Đo tần số quét, Graphic Quality preset, Atlas/ParticleContainer/HashGrid, tài liệu perf.md).
 
 ## 3. Bước Kế Tiếp
-- Bắt đầu triển khai **MỐC 2 — Mục 2.1: Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao hiển thị, 60% nét chi tiết)**.
+- Bắt đầu triển khai **MỐC 3 — Mục 3.1: Vòng quay chọn kiểu bốc (chế độ Bất ngờ)**.

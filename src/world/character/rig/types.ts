@@ -32,6 +32,8 @@ export interface RigBoneAngles {
   // Góc xương chân
   leftLegRot: number;
   rightLegRot: number;
+  leftLegScaleY: number; // Co gối nhấc chân khi lăng về trước
+  rightLegScaleY: number; // Co gối nhấc chân khi lăng về trước
   leftPantLegRot: number;
   rightPantLegRot: number;
   pantLegStretch: number; // Co giãn ở khớp gối

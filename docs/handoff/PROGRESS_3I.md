@@ -41,8 +41,15 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
   - ảnh docs/handoff/evidence/J3-claw-tracking-descent.png: càng gắp mở rộng hạ xuống theo trục thẳng đứng bám sát vị trí X của nạn nhân, không có sai lệch ngẫu nhiên, nạn nhân vẫn giữ tư thế ngước nhìn đón nhận càng gắp.
   - ảnh docs/handoff/evidence/J3-claw-grip-lift.png: hai càng kẹp chắc chắn vào người nạn nhân và nhấc bổng lên không trung, nạn nhân chuyển sang tư thế dangle hai chân đung đưa tự nhiên, bảng tên NameBubble đi theo người lên cao, sẵn sàng chuyển vào khoang công bố kết quả.
 
-## MỐC K: NGƯỜI ĐI NGƯỢC
-- [ ] K1 Người đi ngược (kiểm tra hình học không gian thế giới: chân chạm đất trượt ngược chiều đi, đầu nghiêng cùng chiều đi, tay đối xứng, tóc bay ra sau; walk-strip.png)
+- [x] K1 Người đi ngược (kiểm tra hình học không gian thế giới: chân chạm đất trượt ngược chiều đi, đầu nghiêng cùng chiều đi, tay đối xứng, tóc bay ra sau; walk-strip.png)
+  Commit `9b4d7a1`. Kiểm chứng:
+  - Sửa tận gốc động học bước đi: (1) Đảo ngược quy tắc pha chân trong `src/world/character/rig/bone-rig.ts` để khi di chuyển tới (vx > 0), chân trụ chịu lực đẩy lùi về sau (dx = -1.30 đến -1.03 px/frame so với hông) và ngược lại khi đi lùi (vx < 0, dx = +0.90 đến +0.31 px/frame); (2) Bổ sung scaleY cho chân: chân trụ kéo dài theo hình học phẳng `1.0 / cos(rot)` chạm đất bằng phẳng không bị lún hay bổng, chân lăng co gối nâng cao (`scaleY = 0.78` khi đi bộ, `0.72` khi chạy) loại bỏ triệt để hiện tượng chân lăng thòng xuống thấp hơn chân trụ; (3) Cân bằng khớp hông toàn cục: bù trừ `hipOffset = 6 * Math.tan(body.rotation)` trong `src/world/person-sprite.ts` triệt tiêu góc xoay thân làm lệch hông trong không gian thế giới, giữ hai khớp hông hoàn toàn thăng bằng.
+  - Script chẩn đoán không gian thế giới `scripts/diagnose-k1-walk.mjs` chạy trên headless browser sản xuất (có timeout 60s): 8/8 frames đều PASS cả Right Head Lean, Left Head Lean, Right Foot Slide, Left Foot Slide.
+  - Test `test/phase3i-k1.test.ts` PASS, toàn bộ 60 test files (818 tests) PASS 100%, `npm run build` thành công.
+  Quan sát bằng lời qua view_file từ ảnh evidence:
+  - ảnh docs/handoff/evidence/walk-strip.png: dải hoạt hình 8 khung cách đều trọn vẹn 1 chu kỳ bước (F1 -> F8) cho 3 nhóm nhân vật: Nam (Đức Anh), Nữ (Ngọc Mai), Người qua đường across cả hai hướng (Đi Phải vx > 0 và Đi Trái vx < 0):
+    + Hàng Đi Phải (vx > 0): Ở F1, chân phải vươn về phía trước, chân trái phía sau, hai chân tiếp xúc mặt đất chắc chắn; đầu hơi chúi nghiêng về phía trước (+x) theo hướng di chuyển; tay trái vung ra trước, tay phải ngả về sau tạo đối xứng chéo tự nhiên; tóc và phụ kiện ngả về sau. Ở F2-F4, chân trước trở thành chân trụ chịu lực đẩy ngược về sau trong khi chân sau co gối nhấc bổng khỏi mặt đất (`scaleY = 0.78`), không bị đâm xuyên vạch đất. Ở F5-F8, chân trái bước tiếp đất và chân phải co gối nhấc lên, thân người giữ thăng bằng chuẩn xác.
+    + Hàng Đi Trái (vx < 0): Hoàn toàn đối xứng hoàn hảo; đầu nghiêng nhẹ sang trái (-x) theo hướng di chuyển; chân chạm đất trượt về phía bên phải (+x) tạo lực đẩy cơ thể tiến sang trái; chân lăng nâng gối cao; váy nữ lắc nhịp nhàng đối pha theo bước chân.
 
 ## MỐC L: XE BUÝT VÀ NỀN
 - [ ] L1 Xe buýt không bị lòi / sai lớp (phòng xem xe buýt, cắt mask, chạy trên lòng đường sau vỉa hè)

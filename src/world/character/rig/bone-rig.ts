@@ -58,6 +58,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   let leftLegRot = 0;
   let rightLegRot = 0;
+  let leftLegScaleY = 1.0;
+  let rightLegScaleY = 1.0;
   let leftPantLegRot = 0;
   let rightPantLegRot = 0;
   let pantLegStretch = 1.0;
@@ -82,9 +84,18 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   switch (pose) {
     case 'panicRun': {
-      // 1. Chân sải rộng và guồng nhanh gấp đôi (chân phải x = +6 là chân dẫn phía trước)
-      rightLegRot = Math.sin(legPhase * 2.2) * 1.15;
-      leftLegRot = -Math.sin(legPhase * 2.2) * 1.15;
+      // 1. Chân sải rộng và guồng nhanh gấp đôi (chân trụ bám đất phẳng, chân lăng co gối nhấc cao)
+      rightLegRot = -Math.sin(legPhase * 2.2) * 1.15;
+      leftLegRot = Math.sin(legPhase * 2.2) * 1.15;
+
+      const cosRun = Math.cos(legPhase * 2.2);
+      if (cosRun <= 0) {
+        rightLegScaleY = Math.min(1.25, 1.0 / Math.max(0.4, Math.cos(rightLegRot)));
+        leftLegScaleY = 0.72;
+      } else {
+        leftLegScaleY = Math.min(1.25, 1.0 / Math.max(0.4, Math.cos(leftLegRot)));
+        rightLegScaleY = 0.72;
+      }
       rightPantLegRot = rightLegRot;
       leftPantLegRot = leftLegRot;
       // Ống quần co giãn rõ rệt ở khớp gối theo sải bước
@@ -314,30 +325,42 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleY = 1.0;
         customY = 0;
       } else {
-        // Chân bước đi bộ (chân phải ở x = +6 là chân dẫn phía trước)
-        rightLegRot = Math.sin(legPhase) * 0.48;
-        leftLegRot = -Math.sin(legPhase) * 0.48;
+        // Chân bước đi bộ: chân chạm đất trượt ngược chiều đi so với hông, chân lăng co gối nhấc lên
+        rightLegRot = -Math.sin(legPhase) * 0.48;
+        leftLegRot = Math.sin(legPhase) * 0.48;
+
+        const cosP = Math.cos(legPhase);
+        if (cosP <= 0) {
+          // Chân phải là chân trụ (stance), chạm đất phẳng; chân trái là chân lăng (swing), co gối nhấc lên
+          rightLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(rightLegRot)));
+          leftLegScaleY = 0.78;
+        } else {
+          // Chân trái là chân trụ (stance), chạm đất phẳng; chân phải là chân lăng (swing), co gối nhấc lên
+          leftLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(leftLegRot)));
+          rightLegScaleY = 0.78;
+        }
+
         rightPantLegRot = rightLegRot;
         leftPantLegRot = leftLegRot;
         pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase)) * 0.05;
 
         // Váy nữ lắc ngược pha và trễ nhịp bước
-        skirtSway = -Math.sin(legPhase - 0.4) * 0.12;
-        skirtSkew = -Math.sin(legPhase - 0.4) * 0.15;
+        skirtSway = Math.sin(legPhase - 0.4) * 0.12;
+        skirtSkew = Math.sin(legPhase - 0.4) * 0.15;
         skirtScaleY = 1.0 + Math.abs(Math.sin(legPhase)) * 0.05;
 
         if (ctx.isPhoneCalling) {
           rightArmRot = -2.1;
-          leftArmRot = -Math.sin(legPhase) * 0.35;
+          leftArmRot = Math.sin(legPhase) * 0.35;
           headRot = 0.12;
         } else {
           // Tay đánh chéo bên ngược chân để cân bằng trọng tâm
-          rightArmRot = -Math.sin(armPhase) * 0.45;
-          leftArmRot = Math.sin(armPhase) * 0.45;
+          rightArmRot = Math.sin(armPhase) * 0.45;
+          leftArmRot = -Math.sin(armPhase) * 0.45;
           headRot = 0;
         }
 
-        bodyRot = Math.sin(legPhase) * 0.055;
+        bodyRot = 0;
         bodyY = -Math.abs(Math.sin(legPhase * 2)) * 3.4;
 
         customRot = Math.sin(legPhase) * 0.12;
@@ -354,6 +377,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
   return {
     leftLegRot,
     rightLegRot,
+    leftLegScaleY,
+    rightLegScaleY,
     leftPantLegRot,
     rightPantLegRot,
     pantLegStretch,

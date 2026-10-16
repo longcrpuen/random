@@ -711,14 +711,16 @@ export class PersonSprite implements Actor {
     } else {
       this.built.leftLeg.rotation = this.curLeftLegRot;
       this.built.rightLeg.rotation = this.curRightLegRot;
+      this.built.leftLeg.scale.y = angles.leftLegScaleY;
+      this.built.rightLeg.scale.y = angles.rightLegScaleY;
       // Ống quần nam xoay theo chân, hơi co giãn ở khớp gối
       if (this.built.leftPantLeg) {
         this.built.leftPantLeg.rotation = this.curLeftLegRot;
-        this.built.leftPantLeg.scale.y = angles.pantLegStretch;
+        this.built.leftPantLeg.scale.y = angles.leftLegScaleY * angles.pantLegStretch;
       }
       if (this.built.rightPantLeg) {
         this.built.rightPantLeg.rotation = this.curRightLegRot;
-        this.built.rightPantLeg.scale.y = angles.pantLegStretch;
+        this.built.rightPantLeg.scale.y = angles.rightLegScaleY * angles.pantLegStretch;
       }
       // Váy nữ lắc ngược pha và trễ theo nhịp bước chạy
       if (this.built.config.bottomType === 'skirt' && this.built.bottomsContainer.visible) {
@@ -731,6 +733,18 @@ export class PersonSprite implements Actor {
       this.built.headContainer.rotation = this.curHeadRot;
       body.rotation = this.curBodyRot + loco.bodyLean;
       body.y = this.curBodyY;
+
+      // Cân bằng độ cao khớp háng 2 chân theo góc nghiêng thân để giữ háng ngang bằng trong world space
+      const hipOffset = 6 * Math.tan(body.rotation);
+      this.built.leftLeg.y = 18 + hipOffset;
+      this.built.rightLeg.y = 18 - hipOffset;
+      if (this.built.leftPantLeg) {
+        this.built.leftPantLeg.y = 4 + hipOffset;
+      }
+      if (this.built.rightPantLeg) {
+        this.built.rightPantLeg.y = 4 - hipOffset;
+      }
+
       if (!this.isControlled) {
         this.built.root.scale.x = totalScaleX;
         this.built.root.scale.y = totalScaleY;

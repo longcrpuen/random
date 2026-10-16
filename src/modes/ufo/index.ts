@@ -511,6 +511,7 @@ export const ufoMode: UFOPickMode = {
           // Chuyển toàn bộ sprite người trúng vào suctionContainer
           // suctionContainer nằm TRÊN beam.root và TRÊN charactersContainer, nhưng DƯỚI ufo.root!
           chosenSprites.forEach((s) => {
+            if (!s || !s.root || (s.root as any).destroyed || !s.root.position) return;
             victimStartCoords.push({ x: s.root.x, y: s.root.y });
             suctionContainer.addChild(s.root);
           });

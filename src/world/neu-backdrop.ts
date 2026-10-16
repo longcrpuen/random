@@ -24,6 +24,7 @@ import {
   createBougainvilleaTree,
   createFlowerBed,
   createFlowerPot,
+  createCherryBlossomTree,
 } from './props';
 
 /**
@@ -1198,6 +1199,36 @@ export function buildNEUBackdropLayers(
     baseRotation: 0,
     kind: 'phoenix',
     flexibility: 1.2,
+  });
+
+  // Cây anh đào tán lá hồng 1 (dọc vỉa hè phía trái, gần Hội trường A)
+  const cherryTree1 = createCherryBlossomTree(baseScale * 1.05);
+  cherryTree1.x = Math.max(160 * baseScale, nhaVanHoa.x + 260 * baseScale);
+  cherryTree1.y = plazaTopY + 22 * baseScale;
+  assignEntity(cherryTree1, () => cherryTree1.y + 85 * baseScale * 1.05, 'prop');
+  props.push(cherryTree1);
+  backdropRegistry.registerTree({
+    container: cherryTree1,
+    baseX: cherryTree1.x,
+    baseY: cherryTree1.y,
+    baseRotation: 0,
+    kind: 'cherry',
+    flexibility: 1.25,
+  });
+
+  // Cây anh đào tán lá hồng 2 (dọc vỉa hè phía phải, gần Tòa A2)
+  const cherryTree2 = createCherryBlossomTree(baseScale * 1.08);
+  cherryTree2.x = Math.min(width - 90 * baseScale, width * 0.82);
+  cherryTree2.y = plazaTopY + 20 * baseScale;
+  assignEntity(cherryTree2, () => cherryTree2.y + 85 * baseScale * 1.08, 'prop');
+  props.push(cherryTree2);
+  backdropRegistry.registerTree({
+    container: cherryTree2,
+    baseX: cherryTree2.x,
+    baseY: cherryTree2.y,
+    baseRotation: 0,
+    kind: 'cherry',
+    flexibility: 1.25,
   });
 
   // 2 Cây cọ bên hồ Tòa A2

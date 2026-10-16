@@ -5,7 +5,7 @@ export interface ReactiveTree {
   baseX: number;
   baseY: number;
   baseRotation: number;
-  kind: 'phoenix' | 'terminalia' | 'palm' | 'regular';
+  kind: 'phoenix' | 'terminalia' | 'palm' | 'regular' | 'cherry';
   flexibility: number;
 }
 

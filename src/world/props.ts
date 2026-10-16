@@ -1128,3 +1128,128 @@ export function createFlowerBed(width: number = 80, scale: number = 1): Containe
   c.addChild(g);
   return c;
 }
+
+/**
+ * 22. CÂY ANH ĐÀO TÁN LÁ HỒNG VỈA HÈ (CHERRY BLOSSOM TREE - MỤC 3.3)
+ * Cây anh đào bồng bềnh sắc hồng đào & hồng phấn, điểm xuyết hoa anh đào nhỏ xinh,
+ * thân cây gỗ nâu ấm viền mận chuẩn StyleKit, sắp xếp trên vỉa hè theo đường chân footY.
+ */
+export function createCherryBlossomTree(scale: number = 1): Container {
+  const c = new Container();
+  c.label = 'CherryBlossomTree';
+  const g = new Graphics();
+  const h = 135 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
+
+  // Thân cây nâu gỗ sẫm uốn lượn mềm mại
+  g.moveTo(-7 * scale, 30 * scale)
+    .quadraticCurveTo(-14 * scale, 5 * scale, -5 * scale, -22 * scale)
+    .lineTo(5 * scale, -22 * scale)
+    .quadraticCurveTo(-4 * scale, 5 * scale, 7 * scale, 30 * scale)
+    .closePath()
+    .fill(0x7c493a)
+    .stroke(outer);
+
+  // Nhánh rẽ sang trái
+  g.moveTo(-6 * scale, -2 * scale)
+    .quadraticCurveTo(-20 * scale, -10 * scale, -28 * scale, -18 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+  // Nhánh rẽ sang phải
+  g.moveTo(4 * scale, -8 * scale)
+    .quadraticCurveTo(20 * scale, -14 * scale, 26 * scale, -24 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1.2 * scale });
+
+  // Tán lá tròn bồng bềnh nhiều tầng MÀU HỒNG ĐÀO & HỒNG PHẤN
+  // Tầng dưới (hồng phấn đậm ấm)
+  g.circle(-26 * scale, -18 * scale, 24 * scale)
+    .fill(WORLD_COLORS.accentPink)
+    .stroke(outer);
+  g.circle(26 * scale, -22 * scale, 22 * scale)
+    .fill(WORLD_COLORS.accentPink)
+    .stroke(outer);
+
+  // Tầng giữa (hồng đào tươi sáng)
+  g.circle(-10 * scale, -38 * scale, 28 * scale)
+    .fill(0xffa8ba)
+    .stroke(outer);
+  g.circle(14 * scale, -36 * scale, 26 * scale)
+    .fill(0xffa8ba)
+    .stroke(outer);
+
+  // Tầng đỉnh (hồng kem phấn nhạt)
+  g.circle(0, -54 * scale, 26 * scale)
+    .fill(0xffccd5)
+    .stroke(outer);
+
+  // Lớp khối sáng nổi bật bên trong
+  g.circle(-4 * scale, -32 * scale, 15 * scale)
+    .fill(0xffe5ec)
+    .stroke(inner);
+
+  // Chùm hoa anh đào nhỏ xinh nhụy vàng bơ
+  const drawSakuraFlower = (x: number, y: number, r: number) => {
+    g.circle(x, y, r).fill(WORLD_COLORS.accentLotus).stroke(inner);
+    g.circle(x, y, r * 0.4).fill(WORLD_COLORS.butter);
+  };
+
+  drawSakuraFlower(-22 * scale, -26 * scale, 6 * scale);
+  drawSakuraFlower(20 * scale, -30 * scale, 6.5 * scale);
+  drawSakuraFlower(-6 * scale, -48 * scale, 7 * scale);
+  drawSakuraFlower(12 * scale, -45 * scale, 6 * scale);
+  drawSakuraFlower(-14 * scale, -10 * scale, 5.5 * scale);
+  drawSakuraFlower(8 * scale, -20 * scale, 5 * scale);
+
+  // Cánh hoa rơi rụng lấm tấm quanh gốc cây
+  g.ellipse(-14 * scale, 34 * scale, 4 * scale, 2.2 * scale).fill(WORLD_COLORS.accentPink);
+  g.ellipse(12 * scale, 35 * scale, 3.8 * scale, 2 * scale).fill(WORLD_COLORS.accentLotus);
+  g.ellipse(22 * scale, 33 * scale, 3 * scale, 1.8 * scale).fill(WORLD_COLORS.accentPink);
+
+  c.addChild(g);
+  return c;
+}
+
+/**
+ * 23. CÀNH ANH ĐÀO TIỀN CẢNH (FOREGROUND CHERRY BLOSSOM BRANCH - MỤC 3.3)
+ * Nhánh cây rủ từ mép góc trên màn hình tạo chiều sâu điện ảnh thơ mộng,
+ * bố trí ở sát góc ngoài (trên trái hoặc trên phải), TUYỆT ĐỐI KHÔNG che nhân vật trung tâm.
+ */
+export function createCherryBlossomBranch(scale: number = 1, flip: boolean = false): Container {
+  const c = new Container();
+  c.label = 'CherryBlossomForegroundBranch';
+  const g = new Graphics();
+  const h = 100 * scale;
+  const outer = StyleKit.getOuterStrokeOptions(h);
+  const inner = StyleKit.getInnerStrokeOptions(h);
+
+  // Cành gỗ nâu sẫm vươn từ mép ngoài
+  g.moveTo(0, 0)
+    .quadraticCurveTo(40 * scale, 15 * scale, 90 * scale, 45 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 2 * scale });
+  g.moveTo(45 * scale, 18 * scale)
+    .quadraticCurveTo(65 * scale, 5 * scale, 85 * scale, 12 * scale)
+    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
+
+  // Tán lá hồng rủ xuống
+  g.circle(85 * scale, 35 * scale, 24 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
+  g.circle(110 * scale, 48 * scale, 20 * scale).fill(0xffa8ba).stroke(outer);
+  g.circle(70 * scale, 15 * scale, 18 * scale).fill(0xffccd5).stroke(outer);
+
+  // Hoa anh đào nở rộ trên cành
+  g.circle(75 * scale, 32 * scale, 6 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+  g.circle(75 * scale, 32 * scale, 2.5 * scale).fill(WORLD_COLORS.butter);
+
+  g.circle(100 * scale, 42 * scale, 6.5 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+  g.circle(100 * scale, 42 * scale, 2.5 * scale).fill(WORLD_COLORS.butter);
+
+  g.circle(58 * scale, 12 * scale, 5 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
+  g.circle(58 * scale, 12 * scale, 2 * scale).fill(WORLD_COLORS.butter);
+
+  c.addChild(g);
+  if (flip) {
+    c.scale.x = -1;
+  }
+  return c;
+}
+

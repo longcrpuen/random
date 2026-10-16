@@ -9,6 +9,8 @@ import {
   createSleepingCat,
   createShopBuilding,
   createCloud,
+  createCherryBlossomTree,
+  createCherryBlossomBranch,
 } from './props';
 import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
 import {
@@ -49,6 +51,7 @@ import {
   createWarmPinkColorGrade,
   type AnimatedSunBundle,
 } from './scene/pink-theme';
+import { SakuraPetalsSystem } from './scene/sakura-petals';
 import { getActorFacing, drawDirectionArrow } from './locomotion';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
@@ -87,6 +90,9 @@ export class WorldScene {
 
   // Mặt trời hoạt hình chuyển động & tia sáng nhấp nhô (Mục 3.2)
   public sunBundle: AnimatedSunBundle | null = null;
+
+  // Hệ thống cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3)
+  public sakuraPetals = new SakuraPetalsSystem();
 
   // Danh sách các vật thể đường phố (Cây, đèn, xe đạp, chó, thùng rác)
   public propsList: Container[] = [];
@@ -638,12 +644,18 @@ export class WorldScene {
       this.dogDirection = 1;
       this.actors.register(dogActor);
 
-      this.propsList = [tree1, tree2, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, this.dogProp];
+      const cherryTree = createCherryBlossomTree(1.05);
+      cherryTree.x = width * 0.42;
+      cherryTree.y = plazaTopY + 16;
+      assignEntity(cherryTree, () => cherryTree.y + 85 * 1.05, 'prop');
+
+      this.propsList = [tree1, tree2, cherryTree, sign, trash1, lamp1, bicycle, lamp2, lamp3, trash2, this.dogProp];
 
       // Đăng ký toàn bộ props phố chung vào Actor Registry
       const streetPropsDef = [
         { id: 'prop-tree-1', name: 'Cây phố 1', root: tree1, getFootY: () => tree1.y + 85 * 1.05 },
         { id: 'prop-tree-2', name: 'Cây phố 2', root: tree2, getFootY: () => tree2.y + 85 * 1.02 },
+        { id: 'prop-tree-cherry', name: 'Cây anh đào phố', root: cherryTree, getFootY: () => cherryTree.y + 85 * 1.05 },
         { id: 'prop-sign', name: 'Biển chỉ dẫn phố', root: sign, getFootY: () => sign.y + 20 * 0.95 },
         { id: 'prop-trash-1', name: 'Thùng rác 1', root: trash1, getFootY: () => trash1.y + 16 * 0.95 },
         { id: 'prop-lamp-1', name: 'Cột đèn 1', root: lamp1, getFootY: () => lamp1.y + 34 * 1.0 },
@@ -659,6 +671,7 @@ export class WorldScene {
       // Đăng ký cây và đèn phố chung với backdropRegistry
       backdropRegistry.registerTree({ container: tree1, baseX: tree1.x, baseY: tree1.y, baseRotation: 0, kind: 'regular', flexibility: 1.0 });
       backdropRegistry.registerTree({ container: tree2, baseX: tree2.x, baseY: tree2.y, baseRotation: 0, kind: 'regular', flexibility: 1.0 });
+      backdropRegistry.registerTree({ container: cherryTree, baseX: cherryTree.x, baseY: cherryTree.y, baseRotation: 0, kind: 'cherry', flexibility: 1.2 });
       backdropRegistry.registerLamp(lamp1);
       backdropRegistry.registerLamp(lamp2);
       backdropRegistry.registerLamp(lamp3);
@@ -671,6 +684,24 @@ export class WorldScene {
     // Cập nhật tọa độ khu đi bộ cho CrowdManager (truyền cả height)
     this.crowdManager.resize(groundY, width, height);
     assertOnlySpawnedHumans(this.crowdManager);
+
+    // 5. TIỀN CẢNH (FOREGROUND LAYER — MỤC 3.3): Cành hoa anh đào rủ 2 góc & Cánh hoa rơi
+    this.foregroundLayer.removeChildren();
+
+    // 5.1 Cánh hoa anh đào rơi bồng bềnh liên tục
+    this.foregroundLayer.addChild(this.sakuraPetals.container);
+
+    // 5.2 Cành cây anh đào tiền cảnh ở 2 góc ngoài (không che nhân vật trung tâm)
+    const baseScale = Math.min(1.0, Math.max(0.75, width / 1150));
+    const fgBranchLeft = createCherryBlossomBranch(baseScale * 1.12, false);
+    fgBranchLeft.x = -15;
+    fgBranchLeft.y = -8;
+    this.foregroundLayer.addChild(fgBranchLeft);
+
+    const fgBranchRight = createCherryBlossomBranch(baseScale * 1.12, true);
+    fgBranchRight.x = width + 15;
+    fgBranchRight.y = -5;
+    this.foregroundLayer.addChild(fgBranchRight);
   }
 
   /**
@@ -702,6 +733,10 @@ export class WorldScene {
         cloud.container.x = -100;
       }
     }
+
+    // 1b. Cập nhật cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3)
+    const windIntensity = windOpt ? (windOpt.intensity ?? 1.0) : 0;
+    this.sakuraPetals.update(delta, width, height, windIntensity, isReduced);
 
     // 2. Cập nhật chim lượn
     this.birdPhase += 0.04 * delta;
@@ -1207,6 +1242,7 @@ export class WorldScene {
       this.sunBundle.destroy();
       this.sunBundle = null;
     }
+    this.sakuraPetals.destroy();
     this.crowdManager.clear();
     if (this.app) {
       this.app.destroy(true, { children: true, texture: true });

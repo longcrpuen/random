@@ -748,6 +748,7 @@ export class StageManager {
   }
 
   private applyContainerLayout(_layout: StageLayout): void {
+    void _layout;
     if (!this._container) return;
 
     // Thiết lập màu nền cho container, loại bỏ hoàn toàn viền thừa

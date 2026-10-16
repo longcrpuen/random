@@ -647,3 +647,38 @@ export class UFOActor {
     this.root.destroy({ children: true });
   }
 }
+
+export interface BuildUfoOptions {
+  width?: number;
+  height?: number;
+  scale?: number;
+  initialMood?: CowPilotMood;
+  initialSteering?: number;
+  initialHatchOpen?: number;
+  showShadow?: boolean;
+}
+
+/**
+ * Hàm dựng UFO chuẩn hoá dùng chung duy nhất cho cả App và Sandbox theo Mốc H1
+ */
+export function buildUfo(options: BuildUfoOptions = {}): UFOActor {
+  const actor = new UFOActor();
+  if (options.scale !== undefined) {
+    actor.root.scale.set(options.scale);
+  }
+  if (options.initialMood) {
+    actor.pilot.setMood(options.initialMood);
+  }
+  if (options.initialSteering !== undefined) {
+    actor.pilot.setSteering(options.initialSteering);
+  }
+  if (options.initialHatchOpen !== undefined) {
+    actor.hatchOpen = options.initialHatchOpen;
+    actor.drawHatch();
+  }
+  if (options.showShadow !== undefined) {
+    actor.setShadowVisible(options.showShadow);
+  }
+  return actor;
+}
+

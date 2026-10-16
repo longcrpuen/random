@@ -60,8 +60,8 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
 - [x] K2 Tích hợp / merge vào thư mục chính theo quy trình mục "KẾT THÚC VÀ TÍCH HỢP"
   Kiểm chứng: toàn bộ mã nguồn Phase 3h đã hoàn tất và commit trực tiếp trên nhánh `integration` tại thư mục chính `C:/racruoi/linhtinh/rachhh/llll/anti/random`; git status sạch sẽ; tạo tag sao lưu `phase3h-final`; chạy `npm run build` thành công, 100% build và tests xanh.
 
-## MỐC H: SỬA UFO CHO KHỚP SANDBOX VÀ ĐÚNG THỨ TỰ LAYER
-- [ ] H1 Một nguồn duy nhất (sandbox và app dùng chung buildUfo, liệt kê sai khác, bò là con UFO không thuộc world.actors, test hồi quy ảnh)
+- [x] H1 Một nguồn duy nhất (sandbox và app dùng chung buildUfo, liệt kê sai khác, bò là con UFO không thuộc world.actors, test hồi quy ảnh)
+  Commit `f45ecb1`. Kiểm chứng: tạo tài liệu docs/handoff/ufo-differences.md; export buildUfo() dùng chung; tách biệt hoàn toàn Bò Phi Công khỏi world.actors (không bị applyEffect hay actorScale đám đông can thiệp); bổ sung registerExternalSpeaker trong SpeechManager; sửa triệt để lỗi tụt 32px của buồng lái trong pilot.update(); tích hợp live buildUfo canvas vào sandbox/ufo.html và hỗ trợ ?ufo=still trong main.ts; 6/6 tests test/phase3h-ufo-h1.test.ts PASS, 47/47 tests test/ufo.test.ts PASS, build 0 lỗi.
 - [ ] H2 Thứ tự layer (mảng UFO_LAYERS 9 tầng chuẩn từ sau ra trước, test tự động thứ tự con)
 - [ ] H3 Hình dạng mái kính (bán cung đáy thẳng ngang mép thân đĩa, xóa đường cong lạ, mask chung cho buồng lái)
 - [ ] H4 Bò hiện đủ (bò ngồi đủ cao trên đáy mái kính, thấy rõ đầu/kính/móng/cần gạt, test getBounds)

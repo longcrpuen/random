@@ -1,7 +1,7 @@
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { worldScene, backdrop, actors, speech } from '../../world/scene';
-import { UFOActor } from './ufo-actor';
+import { UFOActor, buildUfo } from './ufo-actor';
 import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
 import { VictimHighlightManager } from './highlight';
@@ -160,15 +160,21 @@ export const ufoMode: UFOPickMode = {
     if (ctx.config.dramaLevel === 'thap') dramaFactor = 0.75;
     if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
 
-    // 1. Khởi tạo diễn viên & hiệu ứng
-    const ufo = new UFOActor();
+    // 1. Khởi tạo diễn viên & hiệu ứng qua hàm dựng dùng chung buildUfo (H1)
+    const ufo = buildUfo();
     const beam = new TractorBeam();
     const gagManager = new UFOGagManager(worldScene.ufoLayer);
     let highlightManager: VictimHighlightManager | null = null;
     activeUfoActor = ufo;
 
-    // Đăng ký Bò Phi Công vào Actor Registry để nhận câu thoại Speech API
-    actors.register(ufo.pilot);
+    // Đăng ký Bò Phi Công vào SpeechManager (externalSpeaker) để nhận câu thoại Speech API
+    // TUYỆT ĐỐI KHÔNG đăng ký vào world.actors theo H1 (tránh bị applyEffect và actorScale can thiệp)
+    speech.registerExternalSpeaker({
+      id: ufo.pilot.id,
+      root: ufo.pilot.root,
+      name: 'Bò Phi Công',
+      headOffset: -38,
+    });
 
     ufo.x = ufoTargetX;
     ufo.y = -220;
@@ -245,6 +251,7 @@ export const ufoMode: UFOPickMode = {
       backdrop.resetAllEffects();
       actors.resetAll();
       speech.clearByOwner('ufo');
+      speech.unregisterExternalSpeaker(ufo.pilot.id);
       console.warn(`[UFOMode] Aborted do: ${reason || 'engine budget timeout'}`);
     };
 
@@ -766,8 +773,8 @@ export const ufoMode: UFOPickMode = {
       // Reset camera
       void camera.reset(0.2);
 
-      // Hủy đăng ký Bò Phi Công khỏi Actor Registry
-      actors.unregister(ufo.pilot.id);
+      // Hủy đăng ký Bò Phi Công khỏi SpeechManager
+      speech.unregisterExternalSpeaker(ufo.pilot.id);
 
       // Dọn sạch hiệu ứng highlight
       if (highlightManager) {

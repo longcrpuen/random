@@ -122,6 +122,17 @@ async function bootstrap(): Promise<void> {
           perfStats,
           overlay,
         };
+
+        // H1: Hỗ trợ query parameter ?ufo=still để gắn UFO tĩnh cố định phục vụ kiểm định & test hồi quy ảnh
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('ufo') === 'still') {
+          const { buildUfo } = await import('./modes/ufo/ufo-actor');
+          const stillUfo = buildUfo({ showShadow: true });
+          stillUfo.root.position.set(app.screen.width * 0.5, Math.round(app.screen.height * 0.35));
+          worldScene.ufoLayer.addChild(stillUfo.root);
+          (window as unknown as { __STILL_UFO__?: unknown }).__STILL_UFO__ = stillUfo;
+          console.info('[UFO] Đã kích hoạt chế độ ?ufo=still với buildUfo cố định.');
+        }
       }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

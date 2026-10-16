@@ -4,6 +4,7 @@ import { actors } from '../actors/registry';
 import { NameBubble } from '../name-bubble';
 import type { PersonSprite } from '../person-sprite';
 import type { CrowdManager } from '../crowd';
+import type { Container } from 'pixi.js';
 import type { SpeechOptions, ActiveSpeechItem } from './types';
 
 export class SpeechManager {
@@ -37,6 +38,21 @@ export class SpeechManager {
   }
 
   private extraBubbles = new Map<string, NameBubble>();
+  private externalSpeakers = new Map<string, { id: string; root: Container; name?: string; headOffset?: number }>();
+
+  public registerExternalSpeaker(speaker: { id: string; root: Container; name?: string; headOffset?: number }): void {
+    this.externalSpeakers.set(speaker.id, speaker);
+  }
+
+  public unregisterExternalSpeaker(id: string): void {
+    this.externalSpeakers.delete(id);
+    const bubble = this.extraBubbles.get(id);
+    if (bubble) {
+      bubble.root.removeFromParent();
+      bubble.destroy();
+      this.extraBubbles.delete(id);
+    }
+  }
 
   /**
    * Phát ngôn một câu thoại có vòng đời cho nhân vật hoặc bất kỳ diễn viên nào (người, NPC, thú cưng, props)
@@ -68,7 +84,7 @@ export class SpeechManager {
       clearTimeout(current.timerId);
     }
 
-    // 3. Tìm sprite nhân vật hoặc diễn viên trong Actor Registry
+    // 3. Tìm sprite nhân vật hoặc diễn viên trong Actor Registry / External Speakers
     const sprite = this.findPersonSprite(personId);
     let bubbleTarget: NameBubble | null = null;
 
@@ -82,23 +98,28 @@ export class SpeechManager {
       }
       bubbleTarget = sprite.bubble;
     } else {
-      // 4b. Diễn viên phi-người (thú cưng, props, creature, v.v.)
+      // 4b. Diễn viên phi-người (thú cưng, props, creature, pilot v.v.)
       const actor = actors.get(personId);
-      if (actor) {
+      const extSpeaker = !actor ? this.externalSpeakers.get(personId) : null;
+      if (actor || extSpeaker) {
         let b = this.extraBubbles.get(personId);
         if (!b) {
-          const defaultLabel = actor.kind === 'creature' ? '' : (actor as unknown as { name?: string }).name ?? '';
+          const defaultLabel = extSpeaker ? (extSpeaker.name ?? '') : (actor?.kind === 'creature' ? '' : (actor as unknown as { name?: string }).name ?? '');
           b = new NameBubble(defaultLabel);
           this.extraBubbles.set(personId, b);
           if (this.crowdManagerRef?.bubblesContainer) {
             this.crowdManagerRef.bubblesContainer.addChild(b.root);
-          } else if (actor.root.parent) {
+          } else if (extSpeaker?.root.parent) {
+            extSpeaker.root.parent.addChild(b.root);
+          } else if (actor?.root.parent) {
             actor.root.parent.addChild(b.root);
           }
         }
-        const headOffset = actor.kind === 'creature' ? -38 : -52;
-        const scale = (actor.root.scale?.y ? Math.abs(actor.root.scale.y) : 1) * 0.9;
-        b.updatePosition(actor.root.x, actor.root.y, -15, scale, headOffset);
+        const targetRoot = extSpeaker ? extSpeaker.root : actor!.root;
+        const headOffset = extSpeaker ? (extSpeaker.headOffset ?? -40) : (actor?.kind === 'creature' ? -38 : -52);
+        const scale = (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
+        const pos = targetRoot.getGlobalPosition ? targetRoot.getGlobalPosition() : { x: targetRoot.x, y: targetRoot.y };
+        b.updatePosition(pos.x, pos.y, -15, scale, headOffset);
         bubbleTarget = b;
       }
     }
@@ -254,10 +275,13 @@ export class SpeechManager {
     if (this.extraBubbles.size === 0) return;
     for (const [id, bubble] of this.extraBubbles.entries()) {
       const actor = actors.get(id);
-      if (actor && actor.root) {
-        const headOffset = actor.kind === 'creature' ? -38 : -52;
-        const scale = (actor.root.scale?.y ? Math.abs(actor.root.scale.y) : 1) * 0.9;
-        bubble.updatePosition(actor.root.x, actor.root.y, -15, scale, headOffset);
+      const ext = !actor ? this.externalSpeakers.get(id) : null;
+      const targetRoot = ext ? ext.root : actor?.root;
+      if (targetRoot) {
+        const headOffset = ext ? (ext.headOffset ?? -40) : (actor?.kind === 'creature' ? -38 : -52);
+        const scale = (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
+        const pos = targetRoot.getGlobalPosition ? targetRoot.getGlobalPosition() : { x: targetRoot.x, y: targetRoot.y };
+        bubble.updatePosition(pos.x, pos.y, -15, scale, headOffset);
       }
     }
   }

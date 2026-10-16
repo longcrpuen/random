@@ -46,6 +46,7 @@ export interface CowPilotActor extends Actor {
   setSteering(direction: number): void;
   setExcited(excited: boolean): void;
   setMood(mood: CowPilotMood): void;
+  setPosition?(x: number, y: number): void;
   update(delta: number): void;
   playIdle?(delta: number): void;
 }
@@ -579,8 +580,14 @@ export function buildCowPilot(): CowPilotActor {
       drawJoystick(curSteering, isPull);
       updateArms(curMood, curSteering, animTime);
 
-      this.root.x = this.x;
-      this.root.y = this.y;
+      this.x = this.root.x;
+      this.y = this.root.y;
+    },
+
+    setPosition(x: number, y: number): void {
+      this.x = x;
+      this.y = y;
+      this.root.position.set(x, y);
     },
 
     playIdle(delta: number): void {

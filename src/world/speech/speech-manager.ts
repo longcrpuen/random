@@ -6,6 +6,9 @@ import type { PersonSprite } from '../person-sprite';
 import type { CrowdManager } from '../crowd';
 import type { Container } from 'pixi.js';
 import type { SpeechOptions, ActiveSpeechItem } from './types';
+import { bubbles, BubbleController } from '../bubble-controller';
+
+export { bubbles, BubbleController };
 
 export class SpeechManager {
   private activeSpeeches = new Map<string, ActiveSpeechItem>();
@@ -21,6 +24,8 @@ export class SpeechManager {
   }
 
   private setupEventListeners(): void {
+    bubbles.setSpeechManager(this);
+
     const onRoundEnd = () => {
       this.clearAll();
     };
@@ -66,6 +71,11 @@ export class SpeechManager {
 
     // 1. Kiểm tra công tắc câu thoại
     if (!captionsEnabled()) {
+      return;
+    }
+
+    // Khi đang trong pha action (bảng tên tập trung), người ngoài danh sách chosen không được phát ngôn (I3)
+    if (bubbles.hasFocus() && !bubbles.isFocused(personId) && !this.externalSpeakers.has(personId)) {
       return;
     }
 
@@ -174,8 +184,18 @@ export class SpeechManager {
       } else {
         if (sprite.bubble) {
           sprite.bubble.restoreName();
-          sprite.bubble.setHighlighted(false);
-          sprite.bubble.setVisible(sprite.alive);
+          if (bubbles.hasFocus() && bubbles.isFocused(personId)) {
+            sprite.bubble.setHighlighted(true);
+            sprite.bubble.root.scale.set(1.65, 1.65);
+            sprite.bubble.setVisible(true);
+          } else if (bubbles.hasFocus() && !bubbles.isFocused(personId)) {
+            sprite.bubble.setVisible(false);
+            sprite.bubble.root.visible = false;
+          } else {
+            sprite.bubble.setHighlighted(false);
+            sprite.bubble.root.scale.set(1.0, 1.0);
+            sprite.bubble.setVisible(sprite.alive);
+          }
         }
       }
     }
@@ -195,6 +215,21 @@ export class SpeechManager {
 
     if (this.crowdManagerRef) {
       this.crowdManagerRef.revokeSpeakingToken(personId);
+    }
+  }
+
+  /**
+   * Xóa toàn bộ thoại của những người không thuộc danh sách chosen (I3)
+   */
+  public clearNonChosen(chosenIds: Set<string>): void {
+    const toClear: string[] = [];
+    for (const id of this.activeSpeeches.keys()) {
+      if (!chosenIds.has(id) && !this.externalSpeakers.has(id)) {
+        toClear.push(id);
+      }
+    }
+    for (const id of toClear) {
+      this.finishSpeech(id);
     }
   }
 

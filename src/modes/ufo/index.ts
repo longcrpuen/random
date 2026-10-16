@@ -1,6 +1,6 @@
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
-import { worldScene, backdrop, actors, speech } from '../../world/scene';
+import { worldScene, backdrop, actors, speech, bubbles } from '../../world/scene';
 import { UFOActor, buildUfo } from './ufo-actor';
 import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
@@ -261,6 +261,7 @@ export const ufoMode: UFOPickMode = {
         s.isControlled = false;
         if (s.built?.shadow) s.built.shadow.visible = true;
       });
+      bubbles.clearFocus();
       backdrop.resetAllEffects();
       actors.resetAll();
       speech.clearByOwner('ufo');
@@ -570,12 +571,8 @@ export const ufoMode: UFOPickMode = {
           backdrop.setEffect('dim', { intensity: 0.82 });
           backdrop.setEffect('lightRays', { intensity: 1.0, color: 0xffe082 });
 
-          // YÊU CẦU C2: ẨN TOÀN BỘ BẢNG TÊN VÀ THOẠI CỦA NGƯỜI KHÔNG TRÚNG
-          remainingSprites.forEach((sprite) => {
-            if (sprite.bubble) {
-              sprite.bubble.setVisible(false);
-            }
-          });
+          // YÊU CẦU C2 & I3: BẢNG TÊN TẬP TRUNG
+          bubbles.focus(chosen.map((p) => p.id));
           speech.clearByOwner('ufo');
 
           // Chuyển toàn bộ sprite người trúng vào suctionContainer (nằm dưới ufo.root nhưng trên đám đông)
@@ -882,6 +879,7 @@ export const ufoMode: UFOPickMode = {
       backdrop.resetAllEffects();
       actors.resetAll();
       speech.clearByOwner('ufo');
+      bubbles.clearFocus();
 
       propsStates.forEach((prop) => {
         prop.container.y = prop.baseY;

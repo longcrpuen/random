@@ -1363,3 +1363,5 @@ export const world = {
   scene: worldScene,
 };
 
+export { bubbles, BubbleController } from './bubble-controller';
+

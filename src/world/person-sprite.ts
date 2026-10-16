@@ -747,8 +747,13 @@ export class PersonSprite implements Actor {
       this.built.backHairContainer.rotation = -0.05 - Math.min(0.2, 0.08 * (Math.abs(vx) || 0.5)) + Math.sin(this.walkPhase * 2) * 0.04;
     }
 
-    this.root.x = this.x;
-    this.root.y = this.y;
+    if (!this.isControlled) {
+      this.root.x = this.x;
+      this.root.y = this.y;
+    } else {
+      this.x = this.root.x;
+      this.y = this.root.y;
+    }
   }
 
   public get vx(): number {

@@ -8,6 +8,7 @@ import { getBubbleNameConfig } from './name-bubble';
 import { actors } from './actors';
 import { speech } from './speech';
 import { stage as globalStage } from './stage';
+import { bubbles } from './bubble-controller';
 
 export interface SceneInvariantViolation {
   spriteId: string;
@@ -257,6 +258,7 @@ export class CrowdManager {
 
     this.root.addChild(this.charactersContainer);
     this.root.addChild(this.bubblesContainer);
+    bubbles.setCrowdManager(this);
   }
 
   public setStage(stage: StageLike | null): void {
@@ -858,20 +860,50 @@ export class CrowdManager {
     // Cập nhật tọa độ bám theo người mượt mà mỗi frame
     for (let i = 0; i < count; i++) {
       const current = this.bubbleSpritesList[i]!;
+      const isFocused = bubbles.isFocused(current.id);
+      if (bubbles.hasFocus() && !isFocused) {
+        current.bubble!.root.visible = false;
+        continue;
+      }
+      if (bubbles.hasFocus() && isFocused) {
+        current.bubble!.root.visible = true;
+        current.bubble!.setHighlighted(true);
+        current.bubble!.root.scale.set(1.65, 1.65);
+      }
       const offset = this.staggerOffsetsMap.get(current) || 0;
+      let posX = current.x;
+      let posY = current.y;
+      if (current.isControlled && current.root) {
+        if (current.root.parent && current.root.parent !== this.charactersContainer) {
+          try {
+            const globalPos = current.root.toGlobal({ x: 0, y: 0 });
+            const localPos = this.bubblesContainer.toLocal(globalPos);
+            posX = localPos.x;
+            posY = localPos.y;
+          } catch {
+            posX = current.root.x;
+            posY = current.root.y;
+          }
+        } else {
+          posX = current.root.x;
+          posY = current.root.y;
+        }
+      }
       current.bubble!.updatePosition(
-        current.x,
-        current.y,
+        posX,
+        posY,
         offset,
         current.baseScale,
         current.getHeadOffsetY()
       );
     }
 
-    // Ẩn bóng thoại của các nhân vật không thuộc diện hiển thị
+    // Ẩn bóng thoại của các nhân vật không thuộc diện hiển thị hoặc không thuộc diện focus (I3)
     for (const sprite of this.sprites) {
-      if (sprite.bubble && (!sprite.alive || !sprite.root.visible)) {
-        sprite.bubble.root.visible = false;
+      if (sprite.bubble) {
+        if (!sprite.alive || !sprite.root.visible || (bubbles.hasFocus() && !bubbles.isFocused(sprite.id))) {
+          sprite.bubble.root.visible = false;
+        }
       }
     }
 
@@ -880,6 +912,51 @@ export class CrowdManager {
       this.bubblesContainer.children.sort((a, b) => {
         return (a.y ?? 0) - (b.y ?? 0);
       });
+    }
+  }
+
+  /**
+   * Áp dụng khóa tập trung bảng tên theo Mốc I3
+   */
+  public applyBubbleFocus(chosenIds: Set<string>): void {
+    for (const sprite of this.sprites) {
+      if (!sprite.bubble) continue;
+      if (chosenIds.has(sprite.id) && sprite.alive) {
+        sprite.bubble.setHighlighted(true);
+        sprite.bubble.root.scale.set(1.65, 1.65);
+        sprite.bubble.root.alpha = 1.0;
+        sprite.bubble.setVisible(true);
+        sprite.bubble.root.visible = true;
+        if (sprite.bubble.root.parent !== this.bubblesContainer) {
+          this.bubblesContainer.addChild(sprite.bubble.root);
+        }
+      } else {
+        sprite.bubble.setVisible(false);
+        sprite.bubble.root.visible = false;
+      }
+    }
+  }
+
+  /**
+   * Hủy khóa tập trung bảng tên và khôi phục hiển thị bình thường
+   */
+  public clearBubbleFocus(): void {
+    for (const sprite of this.sprites) {
+      if (!sprite.bubble) continue;
+      if (sprite.alive && !sprite.isFiller) {
+        sprite.bubble.restoreName();
+        sprite.bubble.setHighlighted(false);
+        sprite.bubble.root.scale.set(1.0, 1.0);
+        sprite.bubble.root.alpha = 1.0;
+        sprite.bubble.setVisible(true);
+        sprite.bubble.root.visible = true;
+        if (sprite.bubble.root.parent !== this.bubblesContainer) {
+          this.bubblesContainer.addChild(sprite.bubble.root);
+        }
+      } else {
+        sprite.bubble.setVisible(false);
+        sprite.bubble.root.visible = false;
+      }
     }
   }
 

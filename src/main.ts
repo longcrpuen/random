@@ -16,6 +16,7 @@ import { engine, PickEngine } from './core/engine';
 import { detectDisplayRefreshRate, getRefreshRateReport } from './core/display-refresh-rate';
 import { stage } from './world/stage';
 import { BUILD_INFO } from './core/build-info';
+import { bubbles } from './world/bubble-controller';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -122,7 +123,9 @@ async function bootstrap(): Promise<void> {
           adaptiveQuality,
           perfStats,
           overlay,
+          bubbles,
         };
+        (window as unknown as { __BUBBLES__?: unknown }).__BUBBLES__ = bubbles;
 
         // H1: Hỗ trợ query parameter ?ufo=still để gắn UFO tĩnh cố định phục vụ kiểm định & test hồi quy ảnh
         const urlParams = new URLSearchParams(window.location.search);

@@ -187,3 +187,5 @@ export class NameBubble {
     this.root.destroy({ children: true });
   }
 }
+
+export { bubbles, BubbleController } from './bubble-controller';

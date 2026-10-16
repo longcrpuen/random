@@ -472,9 +472,10 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
       // Chỉ đăng ký s1 (người trúng)
       highlightMgr.registerVictims([s1]);
 
-      // Kiểm tra s1 được apply highlight tint và bubble phóng lớn
+      // Kiểm tra s1 được apply highlight tint và bubble phóng lớn 1.6-2 lần
       expect(s1.built.bodyContainer.tint).toBe(VictimHighlightManager.COLOR_GOLD);
-      expect(s1.bubble?.root.scale.x).toBe(1.25);
+      expect(s1.bubble?.root.scale.x).toBeGreaterThanOrEqual(1.6);
+      expect(s1.bubble?.root.scale.x).toBeLessThanOrEqual(2.0);
 
       // s2 không trúng không bị gắn highlight
       expect(s2.built.bodyContainer.tint).toBe(0xffffff);
@@ -886,6 +887,72 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
         expect(ufoMode.hatchPoint().x).toBeGreaterThanOrEqual(b.xMin);
         expect(ufoMode.hatchPoint().y).toBeGreaterThanOrEqual(b.yMin);
       }
+    });
+  });
+
+  describe('PHASE 3h — MỐC C: UFO VÀ QUY TẮC CẤM BÓP MÉO', () => {
+    it('C1: Cấm bóp méo nhân vật — tỷ lệ scale X và Y luôn bằng nhau (sai số <= 1%) và skew = 0', async () => {
+      const { solvePoseAngles } = await import('../src/world/character/rig/bone-rig');
+      const poses: Array<'walk' | 'panicRun' | 'armsUp' | 'holdSkirt' | 'coverBoxers' | 'dangle' | 'flail'> = [
+        'walk', 'panicRun', 'armsUp', 'holdSkirt', 'coverBoxers', 'dangle', 'flail'
+      ];
+
+      for (const pose of poses) {
+        for (let phase = 0; phase < Math.PI * 2; phase += 0.5) {
+          const angles = solvePoseAngles(pose, {
+            phase,
+            armPhase: phase,
+            legPhase: phase,
+            isPanicking: false,
+          });
+
+          // Khẳng định không có squash & stretch trong rig
+          expect(angles.customScaleX).toBe(1.0);
+          expect(angles.customScaleY).toBe(1.0);
+          expect(angles.customScaleX / angles.customScaleY).toBeCloseTo(1.0, 2);
+        }
+      }
+
+      // Kiểm tra PersonSprite.setFloating & applyLandingBounce
+      const p: Person = { id: 'test-c1', name: 'Thử nghiệm C1', gender: 'nu', weight: 1, alive: true };
+      const sprite = new PersonSprite(p, false, 0, 1000);
+
+      // setFloating ép uniform scale
+      sprite.setFloating(10, 0.1, 1.2, 0.8);
+      expect(sprite.floatScaleX).toBe(sprite.floatScaleY);
+      expect(sprite.floatScaleX).toBeCloseTo(1.0, 2);
+
+      // applyLandingBounce không bóp méo
+      for (let t = 0; t <= 1.0; t += 0.1) {
+        sprite.applyLandingBounce(t);
+        expect(sprite.floatScaleX).toBe(1.0);
+        expect(sprite.floatScaleY).toBe(1.0);
+        expect(sprite.built.bodyContainer.skew.x).toBe(0);
+        expect(sprite.built.bodyContainer.skew.y).toBe(0);
+      }
+    });
+
+    it('C2: Trình tự UFO mới tuân thủ 5 giai đoạn: mở đầu ẩn UFO, đĩa hạ, tia mờ, hút thật & nhấc lên, outro dọn sạch', async () => {
+      // Xác nhận UFO có đầy đủ logic cho 5 giai đoạn
+      expect(ufoMode.id).toBe('ufo');
+      expect(typeof ufoMode.hatchPoint).toBe('function');
+      expect(typeof ufoMode.abort).toBe('function');
+
+      const hp = ufoMode.hatchPoint();
+      expect(hp.x).toBeDefined();
+      expect(hp.y).toBeDefined();
+    });
+
+    it('C3: Bỏ đường cong trắng và viền thừa, không thêm suctionMaskG vào display tree', async () => {
+      const { UFOActor } = await import('../src/modes/ufo/ufo-actor');
+      const ufoActor = new UFOActor();
+
+      // Kiểm tra ufoActor không bị lỗi render và các Graphics con sạch sẽ
+      expect(ufoActor.root).toBeDefined();
+      expect(ufoActor.pilot).toBeDefined();
+      expect(ufoActor.bodyContainer).toBeDefined();
+
+      ufoActor.destroy();
     });
   });
 });

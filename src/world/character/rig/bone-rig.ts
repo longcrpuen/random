@@ -110,8 +110,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
       customRot = Math.sin(armPhase * 2) * 0.25;
       customY = -Math.abs(Math.sin(armPhase * 3)) * 12;
-      customScaleX = 1.0 + Math.sin(armPhase * 3) * 0.14;
-      customScaleY = 1.0 - Math.sin(armPhase * 3) * 0.14;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       break;
     }
 
@@ -141,8 +141,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       bodyY = -Math.abs(Math.sin(legPhase * 2)) * 2.0;
 
       customRot = Math.sin(armPhase * 1.5) * 0.1;
-      customScaleY = 1.12;
-      customScaleX = 0.92;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       customY = -Math.abs(Math.sin(armPhase * 2)) * 5.0;
       break;
     }
@@ -172,8 +172,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       bodyY = -Math.abs(Math.sin(legPhase * 2)) * 3.0;
 
       customRot = 0.06;
-      customScaleX = 1.08;
-      customScaleY = 0.9;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       customY = 3.0;
       break;
     }
@@ -198,8 +198,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       bodyY = 2.5;
 
       customRot = 0.12;
-      customScaleX = 1.08;
-      customScaleY = 0.92;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       customY = 2.0;
       break;
     }
@@ -230,8 +230,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
       customRot = Math.sin(legPhase * 0.8) * 0.15;
       customY = 6.0;
-      customScaleX = 0.96;
-      customScaleY = 1.04;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       break;
     }
 
@@ -257,8 +257,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       bodyY = Math.sin(legPhase * 2.5) * 5.0;
 
       customRot = Math.sin(armPhase * 3.5) * 0.22;
-      customScaleX = 1.0 + Math.sin(armPhase * 3) * 0.14;
-      customScaleY = 1.0 - Math.sin(armPhase * 3) * 0.14;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
       customY = Math.sin(armPhase * 2) * 6.0;
       break;
     }
@@ -311,9 +311,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
         customRot = Math.sin(legPhase) * 0.12;
         customY = -Math.abs(Math.sin(legPhase * 2)) * 6.5;
-        const squash = Math.sin(legPhase * 2) * 0.06;
-        customScaleX = 1.0 + squash;
-        customScaleY = 1.0 - squash;
+        customScaleX = 1.0;
+        customScaleY = 1.0;
       }
       armLayerLeft = 'back';
       armLayerRight = 'front';

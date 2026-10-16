@@ -1,9 +1,9 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
-import { StyleKit, STROKE_COLOR, strokeFor } from '../../world/style/stylekit';
+import { StyleKit, STROKE_COLOR } from '../../world/style/stylekit';
 import { buildCowPilot, type CowPilotActor, type CowPilotMood } from '../../world/character/pilot';
-export type { CowPilotMood };
+export type { CowPilotMood, CowPilotActor };
 
 interface ShockwaveRing extends Graphics {
   life: number;
@@ -163,19 +163,11 @@ export class UFOActor {
     this.domeG.clear();
     this.domeReflectionG.clear();
 
-    // Vòm kính trong suốt màu xanh ngọc bích pastel nhạt
+    // Mái kính trong suốt màu xanh ngọc bích pastel nhạt, không vẽ vệt cong trắng thừa
     this.domeG
       .ellipse(0, -42, 108, 70)
       .fill({ color: 0xebf8ff, alpha: 0.38 })
       .stroke(strokeThick);
-
-    // Vệt bóng phản quang đôi trên kính tạo cảm giác cong 3D bóng bẩy
-    this.domeReflectionG
-      .arc(-36, -60, 48, Math.PI * 0.72, Math.PI * 1.28, false)
-      .stroke({ width: strokeFor(160, false), color: 0xffffff, alpha: 0.85, join: 'round', cap: 'round' });
-    this.domeReflectionG
-      .arc(-26, -50, 24, Math.PI * 0.72, Math.PI * 1.28, false)
-      .stroke({ width: strokeFor(160, true), color: 0xffffff, alpha: 0.6, join: 'round', cap: 'round' });
   }
 
   /**
@@ -213,7 +205,6 @@ export class UFOActor {
    */
   private drawSaucer(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
-    const strokeThin = StyleKit.getInnerStrokeOptions(160);
 
     // 1. VỎ ĐĨA SAU / ĐÁY (saucerBackG)
     this.saucerBackG.clear();
@@ -249,27 +240,6 @@ export class UFOActor {
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
 
-    // Highlight phản quang kim loại ánh ngọc trai trên nắp đĩa phía trước
-    this.saucerFrontG
-      .arc(0, 10, 210, Math.PI * 0.1, Math.PI * 0.9, false)
-      .stroke({ width: strokeFor(160, true), color: 0xffffff, alpha: 0.75, join: 'round', cap: 'round' });
-
-    // Vành đai giữa (Equatorial bumper rim)
-    this.saucerFrontG
-      .ellipse(0, 4, 218, 38)
-      .stroke({ width: strokeThin.width, color: STROKE_COLOR, alpha: 0.45, join: 'round', cap: 'round' });
-
-    // Các đường gân ghép mảnh kim loại hoạt hình và đinh tán tròn ở nửa trước
-    const ribs = [-150, -100, -50, 50, 100, 150];
-    for (const rx of ribs) {
-      const topY = Math.sin(Math.acos(Math.min(0.95, Math.abs(rx) / 230))) * 12;
-      this.saucerFrontG
-        .moveTo(rx, topY)
-        .lineTo(rx * 0.75, topY + 28)
-        .stroke(strokeThin);
-      // Đinh tán kim loại bo tròn chuẩn StyleKit
-      this.saucerFrontG.circle(rx * 0.75, topY + 26, 2.5).fill(STROKE_COLOR);
-    }
   }
 
   /**
@@ -451,7 +421,7 @@ export class UFOActor {
     const ring = new Graphics() as unknown as ShockwaveRing;
     ring
       .ellipse(0, 46, 70, 24)
-      .stroke({ width: 4, color: 0xffffff, alpha: 0.95, join: 'round', cap: 'round' });
+      .stroke({ width: 2, color: WORLD_COLORS.mint, alpha: 0.6, join: 'round', cap: 'round' });
     ring.life = 1.0;
     this.burstRingsContainer.addChild(ring);
 

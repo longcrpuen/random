@@ -84,10 +84,10 @@ export class VictimHighlightManager {
       this.spotlightsContainer.addChild(spotG);
       this.victimSpotlights.set(sprite.id, spotG);
 
-      // 4. Bubble tên phóng lớn nảy lên & đổi màu viền highlight
+      // 4. Bubble tên phóng lớn (1.8x) nảy lên & viền sáng rực rỡ (C2)
       if (sprite.bubble) {
         sprite.bubble.setHighlighted?.(true);
-        sprite.bubble.root.scale.set(1.25, 1.25);
+        sprite.bubble.root.scale.set(1.8, 1.8);
       }
     }
   }
@@ -128,11 +128,6 @@ export class VictimHighlightManager {
       auraG
         .ellipse(x, y - 4, 32, 46)
         .stroke({ width: 3.5, color: VictimHighlightManager.COLOR_PINK, alpha: 0.85 * pulse, join: 'round', cap: 'round' });
-
-      // Viền trắng trung tâm phát quang
-      auraG
-        .ellipse(x, y - 4, 28, 40)
-        .stroke({ width: 1.8, color: VictimHighlightManager.COLOR_WHITE, alpha: 0.95, join: 'round', cap: 'round' });
     }
 
     // 2. Vẽ Chùm tia sáng đậm hơn quanh người (Focused Spotlight Beam)
@@ -150,16 +145,6 @@ export class VictimHighlightManager {
           x - bottomHalfW, y + 26,
         ])
         .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.28 * pulse });
-
-      // Lõi tia sáng đậm đặc trung tâm
-      spotG
-        .poly([
-          hatchX - topHalfW * 0.45, hatchY,
-          hatchX + topHalfW * 0.45, hatchY,
-          x + bottomHalfW * 0.45, y + 24,
-          x - bottomHalfW * 0.45, y + 24,
-        ])
-        .fill({ color: VictimHighlightManager.COLOR_WHITE, alpha: 0.45 * pulse });
 
       // Đĩa sáng hội tụ ngay dưới chân người bị hút
       spotG
@@ -189,11 +174,11 @@ export class VictimHighlightManager {
       sprite.setFloating(0, rot, enterZoom, enterZoom);
     }
 
-    // 5. Bubble tên phóng lớn nảy lên
+    // 5. Bubble tên phóng lớn (1.8x) nảy lên
     if (sprite.bubble) {
       const bounce = Math.sin(this.time * 12) * 3.5;
       sprite.bubble.root.y += bounce;
-      sprite.bubble.root.scale.set(1.28, 1.28);
+      sprite.bubble.root.scale.set(1.8, 1.8);
     }
   }
 

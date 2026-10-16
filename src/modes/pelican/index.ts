@@ -666,14 +666,11 @@ export const pelicanMode: PickMode = {
                   // Xoay tít trên không
                   victimSprite.root.rotation = t * Math.PI * 4;
 
-                  // Squash & bounce đàn hồi thích ứng actorScale
+                  // C1: Cấm bóp méo nhân vật - scale đều x=y, tiếp đất nhún nảy bằng applyLandingBounce
+                  victimSprite.root.scale.set(actorScale, actorScale);
                   if (t > 0.75) {
                     const landT = (t - 0.75) / 0.25;
-                    const squash = Math.sin(landT * Math.PI);
-                    victimSprite.root.scale.set(
-                      actorScale * (1 + squash * 0.35),
-                      actorScale * (1 - squash * 0.35)
-                    );
+                    victimSprite.applyLandingBounce(landT);
                   }
 
                   if (t >= 1.0) {

@@ -234,7 +234,8 @@ export class PersonSprite implements Actor {
         this.built.bodyContainer.x = (Math.random() - 0.5) * 8 * intensity;
         break;
       case 'wind':
-        this.built.bodyContainer.skew.x = (opts?.direction ?? 1) * 0.25 * intensity;
+        this.built.bodyContainer.rotation = (opts?.direction ?? 1) * 0.08 * intensity;
+        this.built.bodyContainer.skew.set(0, 0);
         break;
     }
   }
@@ -771,38 +772,38 @@ export class PersonSprite implements Actor {
 
   /**
    * Thiết lập tọa độ và xoay khi bị hút bay lơ lửng
+   * Tuân thủ quy tắc C1 (Phase 3h): Cấm bóp méo nhân vật, tỉ lệ scale X và Y luôn bằng nhau
    */
-  public setFloating(yOffset: number, rot: number, sx: number = 1, sy: number = 1): void {
+  public setFloating(yOffset: number, rot: number, sx: number = 1, sy: number = sx): void {
     this.isControlled = true;
     this.floatOffsetY = yOffset;
     this.floatRotation = rot;
-    this.floatScaleX = sx;
-    this.floatScaleY = sy;
+    const uniformS = (sx + sy) / 2;
+    this.floatScaleX = uniformS;
+    this.floatScaleY = uniformS;
   }
 
   /**
-   * Hiệu ứng rơi chạm đất có độ nảy đàn hồi (squash & bounce)
+   * Hiệu ứng rơi chạm đất nhún nảy (co gối bằng động tác xương thật, CẤM bóp méo scale theo C1)
    * @param t Tiến trình từ 0 (chạm đất) đến 1 (ổn định)
    */
   public applyLandingBounce(t: number): void {
     this.isControlled = true;
-    if (t < 0.25) {
-      // Dẹt người ra khi va đập chạm đất
-      const squash = 1 - (t / 0.25) * 0.35;
-      this.floatScaleX = 1 + (1 - squash) * 0.5;
-      this.floatScaleY = squash;
-      this.floatOffsetY = 0;
-    } else if (t < 0.6) {
+    this.floatScaleX = 1;
+    this.floatScaleY = 1;
+
+    if (t < 0.3) {
+      // Nhún gối chạm đất tự nhiên bằng động tác xương
+      const bend = Math.sin((t / 0.3) * Math.PI);
+      this.floatOffsetY = bend * 4.5;
+      this.poseOptions.legPhase = Math.PI * 0.5;
+    } else if (t < 0.65) {
       // Nảy tưng lên nhẹ
-      const bounce = Math.sin(((t - 0.25) / 0.35) * Math.PI) * 14;
+      const bounce = Math.sin(((t - 0.3) / 0.35) * Math.PI) * 10;
       this.floatOffsetY = -bounce;
-      this.floatScaleX = 0.95;
-      this.floatScaleY = 1.05;
     } else {
       // Trở về hình dáng cân bằng
       this.floatOffsetY = 0;
-      this.floatScaleX = 1;
-      this.floatScaleY = 1;
     }
   }
 

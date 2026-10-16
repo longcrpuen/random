@@ -192,29 +192,18 @@ export class TractorBeam {
       ])
       .fill({ color: WORLD_COLORS.mint, alpha: 0.34 });
 
-    // Lớp 3: Lõi lực hút đậm đặc ở trung tâm
+    // Lớp 3: Lõi luồng hút loang lổ chuyển động mềm mại, độ trong suốt thấp nhìn xuyên qua được
     const coreWTop = topW * 0.45;
     const coreWBottom = (bottomW / 2) * 0.45;
+    const noisePulse = Math.sin(this.phase * 3.2) * 8;
     this.coneGraphics
       .poly([
         ufoX - coreWTop, hatchY,
         ufoX + coreWTop, hatchY,
-        bottomCenterX + coreWBottom, groundY + 10,
-        bottomCenterX - coreWBottom, groundY + 10,
+        bottomCenterX + coreWBottom + noisePulse, groundY + 10,
+        bottomCenterX - coreWBottom - noisePulse, groundY + 10,
       ])
-      .fill({ color: WORLD_COLORS.bgCream, alpha: 0.55 });
-
-    // Tia rãnh ánh sáng thẳng dọc theo luồng hút
-    const rayCount = 5;
-    for (let i = 1; i < rayCount; i++) {
-      const frac = i / rayCount;
-      const topRayX = leftTop + (rightTop - leftTop) * frac;
-      const bottomRayX = leftBottom + (rightBottom - leftBottom) * frac;
-      this.coneGraphics
-        .moveTo(topRayX, hatchY)
-        .lineTo(bottomRayX, groundY + 16)
-        .stroke({ width: 1.5, color: 0xffffff, alpha: 0.28 });
-    }
+      .fill({ color: WORLD_COLORS.butter, alpha: 0.28 });
 
     // 3. VÒNG XOÁY NĂNG LƯỢNG THẲNG ĐỨNG
     this.ringsGraphics.clear();

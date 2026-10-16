@@ -355,9 +355,8 @@ export class AirBubbleActor extends Container {
     this.y = this.targetY + bobY;
     this.rotation = wobbleRot;
 
-    // Co giãn phập phồng nhẹ như quả cầu nước đàn hồi (Squash & Stretch)
-    const breathe = Math.sin(this.floatPhase * 1.4) * 0.022;
-    this.scale.set(1 + breathe, 1 - breathe);
+    // C1: Cấm bóp méo nhân vật - quả cầu nước giữ scale đều 1.0 (không squash & stretch lệch trục)
+    this.scale.set(1, 1);
 
     // Giữ chắc nhân vật luôn ở tâm bóng và duy trì động tác đạp chân bơi lội (chỉ khi còn gắn trong bóng)
     if (

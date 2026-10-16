@@ -562,14 +562,15 @@ export const tsunamiMode: PickMode = {
             const smoothX = 3 * p * p - 2 * p * p * p;
             const curX = rel.startX + (rel.targetX - rel.startX) * smoothX;
 
-            // Phục hồi dần tỉ lệ nhân vật từ scale bóng về actorScale chuẩn
-            const curScaleX = rel.startScale + (rel.finalScaleX - rel.startScale) * p;
-            const curScaleY = rel.startScale + (rel.finalScaleY - rel.startScale) * p;
+            // C1: Cấm bóp méo nhân vật - phục hồi dần tỉ lệ nhân vật từ scale bóng về actorScale chuẩn đều (x=y)
+            const dir = rel.finalScaleX < 0 ? -1 : 1;
+            const targetScale = Math.abs(rel.finalScaleX);
+            const curScale = rel.startScale + (targetScale - rel.startScale) * p;
 
             rel.sprite.x = curX;
             rel.sprite.y = curY;
             rel.sprite.root.position.set(curX, curY);
-            rel.sprite.root.scale.set(curScaleX, curScaleY);
+            rel.sprite.root.scale.set(dir * curScale, curScale);
           },
         });
 

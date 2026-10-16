@@ -1,0 +1,25 @@
+# Tiến độ Phase 3g
+
+- [x] 0.1 Đọc docs và kiểm tra git (STATUS_RESUME.md, FINAL_3F.md, CONTRACTS.md, DESIGN.md, PROJECT_BRIEF.md, git log, git status)
+  - Commit: chuẩn bị commit khởi tạo Phase 3g + Đã đọc toàn bộ tài liệu và kiểm tra git log 20 commits & git status
+- [ ] 0.2 Type-check, build và preview production, đo FPS
+- [ ] 0.3 Viết script tự động kiểm chứng cho cả phiên (N lượt, thứ tự pha, bắt console error/webglcontextlost, pixel ratio)
+- [ ] 1.1 Hoạt ảnh bị cắt xén ở mọi chế độ & Hợp đồng vòng đời mới (intro -> action -> outro -> result:show)
+- [ ] 1.2 Chốt chặn thời gian theo "không tiến triển" + trần cứng x3
+- [ ] 1.3 Test thứ tự sự kiện (intro < action < outro < result:show) cho mọi mode x N = 1, 2, 5, 15
+- [ ] 1.4 Lỗi bấm Bốc không hiện / trắng tinh / rò rỉ / sức khỏe cảnh / WebGL context lost recovery
+- [ ] 1.5 Nhân vật, NPC, động vật đi ngược (hướng nhìn, hysteresis, chu kỳ đi, nghiêng thân, test & overlay debug)
+- [ ] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO
+- [ ] 2.1 Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao, 60% nét chi tiết)
+- [ ] 2.2 Tòa A2 đường chéo lòi ra bất thường ở tháp trụ
+- [ ] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt
+- [ ] 2.4 Chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt (devicePixelRatio, resolution)
+- [ ] 3.1 Vòng quay chọn kiểu bốc (chế độ Bất ngờ)
+- [ ] 3.2 Nền tone hồng (gradient hồng đào-hồng phấn, color grade ấm hồng, mặt trời chuyển động, mây trôi)
+- [ ] 3.3 Cây anh đào tán hồng dọc vỉa hè & tiền cảnh, cánh hoa rơi nhẹ lay theo wind
+- [ ] 3.4 Chim bồ câu và gà đặc trưng NEU (buildCreature + StyleKit, world.actors, đi đúng hướng)
+- [ ] 4.1 UI kết quả bố cục liền lạc (thẻ lớn giữa sân khấu, fit-text mận đậm có bóng nhẹ, lưới thẻ N>1, cute confetti/tim)
+- [ ] 5.1 Đo tần số quét màn hình, bỏ giới hạn FPS tự đặt, tách logic 120Hz khỏi render
+- [ ] 5.2 Cài đặt Chất lượng đồ họa (Tự động / Tối đa / Cao / Vừa / Thấp)
+- [ ] 5.3 Tối ưu hiệu năng có đo trước/sau (atlas, ParticleContainer, cache texture, tránh filter lớn, pooling, hash grid né bubble, ngủ actor ngoài màn hình)
+- [ ] 5.4 Bảng đo trước/sau và hướng dẫn người dùng vào docs/handoff/perf.md

@@ -1,9 +1,11 @@
 # Tiến độ Phase 3g
 
 - [x] 0.1 Đọc docs và kiểm tra git (STATUS_RESUME.md, FINAL_3F.md, CONTRACTS.md, DESIGN.md, PROJECT_BRIEF.md, git log, git status)
-  - Commit: chuẩn bị commit khởi tạo Phase 3g + Đã đọc toàn bộ tài liệu và kiểm tra git log 20 commits & git status
-- [ ] 0.2 Type-check, build và preview production, đo FPS
-- [ ] 0.3 Viết script tự động kiểm chứng cho cả phiên (N lượt, thứ tự pha, bắt console error/webglcontextlost, pixel ratio)
+  - Commit: 088a7ae + Đã đọc toàn bộ tài liệu và kiểm tra git log 20 commits & git status
+- [x] 0.2 Type-check, build và preview production, đo FPS
+  - Commit: chuẩn bị commit Bước 0 + Đã chạy tsc, build production trong 4.03s, preview đo 123.3 FPS (màn hình 143Hz)
+- [x] 0.3 Viết script tự động kiểm chứng cho cả phiên (N lượt, thứ tự pha, bắt console error/webglcontextlost, pixel ratio)
+  - Commit: chuẩn bị commit Bước 0 + Đã viết scripts/verify-session.mjs, chạy 12 lượt tái hiện thành công lỗi chốt chặn Timeout (8/12 lượt) và browser exception
 - [ ] 1.1 Hoạt ảnh bị cắt xén ở mọi chế độ & Hợp đồng vòng đời mới (intro -> action -> outro -> result:show)
 - [ ] 1.2 Chốt chặn thời gian theo "không tiến triển" + trần cứng x3
 - [ ] 1.3 Test thứ tự sự kiện (intro < action < outro < result:show) cho mọi mode x N = 1, 2, 5, 15

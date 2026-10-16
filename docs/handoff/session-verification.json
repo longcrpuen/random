@@ -1,0 +1,226 @@
+{
+  "timestamp": "2026-10-16T03:21:45.936Z",
+  "fps": {
+    "avgFps": 123.3,
+    "estimatedHz": 143,
+    "totalFrames": 185
+  },
+  "totalRounds": 12,
+  "timeoutCount": 8,
+  "errorCount": 1,
+  "webglLostCount": 0,
+  "sceneHealthyCount": 12,
+  "errors": [
+    {
+      "type": "exception",
+      "desc": "TypeError: Cannot read properties of null (reading '_x')\n    at be.updateLocalTransform (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:63058)\n    at jl (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:24420)\n    at Xl (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:23808)\n    at Yl._updateRenderGroups (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:27221)\n    at Yl.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:25794)\n    at Ih.emit (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:24841)\n    at tx.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:27072)\n    at yi.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:33268)\n    at Rr.emit (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:72680)\n    at we.update (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:75130)",
+      "timestamp": 1792120831208
+    }
+  ],
+  "results": [
+    {
+      "index": 1,
+      "mode": "ufo",
+      "picks": 1,
+      "durationMs": 5373,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 58,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 2,
+      "mode": "ufo",
+      "picks": 5,
+      "durationMs": 8762,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 58,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 3,
+      "mode": "claw",
+      "picks": 1,
+      "durationMs": 5376,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 4,
+      "mode": "claw",
+      "picks": 5,
+      "durationMs": 8764,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 5,
+      "mode": "tsunami",
+      "picks": 1,
+      "durationMs": 5364,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 6,
+      "mode": "tsunami",
+      "picks": 5,
+      "durationMs": 8759,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 7,
+      "mode": "pelican",
+      "picks": 1,
+      "durationMs": 3272,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 8,
+      "mode": "pelican",
+      "picks": 5,
+      "durationMs": 5411,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 9,
+      "mode": "aura-dog",
+      "picks": 1,
+      "durationMs": 5314,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 10,
+      "mode": "aura-dog",
+      "picks": 5,
+      "durationMs": 7776,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 11,
+      "mode": "surprise",
+      "picks": 1,
+      "durationMs": 5370,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 57,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    },
+    {
+      "index": 12,
+      "mode": "surprise",
+      "picks": 5,
+      "durationMs": 8761,
+      "orderStatus": "TIMEOUT_WARN",
+      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "sceneHealth": {
+        "rootVisible": true,
+        "rootAlpha": 1,
+        "actorsCount": 58,
+        "crowdCount": 45,
+        "canvasValid": true
+      },
+      "webglLost": 0,
+      "errorThrown": null
+    }
+  ]
+}

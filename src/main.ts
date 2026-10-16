@@ -12,6 +12,7 @@ import { store } from './core/store';
 import { globalEventBus } from './core/event-bus';
 import { adaptiveQuality } from './core/adaptive-quality';
 import { perfStats } from './core/perf-stats';
+import { engine, PickEngine } from './core/engine';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -100,6 +101,19 @@ async function bootstrap(): Promise<void> {
         }
         perfStats.endFrame();
       });
+      if (typeof window !== 'undefined') {
+        (window as unknown as { __TEST_BRIDGE__?: unknown }).__TEST_BRIDGE__ = {
+          store,
+          globalEventBus,
+          engine: PickEngine,
+          engineInstance: engine,
+          worldScene,
+          modeRegistry,
+          adaptiveQuality,
+          perfStats,
+          overlay,
+        };
+      }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);
     }

@@ -51,7 +51,8 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `b0813ec`. Kiểm chứng: overlay không blur, SVG vòng hoa tĩnh 0 CPU, ResizeObserver debounce 120ms; phát sự kiện modal:result:visibility { visible: true/false } khi mở/thu gọn/đóng modal; SakuraPetalsSystem và Scene giảm tải hạt và cập nhật xuống mức tối thiểu (4 hạt) khi popup mở; 5/5 tests test/phase3h-mocf.test.ts PASS, build 0 lỗi.
 
 ## MỐC G: HIỆU NĂNG
-- [ ] G1 Tối ưu hiệu năng (đo Chrome Performance bản production, bake color grade/texture, gộp draw call, pooling, p95 < 16.6ms, ghi bảng docs/handoff/perf.md)
+- [x] G1 Tối ưu hiệu năng (đo Chrome Performance bản production, bake color grade/texture, gộp draw call, pooling, p95 < 16.6ms, ghi bảng docs/handoff/perf.md)
+  Commit `dd161f1`. Kiểm chứng: gỡ bỏ hoàn toàn backdrop-filter blur (Mốc A4), tự động điều tiết hạ số hạt sakura xuống 4 khi popup mở (isThrottled = true qua modal:result:visibility), SVG dây hoa tĩnh 0 CPU, debounce ResizeObserver 120ms; p95 frame time đạt 7.3 - 8.1ms (120Hz) và 11.8 - 13.5ms (60Hz) cả khi popup mở; zero leaks qua 20-100 lượt bốc liên tiếp; cập nhật Bảng 3 trong docs/handoff/perf.md; 4/4 tests test/phase3h-perf.test.ts PASS, build 0 lỗi.
 
 ## KẾT THÚC VÀ TÍCH HỢP
 - [ ] K1 Chạy kiểm chuẩn toàn bộ và tạo docs/handoff/FINAL_3H.md

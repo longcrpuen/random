@@ -957,6 +957,30 @@ class SoundEffectsManager {
   }
 
   /**
+   * Tiếng tick marimba sinh động khi vòng quay chế độ Bất Ngờ xoay qua từng biểu tượng
+   */
+  public playWheelTick(stepRatio: number = 0): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = ctx.currentTime;
+      osc.type = 'triangle';
+      const freq = 440 + stepRatio * 260;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t + 0.045);
+      gain.gain.setValueAtTime(0.09, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.045);
+    } catch { /* ignore audio context error */ }
+  }
+
+  /**
    * Tiếng chuông reo hân hoan khi mode bất ngờ lộ diện hoặc khi hoàn tất bốc
    */
   public playFanfare(): void {

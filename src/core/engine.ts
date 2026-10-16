@@ -6,6 +6,7 @@ import { getQuip } from './quips';
 import { getModeWeight, isModeDisabled, isModeEnabled } from './config';
 import { getActiveTimelineCount, getActiveTweensCount, stopAllTimelines } from './choreo';
 import { modeRegistry } from '../modes/registry';
+import { showSurpriseRoulette } from '../ui/surprise-roulette';
 
 export const NO_ELIGIBLE = 'NO_ELIGIBLE' as const;
 export type NoEligibleCode = typeof NO_ELIGIBLE;
@@ -55,6 +56,7 @@ export interface RequestRoundOptions {
   container?: HTMLElement;
   customRunner?: (ctx: PickModeContext, chosen: Person[]) => Promise<void>;
   budgetMs?: number;
+  skipSurpriseIntro?: boolean;
 }
 
 /**
@@ -544,6 +546,19 @@ export class Engine {
           if (options?.customRunner) {
             await options.customRunner(ctx, chosen);
           } else {
+            // MỤC 3.1: VÒNG QUAY CHỌN KIỂU BỐC CHO CHẾ ĐỘ "BẤT NGỜ"
+            if (state.config.modeSelection === 'surprise' && !options?.skipSurpriseIntro) {
+              const eligibleModes = this.getAllModes().filter((m) => {
+                if (m.id === 'placeholder') return false;
+                const weight = state.config.modeWeights?.[m.id];
+                return weight === undefined || weight > 0;
+              });
+              await showSurpriseRoulette({
+                selectedMode,
+                eligibleModes,
+                container,
+              });
+            }
             await selectedMode.run(ctx, chosen);
           }
         } catch (modeErr) {

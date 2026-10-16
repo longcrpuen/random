@@ -111,8 +111,9 @@ export const ufoMode: UFOPickMode = {
       backdrop.setEffect('flicker', { intensity: 0.7 });
       actors.applyEffectToAll('panic', { intensity: 0.8 });
 
+      ctx.reportProgress?.('intro', 0.25);
       ctx.reportProgress?.('bao_hieu', 0.25);
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 20));
 
       if (ctx.config.cameraFocus !== false && chosen.length > 0) {
         const dummyTargets = chosen.map((_, i) => ({ x: 600 + i * 40, y: 500 }));
@@ -125,8 +126,12 @@ export const ufoMode: UFOPickMode = {
       actors.applyEffectToKind('npc', 'panic', { intensity: 1.0 });
       actors.applyEffectToKind('creature', 'float', { phase: 0 });
 
+      ctx.reportProgress?.('action', 0.6);
       ctx.reportProgress?.('dang_hut', 0.6);
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 20));
+
+      ctx.reportProgress?.('outro', 0.85);
+      await new Promise((r) => setTimeout(r, 20));
 
       void camera.reset(0.4);
       backdrop.resetAllEffects();
@@ -257,7 +262,7 @@ export const ufoMode: UFOPickMode = {
         label: 'ufo_arrive_cue',
         sfx: 'ufo_arrive',
         visual: () => {
-          ctx.reportProgress?.('bao_hieu', 0.2);
+          ctx.reportProgress?.('intro', 0.2);
           ufo.setShadowVisible(true);
 
           // Bò Phi Công: biểu cảm focused chăm chú nhìn mặt đất
@@ -351,7 +356,7 @@ export const ufoMode: UFOPickMode = {
           audio.loop('ufo_beam_loop');
         },
         visual: () => {
-          ctx.reportProgress?.('dang_hut', 0.5);
+          ctx.reportProgress?.('action', 0.5);
 
           // Bò Phi Công kéo cần gạt điều khiển
           ufo.pilot.setMood('pull');
@@ -694,7 +699,7 @@ export const ufoMode: UFOPickMode = {
       timeline.addCue('phase_d', {
         label: 'ufo_cleanup_cue',
         visual: () => {
-          ctx.reportProgress?.('reveal', 0.95);
+          ctx.reportProgress?.('outro', 0.85);
           audio.stop('ufo_beam_loop');
           beam.setAlpha(0);
           ufo.setHatchOpen(0);
@@ -737,9 +742,10 @@ export const ufoMode: UFOPickMode = {
             }
             const blastT = (t - 0.25) / 0.75;
             const blastEase = Math.pow(blastT, 3);
-            ufo.y = ufoTargetY - blastEase * 650;
+            ufo.y = ufoTargetY - blastEase * 850;
             ufo.bodyContainer.scale.y = 1 + blastEase * 0.55;
             ufo.bodyContainer.scale.x = Math.max(0.45, 1 - blastEase * 0.35);
+            ufo.root.alpha = Math.max(0, 1 - blastEase * 1.5);
           }
           ufo.update(dt, groundY, screenWidth);
         },

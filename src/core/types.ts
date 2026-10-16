@@ -100,7 +100,9 @@ export type CoreEventMap = {
     round?: number;
   };
   'modal:result:close': void;
+  'modal:result:show': { result: PickResult };
   'mode:selected': { modeId: string; modeName: string };
+  'mode:progress': { phase: string; progress: number };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string };
   'pick:completed': { result: PickResult };
   'person:eliminated': { person: Person };

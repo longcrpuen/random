@@ -59,6 +59,7 @@ export class ResultModal {
     this.isOpen = true;
     this.isChipVisible = false;
     this.render();
+    globalEventBus.emit('modal:result:show', { result });
 
     // Lắng nghe phím tắt Space & Escape khi modal mở
     if (typeof window !== 'undefined') {

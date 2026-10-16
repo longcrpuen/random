@@ -116,12 +116,14 @@ export const pelicanMode: PickMode = {
           worldScene.actors.applyEffectToAll('wind', { intensity: 0.95, direction: 1 });
           worldScene.actors.applyEffectToKind('person', 'panic', { intensity: 0.85 });
 
+          ctx.reportProgress?.('intro', 0.2);
           ctx.reportProgress?.('bay_vao', 0.2);
-          await new Promise((r) => setTimeout(r, 30));
+          await new Promise((r) => setTimeout(r, 20));
           if (isAborted) return;
 
+          ctx.reportProgress?.('action', 0.5);
           ctx.reportProgress?.('ngoam_nguoi', 0.5);
-          await new Promise((r) => setTimeout(r, 30));
+          await new Promise((r) => setTimeout(r, 20));
           if (isAborted) return;
 
           if (ctx.config.cameraFocus !== false) {
@@ -133,8 +135,9 @@ export const pelicanMode: PickMode = {
               .catch(() => {});
           }
 
+          ctx.reportProgress?.('outro', 0.85);
           ctx.reportProgress?.('ia_ra', 0.8);
-          await new Promise((r) => setTimeout(r, 30));
+          await new Promise((r) => setTimeout(r, 20));
           if (isAborted) return;
 
           await camera.reset({ duration: 0.05 }).catch(() => {});
@@ -267,7 +270,7 @@ export const pelicanMode: PickMode = {
         // BƯỚC 1: BỒ NÔNG BAY VÀO TỪ TRÊN CAO (ĐƯỢC BỌC CHỐT CHẶN AN TOÀN)
         // ==============================================================
         if (isAborted) return;
-        ctx.reportProgress?.('bay_vao', 0.15);
+        ctx.reportProgress?.('intro', 0.15);
 
         // Hiệu ứng nền & đám đông
         backdrop.setEffect('wind', { intensity: 1.0 });
@@ -444,7 +447,7 @@ export const pelicanMode: PickMode = {
             if (!ctx.config.reducedEffects) {
               worldScene.shake(180, 2.2);
             }
-            ctx.reportProgress?.('ngoam_nguoi', 0.2 + 0.35 * ((i + 1) / victimCount));
+            ctx.reportProgress?.('action', 0.2 + 0.35 * ((i + 1) / victimCount));
           });
 
           if (isAborted) return;
@@ -731,7 +734,7 @@ export const pelicanMode: PickMode = {
         // ==============================================================
         // BƯỚC 5: BỒ NÔNG BAY THOÁT KHỎI KHUNG NHÌN VÀ CÔNG BỐ KẾT QUẢ
         // ==============================================================
-        ctx.reportProgress?.('bay_di', 0.95);
+        ctx.reportProgress?.('outro', 0.95);
         allSprites.forEach((s) => s.resetPose());
         worldScene.actors.resetAll();
 
@@ -739,12 +742,12 @@ export const pelicanMode: PickMode = {
         const exitStartY = pelican.y;
         const exitTargetX = bounds.xMax + targetWingspan;
         const exitTargetY = bounds.yMin - 140;
-        const exitDur = 0.35 * dramaFactor;
+        const exitDur = Math.max(0.85, 0.85 * dramaFactor);
 
         await choreo.step(
           'phase_5_exit',
           {
-            maxMs: Math.round(800 * dramaFactor),
+            maxMs: Math.round(exitDur * 1000 + 1500),
             onTimeout: () => {
               pelican.x = exitTargetX;
               pelican.y = exitTargetY;

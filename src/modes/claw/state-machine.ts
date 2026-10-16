@@ -245,7 +245,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       label: `${aimLabel}_cue`,
       sfx: 'claw_move',
       visual: () => {
-        onProgress?.('ngam_ban', 0.25);
+        onProgress?.('intro', 0.25);
       },
     });
 
@@ -294,7 +294,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     // 3. CÁC LẦN GẮP HỤT (MISS CYCLES) - 0 đến 2 lần theo dramaLevel
     // -------------------------------------------------------------
     for (let m = 0; m < missCount; m++) {
-      const durMissDrop = 0.38 * timeScale;
+      const durMissDrop = 0.32 * timeScale;
       const missDropLabel = `claw_${clawIndex}_miss_drop_${m}`;
       timeline.addLabel(missDropLabel, t);
       timeline.addCue(missDropLabel, {
@@ -325,7 +325,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissDrop;
 
       // MOMENT CÀNG HỤT & GAG HÀI HƯỚNG
-      const durMissGag = 0.32 * timeScale;
+      const durMissGag = 0.26 * timeScale;
       const missImpactLabel = `claw_${clawIndex}_miss_impact_${m}`;
       timeline.addLabel(missImpactLabel, t);
       timeline.addCue(missImpactLabel, {
@@ -372,7 +372,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissGag;
 
       // KÉO CÀNG LÊN LẠI ĐỂ THỬ LẠI - NẾU CÓ NPC BỊ KẸP THÌ TUỘT RA VÀ RƠI XUỐNG
-      const durMissAscend = 0.38 * timeScale;
+      const durMissAscend = 0.32 * timeScale;
       const missAscendLabel = `claw_${clawIndex}_miss_ascend_${m}`;
       timeline.addLabel(missAscendLabel, t);
       timeline.addCue(missAscendLabel, {
@@ -403,7 +403,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       t += durMissAscend;
 
       // CĂN LẠI TỌA ĐỘ VÀ MỞ RỘNG CÀNG
-      const durReAim = 0.30 * timeScale;
+      const durReAim = 0.24 * timeScale;
       const reAimLabel = `claw_${clawIndex}_reaim_${m}`;
       timeline.addLabel(reAimLabel, t);
       timeline.addCue(reAimLabel, {
@@ -439,7 +439,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       label: `${hitDropLabel}_cue`,
       sfx: 'claw_drop',
       visual: () => {
-        onProgress?.('gap_trung', 0.65);
+        onProgress?.('action', 0.65);
         if (opts.cameraFocus !== false) {
           camera.focus([victim], { zoom: 1.25, duration: Math.min(1.0, 0.8 * timeScale) });
         }
@@ -625,7 +625,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     label: 'result_pop_cue',
     sfx: 'result_pop',
     visual: () => {
-      onProgress?.('mo_capsule', 0.95);
+      onProgress?.('outro', 0.9);
       backdrop.setEffect('shake', { intensity: 0.3, duration: 0.2 });
       onShake?.(180, 2.0);
     },
@@ -642,7 +642,26 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
     },
   });
 
-  timeline.addLabel('finish', capsuleOpenTime + durCapsuleOpen);
+  // Giai đoạn Outro: Máy gắp nhấc càng lên khỏi khung và dọn sạch (tối thiểu ~0.8s)
+  const durClawRetract = 0.85 * timeScale;
+  const retractStart = capsuleOpenTime + durCapsuleOpen;
+  timeline.addLabel('claw_retract', retractStart);
+
+  timeline.addTween({
+    start: 'claw_retract',
+    duration: durClawRetract,
+    ease: ChoreoEase.easeInQuad,
+    onUpdate: (prog, eased, dt) => {
+      claws.forEach((claw) => {
+        // Càng nhấc hẳn lên trên đỉnh màn hình
+        claw.y = -180 * eased;
+      });
+      enclosure.alpha = Math.max(0, 1 - prog * 1.2);
+      enclosure.update(dt);
+    },
+  });
+
+  timeline.addLabel('finish', retractStart + durClawRetract);
 
   return timeline;
 }

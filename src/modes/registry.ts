@@ -15,6 +15,14 @@ export class ModeRegistry {
   }
 
   /**
+   * Xóa toàn bộ các chế độ đã đăng ký (phục vụ test)
+   */
+  public clear(): void {
+    this.modes.clear();
+    this.lastPickedModeId = null;
+  }
+
+  /**
    * Lấy một chế độ theo ID
    */
   public get(id: string): PickMode | undefined {

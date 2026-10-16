@@ -85,18 +85,21 @@ export const tsunamiMode: PickMode = {
 
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt an toàn
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
+      ctx.reportProgress?.('intro', 0.2);
       ctx.reportProgress?.('bao_hieu', 0.2);
-      await new Promise((r) => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 20));
+      ctx.reportProgress?.('action', 0.5);
       ctx.reportProgress?.('song_up', 0.5);
-      await new Promise((r) => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 20));
       ctx.reportProgress?.('duoi_nuoc', 0.7);
-      await new Promise((r) => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 20));
       for (let i = 0; i < chosen.length; i++) {
         ctx.reportProgress?.(`pop_${i}`, 0.82 + (i / Math.max(1, chosen.length)) * 0.06);
-        await new Promise((r) => setTimeout(r, 20));
+        await new Promise((r) => setTimeout(r, 10));
         ctx.reportProgress?.(`fall_${i}`, 0.88 + (i / Math.max(1, chosen.length)) * 0.06);
-        await new Promise((r) => setTimeout(r, 20));
+        await new Promise((r) => setTimeout(r, 10));
       }
+      ctx.reportProgress?.('outro', 0.85);
       ctx.reportProgress?.('nuoc_rut', 0.95);
       await new Promise((r) => setTimeout(r, 20));
       ctx.reportProgress?.('hoan_tat', 1.0);
@@ -203,7 +206,7 @@ export const tsunamiMode: PickMode = {
         label: 'wave_warning_cue',
         sfx: 'wave_warning',
         visual: () => {
-          ctx.reportProgress?.('bao_hieu', 0.2);
+          ctx.reportProgress?.('intro', 0.2);
 
           // 1. Mặt đất rung nhẹ theo hợp đồng
           backdrop.setEffect('shake', { intensity: 0.5, duration: durA });
@@ -267,7 +270,7 @@ export const tsunamiMode: PickMode = {
           audio.loop('underwater_loop');
         },
         visual: () => {
-          ctx.reportProgress?.('song_up', 0.45);
+          ctx.reportProgress?.('action', 0.45);
 
           // Thiết lập hiệu ứng nền nước ngập toàn cảnh
           backdrop.setEffect('waterLevel', { intensity: 0.85 });
@@ -672,25 +675,40 @@ export const tsunamiMode: PickMode = {
       });
 
       // ==============================================================
-      // GIAI ĐOẠN E: HOÀN TẤT & KHÔI PHỤC TOÀN CẢNH (~0.6s)
+      // GIAI ĐOẠN E: HOÀN TẤT & KHÔI PHỤC TOÀN CẢNH (tối thiểu ~0.8s theo hợp đồng 1.1)
       // ==============================================================
-      const timeFinish = timeDrainStart + durAllFalls + 0.2;
+      const durOutro = Math.max(0.85, 0.85 * dramaFactor);
+      const timeFinish = timeDrainStart + durAllFalls;
       timeline.addLabel('phase_finish', timeFinish);
 
       timeline.addCue('phase_finish', {
         label: 'hoan_tat_cue',
         visual: () => {
-          ctx.reportProgress?.('hoan_tat', 1.0);
+          ctx.reportProgress?.('outro', 0.95);
           backdrop.resetAllEffects();
-          camera.reset(0.6).catch(() => {});
+          void camera.reset(durOutro * 0.8);
         },
       });
+
+      timeline.addTween({
+        start: 'phase_finish',
+        duration: durOutro,
+        ease: ChoreoEase.linear,
+        onUpdate: (t) => {
+          if (t >= 0.8) {
+            underwater.visible = false;
+            risingWater.visible = false;
+          }
+        },
+      });
+
+      timeline.addLabel('final_end', timeFinish + durOutro);
 
       // Chạy toàn bộ chuỗi hoạt ảnh đồng bộ ChoreoTimeline được bảo vệ bởi choreo.step
       await choreo.step(
         'tsunami_choreo_run',
         {
-          maxMs: 22000,
+          maxMs: 25000,
           onTimeout: () => {
             tsunamiMode.abort?.('TIMEOUT');
           },
@@ -700,6 +718,8 @@ export const tsunamiMode: PickMode = {
           await timeline.play({ reducedEffects });
         }
       );
+
+      ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       // Dọn dẹp an toàn tuyệt đối mọi tài nguyên theo hợp đồng
       activeTimeline = null;

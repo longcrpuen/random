@@ -67,6 +67,22 @@ export function calculateModeBudget(n: number): number {
   return Math.min(22000, Math.max(4500, raw));
 }
 
+/**
+ * Ngưỡng kiểm tra "không tiến triển" (Stall Timeout Threshold) — Phase 3g Mục 1.2
+ * Bộ đếm reset mỗi khi có nhãn choreo / sự kiện bus / reportProgress; ngưỡng ~8 giây (8000ms).
+ */
+export const NO_PROGRESS_THRESHOLD_MS = 8000;
+
+/**
+ * Trần cứng thời gian tối đa (ms) = ước lượng x 3.
+ * Đảm bảo KHÔNG BAO GIỜ kích hoạt trong lượt bình thường.
+ */
+export function calculateHardCeiling(n: number): number {
+  const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+  const estimated = 5000 + count * 1000;
+  return Math.max(18000, estimated * 3);
+}
+
 export type CleanupHandler = (reason: string) => void;
 let cleanupHandler: CleanupHandler | null = null;
 
@@ -497,39 +513,105 @@ export class Engine {
       modeId: selectedMode.id,
     });
 
-    const budget = options?.budgetMs ?? this.modeBudget(chosen.length);
-    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+    const roundStartTime = Date.now();
+    let lastProgressTime = roundStartTime;
+    const isCustomBudget = typeof options?.budgetMs === 'number' && options.budgetMs > 0;
+    const hardCeiling = isCustomBudget ? options.budgetMs! : calculateHardCeiling(chosen.length);
+
+    // Bắt đầu theo dõi tiến triển toàn cục
+    const unsubWildcard = globalEventBus.onAny(() => {
+      lastProgressTime = Date.now();
+    });
+
+    let watchdogTimer: ReturnType<typeof setInterval> | null = null;
+    let abortReason: string | null = null;
 
     try {
       const container = options?.container || this.containerElement;
-      const ctx = createPickModeContext(state.config, round, chosen, container);
+      const ctx = createPickModeContext(
+        state.config,
+        round,
+        chosen,
+        container,
+        (phase: string, progress: number) => {
+          lastProgressTime = Date.now();
+          globalEventBus.emit('mode:progress', { phase, progress });
+        }
+      );
 
       const runnerPromise = (async () => {
-        if (options?.customRunner) {
-          await options.customRunner(ctx, chosen);
-        } else {
-          await selectedMode.run(ctx, chosen);
+        try {
+          if (options?.customRunner) {
+            await options.customRunner(ctx, chosen);
+          } else {
+            await selectedMode.run(ctx, chosen);
+          }
+        } catch (modeErr) {
+          // Lớp bảo vệ mục 1.4: lỗi ngoại lệ trong setup/run thì abort sạch, khôi phục cảnh, vẫn hiện kết quả
+          console.error(`[Engine] Ngoại lệ trong mode.run("${selectedMode.id}"):`, modeErr);
+          const errReason = `ERROR: Lỗi trong mode "${selectedMode.name}": ${(modeErr as Error)?.message || String(modeErr)}`;
+          try {
+            if (typeof selectedMode.abort === 'function') {
+              selectedMode.abort(errReason);
+            }
+          } catch (abortErr) {
+            console.error('[Engine] Lỗi trong mode.abort sau ngoại lệ:', abortErr);
+          }
+          stopAllTimelines();
+          if (cleanupHandler) {
+            try {
+              cleanupHandler(errReason);
+            } catch (cleanErr) {
+              console.error('[Engine] Lỗi trong cleanupHandler sau ngoại lệ:', cleanErr);
+            }
+          }
+          this.logDebugWarning(errReason, round);
+          globalEventBus.emit('round:error', {
+            code: 'MODE_EXCEPTION',
+            message: errReason,
+          });
         }
       })();
 
-      const timeoutPromise = new Promise<'TIMEOUT'>((resolve) => {
-        timeoutTimer = setTimeout(() => {
-          resolve('TIMEOUT');
-        }, budget);
+      const watchdogPromise = new Promise<'TIMEOUT'>((resolve) => {
+        watchdogTimer = setInterval(() => {
+          const now = Date.now();
+          const stallDuration = now - lastProgressTime;
+          const totalElapsed = now - roundStartTime;
+
+          if (isCustomBudget) {
+            if (totalElapsed >= hardCeiling) {
+              abortReason = `TIMEOUT: Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá ngân sách ${hardCeiling}ms cho ${chosen.length} người.`;
+              resolve('TIMEOUT');
+            }
+          } else {
+            // 1. Kiểm tra stall: không có tiến triển trong NO_PROGRESS_THRESHOLD_MS (8s)
+            if (stallDuration >= NO_PROGRESS_THRESHOLD_MS) {
+              abortReason = `TIMEOUT (STALL): Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) không có tiến triển trong ${stallDuration}ms (ngưỡng ${NO_PROGRESS_THRESHOLD_MS}ms).`;
+              resolve('TIMEOUT');
+            }
+            // 2. Kiểm tra trần cứng: totalElapsed >= hardCeiling (ước lượng x 3)
+            else if (totalElapsed >= hardCeiling) {
+              abortReason = `TIMEOUT (HARD_CEILING): Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá trần cứng thời gian ${hardCeiling}ms (ước lượng x3) cho ${chosen.length} người.`;
+              resolve('TIMEOUT');
+            }
+          }
+        }, 100);
       });
 
       const outcome = await Promise.race([
         runnerPromise.then(() => 'COMPLETED' as const),
-        timeoutPromise,
+        watchdogPromise,
       ]);
 
-      if (timeoutTimer !== null) {
-        clearTimeout(timeoutTimer);
-        timeoutTimer = null;
+      if (watchdogTimer !== null) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
       }
+      unsubWildcard();
 
       if (outcome === 'TIMEOUT') {
-        const reason = `TIMEOUT: Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá ngân sách ${budget}ms cho ${chosen.length} người.`;
+        const reason = abortReason || `TIMEOUT: Hoạt cảnh "${selectedMode.name}" kết thúc sớm do quá hạn thời gian.`;
         console.warn(`[Engine] ${reason}`);
 
         // 1. Gọi mode.abort(reason) nếu có
@@ -563,7 +645,7 @@ export class Engine {
           round,
           modeId: selectedMode.id,
           modeName: selectedMode.name,
-          budgetMs: budget,
+          budgetMs: hardCeiling,
           reason,
         });
       }
@@ -596,10 +678,11 @@ export class Engine {
       store.advanceRound();
       return result;
     } finally {
-      if (timeoutTimer !== null) {
-        clearTimeout(timeoutTimer);
-        timeoutTimer = null;
+      if (watchdogTimer !== null) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
       }
+      unsubWildcard();
       store.setIsRunning(false);
     }
   }

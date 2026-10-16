@@ -114,15 +114,17 @@ export const clawMode: PickMode = {
       backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 });
       backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 });
       try {
-        ctx.reportProgress?.('khoi_tao', 0.2);
+        ctx.reportProgress?.('intro', 0.2);
         if (chosen.length > 0) {
           actors.applyEffectToAll('panic', { intensity: 0.8 });
           speech.say(chosen[0]!.id, 'Cứu tuiii!', { owner: 'claw', ttl: 2000 });
         }
-        await new Promise((r) => setTimeout(r, 40));
-        ctx.reportProgress?.('gap_nguoi', 0.6);
+        await new Promise((r) => setTimeout(r, 20));
+        ctx.reportProgress?.('action', 0.5);
         backdrop.setEffect('shake', { intensity: 0.4, duration: 0.2 });
-        await new Promise((r) => setTimeout(r, 40));
+        await new Promise((r) => setTimeout(r, 20));
+        ctx.reportProgress?.('outro', 0.85);
+        await new Promise((r) => setTimeout(r, 20));
         ctx.reportProgress?.('hoan_tat', 1.0);
       } finally {
         speech.clearByOwner('claw');

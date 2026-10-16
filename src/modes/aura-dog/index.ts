@@ -127,13 +127,17 @@ export const auraDogMode: AuraDogModePlugin = {
 
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt an toàn đồng bộ qua choreo.step
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
-      await choreo.step('cu_xuat_hien', { maxMs: 1000 }, async () => {
-        ctx.reportProgress?.('cu_xuat_hien', 0.2);
-        await new Promise((r) => setTimeout(r, 30));
+      await choreo.step('intro', { maxMs: 1000 }, async () => {
+        ctx.reportProgress?.('intro', 0.2);
+        await new Promise((r) => setTimeout(r, 20));
       });
-      await choreo.step('diem_danh', { maxMs: 1500 }, async () => {
-        ctx.reportProgress?.('diem_danh', 0.6);
-        await new Promise((r) => setTimeout(r, 30));
+      await choreo.step('action', { maxMs: 1500 }, async () => {
+        ctx.reportProgress?.('action', 0.5);
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      await choreo.step('outro', { maxMs: 1000 }, async () => {
+        ctx.reportProgress?.('outro', 0.85);
+        await new Promise((r) => setTimeout(r, 20));
       });
       await choreo.step('hoan_tat', { maxMs: 1000 }, async () => {
         ctx.reportProgress?.('hoan_tat', 1.0);
@@ -252,7 +256,7 @@ export const auraDogMode: AuraDogModePlugin = {
         label: 'dog_arrive_cue',
         sfx: 'dog_aura',
         visual: () => {
-          ctx.reportProgress?.('cu_xuat_hien', 0.15);
+          ctx.reportProgress?.('intro', 0.15);
 
           // 1. Tác động lên toàn bộ diễn viên trong Actor Registry:
           actors.applyEffectToAll('highlight', { intensity: 0.75, color: 0xffe082 });
@@ -722,7 +726,7 @@ export const auraDogMode: AuraDogModePlugin = {
               worldScene.shake(120, 2);
             }
 
-            ctx.reportProgress?.('diem_danh', 0.25 + 0.55 * ((i + 1) / victimCount));
+            ctx.reportProgress?.('action', 0.25 + 0.55 * ((i + 1) / victimCount));
           },
         });
 
@@ -796,7 +800,7 @@ export const auraDogMode: AuraDogModePlugin = {
         label: 'departure_cue',
         sfx: 'result_pop',
         visual: () => {
-          ctx.reportProgress?.('hoan_tat', 0.95);
+          ctx.reportProgress?.('outro', 0.95);
           dogActor.nodSage();
 
           // Camera reset đưa toàn cảnh trở về ban đầu

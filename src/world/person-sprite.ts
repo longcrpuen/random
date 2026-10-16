@@ -310,6 +310,11 @@ export class PersonSprite implements Actor {
     } else if (pose === 'dangle') {
       this.isStrugglingFloating = false;
       this.built.setArmLayers?.('back', 'front');
+    } else if (pose === 'lookUp') {
+      this.lookUpState = true;
+      this.isControlled = true;
+      this.isPanicking = false;
+      this.built.setArmLayers?.('back', 'front');
     }
   }
 
@@ -757,7 +762,7 @@ export class PersonSprite implements Actor {
   }
 
   public get vx(): number {
-    if (this.isPaused || this.isControlled || this.currentPose === 'dangle') return 0;
+    if (this.isPaused || this.isControlled || this.currentPose === 'dangle' || this.currentPose === 'lookUp' || this.lookUpState) return 0;
     return (this.isPanicking ? this.panicDirection * 2.8 : this.direction) * this.speed;
   }
 
@@ -781,13 +786,17 @@ export class PersonSprite implements Actor {
   }
 
   /**
-   * Chế độ ngẩng đầu nhìn lên trời khi có bóng đĩa bay
+   * Chế độ ngẩng đầu nhìn lên trời khi có bóng đĩa bay / càng gắp
    */
   public setLookUp(enable: boolean): void {
     this.isControlled = enable;
     this.lookUpState = enable;
-    if (!enable) {
+    if (enable) {
+      this.setPose('lookUp', { lock: true });
+    } else {
       this.built.headContainer.rotation = 0;
+      this.unlockPose();
+      this.resetPose();
     }
   }
 

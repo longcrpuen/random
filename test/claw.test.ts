@@ -193,17 +193,20 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
       expect([0, 1]).toContain(misses);
     }
 
-    // 3. Cao: 0, 1 hoặc 2 lần hụt
+    // 3. Cao: 0 hoặc 1 lần hụt (xác suất ~50%, KHÔNG BAO GIỜ quá 1 lần theo Phase 3i Mục J3)
     for (let i = 0; i < 30; i++) {
       const misses = determineMissCount('cao');
-      expect([0, 1, 2]).toContain(misses);
+      expect([0, 1]).toContain(misses);
     }
 
-    // 4. Kiểm tra chặn lặp vô hạn với mock RNG
-    const mockRngHigh = () => 0.99;
-    expect(determineMissCount('cao', mockRngHigh)).toBe(2);
-    expect(determineMissCount('vua', mockRngHigh)).toBe(1);
-    expect(determineMissCount('thap', mockRngHigh)).toBe(0);
+    // 4. Kiểm tra kịch bản có chủ ý với mock RNG
+    const mockRngHit = () => 0.10; // r < 0.30/0.50 => hụt 1 lần
+    const mockRngPass = () => 0.90; // r >= 0.50 => gắp trúng ngay 0 hụt
+    expect(determineMissCount('cao', mockRngHit)).toBe(1);
+    expect(determineMissCount('cao', mockRngPass)).toBe(0);
+    expect(determineMissCount('vua', mockRngHit)).toBe(1);
+    expect(determineMissCount('vua', mockRngPass)).toBe(0);
+    expect(determineMissCount('thap', mockRngHit)).toBe(0);
   });
 
   it('8. Lập kế hoạch đợt gắp planClawBatch: phân bổ 1:1, so le stagger, chống đâm xuyên nhau & làn trả giải riêng', () => {
@@ -265,8 +268,8 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     root.addChild(claw);
     root.addChild(capsule);
 
-    const plans = planClawBatch([{ sprite, person: dummyPerson }], enclosure.chuteX, 1024, 'cao', () => 0.99); // 2 misses
-    expect(plans[0]!.missCount).toBe(2);
+    const plans = planClawBatch([{ sprite, person: dummyPerson }], enclosure.chuteX, 1024, 'cao', () => 0.10); // 1 miss (max 1 theo J3)
+    expect(plans[0]!.missCount).toBe(1);
 
     const timeline = new ChoreoTimeline();
     buildClawBatchTimeline({
@@ -286,7 +289,6 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     expect(timeline.resolveTime('claw_0_aim')).toBeGreaterThanOrEqual(0);
     expect(timeline.resolveTime('claw_0_miss_drop_0')).toBeGreaterThan(0);
     expect(timeline.resolveTime('claw_0_miss_impact_0')).toBeGreaterThan(0);
-    expect(timeline.resolveTime('claw_0_miss_drop_1')).toBeGreaterThan(0);
     expect(timeline.resolveTime('claw_0_hit_drop')).toBeGreaterThan(0);
     expect(timeline.resolveTime('claw_0_grip')).toBeGreaterThan(0);
     expect(timeline.resolveTime('claw_0_lift')).toBeGreaterThan(0);
@@ -430,7 +432,7 @@ describe('PHASE 3c / PHASE 4 — Mode Máy Gắp Thú (Claw Machine)', () => {
     actors.register(dog);
 
     // Xây dựng kế hoạch gắp với 1 lần hụt
-    const plans = planClawBatch([{ sprite: victimSprite, person: victimPerson }], enclosure.chuteX, 1024, 'vua', () => 0.9);
+    const plans = planClawBatch([{ sprite: victimSprite, person: victimPerson }], enclosure.chuteX, 1024, 'vua', () => 0.1);
     expect(plans[0]!.missCount).toBe(1);
 
     const timeline = new ChoreoTimeline();

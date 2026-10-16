@@ -263,6 +263,36 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       break;
     }
 
+    case 'lookUp': {
+      // ĐỨNG YÊN NGẨNG ĐẦU NHÌN LÊN TRỜI (Càng gắp / Đĩa bay)
+      leftLegRot = 0;
+      rightLegRot = 0;
+      leftPantLegRot = 0;
+      rightPantLegRot = 0;
+      pantLegStretch = 1.0;
+
+      skirtSway = 0;
+      skirtSkew = 0;
+      skirtScaleY = 1.0;
+
+      // Hai tay hơi co nhẹ đặt hai bên sườn
+      leftArmRot = 0.35 + Math.sin(armPhase * 1.5) * 0.05;
+      rightArmRot = -0.35 - Math.sin(armPhase * 1.5) * 0.05;
+      armLayerLeft = 'back';
+      armLayerRight = 'front';
+
+      // Đầu ngẩng lên cao nhìn trời (-0.42 rad)
+      headRot = -0.42;
+      bodyRot = 0.04;
+      bodyY = 0;
+
+      customRot = -0.08;
+      customY = 0;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
+      break;
+    }
+
     case 'walk':
     default: {
       if (ctx.isPaused) {

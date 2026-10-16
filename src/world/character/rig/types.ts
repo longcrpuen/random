@@ -12,7 +12,8 @@ export type PoseType =
   | 'holdSkirt'     // Hai tay đè giữ váy tránh gió cuốn (cho nữ / mặc váy)
   | 'coverBoxers'   // Hai tay che quần đùi bảo hộ chấm bi (cho nam / mặc quần)
   | 'dangle'        // Thả lỏng chân tay đung đưa khi bị túm cổ áo/sau gáy lên không
-  | 'flail';        // Vùng vẫy đạp chân quẫy tay dữ dội trên không / trong nước
+  | 'flail'         // Vùng vẫy đạp chân quẫy tay dữ dội trên không / trong nước
+  | 'lookUp';       // Dừng lại ngước nhìn lên trời (càng gắp / đĩa bay rình)
 
 export interface PoseOptions {
   armPhase?: number;     // Pha vẫy tay (dùng trong ticker hoặc choreo)

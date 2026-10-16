@@ -153,6 +153,20 @@ async function bootstrap(): Promise<void> {
           };
           console.info('[Tsunami] Đã kích hoạt chế độ ?tsunami=still.');
         }
+
+        // J3: Hỗ trợ query parameter ?claw=still phục vụ kiểm định & test hồi quy ảnh máy gắp
+        if (urlParams.get('claw') === 'still') {
+          const { ClawActor } = await import('./modes/claw/claw-actor');
+          const { ArcadeEnclosure, PrizeCapsuleActor } = await import('./modes/claw/enclosure');
+          const { ClawGagManager } = await import('./modes/claw/gags');
+          (window as unknown as any).__CLAW_STILL__ = {
+            ClawActor,
+            ArcadeEnclosure,
+            PrizeCapsuleActor,
+            ClawGagManager,
+          };
+          console.info('[Claw] Đã kích hoạt chế độ ?claw=still.');
+        }
       }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

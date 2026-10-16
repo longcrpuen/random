@@ -52,23 +52,22 @@ export const CLAW_PANIC_QUIPS = [
 ];
 
 /**
- * Xác định số lần gắp hụt theo dramaLevel:
- * - 'thap': 0 lần hụt (chủ yếu gắp trúng ngay).
- * - 'vua': 0 đến 1 lần hụt ngẫu nhiên.
- * - 'cao': 0 đến 2 lần hụt ngẫu nhiên.
+ * Xác định số lần gắp hụt theo dramaLevel (Phase 3i - Mục J3):
+ * - 'thap': 0% hụt (0 lần, luôn gắp trúng ngay).
+ * - 'vua': ~30% hụt 1 lần, 70% gắp trúng ngay.
+ * - 'cao': ~50% hụt 1 lần, 50% gắp trúng ngay.
+ * - KHÔNG BAO GIỜ quá 1 lần (tối đa 1 lần hụt kịch tính có chủ ý).
  */
 export function determineMissCount(dramaLevel: string | undefined, rng: () => number = Math.random): number {
   if (dramaLevel === 'thap') {
     return 0;
   }
+  const r = rng();
   if (dramaLevel === 'cao') {
-    const r = rng();
-    if (r < 0.25) return 0;
-    if (r < 0.65) return 1;
-    return 2;
+    return r < 0.50 ? 1 : 0;
   }
-  // dramaLevel === 'vua' hoặc mặc định
-  return rng() < 0.5 ? 0 : 1;
+  // dramaLevel === 'vua' hoặc mặc định: ~30%
+  return r < 0.30 ? 1 : 0;
 }
 
 /**
@@ -217,7 +216,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
   const clawFinishTimes: number[] = [];
 
   plans.forEach((plan) => {
-    const { clawIndex, victim, missCount, aimTargetX, staggerSeconds, chuteSlotX, initialX } = plan;
+    const { clawIndex, victim, missCount, staggerSeconds, chuteSlotX, initialX } = plan;
     const claw = claws[clawIndex]!;
     let mistakenVictim: PersonSprite | null = null;
 
@@ -246,6 +245,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_move',
       visual: () => {
         onProgress?.('intro', 0.25);
+        // Khi càng khóa mục tiêu, người đó dừng lại ngước nhìn (pose)
+        victim.isControlled = true;
+        victim.setLookUp?.(true);
       },
     });
 
@@ -255,7 +257,8 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       duration: durAim,
       ease: ChoreoEase.easeInOutQuad,
       onUpdate: (_p, eased, dt) => {
-        claw.carriageX = startX + (aimTargetX - startX) * eased;
+        const targetX = victim.x;
+        claw.carriageX = startX + (targetX - startX) * eased;
         claw.clawX = claw.carriageX;
         claw.addImpulse((Math.random() - 0.5) * 0.05);
         claw.updatePhysics(dt);
@@ -275,7 +278,11 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       label: `${antLabel}_cue`,
       visual: () => {
         claw.openRatio = 0.98;
+        claw.carriageX = victim.x;
+        claw.clawX = victim.x;
         claw.updateClawPose();
+        victim.isControlled = true;
+        victim.setLookUp?.(true);
       },
     });
     timeline.addTween({
@@ -309,6 +316,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         },
       });
 
+      const missOffset = clawIndex % 2 === 0 ? 38 : -38;
       const startDropY = claw.clawY;
       const targetDropY = groundY + 12;
       timeline.addTween({
@@ -317,6 +325,8 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         ease: ChoreoEase.easeInQuad,
         onUpdate: (_p, eased, dt) => {
           claw.clawY = startDropY + (targetDropY - startDropY) * eased;
+          claw.carriageX = victim.x + missOffset;
+          claw.clawX = claw.carriageX;
           claw.updatePhysics(dt);
           claw.updateClawPose();
           enclosure.update(dt);
@@ -402,7 +412,7 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       });
       t += durMissAscend;
 
-      // CĂN LẠI TỌA ĐỘ VÀ MỞ RỘNG CÀNG
+      // CĂN LẠI TỌA ĐỘ VÀ MỞ RỘNG CÀNG (NGƯỜI DỪNG LẠI NGƯỚC NHÌN)
       const durReAim = 0.24 * timeScale;
       const reAimLabel = `claw_${clawIndex}_reaim_${m}`;
       timeline.addLabel(reAimLabel, t);
@@ -412,14 +422,17 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         visual: () => {
           claw.openRatio = 0.98;
           claw.updateClawPose();
+          victim.isControlled = true;
+          victim.setLookUp?.(true);
         },
       });
+      const reAimStartX = claw.carriageX;
       timeline.addTween({
         start: reAimLabel,
         duration: durReAim,
         ease: ChoreoEase.easeInOutQuad,
         onUpdate: (_p, eased, dt) => {
-          claw.carriageX = claw.carriageX + (aimTargetX - claw.carriageX) * eased;
+          claw.carriageX = reAimStartX + (victim.x - reAimStartX) * eased;
           claw.clawX = claw.carriageX;
           claw.updatePhysics(dt);
           claw.updateClawPose();
@@ -440,6 +453,8 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       sfx: 'claw_drop',
       visual: () => {
         onProgress?.('action', 0.65);
+        victim.isControlled = true;
+        victim.setLookUp?.(true);
         if (opts.cameraFocus !== false) {
           camera.focus([victim], { zoom: 1.25, duration: Math.min(1.0, 0.8 * timeScale) });
         }
@@ -457,6 +472,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       ease: ChoreoEase.easeInQuad,
       onUpdate: (_p, eased, dt) => {
         claw.clawY = hitStartDropY + (hitTargetDropY - hitStartDropY) * eased;
+        // Càng bám theo vị trí người mỗi frame trong lúc hạ nên KHÔNG thể hụt ngoài ý muốn
+        claw.carriageX = victim.x;
+        claw.clawX = victim.x;
         claw.updatePhysics(dt);
         claw.updateClawPose();
         enclosure.update(dt);

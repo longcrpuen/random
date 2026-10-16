@@ -112,6 +112,7 @@ export type CoreEventMap = {
   'pool:reset': void;
   'avatar:changed': { personId: string; avatarUrl?: string };
   'ufo:beam-pulse': { intensity: number };
+  'quality:adaptive-changed': { level: 'toi_da' | 'cao' | 'vua' | 'thap' };
   'scene:contextlost': void;
   'scene:contextrestored': void;
 };

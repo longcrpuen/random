@@ -53,7 +53,6 @@ export const QUALITY_PROFILES: Record<'toi_da' | 'cao' | 'vua' | 'thap', Quality
 
 export class AdaptiveQualityController {
   private lowFpsStartTime: number | null = null;
-  private highFpsStartTime: number | null = null;
   private userManuallyToggled: boolean = false;
   private hasAutoDowngraded: boolean = false;
   private autoEffectiveLevel: 'toi_da' | 'cao' | 'vua' | 'thap' = 'toi_da'; // Mặc định tự động hướng lên Tối đa
@@ -98,7 +97,6 @@ export class AdaptiveQualityController {
   public reportFPS(fps: number, isTabVisible: boolean = true): { triggered: boolean; message?: string } {
     if (!isTabVisible || this.userManuallyToggled) {
       this.lowFpsStartTime = null;
-      this.highFpsStartTime = null;
       return { triggered: false };
     }
 
@@ -106,7 +104,6 @@ export class AdaptiveQualityController {
     // Chỉ tự động điều chỉnh khi ở chế độ 'auto'
     if (currentConfig.qualityLevel && currentConfig.qualityLevel !== 'auto') {
       this.lowFpsStartTime = null;
-      this.highFpsStartTime = null;
       return { triggered: false };
     }
 
@@ -114,7 +111,6 @@ export class AdaptiveQualityController {
 
     // 1. Hạ chất lượng khi FPS tụt liên tục dưới ngưỡng (< 45 FPS trong 2 giây)
     if (fps < this.threshold && fps > 5) {
-      this.highFpsStartTime = null;
       if (this.lowFpsStartTime === null) {
         this.lowFpsStartTime = now;
       } else if (now - this.lowFpsStartTime >= this.durationMs) {
@@ -154,7 +150,6 @@ export class AdaptiveQualityController {
 
   public reset(): void {
     this.lowFpsStartTime = null;
-    this.highFpsStartTime = null;
     this.userManuallyToggled = false;
     this.hasAutoDowngraded = false;
     this.autoEffectiveLevel = 'toi_da';

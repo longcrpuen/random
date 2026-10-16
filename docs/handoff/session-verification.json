@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-10-16T05:53:39.411Z",
+  "timestamp": "2026-10-16T06:20:22.386Z",
   "fps": {
-    "avgFps": 83.8,
-    "estimatedHz": 72,
-    "totalFrames": 126
+    "avgFps": 44.7,
+    "estimatedHz": 48,
+    "totalFrames": 67
   },
   "totalRounds": 18,
   "timeoutCount": 0,
@@ -16,7 +16,7 @@
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 8011,
+      "durationMs": 8267,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -34,7 +34,7 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 9326,
+      "durationMs": 9333,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -52,7 +52,7 @@
       "index": 3,
       "mode": "ufo",
       "picks": 15,
-      "durationMs": 10002,
+      "durationMs": 10121,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -70,7 +70,7 @@
       "index": 4,
       "mode": "claw",
       "picks": 1,
-      "durationMs": 4977,
+      "durationMs": 5380,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -88,7 +88,7 @@
       "index": 5,
       "mode": "claw",
       "picks": 5,
-      "durationMs": 9349,
+      "durationMs": 10601,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -106,7 +106,7 @@
       "index": 6,
       "mode": "claw",
       "picks": 15,
-      "durationMs": 18061,
+      "durationMs": 21334,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -124,7 +124,7 @@
       "index": 7,
       "mode": "tsunami",
       "picks": 1,
-      "durationMs": 8675,
+      "durationMs": 8707,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -142,7 +142,7 @@
       "index": 8,
       "mode": "tsunami",
       "picks": 5,
-      "durationMs": 9940,
+      "durationMs": 9878,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -160,7 +160,7 @@
       "index": 9,
       "mode": "tsunami",
       "picks": 15,
-      "durationMs": 11624,
+      "durationMs": 11553,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -178,7 +178,7 @@
       "index": 10,
       "mode": "pelican",
       "picks": 1,
-      "durationMs": 3838,
+      "durationMs": 3881,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -196,7 +196,7 @@
       "index": 11,
       "mode": "pelican",
       "picks": 5,
-      "durationMs": 6227,
+      "durationMs": 6303,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -214,7 +214,7 @@
       "index": 12,
       "mode": "pelican",
       "picks": 15,
-      "durationMs": 12391,
+      "durationMs": 12696,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -232,7 +232,7 @@
       "index": 13,
       "mode": "aura-dog",
       "picks": 1,
-      "durationMs": 5366,
+      "durationMs": 5412,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -250,7 +250,7 @@
       "index": 14,
       "mode": "aura-dog",
       "picks": 5,
-      "durationMs": 7942,
+      "durationMs": 7999,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -268,7 +268,7 @@
       "index": 15,
       "mode": "aura-dog",
       "picks": 15,
-      "durationMs": 13419,
+      "durationMs": 13752,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -286,7 +286,7 @@
       "index": 16,
       "mode": "surprise",
       "picks": 1,
-      "durationMs": 6684,
+      "durationMs": 7142,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -304,7 +304,7 @@
       "index": 17,
       "mode": "surprise",
       "picks": 5,
-      "durationMs": 10589,
+      "durationMs": 11965,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -322,7 +322,7 @@
       "index": 18,
       "mode": "surprise",
       "picks": 15,
-      "durationMs": 21783,
+      "durationMs": 14251,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {

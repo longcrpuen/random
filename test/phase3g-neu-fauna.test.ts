@@ -46,7 +46,10 @@ describe('PHASE 3g — MỤC 3.4: CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU', () 
 
   it('4. NEUFaunaController khởi tạo đàn bồ câu nhỏ (3 con) và gà (2 con) đăng ký vào world.actors', () => {
     const parentContainer = new Container();
-    const assignEntity = (c: Container, _getFootY: () => number) => c;
+    const assignEntity = (c: Container, footYFn: () => number) => {
+      (c as any).getFootY = footYFn;
+      return c;
+    };
 
     const fauna = new NEUFaunaController(
       actors,
@@ -76,7 +79,10 @@ describe('PHASE 3g — MỤC 3.4: CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU', () 
 
   it('5. Hành vi bồ câu: mổ đất, đi lạch bạch đúng hướng, bay vút lên khi hoảng rồi sà xuống', () => {
     const parentContainer = new Container();
-    const assignEntity = (c: Container, _getFootY: () => number) => c;
+    const assignEntity = (c: Container, footYFn: () => number) => {
+      (c as any).getFootY = footYFn;
+      return c;
+    };
 
     const fauna = new NEUFaunaController(
       actors,
@@ -117,7 +123,10 @@ describe('PHASE 3g — MỤC 3.4: CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU', () 
 
   it('6. Luôn nằm trong stage.bounds và giữ đúng hướng nhìn theo vận tốc', () => {
     const parentContainer = new Container();
-    const assignEntity = (c: Container, _getFootY: () => number) => c;
+    const assignEntity = (c: Container, footYFn: () => number) => {
+      (c as any).getFootY = footYFn;
+      return c;
+    };
 
     const fauna = new NEUFaunaController(
       actors,

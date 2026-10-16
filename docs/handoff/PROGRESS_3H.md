@@ -24,11 +24,11 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
 
 ## MỐC C: UFO VÀ QUY TẮC CẤM BÓP MÉO
 - [x] C1 CẤM BÓP MÉO NHÂN VẬT (bỏ squash & stretch/méo lên người ở mọi mode, chỉ scale đều x=y; thay bằng pose/động tác thật; test sample scale x/y và skew)
-  Commit pending. Kiểm chứng: loại bỏ squash/stretch trên bone-rig, person-sprite enforce uniform scale (floatScaleX = floatScaleY = uniformS), pelican/tsunami bỏ méo hình; test tự động lấy mẫu mọi pose và landing bounce khẳng định scale x/y sai số 0% và skew = 0.
+  Commit `b9a4cd1`. Kiểm chứng: loại bỏ squash/stretch trên bone-rig, person-sprite enforce uniform scale (floatScaleX = floatScaleY = uniformS), pelican/tsunami bỏ méo hình; test tự động lấy mẫu mọi pose và landing bounce khẳng định scale x/y sai số 0% và skew = 0.
 - [x] C2 TRÌNH TỰ UFO MỚI (rung loạn và gió mạnh 1.5-2s trước khi hạ; đĩa hạ đung đưa; tia mờ loang lổ nhìn xuyên; ẩn tên người khác và phóng to tên người trúng; sprite bay lên thật; pose đạp chân liên tục; chui bụng có mask; đĩa bay xa rồi mới hiện popup)
-  Commit pending. Kiểm chứng: hoàn thành 5 phase timeline (intro 1.8s không UFO -> đĩa hạ 1.4s -> tia mờ 1.4s -> hút thật 2.4s+ với ẩn tên người khác & phóng to tên trúng 1.8x, sprite bay theo Bezier chân đạp liên tục -> outro 1.5s UFO bay vút lên trời rồi mới kết thúc timeline).
+  Commit `b9a4cd1`. Kiểm chứng: hoàn thành 5 phase timeline (intro 1.8s không UFO -> đĩa hạ 1.4s -> tia mờ 1.4s -> hút thật 2.4s+ với ẩn tên người khác & phóng to tên trúng 1.8x, sprite bay theo Bezier chân đạp liên tục -> outro 1.5s UFO bay vút lên trời rồi mới kết thúc timeline).
 - [x] C3 Bỏ ngay ĐƯỜNG CONG TRẮNG lớn và viền thừa quanh UFO (xóa vệt/đường cong trắng nội suy debug và viền thừa)
-  Commit pending. Kiểm chứng: loại bỏ suctionMaskG khỏi worldScene.ufoLayer (khắc phục dứt điểm hộp/vệt trắng PixiJS mask), xóa bỏ các đường viền/arc trắng thừa trên thân đĩa và vòm kính; 47/47 tests ufo.test.ts PASS, build 0 lỗi.
+  Commit `b9a4cd1`. Kiểm chứng: loại bỏ suctionMaskG khỏi worldScene.ufoLayer (khắc phục dứt điểm hộp/vệt trắng PixiJS mask), xóa bỏ các đường viền/arc trắng thừa trên thân đĩa và vòm kính; 47/47 tests ufo.test.ts PASS, build 0 lỗi.
 
 ## MỐC D: SÓNG THẦN VÀ BỒ NÔNG
 - [ ] D1 Sóng thần (người trúng từ vùng nhìn thấy, bong bóng nổi lên xếp đều căn giữa stage.visibleRect, vỡ lần lượt, rơi co gối không méo hình, nước rút hết rồi mới hiện kết quả)

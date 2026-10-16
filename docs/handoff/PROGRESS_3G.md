@@ -44,3 +44,16 @@
   - Commit: 9d77a6d + Kiểm chứng bằng 5/5 test trong test/phase3g-perf-optimization.test.ts pass (ngủ actor ngoài màn hình sleep offscreen actors qua sleepUpdate bỏ qua tính toán rig/animation khi ra khỏi biên; bong bóng tên cache texture ở đúng độ phân giải resolution >= 2 và lastDrawnState chống redraw lãng phí; hạt sakura dùng Float32Array typed arrays zero-allocation mỗi frame; các lớp nền tĩnh farHousesLayer/nearShopsLayer/roadLayer/streetLayer/foregroundLayer thiết lập isRenderGroup = true và cullable = true; color grade dùng quad mỏng không filter; khẳng định zero-leak listener/ticker/tween qua 100 lượt bốc liên tiếp), 43/43 test files (696/696 tests) pass 100%
 - [x] 5.4 Bảng đo trước/sau và hướng dẫn người dùng vào docs/handoff/perf.md
   - Commit: cb38ac5 + Kiểm chứng bằng tài liệu docs/handoff/perf.md hoàn chỉnh: giải thích nguyên lý V-Sync phần cứng không thể vượt quá tần số quét màn hình (60Hz -> 60 FPS, 120Hz/144Hz -> 120 FPS); bảng benchmark đo trước/sau trên bản production khi đóng DevTools cho cả 2 kịch bản 120Hz và 60Hz qua mọi mode ở N = 1, 5, 15 với 50 diễn viên (p95 < 8.33ms ở 120Hz, draw calls 32-48); ma trận 5 cấu hình chất lượng đồ họa; 3 hướng dẫn cốt lõi cho người dùng (chạy production, đóng DevTools, bật card đồ họa rời GPU High Performance)
+
+---
+
+## 6. TÍCH HỢP VÀO THƯ MỤC CHÍNH (`random`)
+- **Trạng thái:** Toàn bộ 5 Mốc Phase 3g đã hoàn tất 100%, type-check 0 lỗi, lint 0 lỗi, 43/43 test files PASS (696/696 tests), production build xanh trong 3.48s, verify-session 18/18 PASS.
+- **Thư mục chính:** `C:/racruoi/linhtinh/rachhh/llll/anti/random` (nhánh tích hợp: `integration`).
+- **Nhánh worktree:** `implement_phase_3g`.
+- **Tag sao lưu trước merge:** `backup-before-merge-phase-3g`.
+- **Nhắc lệnh chạy kiểm tra ứng dụng ở thư mục chính sau khi merge:**
+  ```powershell
+  cd C:\racruoi\linhtinh\rachhh\llll\anti\random
+  npm run preview
+  ```

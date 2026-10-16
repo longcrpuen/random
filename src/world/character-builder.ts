@@ -393,7 +393,11 @@ export function generateRandomVisualConfig(
  * Xây dựng nhân vật Custom Sticker từ ảnh tùy chỉnh (ảnh tải lên người dùng)
  * Có viền sticker die-cut chuẩn hoạt hình, chân hoạt hình nhún nhảy, xử lý nạp texture an toàn
  */
-export function buildCustomStickerCharacter(avatarUrl: string, config: CharacterVisualConfig): BuiltCharacter {
+export function buildCustomStickerCharacter(
+  avatarUrl: string,
+  config: CharacterVisualConfig,
+  actorScale: number = 1.0
+): BuiltCharacter {
   const root = new Container();
   const bodyContainer = new Container();
   const headContainer = new Container();
@@ -414,11 +418,17 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
 
   // Chân nhỏ hoạt hình bên dưới sticker để nhún nhảy khi đi bộ
   const stubLegLeft = new Graphics();
-  stubLegLeft.roundRect(-12, 10, 8, 12, 4).fill(config.shoeColor).stroke(StyleKit.getOuterStrokeOptions(120));
+  stubLegLeft
+    .roundRect(-12, 10, 8, 12, 4)
+    .fill(config.shoeColor)
+    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
   leftLeg.addChild(stubLegLeft);
 
   const stubLegRight = new Graphics();
-  stubLegRight.roundRect(4, 10, 8, 12, 4).fill(config.shoeColor).stroke(StyleKit.getOuterStrokeOptions(120));
+  stubLegRight
+    .roundRect(4, 10, 8, 12, 4)
+    .fill(config.shoeColor)
+    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
   rightLeg.addChild(stubLegRight);
   bodyContainer.addChild(leftLeg, rightLeg);
 
@@ -427,7 +437,7 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
   stickerBacking
     .roundRect(-34, -58, 68, 68, 18)
     .fill(0xffffff)
-    .stroke(StyleKit.getOuterStrokeOptions(120));
+    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
   bodyContainer.addChild(stickerBacking);
 
   // 3. Nạp ảnh Sticker vào Sprite
@@ -488,7 +498,11 @@ export function buildCustomStickerCharacter(avatarUrl: string, config: Character
  * Quần nam tách 2 ống chân độc lập với đường đũng cạp rõ ràng
  * Cổ ăn sâu vào thân chống hở khe
  */
-export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string): BuiltCharacter {
+export function buildCharacter(
+  config: CharacterVisualConfig,
+  avatarUrl?: string,
+  actorScale: number = 1.0
+): BuiltCharacter {
   const effectiveAvatar = avatarUrl || (config as { avatarUrl?: string }).avatarUrl;
 
   // 1. Kiểm tra nếu là Creature Preset (bò, gà, vịt, mèo, thỏ, gấu, chó) -> xuất xưởng sinh vật vector
@@ -524,12 +538,12 @@ export function buildCharacter(config: CharacterVisualConfig, avatarUrl?: string
 
   // 2. Nếu là ảnh upload tùy chỉnh của người dùng
   if (effectiveAvatar && effectiveAvatar.trim().length > 0) {
-    return buildCustomStickerCharacter(effectiveAvatar, config);
+    return buildCustomStickerCharacter(effectiveAvatar, config, actorScale);
   }
 
   const root = new Container();
-  const strokeThick = StyleKit.getOuterStrokeOptions(120);
-  const strokeThin = StyleKit.getInnerStrokeOptions(120);
+  const strokeThick = StyleKit.getCharacterOuterStrokeOptions(120, actorScale);
+  const strokeThin = StyleKit.getCharacterInnerStrokeOptions(120, actorScale);
 
   // 1. Bóng đổ hoạt hình dưới chân
   const shadow = new Graphics();

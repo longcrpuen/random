@@ -18,7 +18,8 @@
   - Commit: 912757a + Kiểm chứng bằng test/phase3g-locomotion.test.ts (5/5 pass, khẳng định tích vô hướng facing · velocity > 0 cho cả người và thú), sửa scale.x cho creature, overlay debug vẽ mũi tên hướng đi (F2)
 - [x] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO
   - Commit: 3549113 + Đã sửa thứ tự z-order chuẩn (thân sau < sàn buồng lái < bò phi công < vòm kính trong suốt alpha 0.38 < thân trước), bò phi công nhìn rõ 100%, tia hút hình nón thẳng đứng đối xứng 0° từ bụng đĩa, tạo trang debug sandbox/ufo.html kèm trục X/Y và tương tác trực quan, chụp ảnh kiểm chứng docs/handoff/ufo-assembly-lab.png (161KB), 10/10 test phase3g-ufo-cockpit.test.ts pass và 12/12 lượt verify-session.mjs pass
-- [ ] 2.1 Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao, 60% nét chi tiết)
+- [x] 2.1 Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao, 60% nét chi tiết)
+  - Commit: e1013ee + Kiểm chứng 8/8 test trong test/phase3g-character-stroke.test.ts pass (stroke kẹp [1.5, 3.0] px ngoài màn hình cho cả 3 scale Vừa/Lớn/Rất lớn, nét chi tiết = 60% nét ngoài, áp dụng cho nhân vật có tên, người qua đường và thú cưng/creature) và 12/12 lượt verify-session pass sạch sẽ
 - [ ] 2.2 Tòa A2 đường chéo lòi ra bất thường ở tháp trụ
 - [ ] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt
 - [ ] 2.4 Chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt (devicePixelRatio, resolution)

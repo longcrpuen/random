@@ -3,8 +3,8 @@ import { WORLD_COLORS } from '../types';
 import type { PoseType, PoseOptions } from '../person-sprite';
 import {
   STROKE_COLOR,
-  getOuterStrokeOptions,
-  getInnerStrokeOptions,
+  getCharacterOuterStrokeOptions,
+  getCharacterInnerStrokeOptions,
 } from '../style/stylekit';
 
 // Re-export Cow Pilot để các module khác có thể import từ creature hoặc pilot
@@ -143,7 +143,7 @@ function createStubLeg(
   const leg = new Container();
   leg.position.set(x, y);
   const g = new Graphics();
-  const outerOpts = getOuterStrokeOptions(displayedHeight);
+  const outerOpts = getCharacterOuterStrokeOptions(displayedHeight);
   g.roundRect(-w / 2, 0, w, h, 3).fill(fillColor).stroke(outerOpts);
   if (pawColor !== undefined) {
     g.roundRect(-w / 2, h - 4, w, 4, 2).fill(pawColor);
@@ -167,8 +167,8 @@ function buildCreatureParts(
   let tailContainer: Container | undefined;
   let wings: Container[] | undefined;
 
-  const outerStroke = getOuterStrokeOptions(displayedHeight);
-  const innerStroke = getInnerStrokeOptions(displayedHeight);
+  const outerStroke = getCharacterOuterStrokeOptions(displayedHeight);
+  const innerStroke = getCharacterInnerStrokeOptions(displayedHeight);
 
   // 1. Bóng đổ hoạt hình mận tím nhạt dưới chân
   const shadow = new Graphics();
@@ -662,8 +662,8 @@ function buildCustomMascotParts(avatarUrl: string, displayedHeight: number = 70)
   const headContainer = new Container();
   const legs: Container[] = [];
 
-  const outerStroke = getOuterStrokeOptions(displayedHeight);
-  const innerStroke = getInnerStrokeOptions(displayedHeight);
+  const outerStroke = getCharacterOuterStrokeOptions(displayedHeight);
+  const innerStroke = getCharacterInnerStrokeOptions(displayedHeight);
 
   // 1. Bóng đổ chân
   const shadow = new Graphics();

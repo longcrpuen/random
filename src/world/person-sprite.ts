@@ -112,7 +112,7 @@ export class PersonSprite implements Actor {
 
     const gender = personData?.gender || (seed % 2 === 0 ? 'nu' : 'nam');
     const visualConfig = generateRandomVisualConfig(gender, seed);
-    this.built = buildCharacter(visualConfig, this.avatarUrl);
+    this.built = buildCharacter(visualConfig, this.avatarUrl, this.actorScaleMultiplier);
     this.root.addChild(this.built.root);
 
     // Người chơi thật sẽ có NameBubble trên đầu, người qua đường thì không
@@ -420,7 +420,7 @@ export class PersonSprite implements Actor {
     this.root.removeChild(this.built.root);
     this.built.root.destroy({ children: true });
 
-    this.built = buildCharacter(this.built.config, avatarUrl);
+    this.built = buildCharacter(this.built.config, avatarUrl, this.actorScaleMultiplier);
     this.root.addChild(this.built.root);
     if (!this.built.isCustomAvatar) {
       this.initBlush();
@@ -872,11 +872,14 @@ export class PersonSprite implements Actor {
     }
     this.setPose('holdSkirt', { keepGag: true });
     const bottoms = this.built.bottomsContainer;
+    if (!bottoms || bottoms.destroyed) {
+      return;
+    }
     switch (variant) {
       case 'umbrella':
         // Xòe lộn ngược như chiếc ô hứng gió
-        bottoms.scale.y = -1.15;
-        bottoms.position.y = 6;
+        if (bottoms.scale) bottoms.scale.y = -1.15;
+        bottoms.y = 6;
         break;
       case 'fan_spin':
         // Xoay tít như cánh quạt
@@ -884,23 +887,25 @@ export class PersonSprite implements Actor {
         break;
       case 'flag_flutter':
         // Bay lệch một bên vẫy như lá cờ
-        bottoms.skew.x = Math.sin(time * 15) * 0.55;
-        bottoms.position.x = 5;
+        if (bottoms.skew) bottoms.skew.x = Math.sin(time * 15) * 0.55;
+        bottoms.x = 5;
         break;
       case 'flip_up':
         // Hất úp lên che mặt
-        bottoms.scale.y = -1.2;
-        bottoms.position.y = -2;
+        if (bottoms.scale) bottoms.scale.y = -1.2;
+        bottoms.y = -2;
         break;
       case 'wave':
         // Uốn lượn như sóng biển
-        bottoms.skew.y = Math.sin(time * 12) * 0.4;
+        if (bottoms.skew) bottoms.skew.y = Math.sin(time * 12) * 0.4;
         break;
       case 'balloon':
       default:
         // Phồng to tròn như quả bóng
-        bottoms.scale.x = 1.35;
-        bottoms.scale.y = 1.25;
+        if (bottoms.scale) {
+          bottoms.scale.x = 1.35;
+          bottoms.scale.y = 1.25;
+        }
         break;
     }
   }

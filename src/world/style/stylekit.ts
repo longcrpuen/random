@@ -100,6 +100,75 @@ export function applyInnerStroke(
 }
 
 /**
+ * Tính toán độ dày nét cho nhân vật & động vật theo chiều cao hiển thị với trần thấp (Phase 3g — Mục 2.1)
+ * Công thức: nét = kẹp(chiều cao * 0.018, 1.5, 3) px ở 1080p
+ * nét chi tiết = 60% nét ngoài
+ *
+ * @param displayedHeight Chiều cao hiển thị chuẩn của nhân vật/sinh vật (mặc định 120px)
+ * @param isInner true nếu là nét chi tiết bên trong (mắt, miệng, nếp áo, vân sọc...)
+ * @param actorScale Tỉ lệ phóng to của container diễn viên (1.0 Vừa, 1.35 Lớn, 1.7 Rất lớn).
+ *                   Khi truyền vào, hàm sẽ tự động bù trừ tỉ lệ (chia cho actorScale) để sau khi container scale lên,
+ *                   nét hiển thị thực tế trên màn hình 1080p luôn nằm chính xác trong khoảng [1.5, 3.0] px.
+ */
+export function strokeForCharacter(
+  displayedHeight: number = 120,
+  isInner: boolean = false,
+  actorScale: number = 1.0
+): number {
+  const normScale = actorScale > 0 ? actorScale : 1.0;
+  // Chiều cao hiển thị thực tế trên màn hình sau khi container scale
+  const actualDisplayedHeight = displayedHeight * normScale;
+  // Áp dụng công thức đặc tả Phase 3g: nét = kẹp(chiều cao * 0.018, 1.5, 3) px ở 1080p
+  const raw = actualDisplayedHeight * 0.018;
+  const clamped = Math.min(Math.max(raw, 1.5), 3.0);
+
+  // Bù trừ actorScale để khi Pixi container scale lên thì độ dày hiển thị ngoài màn hình đúng bằng clamped
+  const baseOuter = clamped / normScale;
+
+  if (isInner) {
+    const baseInner = baseOuter * 0.6;
+    return Math.round(baseInner * 10) / 10;
+  }
+  return Math.round(baseOuter * 10) / 10;
+}
+
+/**
+ * Cung cấp tùy chọn stroke viền ngoài cho nhân vật & động vật chuẩn StyleKit (Phase 3g)
+ */
+export function getCharacterOuterStrokeOptions(
+  displayedHeight: number = 120,
+  actorScale: number = 1.0,
+  overrides?: Partial<StyleStrokeOptions>
+): StyleStrokeOptions {
+  return {
+    width: strokeForCharacter(displayedHeight, false, actorScale),
+    color: STROKE_COLOR,
+    alpha: 1.0,
+    join: 'round',
+    cap: 'round',
+    ...overrides,
+  };
+}
+
+/**
+ * Cung cấp tùy chọn stroke chi tiết bên trong cho nhân vật & động vật chuẩn StyleKit (60% nét ngoài)
+ */
+export function getCharacterInnerStrokeOptions(
+  displayedHeight: number = 120,
+  actorScale: number = 1.0,
+  overrides?: Partial<StyleStrokeOptions>
+): StyleStrokeOptions {
+  return {
+    width: strokeForCharacter(displayedHeight, true, actorScale),
+    color: STROKE_COLOR,
+    alpha: 1.0,
+    join: 'round',
+    cap: 'round',
+    ...overrides,
+  };
+}
+
+/**
  * Tiện ích vẽ hình có viền bo tròn và màu nền chuẩn StyleKit
  * @param g Đối tượng Graphics
  * @param drawPath Hàm callback thực hiện các lệnh vẽ đường (rect, circle, poly, bezier...)
@@ -132,11 +201,15 @@ export const StyleKit = {
   STROKE_COLOR,
   STROKE_COLOR_HEX,
   strokeFor,
+  strokeForCharacter,
   getOuterStrokeOptions,
   getInnerStrokeOptions,
+  getCharacterOuterStrokeOptions,
+  getCharacterInnerStrokeOptions,
   applyOuterStroke,
   applyInnerStroke,
   drawOutlined,
 };
 
 export default StyleKit;
+

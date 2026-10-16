@@ -1,19 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { buildUfo, UFO_LAYERS, type UFOLayerName } from '../src/modes/ufo/ufo-actor';
 
-describe('MỐC H2: Thứ Tự Layer Chuẩn Xác (UFO_LAYERS 9 Tầng)', () => {
-  it('UFO_LAYERS được định nghĩa thành mảng 9 tầng chuẩn từ sau ra trước', () => {
-    expect(UFO_LAYERS).toHaveLength(9);
+describe('MỐC H2: Thứ Tự Layer Chuẩn Xác (UFO_LAYERS 10 Tầng theo 3i-I1)', () => {
+  it('UFO_LAYERS được định nghĩa thành mảng 10 tầng chuẩn từ sau ra trước khớp sandbox/ufo.html', () => {
+    expect(UFO_LAYERS).toHaveLength(10);
     expect(UFO_LAYERS).toEqual([
       'beam',
-      'antenna',
+      'shadow',
+      'saucerBack',
       'cockpitInterior',
-      'cowBody',
-      'dashboard',
-      'joystickAndPaws',
+      'pilot',
       'dome',
-      'saucerHull',
+      'saucerFront',
+      'antenna',
       'hatch',
+      'lights',
     ]);
   });
 
@@ -48,43 +49,43 @@ describe('MỐC H2: Thứ Tự Layer Chuẩn Xác (UFO_LAYERS 9 Tầng)', () => 
     ufo.destroy();
   });
 
-  it('Tương quan Z-Order giữa các tầng thỏa mãn tuyệt đối yêu cầu Mốc H2', () => {
+  it('Tương quan Z-Order giữa các tầng thỏa mãn tuyệt đối yêu cầu Mốc H2 & 3i-I1', () => {
     const ufo = buildUfo();
     const labels = ufo.container.children.map((c) => c.label);
 
     const beamIdx = labels.indexOf('beam');
-    const antennaIdx = labels.indexOf('antenna');
+    const saucerBackIdx = labels.indexOf('saucerBack');
     const interiorIdx = labels.indexOf('cockpitInterior');
-    const cowBodyIdx = labels.indexOf('cowBody');
-    const dashboardIdx = labels.indexOf('dashboard');
-    const joystickIdx = labels.indexOf('joystickAndPaws');
+    const pilotIdx = labels.indexOf('pilot');
     const domeIdx = labels.indexOf('dome');
-    const saucerHullIdx = labels.indexOf('saucerHull');
+    const saucerFrontIdx = labels.indexOf('saucerFront');
+    const antennaIdx = labels.indexOf('antenna');
     const hatchIdx = labels.indexOf('hatch');
+    const lightsIdx = labels.indexOf('lights');
 
     // 1. Tia hút nằm phía sau thân đĩa
-    expect(beamIdx).toBeLessThan(saucerHullIdx);
+    expect(beamIdx).toBeLessThan(saucerFrontIdx);
 
-    // 2. Ăng-ten nằm sát đỉnh mái kính, gốc phía sau mái kính
-    expect(antennaIdx).toBeLessThan(domeIdx);
+    // 2. Mặt sau thân đĩa nằm sau buồng lái
+    expect(saucerBackIdx).toBeLessThan(interiorIdx);
 
     // 3. Phông buồng lái nằm phía sau thân bò
-    expect(interiorIdx).toBeLessThan(cowBodyIdx);
+    expect(interiorIdx).toBeLessThan(pilotIdx);
 
-    // 4. Thân bò nằm phía sau bảng điều khiển
-    expect(cowBodyIdx).toBeLessThan(dashboardIdx);
+    // 4. Bò nằm phía dưới vòm kính
+    expect(pilotIdx).toBeLessThan(domeIdx);
 
-    // 5. Cần gạt và móng bò nằm TRƯỚC bảng điều khiển (nhìn thấy trọn vẹn, không bị che)
-    expect(joystickIdx).toBeGreaterThan(dashboardIdx);
+    // 5. Thân đĩa trước (saucerFront) che mép đáy mái kính
+    expect(saucerFrontIdx).toBeGreaterThan(domeIdx);
 
-    // 6. Mái kính nằm TRƯỚC cần gạt và móng bò
-    expect(domeIdx).toBeGreaterThan(joystickIdx);
+    // 6. Ăng ten cắm trên thân đĩa / vòm kính
+    expect(antennaIdx).toBeGreaterThan(saucerFrontIdx);
 
-    // 7. Thân đĩa vẽ TRÊN CÙNG để che mép đáy mái kính
-    expect(saucerHullIdx).toBeGreaterThan(domeIdx);
+    // 7. Cửa bụng đĩa nằm trên thân đĩa (ở đáy)
+    expect(hatchIdx).toBeGreaterThan(saucerFrontIdx);
 
-    // 8. Cửa bụng đĩa nằm trên thân đĩa (ở đáy)
-    expect(hatchIdx).toBeGreaterThan(saucerHullIdx);
+    // 8. Đèn neon nằm lớp trên cùng
+    expect(lightsIdx).toBeGreaterThan(hatchIdx);
 
     ufo.destroy();
   });

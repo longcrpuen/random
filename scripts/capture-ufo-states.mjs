@@ -56,6 +56,16 @@ async function main() {
     mkdirSync(outDir, { recursive: true });
   }
 
+  const evidenceDir = resolve(process.cwd(), 'docs/handoff/evidence');
+  if (!existsSync(evidenceDir)) {
+    mkdirSync(evidenceDir, { recursive: true });
+  }
+
+  const saveScreenshots = (filename, buf) => {
+    writeFileSync(join(outDir, filename), buf);
+    writeFileSync(join(evidenceDir, filename), buf);
+  };
+
   const browser = await Browser.launch({ width: 1920, height: 1080 });
   const page = await browser.newPage({ width: 1920, height: 1080 });
 
@@ -92,7 +102,8 @@ async function main() {
   `);
   await sleep(400);
   const buf1 = await page.screenshot({ format: 'png' });
-  writeFileSync(join(outDir, '01_hover_closed.png'), buf1);
+  saveScreenshots('01_hover_closed.png', buf1);
+  saveScreenshots('I1-01_hover_closed.png', buf1);
   console.log('Saved 01_hover_closed.png');
 
   // =========================================================================
@@ -110,7 +121,8 @@ async function main() {
   `);
   await sleep(400);
   const buf2 = await page.screenshot({ format: 'png' });
-  writeFileSync(join(outDir, '02_lever_pull.png'), buf2);
+  saveScreenshots('02_lever_pull.png', buf2);
+  saveScreenshots('I1-02_lever_pull.png', buf2);
   console.log('Saved 02_lever_pull.png');
 
   // =========================================================================
@@ -128,7 +140,8 @@ async function main() {
   `);
   await sleep(400);
   const buf3 = await page.screenshot({ format: 'png' });
-  writeFileSync(join(outDir, '03_hatch_open_beam.png'), buf3);
+  saveScreenshots('03_hatch_open_beam.png', buf3);
+  saveScreenshots('I1-03_hatch_open_beam.png', buf3);
   console.log('Saved 03_hatch_open_beam.png');
 
   // =========================================================================
@@ -161,7 +174,8 @@ async function main() {
   `);
   await sleep(400);
   const buf4 = await page.screenshot({ format: 'png' });
-  writeFileSync(join(outDir, '04_suction_active.png'), buf4);
+  saveScreenshots('04_suction_active.png', buf4);
+  saveScreenshots('I1-04_suction_active.png', buf4);
   console.log('Saved 04_suction_active.png');
 
   if (page.consoleErrors.length > 0) {

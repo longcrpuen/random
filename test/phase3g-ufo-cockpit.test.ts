@@ -35,26 +35,22 @@ describe('PHASE 3g — Mục 1.6: UFO Lắp Ráp, Trục Tọa Độ, Bò Phi C�
     });
   });
 
-  describe('2. Thứ tự lớp Z-Order chuẩn xác theo UFO_LAYERS (Mốc H2)', () => {
-    it('Container UFO sở hữu đúng 9 layers theo thứ tự mảng UFO_LAYERS', () => {
+  describe('2. Thứ tự lớp Z-Order chuẩn xác theo UFO_LAYERS (Phase 3i Mốc I1)', () => {
+    it('Container UFO sở hữu đúng 10 layers theo thứ tự mảng UFO_LAYERS', () => {
       const labels = ufo.bodyContainer.children.map((c) => c.label);
       expect(labels).toEqual(Array.from(UFO_LAYERS));
 
       const interiorIndex = labels.indexOf('cockpitInterior');
-      const cowBodyIndex = labels.indexOf('cowBody');
-      const dashboardIndex = labels.indexOf('dashboard');
-      const joystickIndex = labels.indexOf('joystickAndPaws');
+      const pilotIndex = labels.indexOf('pilot');
       const domeIndex = labels.indexOf('dome');
-      const saucerHullIndex = labels.indexOf('saucerHull');
+      const saucerFrontIndex = labels.indexOf('saucerFront');
       const hatchIndex = labels.indexOf('hatch');
 
-      // 1. Phông buồng lái < Thân bò < Bảng điều khiển < Cần gạt & Móng < Mái kính < Thân đĩa < Cửa bụng
-      expect(cowBodyIndex).toBeGreaterThan(interiorIndex);
-      expect(dashboardIndex).toBeGreaterThan(cowBodyIndex);
-      expect(joystickIndex).toBeGreaterThan(dashboardIndex);
-      expect(domeIndex).toBeGreaterThan(joystickIndex);
-      expect(saucerHullIndex).toBeGreaterThan(domeIndex);
-      expect(hatchIndex).toBeGreaterThan(saucerHullIndex);
+      // 1. Phông buồng lái < Bò phi công < Mái kính < Vỏ trước < Cửa bụng
+      expect(pilotIndex).toBeGreaterThan(interiorIndex);
+      expect(domeIndex).toBeGreaterThan(pilotIndex);
+      expect(saucerFrontIndex).toBeGreaterThan(domeIndex);
+      expect(hatchIndex).toBeGreaterThan(saucerFrontIndex);
 
       // 2. Mái kính trong suốt
       expect(ufo.domeG.visible).toBe(true);
@@ -62,9 +58,9 @@ describe('PHASE 3g — Mục 1.6: UFO Lắp Ráp, Trục Tọa Độ, Bò Phi C�
 
     it('Ăng-ten, Cửa hút và Vòng đèn nằm ở các lớp ngoài cùng hợp lý', () => {
       const labels = ufo.bodyContainer.children.map((c) => c.label);
-      const pilotIndex = labels.indexOf('cowBody');
+      const pilotIndex = labels.indexOf('pilot');
       const hatchIndex = labels.indexOf('hatch');
-      const hullIndex = labels.indexOf('saucerHull');
+      const hullIndex = labels.indexOf('saucerFront');
 
       expect(hatchIndex).toBeGreaterThan(pilotIndex);
       expect(hullIndex).toBeGreaterThan(pilotIndex);

@@ -13,20 +13,21 @@ describe('PHASE 3h — MỐC H7: KIỂM TRA CUỐI & BÀN GIAO TOÀN DIỆN', ()
     ufo = buildUfo();
   });
 
-  describe('1. Kiểm thử thứ tự layer chuẩn UFO_LAYERS (9 tầng)', () => {
+  describe('1. Kiểm thử thứ tự layer chuẩn UFO_LAYERS (10 tầng theo 3i-I1)', () => {
     it('thứ tự con của UFOActor khớp 100% mảng UFO_LAYERS từ sau ra trước', () => {
       const childLabels = ufo.container.children.map((c) => c.label);
       expect(childLabels).toEqual([...UFO_LAYERS]);
       expect(childLabels).toEqual([
         'beam',
-        'antenna',
+        'shadow',
+        'saucerBack',
         'cockpitInterior',
-        'cowBody',
-        'dashboard',
-        'joystickAndPaws',
+        'pilot',
         'dome',
-        'saucerHull',
+        'saucerFront',
+        'antenna',
         'hatch',
+        'lights',
       ]);
     });
   });
@@ -92,16 +93,18 @@ describe('PHASE 3h — MỐC H7: KIỂM TRA CUỐI & BÀN GIAO TOÀN DIỆN', ()
 
   describe('4. Bò Phi Công & Cần gạt: Hiển thị đầy đủ, không bị thân đĩa che', () => {
     it('cần gạt và móng bò nằm trên layer 6 (trước bàn điều khiển và dưới vòm kính)', () => {
-      const joystickLayer = ufo.getLayer('joystickAndPaws');
-      const dashboardLayer = ufo.getLayer('dashboard');
+      const joystickLayer = ufo.pilot.joystickAndPawsContainer;
+      const dashboardLayer = ufo.pilot.dashboardContainer;
       const domeLayer = ufo.getLayer('dome');
+      const pilotLayer = ufo.getLayer('pilot');
 
-      const joystickIdx = ufo.container.getChildIndex(joystickLayer);
-      const dashboardIdx = ufo.container.getChildIndex(dashboardLayer);
-      const domeIdx = ufo.container.getChildIndex(domeLayer);
+      const joystickIdx = ufo.pilot.root.getChildIndex(joystickLayer);
+      const dashboardIdx = ufo.pilot.root.getChildIndex(dashboardLayer);
 
       expect(joystickIdx).toBeGreaterThan(dashboardIdx);
-      expect(domeIdx).toBeGreaterThan(joystickIdx);
+      expect(ufo.container.getChildIndex(domeLayer)).toBeGreaterThan(
+        ufo.container.getChildIndex(pilotLayer)
+      );
     });
 
     it('bò phi công thực hiện động tác kéo cần 30 độ và trả về khi kết thúc', () => {

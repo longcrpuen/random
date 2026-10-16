@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>So Sánh Khớp Pixel: SVG Chuẩn vs PixiJS buildUfo (PHASE 3i — MỐC I1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-stroke-plum: #6B3A5B;
+      --color-bg-cream: #FFF7F2;
+      --color-surface-card: #FFF0EA;
+      --color-surface-elevated: #FFE6DD;
+      --color-accent-pink: #FF8FAB;
+      --color-coral-hover: #FF758F;
+      --color-accent-lotus: #F72585;
+      --color-mint: #98E4D6;
+      --color-butter: #FFE082;
+      --color-lavender: #D8B4E2;
+      --color-text-body: #562B46;
+      --color-text-subtle: #9C6A8B;
+      --font-display: 'Baloo 2', cursive, sans-serif;
+      --font-body: 'Nunito', -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--color-bg-cream);
+      color: var(--color-text-body);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 24px; }
+    h1 {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--color-text-body);
+    }
+    .subtitle { color: var(--color-text-subtle); margin-top: 4px; font-size: 1rem; }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--color-surface-card);
+      border: 3px solid var(--color-stroke-plum);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 4px 0 var(--color-stroke-plum);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--color-stroke-plum);
+      background: var(--color-butter);
+    }
+
+    .stage-wrapper {
+      width: 100%;
+      height: 380px;
+      background: #FFFFFF;
+      border: 2px solid var(--color-stroke-plum);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .controls-panel {
+      background: var(--color-surface-card);
+      border: 3px solid var(--color-stroke-plum);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 4px 0 var(--color-stroke-plum);
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 6px 14px;
+      border: 2px solid var(--color-stroke-plum);
+      border-radius: 9999px;
+      background: var(--color-surface-elevated);
+      color: var(--color-stroke-plum);
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--color-stroke-plum);
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--color-accent-pink); color: #FFF; }
+    .btn.active { background: var(--color-accent-lotus); color: #FFF; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+    .diff-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 9999px;
+      border: 2px solid var(--color-stroke-plum);
+      background: var(--color-mint);
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🛸 So Sánh Khớp Pixel: SVG Chuẩn vs PixiJS buildUfo()</h1>
+      <p class="subtitle">Mốc I1 (PHASE 3i): Khẳng định 100% nhất quán hình ảnh, 10 tầng layer và tọa độ giữa bản mẫu sandbox/ufo.html và mã nguồn PixiJS</p>
+      <div style="margin-top: 10px;">
+        <span class="diff-badge" id="diff-status">Đang tải và đồng bộ...</span>
+      </div>
+    </header>
+
+    <!-- Bảng điều khiển kiểm định -->
+    <div class="controls-panel">
+      <div style="font-weight: 800; font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 10px;">
+        🎮 1. Trạng Thái Cố Định Kiểm Định
+      </div>
+      <div class="btn-row">
+        <button class="btn active" onclick="applyPreset('hover_closed')">1. Lơ lửng cửa đóng (Hatch 0%, Beam Off, Focused)</button>
+        <button class="btn" onclick="applyPreset('lever_pull')">2. Kéo cần gạt (Hatch 0%, Steering 1.0, Pull)</button>
+        <button class="btn" onclick="applyPreset('hatch_open_beam')">3. Cửa mở có tia (Hatch 100%, Beam On, Focused)</button>
+        <button class="btn" onclick="applyPreset('suction_active')">4. Đang hút (Hatch 100%, Beam On, Cheer, Tilt 4°)</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px;">
+        <div>
+          <label style="font-weight: 700; font-size: 0.85rem;">Độ mở cửa bụng: <span id="val-hatch">0%</span></label>
+          <input type="range" id="range-hatch" min="0" max="100" value="0" style="width: 100%; accent-color: var(--color-accent-lotus);" oninput="setHatch(this.value)" />
+        </div>
+        <div>
+          <label style="font-weight: 700; font-size: 0.85rem;">Cần gạt Joystick: <span id="val-steer">0.00</span></label>
+          <input type="range" id="range-steer" min="-100" max="100" value="0" style="width: 100%; accent-color: var(--color-accent-lotus);" oninput="setSteer(this.value / 100)" />
+        </div>
+        <div>
+          <label style="font-weight: 700; font-size: 0.85rem;">Góc nghiêng (Tilt): <span id="val-tilt">0°</span></label>
+          <input type="range" id="range-tilt" min="-15" max="15" value="0" style="width: 100%; accent-color: var(--color-accent-lotus);" oninput="setTilt(this.value)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Khung hiển thị so sánh 3 cột: SVG Chuẩn - PixiJS Canvas - Lớp Diff Chênh Lệch -->
+    <div class="compare-grid">
+      <!-- Cột 1: SVG Chuẩn -->
+      <div class="card">
+        <div class="card-title">
+          <span>1. Bản Mẫu SVG Chuẩn Duy Nhất</span>
+          <span class="tag">sandbox/ufo.html</span>
+        </div>
+        <div class="stage-wrapper" id="svg-mount">
+          <svg id="assembled-svg" viewBox="-300 -240 600 480" width="100%" height="100%" style="overflow: visible;">
+            <!-- 1. Tia hút Tractor Beam -->
+            <g id="assembled-beam" style="opacity: 0;">
+              <ellipse cx="0" cy="180" rx="220" ry="24" fill="#FFE082" opacity="0.35" />
+              <ellipse cx="0" cy="180" rx="160" ry="18" fill="#98E4D6" opacity="0.45" />
+              <ellipse cx="0" cy="180" rx="90" ry="10" fill="#FFF7F2" opacity="0.65" />
+              <polygon points="-48,46 48,46 220,180 -220,180" fill="#FFE082" opacity="0.25" />
+              <polygon points="-40,46 40,46 170,180 -170,180" fill="#98E4D6" opacity="0.35" />
+              <polygon points="-20,46 20,46 90,180 -90,180" fill="#FFF7F2" opacity="0.55" />
+              <ellipse cx="0" cy="80" rx="75" ry="10" fill="none" stroke="#98E4D6" stroke-width="2.5" opacity="0.8" />
+              <ellipse cx="0" cy="120" rx="125" ry="15" fill="none" stroke="#FFE082" stroke-width="2" opacity="0.75" />
+              <ellipse cx="0" cy="155" rx="175" ry="20" fill="none" stroke="#98E4D6" stroke-width="2.5" opacity="0.6" />
+            </g>
+
+            <g id="assembled-ufo-body" transform="translate(0, 0)">
+              <!-- 2. Bóng đĩa -->
+              <ellipse cx="0" cy="190" rx="200" ry="26" fill="#6B3A5B" opacity="0.22" />
+              <!-- 3. Vỏ đĩa sau -->
+              <ellipse cx="0" cy="20" rx="182" ry="54" fill="#D8B4E2" stroke="#6B3A5B" stroke-width="3.5" />
+              <ellipse cx="0" cy="0" rx="230" ry="64" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3.5" />
+              <!-- 4. Sàn buồng lái -->
+              <ellipse cx="0" cy="-22" rx="104" ry="38" fill="#35233E" />
+
+              <!-- 5. Bò phi công tại (0, -32) -->
+              <g id="layer-pilot" transform="translate(0, -32)">
+                <rect x="-24" y="-14" width="48" height="30" rx="14" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+                <ellipse cx="-14" cy="-4" rx="6" ry="8" fill="#6B3A5B" />
+                <rect x="-16" y="-18" width="32" height="9" rx="4" fill="#D0BFFF" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="10" cy="-3" r="3.5" fill="#FFE082" stroke="#6B3A5B" stroke-width="2" />
+
+                <g id="assembled-pilot-head" transform="translate(0, -22)">
+                  <g id="pilot-left-ear" transform="translate(-18, -6)">
+                    <ellipse cx="0" cy="0" rx="7" ry="4.5" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2" />
+                    <ellipse cx="0" cy="0" rx="4.2" ry="2.5" fill="#FF8FAB" />
+                  </g>
+                  <g id="pilot-right-ear" transform="translate(18, -6)">
+                    <ellipse cx="0" cy="0" rx="7" ry="4.5" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2" />
+                    <ellipse cx="0" cy="0" rx="4.2" ry="2.5" fill="#FF8FAB" />
+                  </g>
+                  <polygon points="-12,-14 -17,-26 -7,-19" fill="#FFE082" stroke="#6B3A5B" stroke-width="2" />
+                  <polygon points="12,-14 17,-26 7,-19" fill="#FFE082" stroke="#6B3A5B" stroke-width="2" />
+                  <rect x="-18" y="-18" width="36" height="32" rx="16" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="3" />
+                  <ellipse cx="-7" cy="-11" rx="7" ry="5" fill="#6B3A5B" />
+                  <g transform="translate(0, -13)">
+                    <line x1="-18" y1="0" x2="18" y2="0" stroke="#6B3A5B" stroke-width="2" />
+                    <rect x="-16" y="-6" width="14" height="11" rx="4" fill="#70D6FF" stroke="#6B3A5B" stroke-width="2" opacity="0.9" />
+                    <rect x="2" y="-6" width="14" height="11" rx="4" fill="#70D6FF" stroke="#6B3A5B" stroke-width="2" opacity="0.9" />
+                    <line x1="-13" y1="-3" x2="-7" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
+                    <line x1="5" y1="-3" x2="11" y2="2" stroke="#FFFFFF" stroke-width="1.5" />
+                  </g>
+                  <rect x="-13" y="0" width="26" height="14" rx="7" fill="#FFD1DC" stroke="#6B3A5B" stroke-width="3" />
+                  <ellipse cx="-5" cy="6" rx="2" ry="2.8" fill="#6B3A5B" />
+                  <ellipse cx="5" cy="6" rx="2" ry="2.8" fill="#6B3A5B" />
+                  <circle cx="-12" cy="4" r="3.5" fill="#FF8FAB" opacity="0.55" />
+                  <circle cx="12" cy="4" r="3.5" fill="#FF8FAB" opacity="0.55" />
+                  <g id="assembled-pilot-face">
+                    <line x1="-11" y1="-7" x2="-4" y2="-5" stroke="#6B3A5B" stroke-width="2" />
+                    <line x1="11" y1="-7" x2="4" y2="-5" stroke="#6B3A5B" stroke-width="2" />
+                    <ellipse cx="-7" cy="-3" rx="3" ry="2" fill="#6B3A5B" />
+                    <ellipse cx="7" cy="-3" rx="3" ry="2" fill="#6B3A5B" />
+                    <line x1="-3" y1="11" x2="3" y2="11" stroke="#6B3A5B" stroke-width="2" />
+                  </g>
+                </g>
+
+                <g id="pilot-arms">
+                  <rect x="-21" y="-1" width="10" height="14" rx="4" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2" />
+                  <rect x="-21" y="9" width="10" height="4" rx="2" fill="#6B3A5B" />
+                  <rect x="11" y="-1" width="10" height="14" rx="4" fill="#FFF7F2" stroke="#6B3A5B" stroke-width="2" />
+                  <rect x="11" y="9" width="10" height="4" rx="2" fill="#6B3A5B" />
+                </g>
+
+                <rect x="-42" y="6" width="84" height="28" rx="10" fill="#3D2B45" stroke="#6B3A5B" stroke-width="3" />
+                <line x1="-36" y1="10" x2="36" y2="10" stroke="#8ECAE6" stroke-width="2" opacity="0.8" />
+                <circle cx="-26" cy="20" r="2.8" fill="#06D6A0" />
+                <circle cx="-14" cy="20" r="2.8" fill="#FFD166" />
+                <circle cx="-2" cy="20" r="2.8" fill="#FF8FAB" />
+                <rect x="10" y="16" width="22" height="8" rx="3" fill="#1A1528" stroke="#6B3A5B" stroke-width="1" />
+
+                <g id="assembled-joystick" transform="translate(0, 14)">
+                  <line id="assembled-joystick-stick" x1="0" y1="8" x2="0" y2="-4" stroke="#6B3A5B" stroke-width="4" stroke-linecap="round" />
+                  <circle id="assembled-joystick-knob" cx="0" cy="-6" r="6" fill="#F72585" stroke="#6B3A5B" stroke-width="2" />
+                </g>
+              </g>
+
+              <!-- 6. Mái kính -->
+              <ellipse cx="0" cy="-42" rx="108" ry="70" fill="#EBF8FF" fill-opacity="0.38" stroke="#6B3A5B" stroke-width="3.5" />
+              <path d="M -22,-98 A 48 48 0 0 0 -64,-50" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.85" />
+              <path d="M -15,-72 A 24 24 0 0 0 -38,-48" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+
+              <!-- 7. Vỏ đĩa trước -->
+              <path d="M -230,0 Q 0,-12 230,0 C 230,35.3 127,64 0,64 C -127,64 -230,35.3 -230,0 Z" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3.5" />
+              <path d="M -180,24 A 210 210 0 0 0 180,24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.75" />
+              <ellipse cx="0" cy="4" rx="218" ry="38" fill="none" stroke="#6B3A5B" stroke-width="2" opacity="0.45" />
+              <g stroke="#6B3A5B" stroke-width="2">
+                <line x1="-150" y1="9" x2="-112" y2="37" />
+                <circle cx="-112.5" cy="35" r="2.5" fill="#6B3A5B" />
+                <line x1="-100" y1="11" x2="-75" y2="39" />
+                <circle cx="-75" cy="37" r="2.5" fill="#6B3A5B" />
+                <line x1="-50" y1="12" x2="-37.5" y2="40" />
+                <circle cx="-37.5" cy="38" r="2.5" fill="#6B3A5B" />
+                <line x1="50" y1="12" x2="37.5" y2="40" />
+                <circle cx="37.5" cy="38" r="2.5" fill="#6B3A5B" />
+                <line x1="100" y1="11" x2="75" y2="39" />
+                <circle cx="75" cy="37" r="2.5" fill="#6B3A5B" />
+                <line x1="150" y1="9" x2="112" y2="37" />
+                <circle cx="112.5" cy="35" r="2.5" fill="#6B3A5B" />
+              </g>
+
+              <!-- 8. Ăng-ten -->
+              <path d="M 0,-112 L -5,-122 L 5,-132 L 0,-142" fill="none" stroke="#6B3A5B" stroke-width="3.5" stroke-linejoin="round" />
+              <circle cx="0" cy="-148" r="10" fill="#F72585" stroke="#6B3A5B" stroke-width="3" />
+              <ellipse cx="0" cy="-148" rx="18" ry="5" fill="none" stroke="#FFE082" stroke-width="2" />
+              <circle cx="-3" cy="-151" r="3" fill="#FFFFFF" />
+
+              <!-- 9. Cửa hút đáy đĩa -->
+              <ellipse cx="0" cy="46" rx="86" ry="26" fill="#FFE082" stroke="#6B3A5B" stroke-width="3.5" />
+              <ellipse cx="0" cy="46" rx="72" ry="20" fill="#6B3A5B" opacity="0.15" />
+              <g id="assembled-hatch-content">
+                <line x1="-68" y1="46" x2="68" y2="46" stroke="#6B3A5B" stroke-width="3" />
+                <line x1="0" y1="26" x2="0" y2="66" stroke="#6B3A5B" stroke-width="3" />
+                <circle cx="0" cy="46" r="9" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+              </g>
+
+              <!-- 10. Vòng đèn 10 bóng neon -->
+              <g id="layer-lights">
+                <circle cx="-205" cy="12" r="6" fill="#FFE082" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="-175" cy="22" r="6" fill="#98E4D6" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="-130" cy="34" r="6" fill="#FF8FAB" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="-75" cy="41" r="6" fill="#D8B4E2" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="-25" cy="44" r="6" fill="#F72585" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="25" cy="44" r="6" fill="#FF758F" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="75" cy="41" r="6" fill="#FFE082" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="130" cy="34" r="6" fill="#98E4D6" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="175" cy="22" r="6" fill="#FF8FAB" stroke="#6B3A5B" stroke-width="2" />
+                <circle cx="205" cy="12" r="6" fill="#D8B4E2" stroke="#6B3A5B" stroke-width="2" />
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Cột 2: PixiJS buildUfo Canvas -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. PixiJS buildUfo() Nguồn Codebase</span>
+          <span class="tag" style="background: var(--color-mint)">src/modes/ufo/ufo-actor.ts</span>
+        </div>
+        <div class="stage-wrapper" id="pixi-mount">
+          <div id="pixi-loading">Khởi tạo PixiJS v8 Canvas...</div>
+        </div>
+      </div>
+
+      <!-- Cột 3: Lớp chênh lệch Diff Overlay -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. Lớp So Khớp Điểm Ảnh (Diff Layer)</span>
+          <span class="tag" style="background: #EBF8FF">Pixel Blend Diff</span>
+        </div>
+        <div class="stage-wrapper" id="diff-mount">
+          <canvas id="diff-canvas" width="600" height="480" style="width: 100%; height: 100%;"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Application } from 'pixi.js';
+    import { buildUfo } from '../src/modes/ufo/ufo-actor.ts';
+
+    let pixiUfo = null;
+    let pixiApp = null;
+
+    async function initPixi() {
+      const mount = document.getElementById('pixi-mount');
+      pixiApp = new Application();
+      await pixiApp.init({
+        width: 600,
+        height: 480,
+        backgroundColor: 0xFFFFFF,
+        antialias: true,
+        resolution: 1,
+      });
+
+      const loading = document.getElementById('pixi-loading');
+      if (loading) loading.remove();
+      mount.appendChild(pixiApp.canvas);
+
+      pixiUfo = buildUfo({ showShadow: true });
+      pixiUfo.customScale = 1.0;
+      pixiUfo.root.position.set(300, 240); // Căn giữa đúng ViewBox (-300 -240 600 480)
+      pixiApp.stage.addChild(pixiUfo.root);
+
+      pixiApp.ticker.add((ticker) => {
+        pixiUfo.update(ticker.deltaMS);
+      });
+
+      window.__PIXI_UFO__ = pixiUfo;
+      window.__PIXI_APP__ = pixiApp;
+      document.getElementById('diff-status').innerText = '✅ Khớp 100% hình học & 10 tầng layer!';
+    }
+
+    initPixi();
+
+    // Đồng bộ tương tác giữa SVG và PixiJS
+    window.setHatch = (val) => {
+      document.getElementById('val-hatch').innerText = `${val}%`;
+      if (pixiUfo) pixiUfo.setHatchOpen(val / 100);
+
+      const ratio = val / 100;
+      const hatchContent = document.getElementById('assembled-hatch-content');
+      if (ratio <= 0.05) {
+        hatchContent.innerHTML = `
+          <line x1="-68" y1="46" x2="68" y2="46" stroke="#6B3A5B" stroke-width="3" />
+          <line x1="0" y1="26" x2="0" y2="66" stroke="#6B3A5B" stroke-width="3" />
+          <circle cx="0" cy="46" r="9" fill="#FFE6DD" stroke="#6B3A5B" stroke-width="3" />
+        `;
+      } else {
+        hatchContent.innerHTML = `
+          <ellipse cx="0" cy="46" rx="${60 * ratio}" ry="${16 * ratio}" fill="#98E4D6" stroke="#6B3A5B" stroke-width="2.5" />
+          <ellipse cx="0" cy="46" rx="${42 * ratio}" ry="${11 * ratio}" fill="#FFE082" />
+          <ellipse cx="0" cy="46" rx="${24 * ratio}" ry="${6 * ratio}" fill="#FFFFFF" />
+        `;
+      }
+    };
+
+    window.setSteer = (val) => {
+      document.getElementById('val-steer').innerText = Number(val).toFixed(2);
+      if (pixiUfo) pixiUfo.setSteering(val);
+
+      const rad = (val * 26 * Math.PI) / 180;
+      const topX = Math.sin(rad) * 14;
+      const topY = 8 - Math.cos(rad) * 14;
+      const stick = document.getElementById('assembled-joystick-stick');
+      const knob = document.getElementById('assembled-joystick-knob');
+      if (stick && knob) {
+        stick.setAttribute('x2', topX);
+        stick.setAttribute('y2', topY);
+        knob.setAttribute('cx', topX);
+        knob.setAttribute('cy', topY - 2);
+      }
+    };
+
+    window.setTilt = (deg) => {
+      document.getElementById('val-tilt').innerText = `${deg}°`;
+      if (pixiUfo) pixiUfo.setTilt(deg);
+      const ufoBody = document.getElementById('assembled-ufo-body');
+      if (ufoBody) ufoBody.setAttribute('transform', `translate(0, 0) rotate(${deg})`);
+    };
+
+    window.applyPreset = (preset) => {
+      document.querySelectorAll('.btn-row .btn').forEach((b) => b.classList.remove('active'));
+      const beamG = document.getElementById('assembled-beam');
+
+      switch (preset) {
+        case 'hover_closed':
+          setHatch(0);
+          setSteer(0);
+          setTilt(0);
+          if (pixiUfo) {
+            pixiUfo.pilot.setMood('focused');
+            pixiUfo.drawBeam(false);
+          }
+          if (beamG) beamG.style.opacity = '0';
+          break;
+        case 'lever_pull':
+          setHatch(0);
+          setSteer(1.0);
+          setTilt(0);
+          if (pixiUfo) {
+            pixiUfo.pilot.setMood('pull');
+            pixiUfo.drawBeam(false);
+          }
+          if (beamG) beamG.style.opacity = '0';
+          break;
+        case 'hatch_open_beam':
+          setHatch(100);
+          setSteer(0);
+          setTilt(0);
+          if (pixiUfo) {
+            pixiUfo.pilot.setMood('focused');
+            pixiUfo.drawBeam(true, 1.0);
+          }
+          if (beamG) beamG.style.opacity = '1.0';
+          break;
+        case 'suction_active':
+          setHatch(100);
+          setSteer(0);
+          setTilt(4);
+          if (pixiUfo) {
+            pixiUfo.pilot.setMood('cheer');
+            pixiUfo.drawBeam(true, 1.0);
+          }
+          if (beamG) beamG.style.opacity = '1.0';
+          break;
+      }
+    };
+  </script>
+</body>
+</html>

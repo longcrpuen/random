@@ -51,8 +51,9 @@ describe('MỐC H1: Một Nguồn Duy Nhất (Single Source buildUfo & Decoupled
     expect(isChildOfUfo).toBe(true);
 
     // Kiểm tra tất cả các con chính
-    expect(ufo.root.children).toContain(ufo.shadowG);
     expect(ufo.root.children).toContain(ufo.bodyContainer);
+    expect(ufo.bodyContainer.children).toContain(ufo.shadowLayer);
+    expect(ufo.shadowLayer.children).toContain(ufo.shadowG);
 
     ufo.destroy();
   });

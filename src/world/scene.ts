@@ -135,6 +135,19 @@ export class WorldScene {
     container.innerHTML = '';
     container.appendChild(app.canvas);
 
+    // Xử lý sự kiện WebGL Context Lost & Restored (Mục 1.4)
+    app.canvas.addEventListener('webglcontextlost', (e: Event) => {
+      e.preventDefault(); // Bắt buộc để báo cho browser biết ứng dụng tự xử lý khôi phục
+      console.warn('[WorldScene] Sự kiện webglcontextlost kích hoạt! Giữ tài nguyên và chờ khôi phục...');
+      globalEventBus.emit('scene:contextlost', undefined);
+    });
+
+    app.canvas.addEventListener('webglcontextrestored', () => {
+      console.info('[WorldScene] Sự kiện webglcontextrestored kích hoạt! Tiến hành khôi phục và dựng lại cảnh...');
+      this.rebuildScene();
+      globalEventBus.emit('scene:contextrestored', undefined);
+    });
+
     // Xây dựng cây phân cấp các lớp hiển thị theo chuẩn A2:
     // 1. Trời & Mây
     app.stage.addChild(this.skyLayer);
@@ -900,7 +913,167 @@ export class WorldScene {
     if (res.clean) {
       this.clearSceneViolations();
     }
+    // Kiểm tra sức khỏe cảnh sau mỗi lượt (Mục 1.4)
+    this.assertSceneHealth();
     return res;
+  }
+
+  /**
+   * Phục hồi và dựng lại toàn bộ cảnh quan (Mục 1.4)
+   */
+  public rebuildScene(): void {
+    if (!this.app) return;
+
+    this.app.stage.visible = true;
+    this.app.stage.alpha = 1;
+    this.app.stage.position.set(0, 0);
+    this.app.stage.scale.set(1, 1);
+
+    // Đảm bảo đủ các lớp trong stage theo đúng thứ tự
+    const requiredLayers: Container[] = [
+      this.skyLayer,
+      this.farHousesLayer,
+      this.nearShopsLayer,
+      this.streetLayer,
+      (backdrop as BackdropControllerImpl).container,
+      this.crowdManager.charactersContainer,
+      this.crowdManager.bubblesContainer,
+      this.ufoLayer,
+      this.debugLayer,
+    ];
+
+    for (const layer of requiredLayers) {
+      if (layer.parent !== this.app.stage) {
+        this.app.stage.addChild(layer);
+      }
+      layer.visible = true;
+      layer.alpha = 1;
+    }
+
+    // Dựng lại nội dung nếu cần
+    this.buildWorld();
+
+    // Khôi phục crowdManager
+    if (this.crowdManager) {
+      this.crowdManager.charactersContainer.visible = true;
+      this.crowdManager.charactersContainer.alpha = 1;
+      this.crowdManager.bubblesContainer.visible = true;
+      this.crowdManager.bubblesContainer.alpha = 1;
+
+      for (const sprite of this.crowdManager.sprites) {
+        if (sprite.root.parent !== this.crowdManager.charactersContainer) {
+          this.crowdManager.charactersContainer.addChild(sprite.root);
+        }
+        if (sprite.bubble && sprite.bubble.root.parent !== this.crowdManager.bubblesContainer) {
+          this.crowdManager.bubblesContainer.addChild(sprite.bubble.root);
+        }
+        sprite.root.visible = sprite.alive;
+        sprite.root.alpha = 1;
+        sprite.unlockPose();
+      }
+      this.crowdManager.resetAll();
+    }
+
+    backdrop.resetAllEffects();
+    this.actors.resetAll();
+    this.speech.clearAll();
+    console.info('[WorldScene] Cảnh đã được phục hồi thành công!');
+  }
+
+  /**
+   * KIỂM TRA SỨC KHỎE CẢNH (Mục 1.4):
+   * Khẳng định:
+   * - App & Stage hiển thị bình thường, alpha = 1, position = (0,0), scale = (1,1)
+   * - Đủ 8 lớp hiển thị chuẩn theo thứ tự chiều sâu
+   * - Lớp trời (skyLayer) và phố (streetLayer) có nội dung đồ họa
+   * - Mọi sprite nhân vật hợp lệ đều được gắn vào charactersContainer, alpha = 1, visible = alive
+   * - Nếu phát hiện bất thường -> Tự động phục hồi và dựng lại cảnh sạch sẽ!
+   */
+  public assertSceneHealth(): { healthy: boolean; issues: string[]; repaired: boolean } {
+    const issues: string[] = [];
+    let needRepair = false;
+
+    if (!this.app) {
+      return { healthy: true, issues: [], repaired: false }; // Mock test environment
+    }
+
+    // 1. Kiểm tra Stage
+    if (!this.app.stage.visible) {
+      issues.push('app.stage.visible is false');
+      needRepair = true;
+    }
+    if (this.app.stage.alpha < 0.99) {
+      issues.push(`app.stage.alpha is ${this.app.stage.alpha} (< 0.99)`);
+      needRepair = true;
+    }
+    if (this.app.stage.position.x !== 0 || this.app.stage.position.y !== 0) {
+      issues.push(`app.stage offset is (${this.app.stage.position.x}, ${this.app.stage.position.y})`);
+      needRepair = true;
+    }
+
+    // 2. Kiểm tra các lớp hiển thị
+    const requiredLayers: Array<{ name: string; container: Container }> = [
+      { name: 'skyLayer', container: this.skyLayer },
+      { name: 'farHousesLayer', container: this.farHousesLayer },
+      { name: 'nearShopsLayer', container: this.nearShopsLayer },
+      { name: 'streetLayer', container: this.streetLayer },
+      { name: 'backdropEffects', container: (backdrop as BackdropControllerImpl).container },
+      { name: 'charactersContainer', container: this.crowdManager.charactersContainer },
+      { name: 'bubblesContainer', container: this.crowdManager.bubblesContainer },
+      { name: 'ufoLayer', container: this.ufoLayer },
+    ];
+
+    for (const { name, container } of requiredLayers) {
+      if (container.parent !== this.app.stage) {
+        issues.push(`Lớp ${name} bị tách rời khỏi stage!`);
+        needRepair = true;
+      }
+      if (!container.visible) {
+        issues.push(`Lớp ${name} bị ẩn (visible = false)!`);
+        needRepair = true;
+      }
+      if (container.alpha < 0.99) {
+        issues.push(`Lớp ${name} có alpha ${container.alpha} (< 0.99)!`);
+        needRepair = true;
+      }
+    }
+
+    // 3. Kiểm tra nội dung đồ họa của backdrop
+    if (this.skyLayer.children.length === 0) {
+      issues.push('skyLayer không có nội dung đồ họa');
+      needRepair = true;
+    }
+    if (this.streetLayer.children.length === 0) {
+      issues.push('streetLayer không có nội dung đồ họa');
+      needRepair = true;
+    }
+
+    // 4. Kiểm tra các sprite nhân vật
+    if (this.crowdManager && this.crowdManager.sprites) {
+      for (const sprite of this.crowdManager.sprites) {
+        if (sprite.alive && sprite.root.parent !== this.crowdManager.charactersContainer) {
+          issues.push(`Sprite "${sprite.name}" (${sprite.id}) bị mất khỏi charactersContainer!`);
+          needRepair = true;
+        }
+        if (sprite.alive && !sprite.root.visible) {
+          issues.push(`Sprite "${sprite.name}" (${sprite.id}) bị ẩn (visible = false)!`);
+          needRepair = true;
+        }
+        if (sprite.alive && sprite.root.alpha < 0.5) {
+          issues.push(`Sprite "${sprite.name}" (${sprite.id}) có alpha ${sprite.root.alpha} (< 0.5)!`);
+          needRepair = true;
+        }
+      }
+    }
+
+    // Nếu phát hiện sự cố, tiến hành tự động sửa chữa & dựng lại cảnh
+    if (needRepair) {
+      console.warn('[WorldScene] Phát hiện sự cố sức khỏe cảnh, tiến hành phục hồi tự động:', issues);
+      this.rebuildScene();
+      return { healthy: false, issues, repaired: true };
+    }
+
+    return { healthy: true, issues: [], repaired: false };
   }
 
   /**

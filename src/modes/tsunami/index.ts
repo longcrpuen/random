@@ -657,7 +657,7 @@ export const tsunamiMode: PickMode = {
               const settle = 1 - Math.pow(1 - t, 2);
               sprite.y = orig.y - (1 - settle) * 35;
               sprite.floatRotation = (1 - settle) * 0.05;
-              if (t >= 0.85) {
+              if (t >= 0.85 && sprite.isPoseLocked) {
                 sprite.resetPose();
               }
             }

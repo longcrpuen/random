@@ -293,6 +293,8 @@ async function run() {
         }
       }
 
+      const assertHealthRes = typeof worldScene.assertSceneHealth === 'function' ? worldScene.assertSceneHealth() : { healthy: true, issues: [] };
+
       return {
         durationMs: Math.round(endTime - startTime),
         events: window.__currentRoundEvents || [],
@@ -304,6 +306,8 @@ async function run() {
           actorsCount,
           crowdCount,
           canvasValid: nonBlankPixels > 0,
+          healthy: assertHealthRes.healthy,
+          issues: assertHealthRes.issues,
         },
         webglLostCount: window.__webglLostCount || 0,
       };

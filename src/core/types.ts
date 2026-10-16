@@ -112,4 +112,6 @@ export type CoreEventMap = {
   'pool:reset': void;
   'avatar:changed': { personId: string; avatarUrl?: string };
   'ufo:beam-pulse': { intensity: number };
+  'scene:contextlost': void;
+  'scene:contextrestored': void;
 };

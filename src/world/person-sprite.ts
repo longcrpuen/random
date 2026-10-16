@@ -914,32 +914,46 @@ export class PersonSprite implements Actor {
     this.curCustomRot = 0;
     this.curCustomY = 0;
 
-    this.built.root.y = 0;
-    this.built.root.rotation = 0;
-    this.built.headContainer.rotation = 0;
-    if (this.built.backHairContainer) {
+    if (this.built.root && !this.built.root.destroyed && this.built.root.position) {
+      this.built.root.y = 0;
+      this.built.root.rotation = 0;
+    }
+    if (this.built.headContainer && !this.built.headContainer.destroyed && this.built.headContainer.position) {
+      this.built.headContainer.rotation = 0;
+    }
+    if (this.built.backHairContainer && !this.built.backHairContainer.destroyed && this.built.backHairContainer.position) {
       this.built.backHairContainer.rotation = 0;
     }
-    this.built.leftArm.rotation = 0;
-    this.built.rightArm.rotation = 0;
-    this.built.leftLeg.rotation = 0;
-    this.built.rightLeg.rotation = 0;
-    if (this.built.leftPantLeg) {
+    if (this.built.leftArm && !this.built.leftArm.destroyed && this.built.leftArm.position) {
+      this.built.leftArm.rotation = 0;
+    }
+    if (this.built.rightArm && !this.built.rightArm.destroyed && this.built.rightArm.position) {
+      this.built.rightArm.rotation = 0;
+    }
+    if (this.built.leftLeg && !this.built.leftLeg.destroyed && this.built.leftLeg.position) {
+      this.built.leftLeg.rotation = 0;
+    }
+    if (this.built.rightLeg && !this.built.rightLeg.destroyed && this.built.rightLeg.position) {
+      this.built.rightLeg.rotation = 0;
+    }
+    if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed && this.built.leftPantLeg.position) {
       this.built.leftPantLeg.rotation = 0;
       this.built.leftPantLeg.scale.y = 1;
     }
-    if (this.built.rightPantLeg) {
+    if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed && this.built.rightPantLeg.position) {
       this.built.rightPantLeg.rotation = 0;
       this.built.rightPantLeg.scale.y = 1;
     }
 
     // Khôi phục váy về vị trí ban đầu
     const bottoms = this.built.bottomsContainer;
-    bottoms.visible = true;
-    bottoms.scale.set(1, 1);
-    bottoms.rotation = 0;
-    bottoms.skew.set(0, 0);
-    bottoms.position.set(0, 14);
+    if (bottoms && !bottoms.destroyed && bottoms.position) {
+      bottoms.visible = true;
+      bottoms.scale.set(1, 1);
+      bottoms.rotation = 0;
+      bottoms.skew.set(0, 0);
+      bottoms.position.set(0, 14);
+    }
 
     // Bong bóng phục hồi tên
     if (this.bubble) {

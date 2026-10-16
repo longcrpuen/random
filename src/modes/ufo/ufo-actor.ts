@@ -21,14 +21,43 @@ interface ShockwaveRing extends Graphics {
  * - Cần gạt joystick bẻ lái theo hướng bay và độ nghiêng của đĩa bay.
  * - Toàn bộ nét vẽ tuân thủ 100% StyleKit viền mận chín #6B3A5B.
  */
+export const UFO_LAYERS = [
+  'beam',
+  'antenna',
+  'cockpitInterior',
+  'cowBody',
+  'dashboard',
+  'joystickAndPaws',
+  'dome',
+  'saucerHull',
+  'hatch',
+] as const;
+
+export type UFOLayerName = (typeof UFO_LAYERS)[number];
+
 export class UFOActor {
   public root: Container;
+  public container: Container;
   public bodyContainer: Container;
+
+  // 9 Layer Containers tương ứng với UFO_LAYERS (H2)
+  public beamLayer: Container;
+  public antennaLayer: Container;
+  public cockpitInteriorLayer: Container;
+  public cowBodyLayer: Container;
+  public dashboardLayer: Container;
+  public joystickAndPawsLayer: Container;
+  public domeLayer: Container;
+  public saucerHullLayer: Container;
+  public hatchLayer: Container;
+
+  public beamG: Graphics;
   public saucerBackG: Graphics;
   public cockpitInteriorG: Graphics;
   public saucerFrontG: Graphics;
   public domeG: Graphics;
   public domeReflectionG: Graphics;
+  public domeMaskG: Graphics | null = null;
   public antennaG: Graphics;
   public pilotContainer: Container;
   public pilot: CowPilotActor;
@@ -42,6 +71,10 @@ export class UFOActor {
 
   public get saucerG(): Graphics {
     return this.saucerFrontG;
+  }
+
+  public get ufoContainer(): Container {
+    return this.container;
   }
 
   public x: number = 0;
@@ -77,97 +110,206 @@ export class UFOActor {
       .fill({ color: STROKE_COLOR, alpha: 0.22 });
     this.root.addChild(this.shadowG);
 
-    // 2. Thân đĩa bay chính
-    this.bodyContainer = new Container();
-    this.bodyContainer.label = 'UFOBodyContainer';
-    this.root.addChild(this.bodyContainer);
+    // 2. Container UFO chính chứa đúng 9 layers theo thứ tự từ sau ra trước của UFO_LAYERS (H2)
+    this.container = new Container();
+    this.container.label = 'UFOContainer';
+    this.bodyContainer = this.container;
+    this.root.addChild(this.container);
 
-    // Khởi tạo các thành phần hình học và buồng lái
+    // Layer 1: beam (Tia hút)
+    this.beamLayer = new Container();
+    this.beamLayer.label = 'beam';
+    this.beamG = new Graphics();
+    this.beamG.label = 'UFOBeamGraphic';
+    this.beamLayer.addChild(this.beamG);
+
+    // Layer 2: antenna (Ăng-ten)
+    this.antennaLayer = new Container();
+    this.antennaLayer.label = 'antenna';
+    this.antennaG = new Graphics();
+    this.antennaG.label = 'UFOAntenna';
+    this.antennaLayer.addChild(this.antennaG);
+
+    // Layer 3: cockpitInterior (Phông buồng lái)
+    this.cockpitInteriorLayer = new Container();
+    this.cockpitInteriorLayer.label = 'cockpitInterior';
     this.saucerBackG = new Graphics();
     this.saucerBackG.label = 'UFOSaucerBackHull';
-
     this.cockpitInteriorG = new Graphics();
     this.cockpitInteriorG.label = 'UFOCockpitInterior';
+    this.cockpitInteriorLayer.addChild(this.saucerBackG);
+    this.cockpitInteriorLayer.addChild(this.cockpitInteriorG);
 
-    this.pilotContainer = new Container();
-    this.pilotContainer.label = 'UFOPilotContainer';
+    // Layer 4: cowBody (Thân bò - đầu, tai, sừng, mũ/kính, vai, hai chân trước)
+    this.cowBodyLayer = new Container();
+    this.cowBodyLayer.label = 'cowBody';
     this.pilot = buildCowPilot();
-    this.pilot.root.position.set(0, -32);
-    this.pilotContainer.addChild(this.pilot.root);
+    this.pilot.setPosition?.(0, -44);
+    this.cowBodyLayer.addChild(this.pilot.root);
+    this.pilotContainer = this.cowBodyLayer;
 
     this.victimsContainer = new Container();
     this.victimsContainer.label = 'UFOVictimsInDome';
+    this.cowBodyLayer.addChild(this.victimsContainer);
 
-    this.saucerFrontG = new Graphics();
-    this.saucerFrontG.label = 'UFOSaucerFrontHull';
+    // Layer 5: dashboard (Bảng điều khiển)
+    this.dashboardLayer = new Container();
+    this.dashboardLayer.label = 'dashboard';
+    this.dashboardLayer.addChild(this.pilot.dashboardContainer);
 
+    // Layer 6: joystickAndPaws (Cần gạt & Hai móng bò - nằm TRƯỚC bảng điều khiển)
+    this.joystickAndPawsLayer = new Container();
+    this.joystickAndPawsLayer.label = 'joystickAndPaws';
+    this.joystickAndPawsLayer.addChild(this.pilot.joystickAndPawsContainer);
+
+    // Layer 7: dome (Kính mái)
+    this.domeLayer = new Container();
+    this.domeLayer.label = 'dome';
     this.domeG = new Graphics();
     this.domeG.label = 'UFODomeFront';
-
     this.domeReflectionG = new Graphics();
     this.domeReflectionG.label = 'UFODomeReflection';
+    this.domeLayer.addChild(this.domeG);
+    this.domeLayer.addChild(this.domeReflectionG);
 
-    this.antennaG = new Graphics();
-    this.antennaG.label = 'UFOAntenna';
-
-    this.hatchContainer = new Container();
-    this.hatchContainer.label = 'UFOHatchContainer';
-    this.hatchG = new Graphics();
-    this.hatchFlashG = new Graphics();
-    this.hatchContainer.addChild(this.hatchG);
-    this.hatchContainer.addChild(this.hatchFlashG);
-
-    this.burstRingsContainer = new Container();
-    this.burstRingsContainer.label = 'UFOBurstRings';
+    // Layer 8: saucerHull (Thân đĩa vẽ trên cùng các lớp trên để che mép đáy kính)
+    this.saucerHullLayer = new Container();
+    this.saucerHullLayer.label = 'saucerHull';
+    this.saucerFrontG = new Graphics();
+    this.saucerFrontG.label = 'UFOSaucerFrontHull';
     this.lightsG = new Graphics();
     this.lightsG.label = 'UFONeonLights';
+    this.saucerHullLayer.addChild(this.saucerFrontG);
+    this.saucerHullLayer.addChild(this.lightsG);
 
-    // Thứ tự lớp hiển thị CHUẨN XÁC theo đặc tả Phase 3g (mục 1.6):
-    // Bò phi công nằm SAU KÍNH, TRƯỚC THÂN SAU. Thân trước ôm chân kính buồng lái.
-    // 1. Vỏ đĩa sau/đáy (saucerBackG)
-    // 2. Nền sàn buồng lái (cockpitInteriorG)
-    // 3. Bò phi công (pilotContainer)
-    // 4. Nạn nhân trong buồng (victimsContainer)
-    // 5. Mái kính trong suốt trước mặt phi công (domeG)
-    // 6. Vệt phản quang kính (domeReflectionG)
-    // 7. Vỏ đĩa trước / vành đai (saucerFrontG)
-    // 8. Ăng-ten đỉnh đĩa (antennaG)
-    // 9. Cửa hút đáy đĩa (hatchContainer)
-    // 10. Vòng sóng xung kích (burstRingsContainer)
-    // 11. Vành đèn neon (lightsG)
-    this.bodyContainer.addChild(this.saucerBackG);
-    this.bodyContainer.addChild(this.cockpitInteriorG);
-    this.bodyContainer.addChild(this.pilotContainer);
-    this.bodyContainer.addChild(this.victimsContainer);
-    this.bodyContainer.addChild(this.domeG);
-    this.bodyContainer.addChild(this.domeReflectionG);
-    this.bodyContainer.addChild(this.saucerFrontG);
-    this.bodyContainer.addChild(this.antennaG);
-    this.bodyContainer.addChild(this.hatchContainer);
-    this.bodyContainer.addChild(this.burstRingsContainer);
-    this.bodyContainer.addChild(this.lightsG);
+    // Layer 9: hatch (Cửa bụng đĩa và ánh sáng cửa)
+    this.hatchLayer = new Container();
+    this.hatchLayer.label = 'hatch';
+    this.hatchContainer = this.hatchLayer;
+    this.hatchG = new Graphics();
+    this.hatchG.label = 'UFOHatch';
+    this.hatchFlashG = new Graphics();
+    this.hatchFlashG.label = 'UFOHatchFlash';
+    this.burstRingsContainer = new Container();
+    this.burstRingsContainer.label = 'UFOBurstRings';
+    this.hatchLayer.addChild(this.hatchG);
+    this.hatchLayer.addChild(this.hatchFlashG);
+    this.hatchLayer.addChild(this.burstRingsContainer);
+
+    // Thêm các lớp vào container chính theo đúng thứ tự mảng UFO_LAYERS
+    this.container.addChild(
+      this.beamLayer,
+      this.antennaLayer,
+      this.cockpitInteriorLayer,
+      this.cowBodyLayer,
+      this.dashboardLayer,
+      this.joystickAndPawsLayer,
+      this.domeLayer,
+      this.saucerHullLayer,
+      this.hatchLayer
+    );
 
     this.drawDome();
     this.drawAntenna();
     this.drawSaucer();
     this.drawHatch();
+    this.drawBeam(false);
     this.updateLights();
+  }
+
+  /**
+   * Truy xuất lớp layer theo tên từ UFO_LAYERS
+   */
+  public getLayer(name: UFOLayerName): Container {
+    const idx = UFO_LAYERS.indexOf(name);
+    if (idx === -1) throw new Error(`Unknown UFO layer: ${name}`);
+    return this.container.children[idx] as Container;
   }
 
   /**
    * Buồng lái vòm kính trong suốt (Glass Cockpit Dome) theo StyleKit
    * Vòm kính nằm phía trước Bò Phi Công, độ trong suốt tinh khiết để nhìn thấy rõ Bò bên trong.
    */
+  /**
+   * Buồng lái vòm kính trong suốt (Glass Cockpit Dome) theo StyleKit và Mốc H3:
+   * Bán cung có ĐÁY THẲNG nằm ngang tại y = 0.
+   * Viền stroke CHỈ chạy dọc cung cong trên, KHÔNG vẽ nét ở đáy.
+   * Mask bán cung cho toàn bộ buồng lái (layers 3..6).
+   */
   private drawDome(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
+    const strokeThin = StyleKit.getInnerStrokeOptions(160);
     this.domeG.clear();
     this.domeReflectionG.clear();
 
-    // Mái kính trong suốt màu xanh ngọc bích pastel nhạt, không vẽ vệt cong trắng thừa
+    // 1. Fill màu kính: bán cung có đáy thẳng từ (-108, 0) qua đỉnh (0, -112) đến (108, 0)
     this.domeG
-      .ellipse(0, -42, 108, 70)
-      .fill({ color: 0xebf8ff, alpha: 0.38 })
+      .moveTo(-108, 0)
+      .bezierCurveTo(-108, -62, -60, -112, 0, -112)
+      .bezierCurveTo(60, -112, 108, -62, 108, 0)
+      .lineTo(-108, 0)
+      .closePath()
+      .fill({ color: 0xebf8ff, alpha: 0.38 });
+
+    // 2. Viền ngoài StyleKit: CHỈ chạy dọc cung cong trên, KHÔNG vẽ nét dọc đáy
+    this.domeG
+      .moveTo(-108, 0)
+      .bezierCurveTo(-108, -62, -60, -112, 0, -112)
+      .bezierCurveTo(60, -112, 108, -62, 108, 0)
       .stroke(strokeThick);
+
+    // 3. Vệt phản quang kính được giới hạn hoàn toàn bên trong vòm kính
+    this.domeReflectionG
+      .moveTo(-85, -20)
+      .bezierCurveTo(-85, -60, -45, -95, 0, -102)
+      .stroke({ width: strokeThin.width, color: 0xffffff, alpha: 0.45, join: 'round', cap: 'round' });
+
+    // 4. Mask chung hình mái kính bán cung để bò, bàn điều khiển, cần gạt không thò ra ngoài
+    if (!this.domeMaskG) {
+      this.domeMaskG = new Graphics();
+      this.domeMaskG.label = 'UFODomeMask';
+    }
+    this.domeMaskG.clear();
+    this.domeMaskG
+      .moveTo(-108, 0)
+      .bezierCurveTo(-108, -62, -60, -112, 0, -112)
+      .bezierCurveTo(60, -112, 108, -62, 108, 0)
+      .lineTo(-108, 0)
+      .closePath()
+      .fill(0xffffff);
+
+    // Áp dụng mask cho buồng lái (layers 3, 4, 5, 6 và reflection)
+    this.cockpitInteriorLayer.mask = this.domeMaskG;
+    this.cowBodyLayer.mask = this.domeMaskG;
+    this.dashboardLayer.mask = this.domeMaskG;
+    this.joystickAndPawsLayer.mask = this.domeMaskG;
+    this.domeReflectionG.mask = this.domeMaskG;
+  }
+
+  /**
+   * Tia hút Tractor Beam hình nón thẳng đứng đối xứng tâm
+   */
+  public drawBeam(active: boolean = true, openRatio: number = 1.0): void {
+    this.beamG.clear();
+    if (!active || openRatio <= 0.05) {
+      this.beamLayer.visible = false;
+      return;
+    }
+    this.beamLayer.visible = true;
+    const hatchY = 46;
+    const groundY = 650;
+    const topW = 48 * openRatio;
+    const bottomW = 220 * openRatio;
+
+    // Quầng sáng tiếp đất
+    this.beamG.ellipse(0, groundY, bottomW, 28).fill({ color: WORLD_COLORS.butter, alpha: 0.35 });
+    this.beamG.ellipse(0, groundY, bottomW * 0.75, 20).fill({ color: WORLD_COLORS.mint, alpha: 0.45 });
+    this.beamG.ellipse(0, groundY, bottomW * 0.4, 12).fill({ color: 0xffffff, alpha: 0.65 });
+
+    // Nón plasma thẳng đứng đối xứng tâm
+    this.beamG.poly([-topW, hatchY, topW, hatchY, bottomW, groundY, -bottomW, groundY]).fill({ color: WORLD_COLORS.butter, alpha: 0.22 });
+    this.beamG.poly([-topW * 0.8, hatchY, topW * 0.8, hatchY, bottomW * 0.75, groundY, -bottomW * 0.75, groundY]).fill({ color: WORLD_COLORS.mint, alpha: 0.32 });
+    this.beamG.poly([-topW * 0.4, hatchY, topW * 0.4, hatchY, bottomW * 0.4, groundY, -bottomW * 0.4, groundY]).fill({ color: 0xffffff, alpha: 0.5 });
   }
 
   /**
@@ -199,9 +341,9 @@ export class UFOActor {
 
   /**
    * Vỏ đĩa bay chính (Saucer Hull) chia tách 2 lớp trước / sau:
-   * - saucerBackG: Vỏ đĩa sau/đáy
+   * - saucerBackG: Vỏ đĩa sau/đáy (trong layer 3 cockpitInterior)
    * - cockpitInteriorG: Sàn buồng lái 3D
-   * - saucerFrontG: Vỏ đĩa trước ôm lấy mép buồng lái, vành đai equatorial rim, gân đinh tán bo tròn StyleKit
+   * - saucerFrontG: Vỏ đĩa trước ôm lấy mép buồng lái, che mép đáy mái kính (trong layer 8 saucerHull)
    */
   private drawSaucer(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
@@ -223,14 +365,17 @@ export class UFOActor {
     // 2. SÀN BUỒNG LÁI (cockpitInteriorG)
     this.cockpitInteriorG.clear();
     this.cockpitInteriorG
-      .ellipse(0, -22, 104, 38)
-      .fill(0x35233e);
+      .moveTo(-104, 0)
+      .bezierCurveTo(-104, -58, -58, -106, 0, -106)
+      .bezierCurveTo(58, -106, 104, -58, 104, 0)
+      .lineTo(-104, 0)
+      .closePath()
+      .fill(0x2a1b33);
 
     // 3. VỎ ĐĨA TRƯỚC / VÀNH ĐAI (saucerFrontG)
     this.saucerFrontG.clear();
 
-    // Vành thân đĩa trước: ôm mép dưới buồng lái từ y = -10 xuống đáy y = 64
-    // Đường cong trên võng nhẹ (0, -10), nửa dưới elip cong mượt mà từ (230, 0) qua (0, 64) đến (-230, 0)
+    // Vành thân đĩa trước: ôm mép dưới buồng lái từ y = 0 xuống đáy y = 64, che mép đáy kính
     this.saucerFrontG
       .moveTo(-230, 0)
       .quadraticCurveTo(0, -12, 230, 0)
@@ -239,28 +384,31 @@ export class UFOActor {
       .closePath()
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(strokeThick);
-
   }
 
   /**
    * Điều khiển hiển thị từng bộ phận phục vụ trang debug "Lắp ráp UFO" và testing
    */
   public setPartVisibility(
-    part: 'hull' | 'dome' | 'hatch' | 'lights' | 'pilot' | 'shadow' | 'all',
+    part: 'hull' | 'dome' | 'hatch' | 'lights' | 'pilot' | 'shadow' | 'beam' | 'all',
     visible: boolean
   ): void {
     switch (part) {
       case 'hull':
+        this.saucerHullLayer.visible = visible;
         this.saucerBackG.visible = visible;
-        this.cockpitInteriorG.visible = visible;
         this.saucerFrontG.visible = visible;
+        this.cockpitInteriorG.visible = visible;
         break;
       case 'dome':
+        this.domeLayer.visible = visible;
         this.domeG.visible = visible;
         this.domeReflectionG.visible = visible;
+        this.antennaLayer.visible = visible;
         this.antennaG.visible = visible;
         break;
       case 'hatch':
+        this.hatchLayer.visible = visible;
         this.hatchContainer.visible = visible;
         break;
       case 'lights':
@@ -268,9 +416,15 @@ export class UFOActor {
         break;
       case 'pilot':
         this.pilotContainer.visible = visible;
+        this.pilot.root.visible = visible;
+        this.dashboardLayer.visible = visible;
+        this.joystickAndPawsLayer.visible = visible;
         break;
       case 'shadow':
         this.shadowG.visible = visible;
+        break;
+      case 'beam':
+        this.beamLayer.visible = visible;
         break;
       case 'all':
         this.root.visible = visible;

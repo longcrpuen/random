@@ -38,6 +38,8 @@ export interface CowPilotActor extends Actor {
   rightArmContainer: Container;
   gogglesContainer: Container;
   faceContainer: Container;
+  dashboardContainer: Container;
+  joystickAndPawsContainer: Container;
 
   currentMood: CowPilotMood;
   steeringDirection: number; // -1 to 1
@@ -219,13 +221,24 @@ export function buildCowPilot(): CowPilotActor {
   rightArmG.roundRect(-5, 7, 10, 4, 2).fill(STROKE_COLOR);
   rightArmContainer.addChild(rightArmG);
 
-  // Thứ tự z-order trong buồng lái:
+  // Bảng điều khiển (Dashboard Console)
+  const dashboardContainer = new Container();
+  dashboardContainer.label = 'dashboard';
+  dashboardContainer.addChild(dashboardG);
+
+  // Cần gạt & Hai móng bò nắm cần gạt (Joystick & Paws - nằm TRƯỚC bảng điều khiển theo H2)
+  const joystickAndPawsContainer = new Container();
+  joystickAndPawsContainer.label = 'joystickAndPaws';
+  joystickAndPawsContainer.addChild(steeringContainer);
+  joystickAndPawsContainer.addChild(leftArmContainer);
+  joystickAndPawsContainer.addChild(rightArmContainer);
+
+  // Thứ tự z-order trong buồng lái khi xem độc lập:
+  // Thân bò (body + head) < Bảng điều khiển (dashboard) < Cần gạt & Móng (joystickAndPaws)
   root.addChild(bodyContainer);
   root.addChild(headContainer);
-  root.addChild(leftArmContainer);
-  root.addChild(rightArmContainer);
-  root.addChild(dashboardG);
-  root.addChild(steeringContainer);
+  root.addChild(dashboardContainer);
+  root.addChild(joystickAndPawsContainer);
 
   // Biến trạng thái hoạt ảnh
   let curMood: CowPilotMood = 'idle';
@@ -504,6 +517,8 @@ export function buildCowPilot(): CowPilotActor {
     rightArmContainer,
     gogglesContainer,
     faceContainer,
+    dashboardContainer,
+    joystickAndPawsContainer,
 
     currentMood: 'idle',
     steeringDirection: 0,
@@ -582,12 +597,16 @@ export function buildCowPilot(): CowPilotActor {
 
       this.x = this.root.x;
       this.y = this.root.y;
+      dashboardContainer.position.set(this.x, this.y);
+      joystickAndPawsContainer.position.set(this.x, this.y);
     },
 
     setPosition(x: number, y: number): void {
       this.x = x;
       this.y = y;
       this.root.position.set(x, y);
+      dashboardContainer.position.set(x, y);
+      joystickAndPawsContainer.position.set(x, y);
     },
 
     playIdle(delta: number): void {

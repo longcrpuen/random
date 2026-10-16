@@ -62,7 +62,8 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
 
 - [x] H1 Một nguồn duy nhất (sandbox và app dùng chung buildUfo, liệt kê sai khác, bò là con UFO không thuộc world.actors, test hồi quy ảnh)
   Commit `5b8f67c`. Kiểm chứng: tạo tài liệu docs/handoff/ufo-differences.md; export buildUfo() dùng chung; tách biệt hoàn toàn Bò Phi Công khỏi world.actors (không bị applyEffect hay actorScale đám đông can thiệp); bổ sung registerExternalSpeaker trong SpeechManager; sửa triệt để lỗi tụt 32px của buồng lái trong pilot.update(); tích hợp live buildUfo canvas vào sandbox/ufo.html và hỗ trợ ?ufo=still trong main.ts; 6/6 tests test/phase3h-ufo-h1.test.ts PASS, 47/47 tests test/ufo.test.ts PASS, build 0 lỗi.
-- [ ] H2 Thứ tự layer (mảng UFO_LAYERS 9 tầng chuẩn từ sau ra trước, test tự động thứ tự con)
+- [x] H2 Thứ tự layer (mảng UFO_LAYERS 9 tầng chuẩn từ sau ra trước, test tự động thứ tự con)
+  Commit `3c2f1e4`. Kiểm chứng: định nghĩa và export mảng hằng số UFO_LAYERS gồm đúng 9 tầng ['beam', 'antenna', 'cockpitInterior', 'cowBody', 'dashboard', 'joystickAndPaws', 'dome', 'saucerHull', 'hatch']; tái cấu trúc UFOActor với 9 container con khớp 100% mảng; tách biệt joystickAndPaws nằm TRƯỚC dashboard; thêm hàm ufo.getLayer(name); 5/5 tests test/phase3h-ufo-h2.test.ts PASS, 10/10 tests test/phase3g-ufo-cockpit.test.ts PASS, build 0 lỗi.
 - [ ] H3 Hình dạng mái kính (bán cung đáy thẳng ngang mép thân đĩa, xóa đường cong lạ, mask chung cho buồng lái)
 - [ ] H4 Bò hiện đủ (bò ngồi đủ cao trên đáy mái kính, thấy rõ đầu/kính/móng/cần gạt, test getBounds)
 - [ ] H5 Cửa bụng có độ mở (hatchOpen 0..1, bò kéo cần gạt lever_pull rồi hatch_open, tia hiện khi mở 60%, người chỉ vào khi mở đủ)

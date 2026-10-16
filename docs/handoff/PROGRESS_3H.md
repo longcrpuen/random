@@ -37,8 +37,10 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `de351c1`. Kiểm chứng: targetWingspan tính theo 32% visibleWidth (hoặc bounds.width), min clamp 0.35, sải cánh thực tế kiểm tra nằm trong [0.30, 0.35] visibleWidth; giữ nguyên cơ chế ngoạm, ĩa và mỏ liền khớp; test pelican.test.ts PASS.
 
 ## MỐC E: NGƯỜI ĐI NGƯỢC VÀ MÀU CÂY
-- [ ] E1 Người đi ngược (sửa động tác bước, nghiêng thân cùng chiều vận tốc, tóc/túi bay ra sau; thêm overlay debug mũi tên vận tốc và hướng động tác; test tự động)
-- [ ] E2 Đồng bộ màu lá cây (toàn bộ tán lá dùng 1 bảng màu hồng 3 sắc từ token hoặc bạc hà nhạt; thân cây nâu thống nhất; bỏ cây xanh ngọc riêng lẻ và quả đỏ)
+- [x] E1 Người đi ngược (sửa động tác bước, nghiêng thân cùng chiều vận tốc, tóc/túi bay ra sau; thêm overlay debug mũi tên vận tốc và hướng động tác; test tự động)
+  Commit `5286501`. Kiểm chứng: sửa bodyLean bỏ double negation (giữ nghiêng trước worldHeadLeanX · vx > 0 cho cả 2 hướng đi), chân phải x=+6 dẫn bước, tóc bay về sau; drawDirectionArrow vẽ cả mũi tên vận tốc (cyan) và mũi tên hướng động tác (xanh/đỏ); test phase3g-locomotion.test.ts 8/8 tests PASS trên mọi actorScale.
+- [x] E2 Đồng bộ màu lá cây (toàn bộ tán lá dùng 1 bảng màu hồng 3 sắc từ token hoặc bạc hà nhạt; thân cây nâu thống nhất; bỏ cây xanh ngọc riêng lẻ và quả đỏ)
+  Commit `5286501`. Kiểm chứng: toàn bộ cây (createTree, createPhoenixTree, createTerminaliaTree, createPalmTree, createBougainvilleaTree, createCherryBlossomTree, createCherryBlossomBranch) dùng chung thân nâu WORLD_COLORS.hairBrown, tán lá dùng 3 sắc hồng token (accentPink, coralHover, accentLotus) và sắc bạc hà nhạt (mintFresh), thay toàn bộ quả đỏ bằng hoa nhụy vàng bơ WORLD_COLORS.butter; không hardcode màu; build và test PASS 100%.
 
 ## MỐC F: POPUP KẾT QUẢ
 - [ ] F1 Popup kết quả cỡ "Vừa" (thẻ xếp DỌC: chân dung trên, tên dưới, không ngắt giữa từ, tối đa 2 dòng, font >= 24px ở 1080p, test N=1..20)

@@ -598,8 +598,15 @@ export class CrowdManager {
         sprite.baseY = sprite.y;
       }
 
-      // 3. Tuần tra trong stage.bounds: Quay đầu nhịp nhàng khi chạm mép biên an toàn
-      if (!sprite.isControlled) {
+      // 3. Culling & Ngủ actor ngoài màn hình (sleep offscreen actors - Mục 5.3)
+      const isOffscreen = sprite.x < bounds.xMin - 60 || sprite.x > bounds.xMax + 60;
+      sprite.root.visible = !isOffscreen;
+      if (sprite.bubble) {
+        sprite.bubble.root.visible = !isOffscreen && sprite.alive;
+      }
+
+      // 4. Tuần tra trong stage.bounds: Quay đầu nhịp nhàng khi chạm mép biên an toàn
+      if (!sprite.isControlled && !isOffscreen) {
         if (sprite.direction > 0 && sprite.x >= patrolMaxX) {
           sprite.direction = -1;
           sprite.x = patrolMaxX;
@@ -609,17 +616,15 @@ export class CrowdManager {
         }
       }
 
-      // 4. Culling ngoài màn hình (chỉ áp dụng cho người còn sống)
-      const isOffscreen = sprite.x < bounds.xMin - 60 || sprite.x > bounds.xMax + 60;
-      sprite.root.visible = !isOffscreen;
-      if (sprite.bubble) {
-        sprite.bubble.root.visible = !isOffscreen && sprite.alive;
+      if (isOffscreen && !sprite.isControlled) {
+        // Actor ngủ ngoài màn hình: chỉ cập nhật bước tuần tra cơ bản, bỏ qua toàn bộ animation/rigging tốn kém
+        sprite.sleepUpdate(delta, patrolMinX - 10, patrolMaxX + 10);
+      } else {
+        sprite.update(delta, this.screenWidth, patrolMinX - 10, patrolMaxX + 10, this.cachedObstacles);
       }
 
-      sprite.update(delta, this.screenWidth, patrolMinX - 10, patrolMaxX + 10, this.cachedObstacles);
-
-      // Kẹp tọa độ chặt chẽ vào sân khấu logic
-      if (!sprite.isControlled) {
+      // Kẹp tọa độ chặt chẽ vào sân khấu logic (khi trong vùng hiển thị)
+      if (!sprite.isControlled && !isOffscreen) {
         const clamped = this.clampToStage({ x: sprite.x, y: sprite.y });
         sprite.x = clamped.x;
         sprite.y = clamped.y;

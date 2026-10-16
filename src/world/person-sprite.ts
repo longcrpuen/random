@@ -427,6 +427,29 @@ export class PersonSprite implements Actor {
     }
   }
 
+  public isSleeping: boolean = false;
+
+  /**
+   * Ngủ actor ngoài màn hình (sleep offscreen actors - Mục 5.3):
+   * Chỉ cập nhật tọa độ di chuyển cơ bản để duy trì vòng tuần tra/quay đầu khi chạm biên,
+   * bỏ qua toàn bộ tính toán khung xương/limb/mắt/avatar tốn kém CPU.
+   */
+  public sleepUpdate(delta: number, minX: number = -80, maxX: number = 2000): void {
+    if (!this.alive) return;
+    this.isSleeping = true;
+
+    if (!this.isControlled && !this.isPaused) {
+      const vx = (this.isPanicking ? this.panicDirection * 2.8 : this.direction) * this.speed;
+      this.x += vx * delta;
+      if (this.direction > 0 && this.x >= maxX) {
+        this.direction = -1;
+      } else if (this.direction < 0 && this.x <= minX) {
+        this.direction = 1;
+      }
+      this.root.x = this.x;
+    }
+  }
+
   /**
    * Cập nhật bước đi, lắc mình và cử chỉ qua từng frame
    */
@@ -440,6 +463,7 @@ export class PersonSprite implements Actor {
     if (!this.alive) {
       return;
     }
+    this.isSleeping = false;
 
     // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
     if (this.built.creature) {

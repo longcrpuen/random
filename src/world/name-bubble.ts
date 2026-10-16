@@ -62,9 +62,11 @@ export class NameBubble {
       align: 'center',
     });
 
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
     this.textNode = new Text({
       text: displayName,
       style,
+      resolution: Math.max(2, Math.min(3, dpr * 1.5)),
     });
     this.textNode.anchor.set(0.5, 0.5);
 

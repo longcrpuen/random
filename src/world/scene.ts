@@ -80,11 +80,11 @@ export class WorldScene {
 
   // Các lớp hiển thị theo thứ tự chiều sâu (Manifest 5 tầng không gian)
   public skyLayer = new Container();
-  public farHousesLayer = new Container();
-  public nearShopsLayer = new Container();
-  public roadLayer = new Container();
-  public streetLayer = new Container();
-  public foregroundLayer = new Container();
+  public farHousesLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
+  public nearShopsLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
+  public roadLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
+  public streetLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
+  public foregroundLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
   public colorGradeLayer = new Container();
   public crowdManager = new CrowdManager();
   public ufoLayer = new Container();
@@ -373,9 +373,17 @@ export class WorldScene {
     this.streetLayer.removeChildren();
     this.foregroundLayer.removeChildren();
 
-    // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching
+    // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching và culling (Mục 5.3)
     this.farHousesLayer.isRenderGroup = true;
+    this.nearShopsLayer.isRenderGroup = true;
+    this.roadLayer.isRenderGroup = true;
     this.streetLayer.isRenderGroup = true;
+    this.foregroundLayer.isRenderGroup = true;
+    this.farHousesLayer.cullable = true;
+    this.nearShopsLayer.cullable = true;
+    this.roadLayer.cullable = true;
+    this.streetLayer.cullable = true;
+    this.foregroundLayer.cullable = true;
 
     // 4. STREET & PROMENADE LAYER (Khu vỉa hè + đại lộ đi bộ sâu 55-60%)
     const streetG = new Graphics();

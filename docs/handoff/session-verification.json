@@ -1,34 +1,28 @@
 {
-  "timestamp": "2026-10-16T03:21:45.936Z",
+  "timestamp": "2026-10-16T03:49:32.209Z",
   "fps": {
-    "avgFps": 123.3,
+    "avgFps": 124.8,
     "estimatedHz": 143,
-    "totalFrames": 185
+    "totalFrames": 188
   },
   "totalRounds": 12,
-  "timeoutCount": 8,
-  "errorCount": 1,
+  "timeoutCount": 0,
+  "errorCount": 0,
   "webglLostCount": 0,
   "sceneHealthyCount": 12,
-  "errors": [
-    {
-      "type": "exception",
-      "desc": "TypeError: Cannot read properties of null (reading '_x')\n    at be.updateLocalTransform (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:63058)\n    at jl (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:24420)\n    at Xl (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:23808)\n    at Yl._updateRenderGroups (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:27221)\n    at Yl.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:582:25794)\n    at Ih.emit (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:24841)\n    at tx.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:27072)\n    at yi.render (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:36:33268)\n    at Rr.emit (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:72680)\n    at we.update (http://127.0.0.1:55484/assets/pixi-core-LtVFnGGS.js:4:75130)",
-      "timestamp": 1792120831208
-    }
-  ],
+  "errors": [],
   "results": [
     {
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 5373,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 7826,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
-        "actorsCount": 58,
+        "actorsCount": 57,
         "crowdCount": 45,
         "canvasValid": true
       },
@@ -39,13 +33,13 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 8762,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 9173,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
-        "actorsCount": 58,
+        "actorsCount": 57,
         "crowdCount": 45,
         "canvasValid": true
       },
@@ -56,9 +50,9 @@
       "index": 3,
       "mode": "claw",
       "picks": 1,
-      "durationMs": 5376,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 8049,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
@@ -73,9 +67,9 @@
       "index": 4,
       "mode": "claw",
       "picks": 5,
-      "durationMs": 8764,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 16554,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
@@ -90,9 +84,9 @@
       "index": 5,
       "mode": "tsunami",
       "picks": 1,
-      "durationMs": 5364,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 8700,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
@@ -107,9 +101,9 @@
       "index": 6,
       "mode": "tsunami",
       "picks": 5,
-      "durationMs": 8759,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 9824,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
@@ -124,7 +118,7 @@
       "index": 7,
       "mode": "pelican",
       "picks": 1,
-      "durationMs": 3272,
+      "durationMs": 3770,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -141,7 +135,7 @@
       "index": 8,
       "mode": "pelican",
       "picks": 5,
-      "durationMs": 5411,
+      "durationMs": 6104,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -158,7 +152,7 @@
       "index": 9,
       "mode": "aura-dog",
       "picks": 1,
-      "durationMs": 5314,
+      "durationMs": 5323,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -175,7 +169,7 @@
       "index": 10,
       "mode": "aura-dog",
       "picks": 5,
-      "durationMs": 7776,
+      "durationMs": 7784,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -192,9 +186,9 @@
       "index": 11,
       "mode": "surprise",
       "picks": 1,
-      "durationMs": 5370,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 8561,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
@@ -209,13 +203,13 @@
       "index": 12,
       "mode": "surprise",
       "picks": 5,
-      "durationMs": 8761,
-      "orderStatus": "TIMEOUT_WARN",
-      "orderDetail": "Chốt chặn timeout kích hoạt!",
+      "durationMs": 8404,
+      "orderStatus": "PASS",
+      "orderDetail": "OK",
       "sceneHealth": {
         "rootVisible": true,
         "rootAlpha": 1,
-        "actorsCount": 58,
+        "actorsCount": 57,
         "crowdCount": 45,
         "canvasValid": true
       },

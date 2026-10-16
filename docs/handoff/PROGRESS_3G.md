@@ -3,12 +3,15 @@
 - [x] 0.1 Đọc docs và kiểm tra git (STATUS_RESUME.md, FINAL_3F.md, CONTRACTS.md, DESIGN.md, PROJECT_BRIEF.md, git log, git status)
   - Commit: 088a7ae + Đã đọc toàn bộ tài liệu và kiểm tra git log 20 commits & git status
 - [x] 0.2 Type-check, build và preview production, đo FPS
-  - Commit: chuẩn bị commit Bước 0 + Đã chạy tsc, build production trong 4.03s, preview đo 123.3 FPS (màn hình 143Hz)
+  - Commit: 25f4a42 + Đã chạy tsc, build production trong 4.03s, preview đo 123.3 FPS (màn hình 143Hz)
 - [x] 0.3 Viết script tự động kiểm chứng cho cả phiên (N lượt, thứ tự pha, bắt console error/webglcontextlost, pixel ratio)
-  - Commit: chuẩn bị commit Bước 0 + Đã viết scripts/verify-session.mjs, chạy 12 lượt tái hiện thành công lỗi chốt chặn Timeout (8/12 lượt) và browser exception
-- [ ] 1.1 Hoạt ảnh bị cắt xén ở mọi chế độ & Hợp đồng vòng đời mới (intro -> action -> outro -> result:show)
-- [ ] 1.2 Chốt chặn thời gian theo "không tiến triển" + trần cứng x3
-- [ ] 1.3 Test thứ tự sự kiện (intro < action < outro < result:show) cho mọi mode x N = 1, 2, 5, 15
+  - Commit: 25f4a42 + Đã viết scripts/verify-session.mjs, chạy 12 lượt tái hiện thành công lỗi chốt chặn Timeout (8/12 lượt) và browser exception
+- [x] 1.1 Hoạt ảnh bị cắt xén ở mọi chế độ & Hợp đồng vòng đời mới (intro -> action -> outro -> result:show)
+  - Commit: 096d225 + Kiểm chứng 20/20 test thứ tự vòng đời và 12 lượt verify-session.mjs (outro trọn vẹn, không bị cắt ngang)
+- [x] 1.2 Chốt chặn thời gian theo "không tiến triển" + trần cứng x3
+  - Commit: 096d225 + Kiểm chứng 12 lượt verify-session.mjs (0 lần timeout, cơ chế watchdog stall 8s + trần cứng x3 an toàn)
+- [x] 1.3 Test thứ tự sự kiện (intro < action < outro < result:show) cho mọi mode x N = 1, 2, 5, 15
+  - Commit: 096d225 + Kiểm chứng 20/20 test trong test/phase3g-lifecycle-order.test.ts pass và 612/612 toàn bộ test suite pass
 - [ ] 1.4 Lỗi bấm Bốc không hiện / trắng tinh / rò rỉ / sức khỏe cảnh / WebGL context lost recovery
 - [ ] 1.5 Nhân vật, NPC, động vật đi ngược (hướng nhìn, hysteresis, chu kỳ đi, nghiêng thân, test & overlay debug)
 - [ ] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO

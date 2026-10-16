@@ -366,62 +366,105 @@ export const ufoMode: UFOPickMode = {
       });
 
       // =========================================================================
-      // GIAI ĐOẠN 3: BẬT TIA HÚT MỜ LOANG LỔ (~1.4s)
-      // Bò Phi Công kéo cần gạt (mood: 'pull'), thoại bò kéo cần,
-      // Tia hút xuất hiện dần, MỜ LOANG LỔ, nhìn xuyên qua được (không che lấp người),
-      // Camera focus vào nhóm người trúng (zoom 1.25),
-      // Mọi người bắt đầu bốc lên lơ lửng, pose khóa lock: true.
+      // GIAI ĐOẠN 3: BÒ KÉO CẦN (lever_pull) -> CỬA BỤNG MỞ (hatch_open) -> BẬT TIA HÚT
+      // H5: Đồng bộ qua choreo.ts với nhãn:
+      // - lever_pull (bò KÉO CẦN GẠT: móng nắm cần, cần nghiêng về phía trước khoảng 30 độ, vai và đầu bò hơi ngả theo, mặt chăm chú)
+      // - rồi hatch_open (mở trong khoảng 0.8 đến 1.2 giây)
+      // - rồi tia hút bắt đầu hiện khi cửa mở khoảng 60%.
       // =========================================================================
-      const durBeam = 1.4 * dramaFactor;
-      timeline.addLabel('phase_beam', durIntro + durDescent);
+      const durLeverPull = 0.35 * dramaFactor;
+      const durHatchOpen = 1.0 * dramaFactor; // mở trong khoảng 0.8 đến 1.2 giây
+      const durFullBeam = 1.1 * dramaFactor;
 
-      timeline.addCue('phase_beam', {
-        label: 'ufo_beam_start_cue',
-        sfx: () => {
-          audio.loop('ufo_beam_loop');
-        },
+      const timeLeverPull = durIntro + durDescent;
+      const timeHatchOpen = timeLeverPull + durLeverPull;
+      const timeBeam = timeHatchOpen + durHatchOpen;
+
+      timeline.addLabel('lever_pull', timeLeverPull);
+      timeline.addLabel('hatch_open', timeHatchOpen);
+      timeline.addLabel('phase_beam', timeBeam);
+
+      timeline.addCue('lever_pull', {
+        label: 'ufo_lever_pull_cue',
         visual: () => {
-          ctx.reportProgress?.('action', 0.5);
-
-          // Bò Phi Công kéo cần gạt điều khiển
+          ctx.reportProgress?.('action', 0.45);
+          // Bò Phi Công kéo cần gạt điều khiển (cần nghiêng 30 độ, móng nắm cần, vai & đầu ngả theo, mặt chăm chú)
           ufo.pilot.setMood('pull');
+          audio.play('cow_moo');
           speech.say(ufo.pilot.id, 'Kéo cần gạt! Bật máy hút!', { owner: 'ufo', ttl: 2000, priority: 2 });
+        },
+      });
 
-          // Camera Focus cận cảnh vào nhóm người trúng
-          if (ctx.config.cameraFocus !== false && chosenSprites.length > 0) {
-            void camera.focus(chosenSprites, { zoom: 1.25, duration: 0.4 });
+      timeline.addTween({
+        start: 'lever_pull',
+        duration: durLeverPull,
+        ease: ChoreoEase.linear,
+        onUpdate: (_t, _eased, dt) => {
+          ufo.update(dt, groundY, screenWidth);
+        },
+      });
+
+      let beamLoopStarted = false;
+      timeline.addTween({
+        start: 'hatch_open',
+        duration: durHatchOpen,
+        ease: ChoreoEase.linear,
+        onUpdate: (t, _eased, dt) => {
+          runningTime += 0.05 * dt;
+          ufo.update(dt, groundY, screenWidth);
+
+          // Cửa mở từ từ 0 -> 1 trong khoảng 0.8 - 1.2s
+          ufo.setHatchOpen(t);
+
+          // Tia hút bắt đầu hiện khi cửa mở khoảng 60% (t >= 0.6)
+          if (t >= 0.6) {
+            const beamT = (t - 0.6) / 0.4;
+            const beamAlpha = beamT * 0.45;
+            beam.setAlpha(beamAlpha);
+
+            if (!beamLoopStarted) {
+              beamLoopStarted = true;
+              audio.loop('ufo_beam_loop');
+              if (ctx.config.cameraFocus !== false && chosenSprites.length > 0) {
+                void camera.focus(chosenSprites, { zoom: 1.25, duration: 0.4 });
+              }
+              backdrop.setEffect('dim', { intensity: 0.72 });
+              backdrop.setEffect('tint', { intensity: 0.8, color: 0xd8b4e2 });
+              backdrop.setEffect('lightRays', { intensity: 0.85, color: 0xd1c4e9 });
+              backdrop.setEffect('wind', { intensity: 0.8 });
+              backdrop.setEffect('shake', { intensity: 0.4, duration: durHatchOpen * 0.4 + durFullBeam });
+
+              actors.applyEffectToAll('lift', { intensity: 0.7, direction: 1 });
+              actors.applyEffectToKind('npc', 'panic', { intensity: 0.8 });
+              actors.applyEffectToKind('creature', 'float', { phase: 0 });
+
+              // Pose khóa ban đầu
+              allSprites.forEach((sprite) => {
+                if (!sprite.alive) return;
+                const gender = sprite.person?.gender || sprite.built.config.gender;
+                if (sprite.built.isCustomAvatar) {
+                  sprite.setPose('flail', { lock: true, force: true });
+                } else if (gender === 'nam') {
+                  sprite.setPose('armsUp', { lock: true, force: true });
+                } else if (gender === 'nu') {
+                  sprite.setPose('holdSkirt', { lock: true, force: true });
+                } else {
+                  sprite.setPose('flail', { lock: true, force: true });
+                }
+                sprite.setStrugglingFloating(true);
+              });
+            }
+          } else {
+            beam.setAlpha(0);
           }
 
-          backdrop.setEffect('dim', { intensity: 0.75 });
-          backdrop.setEffect('tint', { intensity: 0.85, color: 0xd8b4e2 });
-          backdrop.setEffect('lightRays', { intensity: 0.9, color: 0xd1c4e9 });
-          backdrop.setEffect('wind', { intensity: 0.85 });
-          backdrop.setEffect('shake', { intensity: 0.45, duration: durBeam });
-
-          actors.applyEffectToAll('lift', { intensity: 1.0, direction: 1 });
-          actors.applyEffectToKind('npc', 'panic', { intensity: 1.0 });
-          actors.applyEffectToKind('creature', 'float', { phase: 0 });
-
-          // Pose khóa ban đầu
-          allSprites.forEach((sprite) => {
-            if (!sprite.alive) return;
-            const gender = sprite.person?.gender || sprite.built.config.gender;
-            if (sprite.built.isCustomAvatar) {
-              sprite.setPose('flail', { lock: true, force: true });
-            } else if (gender === 'nam') {
-              sprite.setPose('armsUp', { lock: true, force: true });
-            } else if (gender === 'nu') {
-              sprite.setPose('holdSkirt', { lock: true, force: true });
-            } else {
-              sprite.setPose('flail', { lock: true, force: true });
-            }
-            sprite.setStrugglingFloating(true);
-          });
+          beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
+          gagManager.update(dt, runningTime, allSprites);
         },
       });
 
       // Gió giật giữa chừng trong phase beam
-      timeline.addCue(durIntro + durDescent + durBeam * 0.45, {
+      timeline.addCue(timeBeam + durFullBeam * 0.45, {
         label: 'beam_mid_wind_cue',
         visual: () => {
           gagManager.triggerGagsForSprites(allSprites, ctx.config.clothingGagAllowed);
@@ -430,13 +473,16 @@ export const ufoMode: UFOPickMode = {
 
       timeline.addTween({
         start: 'phase_beam',
-        duration: durBeam,
+        duration: durFullBeam,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
           runningTime += 0.05 * dt;
 
-          // Tia hút xuất hiện dần, độ mờ loang lổ nhìn xuyên qua được
-          const beamAlpha = Math.min(0.85, t * 1.5);
+          // Cửa mở đủ 100%
+          ufo.setHatchOpen(1.0);
+
+          // Tia hút đạt độ mờ tối đa 0.85, mờ loang lổ nhìn xuyên qua được
+          const beamAlpha = 0.45 + 0.4 * Math.min(1, t * 1.5);
           beam.setAlpha(beamAlpha);
           beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
           ufo.update(dt, groundY, screenWidth);
@@ -486,7 +532,8 @@ export const ufoMode: UFOPickMode = {
       // =========================================================================
       const victimCount = chosenSprites.length;
       const durSuction = (2.4 + Math.min(2.0, victimCount * 0.35)) * dramaFactor;
-      timeline.addLabel('phase_suction', durIntro + durDescent + durBeam);
+      const timeSuction = timeBeam + durFullBeam;
+      timeline.addLabel('phase_suction', timeSuction);
 
       // Lưu trữ tọa độ bắt đầu của từng nạn nhân
       const victimStartCoords: Array<{ x: number; y: number }> = [];
@@ -496,8 +543,10 @@ export const ufoMode: UFOPickMode = {
         visual: () => {
           ctx.reportProgress?.('chot_danh_sach', 0.8);
 
-          // Cửa bụng đĩa mở
-          ufo.setHatchOpen(1.0);
+          // Cửa bụng đĩa mở hoàn toàn và kiểm tra đã mở đủ
+          if (!ufo.isHatchOpenEnough(0.6)) {
+            ufo.setHatchOpen(1.0);
+          }
 
           // Bò Phi Công reo mừng hoặc cười tít mắt
           ufo.pilot.setMood(Math.random() > 0.5 ? 'cheer' : 'laugh');
@@ -531,7 +580,7 @@ export const ufoMode: UFOPickMode = {
       // Nhịp hút ufo_pull phân bổ đều theo số lượng nạn nhân kèm thoại
       const staggerFraction = victimCount > 1 ? Math.min(0.68, 0.65 / Math.max(1, victimCount - 1)) : 0;
       chosenSprites.forEach((sprite, idx) => {
-        const pullTime = durIntro + durDescent + durBeam + idx * staggerFraction * durSuction;
+        const pullTime = timeSuction + idx * staggerFraction * durSuction;
         timeline.addCue(pullTime, {
           label: `ufo_pull_${idx}`,
           sfx: 'ufo_pull',
@@ -689,20 +738,14 @@ export const ufoMode: UFOPickMode = {
       // RỒI MỚI HIỆN KẾT QUẢ!
       // =========================================================================
       const durOutro = 1.5 * dramaFactor;
-      timeline.addLabel('phase_outro', durIntro + durDescent + durBeam + durSuction);
+      const timeOutro = timeSuction + durSuction;
+      timeline.addLabel('phase_outro', timeOutro);
 
       timeline.addCue('phase_outro', {
         label: 'ufo_outro_cue',
         visual: () => {
           ctx.reportProgress?.('outro', 0.85);
-          audio.stop('ufo_beam_loop');
-          beam.setAlpha(0);
-          ufo.setHatchOpen(0);
           ufo.showCapturedVictims(chosen);
-
-          // Bò phi công reo mừng tạm biệt
-          ufo.pilot.setMood('cheer');
-          speech.say(ufo.pilot.id, 'Tạm biệt loài người! Ụ bòooo!', { owner: 'ufo', ttl: 2000, priority: 2 });
 
           // Reset camera về toàn cảnh ban đầu
           void camera.reset(0.4);
@@ -724,11 +767,30 @@ export const ufoMode: UFOPickMode = {
       });
 
       let flyAwayTriggered = false;
+      let outroCheerTriggered = false;
       timeline.addTween({
         start: 'phase_outro',
         duration: durOutro,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
+          // H5: Tia tắt dần, cửa đóng dần từ 1 -> 0 trong 0.35s đầu
+          if (t < 0.35) {
+            const closeT = t / 0.35;
+            beam.setAlpha(Math.max(0, 0.85 * (1 - closeT)));
+            ufo.setHatchOpen(Math.max(0, 1 - closeT));
+          } else {
+            beam.setAlpha(0);
+            ufo.setHatchOpen(0);
+            audio.stop('ufo_beam_loop');
+
+            if (!outroCheerTriggered) {
+              outroCheerTriggered = true;
+              // Bò phi công reo mừng, cần gạt trả về, giơ móng tạm biệt
+              ufo.pilot.setMood('cheer');
+              speech.say(ufo.pilot.id, 'Tạm biệt loài người! Ụ bòooo!', { owner: 'ufo', ttl: 2000, priority: 2 });
+            }
+          }
+
           if (t < 0.2) {
             ufo.y = ufoTargetY + Math.sin((t / 0.2) * Math.PI) * 12;
           } else {
@@ -749,7 +811,8 @@ export const ufoMode: UFOPickMode = {
       });
 
       // Chạy toàn bộ chuỗi hoạt ảnh đồng bộ qua choreo.step với chốt chặn an toàn
-      const totalBudgetMs = Math.round((durIntro + durDescent + durBeam + durSuction + durOutro + 1.5) * 1000);
+      const durBeamTotal = durLeverPull + durHatchOpen + durFullBeam;
+      const totalBudgetMs = Math.round((durIntro + durDescent + durBeamTotal + durSuction + durOutro + 1.5) * 1000);
       await choreo.step(
         'ufo_timeline_run',
         {

@@ -44,6 +44,8 @@ export interface CowPilotActor extends Actor {
   currentMood: CowPilotMood;
   steeringDirection: number; // -1 to 1
   isExcited: boolean;
+  joystickTiltAngle: number;
+  isPulling: boolean;
 
   setSteering(direction: number): void;
   setExcited(excited: boolean): void;
@@ -406,13 +408,16 @@ export function buildCowPilot(): CowPilotActor {
 
   /**
    * Cập nhật cần điều khiển (Joystick) theo hướng bẻ lái
+   * Khi kéo cần (pullBack): Cần nghiêng về phía trước khoảng 30 độ (π/6 rad)
    */
   const drawJoystick = (steer: number, pullBack: boolean = false): void => {
     joystickG.clear();
-    const stickLength = pullBack ? 11 : 16;
+    const isTilted = pullBack;
+    const tiltAngle = isTilted ? (30 * Math.PI / 180) : 0;
+    const stickLength = isTilted ? 16 * Math.cos(tiltAngle) : 16;
     const steerAngle = steer * 0.45;
     const knobX = Math.sin(steerAngle) * stickLength;
-    const knobY = -Math.cos(steerAngle) * stickLength + (pullBack ? 3 : 0);
+    const knobY = -Math.cos(steerAngle) * stickLength + (isTilted ? 5 : 0);
 
     // Đế gắn joystick
     joystickG.ellipse(0, 2, 7, 4).fill(0x1a1528).stroke({ width: 1.5, color: STROKE_COLOR });
@@ -476,11 +481,16 @@ export function buildCowPilot(): CowPilotActor {
       }
 
       case 'pull': {
-        // Kéo mạnh cần gạt về phía lòng
-        leftArmContainer.position.set(-5 + steer * 3, 10);
-        leftArmContainer.rotation = 0.5 + steer * 0.3;
-        rightArmContainer.position.set(5 + steer * 3, 10);
-        rightArmContainer.rotation = -0.5 + steer * 0.3;
+        // Kéo mạnh cần gạt về phía lòng: cần nghiêng 30 độ, hai móng nắm cần
+        const tiltAngle = 30 * Math.PI / 180;
+        const stickLength = 16 * Math.cos(tiltAngle);
+        const steerAngle = steer * 0.45;
+        const kX = Math.sin(steerAngle) * stickLength;
+        const kY = 14 - stickLength + 5;
+        leftArmContainer.position.set(-6 + kX * 0.6, kY);
+        leftArmContainer.rotation = 0.52 + steer * 0.25;
+        rightArmContainer.position.set(6 + kX * 0.6, kY);
+        rightArmContainer.rotation = -0.52 + steer * 0.25;
         break;
       }
 
@@ -523,6 +533,8 @@ export function buildCowPilot(): CowPilotActor {
     currentMood: 'idle',
     steeringDirection: 0,
     isExcited: false,
+    joystickTiltAngle: 0,
+    isPulling: false,
     x: 0,
     y: 0,
 
@@ -546,6 +558,8 @@ export function buildCowPilot(): CowPilotActor {
       this.currentMood = mood;
       drawFace(curMood, false);
       const isPull = mood === 'pull';
+      this.isPulling = isPull;
+      this.joystickTiltAngle = isPull ? (30 * Math.PI / 180) : 0;
       drawJoystick(curSteering, isPull);
       updateArms(curMood, curSteering, animTime);
 
@@ -582,8 +596,22 @@ export function buildCowPilot(): CowPilotActor {
       // 3. Nhịp thở & Lắc lư nhẹ nhàng của đầu và thân
       const speedMult = isExcited ? 2.2 : 1.0;
       const bob = Math.sin(animTime * 2 * speedMult) * (isExcited ? 2.5 : 1.0);
-      headContainer.y = -22 + bob;
-      headContainer.rotation = curSteering * 0.12 + Math.sin(animTime * 1.5 * speedMult) * 0.04;
+      const isPull = curMood === 'pull';
+      this.isPulling = isPull;
+      this.joystickTiltAngle = isPull ? (30 * Math.PI / 180) : 0;
+
+      // H5: Động tác thật khi kéo cần gạt: cần nghiêng 30 độ, vai và đầu bò hơi ngả theo
+      if (isPull) {
+        headContainer.y = -22 + bob + 3;
+        headContainer.rotation = curSteering * 0.12 + 0.08;
+        bodyContainer.y = 2;
+        bodyContainer.scale.y = 0.98;
+      } else {
+        headContainer.y = -22 + bob;
+        headContainer.rotation = curSteering * 0.12 + Math.sin(animTime * 1.5 * speedMult) * 0.04;
+        bodyContainer.y = 0;
+        bodyContainer.scale.y = 1.0;
+      }
 
       // 4. Lắc tai (Ear wiggles)
       const earWiggle = Math.sin(animTime * 2.5 * speedMult) * 0.15;
@@ -591,7 +619,6 @@ export function buildCowPilot(): CowPilotActor {
       rightEarContainer.rotation = earWiggle + curSteering * 0.1;
 
       // 5. Cập nhật cần gạt và tay lái
-      const isPull = curMood === 'pull';
       drawJoystick(curSteering, isPull);
       updateArms(curMood, curSteering, animTime);
 

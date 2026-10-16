@@ -433,10 +433,16 @@ export class UFOActor {
   }
 
   /**
-   * Cửa hút / Khe hở dưới đáy đĩa bay (Suction Hatch Iris)
+   * Cửa hút / Khe hở dưới đáy đĩa bay (Suction Hatch Iris & Sliding Shutters)
+   * Tham số hatchOpen: 0 -> 1 (cánh cửa trượt ra hai bên, ánh sáng bên trong tăng dần theo độ mở)
    */
+  public isHatchOpenEnough(threshold: number = 0.6): boolean {
+    return this.hatchOpen >= threshold;
+  }
+
   public drawHatch(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(160);
+    const strokeThin = StyleKit.getInnerStrokeOptions(160);
     this.hatchG.clear();
     this.hatchFlashG.clear();
 
@@ -444,55 +450,112 @@ export class UFOActor {
     const outerRx = 86;
     const outerRy = 26;
 
-    // Vành khung kim loại của cửa hút dưới bụng đĩa
+    // 1. Vành khung kim loại của cửa hút dưới bụng đĩa
     this.hatchG
       .ellipse(0, hatchY, outerRx, outerRy)
       .fill(WORLD_COLORS.butter)
       .stroke(strokeThick);
 
-    // Vành đệm trong
+    // 2. Vành rãnh trượt trong (dark channel)
     this.hatchG
-      .ellipse(0, hatchY, outerRx - 14, outerRy - 6)
-      .fill({ color: STROKE_COLOR, alpha: 0.15 });
+      .ellipse(0, hatchY, outerRx - 12, outerRy - 5)
+      .fill(0x241830);
 
     const open = Math.min(1, Math.max(0, this.hatchOpen));
+    const maxDoorRx = outerRx - 14; // ~72px
+    const maxDoorRy = outerRy - 6;  // ~20px
+    const openRx = maxDoorRx * open;
+    const openRy = maxDoorRy * open;
 
-    if (open <= 0.05) {
-      // Khi đóng: Cánh cửa kim loại khép kín với các rãnh chia cánh chấu
-      this.hatchG.moveTo(-outerRx + 18, hatchY).lineTo(outerRx - 18, hatchY).stroke(strokeThick);
-      this.hatchG.moveTo(0, hatchY - outerRy + 8).lineTo(0, hatchY + outerRy - 8).stroke(strokeThick);
-      this.hatchG.circle(0, hatchY, 9).fill(WORLD_COLORS.surfaceElevated).stroke(strokeThick);
-    } else {
-      // Khi mở: Cánh cửa trượt thu vào mép, để lộ họng hút phát sáng rực rỡ với xoáy năng lượng
-      const innerW = (outerRx - 18) * open;
-      const innerH = (outerRy - 8) * open;
-
-      // Họng hút xoáy phát sáng đa tầng
+    // 3. Khi mở (open > 0.02): Khoang hút phát sáng bên trong tăng dần theo độ mở
+    if (open > 0.02) {
+      // Họng hút sâu thẳm
       this.hatchG
-        .ellipse(0, hatchY, innerW, innerH)
-        .fill(WORLD_COLORS.mint)
+        .ellipse(0, hatchY, openRx, openRy)
+        .fill(0x1a1226);
+
+      // Độ sáng và độ rực rỡ tăng dần theo độ mở hatchOpen
+      const glowAlpha = Math.min(1.0, 0.25 + 0.75 * open);
+
+      // Vành năng lượng aqua/mint
+      this.hatchG
+        .ellipse(0, hatchY, openRx * 0.95, openRy * 0.95)
+        .fill({ color: WORLD_COLORS.mint, alpha: 0.35 * glowAlpha })
         .stroke(strokeThick);
 
+      // Tâm vàng bơ rực rỡ
       this.hatchG
-        .ellipse(0, hatchY, innerW * 0.7, innerH * 0.7)
-        .fill(WORLD_COLORS.butter);
+        .ellipse(0, hatchY, openRx * 0.68, openRy * 0.68)
+        .fill({ color: WORLD_COLORS.butter, alpha: 0.45 * glowAlpha });
 
+      // Lõi xoáy trắng sáng
       this.hatchG
-        .ellipse(0, hatchY, innerW * 0.4, innerH * 0.4)
-        .fill(0xffffff);
+        .ellipse(0, hatchY, openRx * 0.36, openRy * 0.36)
+        .fill({ color: 0xffffff, alpha: 0.65 * glowAlpha });
 
-      // Tia sáng nhỏ tỏa xuống từ miệng cửa mở
-      this.hatchG
-        .poly([
-          -innerW * 0.6, hatchY + 4,
-          innerW * 0.6, hatchY + 4,
-          innerW * 0.9, hatchY + 28,
-          -innerW * 0.9, hatchY + 28,
-        ])
-        .fill({ color: WORLD_COLORS.butter, alpha: 0.35 * open });
+      // Nón tia sáng năng lượng nhỏ tỏa xuống từ miệng cửa mở
+      if (open >= 0.15) {
+        const coneWTop = openRx * 0.75;
+        const coneWBot = openRx * (1.1 + open * 0.5);
+        const coneH = 20 + open * 26;
+        this.hatchG
+          .poly([
+            -coneWTop, hatchY + 4,
+            coneWTop, hatchY + 4,
+            coneWBot, hatchY + coneH,
+            -coneWBot, hatchY + coneH,
+          ])
+          .fill({ color: WORLD_COLORS.butter, alpha: Math.min(0.55, open * 0.5) });
+      }
     }
 
-    // Đèn chớp chói lóa khi nuốt
+    // 4. Cánh cửa kim loại trượt ra hai bên (Sliding Shutters)
+    if (open < 0.98) {
+      const leftDoorWidth = Math.max(0, maxDoorRx - openRx);
+      const rightDoorWidth = Math.max(0, maxDoorRx - openRx);
+
+      // Cánh cửa bên trái
+      if (leftDoorWidth > 1) {
+        this.hatchG
+          .roundRect(-maxDoorRx, hatchY - maxDoorRy + 1, leftDoorWidth, (maxDoorRy - 1) * 2, 4)
+          .fill(WORLD_COLORS.surfaceElevated)
+          .stroke(strokeThick);
+      }
+
+      // Cánh cửa bên phải
+      if (rightDoorWidth > 1) {
+        this.hatchG
+          .roundRect(openRx, hatchY - maxDoorRy + 1, rightDoorWidth, (maxDoorRy - 1) * 2, 4)
+          .fill(WORLD_COLORS.surfaceElevated)
+          .stroke(strokeThick);
+      }
+
+      // Khi cửa đóng hoàn toàn (open <= 0.05): Khe ghép giữa, rãnh trang trí và chốt khóa trung tâm
+      if (open <= 0.05) {
+        // Rãnh chia dọc giữa hai cánh cửa
+        this.hatchG
+          .moveTo(0, hatchY - maxDoorRy + 2)
+          .lineTo(0, hatchY + maxDoorRy - 2)
+          .stroke(strokeThick);
+
+        // Rãnh phân đoạn ngang
+        this.hatchG
+          .moveTo(-maxDoorRx + 4, hatchY)
+          .lineTo(maxDoorRx - 4, hatchY)
+          .stroke(strokeThin);
+
+        // Khối chốt khóa trung tâm (iris latch lock)
+        this.hatchG
+          .circle(0, hatchY, 8.5)
+          .fill(WORLD_COLORS.accentPink)
+          .stroke(strokeThick);
+
+        // Đèn LED trạng thái màu xanh sẵn sàng
+        this.hatchG.circle(0, hatchY, 3).fill(0x06d6a0);
+      }
+    }
+
+    // 5. Đèn chớp chói lóa khi nuốt nạn nhân
     if (this.hatchFlashAlpha > 0.01) {
       this.hatchFlashG
         .ellipse(0, hatchY, outerRx * 1.35, outerRy * 1.6)

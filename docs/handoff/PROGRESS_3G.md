@@ -14,7 +14,8 @@
   - Commit: 096d225 + Kiểm chứng 20/20 test trong test/phase3g-lifecycle-order.test.ts pass và 612/612 toàn bộ test suite pass
 - [x] 1.4 Lỗi bấm Bốc không hiện / trắng tinh / rò rỉ / sức khỏe cảnh / WebGL context lost recovery
   - Commit: 3fb2d98 + Kiểm chứng bằng test/phase3g-scene-health.test.ts (5/5 pass) và 12 lượt verify-session.mjs (12/12 cảnh khỏe, 0 console error, khôi phục WebGL context lost an toàn)
-- [ ] 1.5 Nhân vật, NPC, động vật đi ngược (hướng nhìn, hysteresis, chu kỳ đi, nghiêng thân, test & overlay debug)
+- [x] 1.5 Nhân vật, NPC, động vật đi ngược (hướng nhìn, hysteresis, chu kỳ đi, nghiêng thân, test & overlay debug)
+  - Commit: 912757a + Kiểm chứng bằng test/phase3g-locomotion.test.ts (5/5 pass, khẳng định tích vô hướng facing · velocity > 0 cho cả người và thú), sửa scale.x cho creature, overlay debug vẽ mũi tên hướng đi (F2)
 - [ ] 1.6 UFO lỗi xoay 90 độ + bò phi công trong buồng lái + trang debug UFO
 - [ ] 2.1 Nét nhân vật có tên quá dày (StyleKit kẹp nét theo chiều cao, 60% nét chi tiết)
 - [ ] 2.2 Tòa A2 đường chéo lòi ra bất thường ở tháp trụ

@@ -550,7 +550,8 @@ export function computeBubbleLayout(
   screenHeight: number,
   groundY: number,
   actorScale: number | ActorScaleSetting = 1.0,
-  stageBounds?: { xMin: number; xMax: number; yMin: number; yMax: number; width: number; height: number }
+  stageBounds?: { xMin: number; xMax: number; yMin: number; yMax: number; width: number; height: number },
+  visibleRect?: { x: number; y: number; width: number; height: number; centerX: number; centerY: number }
 ): BubbleSlot[] {
   if (count <= 0) return [];
 
@@ -559,25 +560,13 @@ export function computeBubbleLayout(
       ? (ACTOR_SCALE_VALUES[actorScale] ?? 1.35)
       : (actorScale || 1.0);
 
-  // Xác định số cột và số hàng tối ưu
+  // D1: Sắp xếp đều (1 hàng/cung nếu <= 5 người, lưới nếu > 5 người)
   let cols: number;
   let rows: number;
 
-  if (count === 1) {
-    cols = 1;
+  if (count <= 5) {
+    cols = count;
     rows = 1;
-  } else if (count === 2) {
-    cols = 2;
-    rows = 1;
-  } else if (count === 3) {
-    cols = 3;
-    rows = 1;
-  } else if (count === 4) {
-    cols = 2;
-    rows = 2;
-  } else if (count <= 6) {
-    cols = 3;
-    rows = 2;
   } else if (count <= 8) {
     cols = 4;
     rows = 2;
@@ -592,10 +581,11 @@ export function computeBubbleLayout(
     rows = Math.ceil(count / 5);
   }
 
-  // Sử dụng stage.bounds nếu có hoặc tính theo màn hình
-  const boundXMin = stageBounds ? stageBounds.xMin : 0;
-  const boundWidth = stageBounds ? stageBounds.width : screenWidth;
-  const boundYMin = stageBounds ? stageBounds.yMin : 0;
+  // D1: Ưu tiên căn giữa theo stage.visibleRect thực tế của màn hình
+  const boundXMin = visibleRect ? visibleRect.x : (stageBounds ? stageBounds.xMin : 0);
+  const boundWidth = visibleRect ? visibleRect.width : (stageBounds ? stageBounds.width : screenWidth);
+  const boundYMin = visibleRect ? visibleRect.y : (stageBounds ? stageBounds.yMin : 0);
+  const centerX = visibleRect ? visibleRect.centerX : (boundXMin + boundWidth * 0.5);
 
   // Vùng hiển thị an toàn trên không trung (dưới vỉa hè, trên thanh công cụ)
   const availableWidth = boundWidth * 0.86;
@@ -609,15 +599,14 @@ export function computeBubbleLayout(
   const spacingLimitedRadius = Math.floor(Math.min(maxSpacingX * 0.40, maxSpacingY * 0.38));
   const baseRadius = Math.min(
     maxScaleRadius,
-    Math.max(32, spacingLimitedRadius)
+    Math.max(30, spacingLimitedRadius)
   );
 
   const colSpacing = Math.min(maxSpacingX, baseRadius * 2.35);
   const rowSpacing = Math.min(maxSpacingY, baseRadius * 2.35);
 
   const totalGridHeight = (rows - 1) * rowSpacing;
-
-  const centerY = Math.max(boundYMin + baseRadius + 50, (groundY - 20) * 0.52);
+  const centerY = Math.max(boundYMin + baseRadius + 50, (groundY - 20) * 0.50);
   const startY = centerY - totalGridHeight * 0.5;
 
   const slots: BubbleSlot[] = [];
@@ -626,13 +615,17 @@ export function computeBubbleLayout(
     const row = Math.floor(i / cols);
     const col = i % cols;
 
-    // Căn giữa cho hàng cuối cùng nếu ít hơn số cột
+    // Căn giữa đối xứng từng hàng quanh centerX
     const itemsInThisRow = Math.min(cols, count - row * cols);
     const rowWidth = (itemsInThisRow - 1) * colSpacing;
-    const rowStartX = boundXMin + boundWidth * 0.5 - rowWidth * 0.5;
+    const rowStartX = centerX - rowWidth * 0.5;
 
     const x = rowStartX + col * colSpacing;
-    const y = startY + row * rowSpacing;
+    // Nếu 1 hàng có 3-5 người thì tạo cung cong nhẹ mềm mại
+    const arcOffset = (rows === 1 && count >= 3)
+      ? Math.sin((i / (count - 1)) * Math.PI) * 18
+      : 0;
+    const y = (startY + row * rowSpacing) - arcOffset;
 
     slots.push({
       targetX: x,

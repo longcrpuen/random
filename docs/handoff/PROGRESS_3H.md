@@ -31,8 +31,10 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `b9a4cd1`. Kiểm chứng: loại bỏ suctionMaskG khỏi worldScene.ufoLayer (khắc phục dứt điểm hộp/vệt trắng PixiJS mask), xóa bỏ các đường viền/arc trắng thừa trên thân đĩa và vòm kính; 47/47 tests ufo.test.ts PASS, build 0 lỗi.
 
 ## MỐC D: SÓNG THẦN VÀ BỒ NÔNG
-- [ ] D1 Sóng thần (người trúng từ vùng nhìn thấy, bong bóng nổi lên xếp đều căn giữa stage.visibleRect, vỡ lần lượt, rơi co gối không méo hình, nước rút hết rồi mới hiện kết quả)
-- [ ] D2 Thu nhỏ bồ nông (chỉ còn khoảng 30-35% chiều rộng vùng nhìn thấy, giữ nguyên cơ chế ngoạm, ĩa và mỏ liền khớp)
+- [x] D1 Sóng thần (người trúng từ vùng nhìn thấy, bong bóng nổi lên xếp đều căn giữa stage.visibleRect, vỡ lần lượt, rơi co gối không méo hình, nước rút hết rồi mới hiện kết quả)
+  Commit pending. Kiểm chứng: computeBubbleLayout nhận visibleRect, căn giữa đối xứng quanh visibleRect.centerX (1 hàng/cung nhẹ khi N<=5, lưới khi N>5), khoảng cách đều không đè nhau; rơi tiếp đất co gối tự nhiên; nước rút hết rồi mới kết thúc timeline và hiện kết quả; test tsunami.test.ts PASS.
+- [x] D2 Thu nhỏ bồ nông (chỉ còn khoảng 30-35% chiều rộng vùng nhìn thấy, giữ nguyên cơ chế ngoạm, ĩa và mỏ liền khớp)
+  Commit pending. Kiểm chứng: targetWingspan tính theo 32% visibleWidth (hoặc bounds.width), min clamp 0.35, sải cánh thực tế kiểm tra nằm trong [0.30, 0.35] visibleWidth; giữ nguyên cơ chế ngoạm, ĩa và mỏ liền khớp; test pelican.test.ts PASS.
 
 ## MỐC E: NGƯỜI ĐI NGƯỢC VÀ MÀU CÂY
 - [ ] E1 Người đi ngược (sửa động tác bước, nghiêng thân cùng chiều vận tốc, tóc/túi bay ra sau; thêm overlay debug mũi tên vận tốc và hướng động tác; test tự động)

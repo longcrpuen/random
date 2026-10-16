@@ -176,15 +176,24 @@ export const tsunamiMode: PickMode = {
     const splashEffects: TsunamiWaterSplash[] = [];
     const dizzyEffects: { dizzy: TsunamiDizzyStars; sprite: PersonSprite }[] = [];
 
-    // Phân bổ trước vị trí đích (layout slots) cho N người trúng theo stage.bounds và actorScale
+    // Phân bổ trước vị trí đích (layout slots) cho N người trúng theo stage.visibleRect và actorScale (D1)
     const N = chosenSprites.length;
+    const visibleRect = stage?.visibleRect || {
+      x: 0,
+      y: 0,
+      width: screenWidth,
+      height: screenHeight,
+      centerX: screenWidth * 0.5,
+      centerY: screenHeight * 0.5,
+    };
     const slots = computeBubbleLayout(
       N,
       screenWidth,
       screenHeight,
       groundY,
       actorScale,
-      stageBounds
+      stageBounds,
+      visibleRect
     );
 
     const timeline = new ChoreoTimeline();

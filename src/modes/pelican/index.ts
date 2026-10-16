@@ -206,9 +206,11 @@ export const pelicanMode: PickMode = {
 
       const bystanders = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
 
-      // 2. KHỞI TẠO BỒ NÔNG KHỔNG LỒ & BÓNG ĐỔ STYLEKIT
+      // 2. KHỞI TẠO BỒ NÔNG & BÓNG ĐỔ STYLEKIT
+      // YÊU CẦU D2 (Phase 3h): Thu nhỏ bồ nông chỉ còn khoảng 30-35% chiều rộng vùng nhìn thấy
       const pelican = new PelicanActor();
-      const targetWingspan = Math.round(screenWidth * 0.55);
+      const visibleWidth = stage?.visibleRect?.width || bounds.width || screenWidth;
+      const targetWingspan = Math.round(visibleWidth * 0.32);
       pelican.setTargetWingspan(targetWingspan);
 
       // Điểm xuất phát an toàn bên ngoài mép trái

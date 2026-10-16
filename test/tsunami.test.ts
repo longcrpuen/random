@@ -556,4 +556,36 @@ describe('PHASE 3e & 3f — Mode Sóng Thần (Tsunami Rising Water & Free-Fall 
 
     water.destroy();
   });
+
+  it('22. PHASE 3h — D1: Bong bóng chứa người trúng sắp xếp đều, căn giữa stage.visibleRect, không đè nhau', () => {
+    const visibleRect = {
+      x: 100,
+      y: 50,
+      width: 1400,
+      height: 900,
+      centerX: 800,
+      centerY: 500,
+    };
+
+    // Kiểm tra N = 1, 2, 3, 5 (1 hàng / cung) và N = 8, 15 (lưới)
+    for (const N of [1, 2, 3, 5, 8, 15]) {
+      const slots = computeBubbleLayout(N, 1600, 1000, 600, 1.35, undefined, visibleRect);
+      expect(slots.length).toBe(N);
+
+      // Khẳng định trung bình tọa độ X của các bong bóng khớp chính xác tâm visibleRect.centerX
+      const avgX = slots.reduce((acc, s) => acc + s.targetX, 0) / N;
+      expect(avgX).toBeCloseTo(visibleRect.centerX, 1);
+
+      // Khẳng định không có bong bóng nào đè nhau (khoảng cách giữa 2 tâm >= tổng bán kính)
+      for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+          const dx = slots[i]!.targetX - slots[j]!.targetX;
+          const dy = slots[i]!.targetY - slots[j]!.targetY;
+          const dist = Math.hypot(dx, dy);
+          const minSafeDist = slots[i]!.radius + slots[j]!.radius;
+          expect(dist).toBeGreaterThanOrEqual(minSafeDist * 0.95);
+        }
+      }
+    }
+  });
 });

@@ -701,4 +701,27 @@ describe('PHASE 3f — Mode Bồ Nông (Pelican Mode Flagship)', () => {
       (worldScene as any).ufoLayer = origUfo;
     }
   });
+
+  it('22. PHASE 3h — D2: Thu nhỏ bồ nông chỉ còn 30-35% chiều rộng vùng nhìn thấy', () => {
+    const pelican = new PelicanActor();
+    const visibleWidth = 1920;
+    const targetSpan = Math.round(visibleWidth * 0.32);
+
+    pelican.setTargetWingspan(targetSpan);
+    const actualWingspan = pelican.getWingspan();
+
+    // Sải cánh nằm trong khoảng 30% - 35% chiều rộng vùng nhìn thấy
+    expect(actualWingspan).toBeGreaterThanOrEqual(visibleWidth * 0.30);
+    expect(actualWingspan).toBeLessThanOrEqual(visibleWidth * 0.35);
+
+    // Mỏ và túi mỏ vẫn liền khớp ở các mức mở mỏ
+    for (let openRatio = 0; openRatio <= 1.0; openRatio += 0.25) {
+      pelican.beakOpenRatio = openRatio;
+      const offset = pelican.getBeakContactOffset();
+      expect(Number.isFinite(offset.x)).toBe(true);
+      expect(Number.isFinite(offset.y)).toBe(true);
+    }
+
+    pelican.destroy();
+  });
 });

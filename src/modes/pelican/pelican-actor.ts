@@ -157,10 +157,10 @@ export class PelicanActor extends Container {
   }
 
   /**
-   * Thiết lập kích thước sao cho sải cánh chiếm 50-60% chiều rộng màn hình
+   * Thiết lập kích thước sao cho sải cánh chiếm 30-35% chiều rộng vùng nhìn thấy (D2)
    */
   public setTargetWingspan(targetSpan: number): void {
-    const s = Math.max(0.6, targetSpan / this.baseWingspan);
+    const s = Math.max(0.35, targetSpan / this.baseWingspan);
     this.scale.set(s, s);
   }
 

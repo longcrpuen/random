@@ -3,11 +3,16 @@
 Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
 
 ## MỐC A: SÂN KHẤU VÀ BIÊN
-- [ ] A1 Khung phủ kín (Canvas và nền phủ kín 100% khung nhìn, sát mép, không viền, thanh điều khiển nằm đè lên cảnh, resize/fullscreen phản hồi tức thì)
-- [ ] A2 Biên bằng vùng nhìn thấy (stage.bounds = đúng vùng nhìn thấy trừ lề an toàn 4-6% W, 6-8% H; mọi diễn viên chỉ sinh ra và di chuyển trong biên)
-- [ ] A3 Người trúng luôn nhìn thấy (người trúng ngoài biên đi nhanh vào vùng nhìn thấy; mode dùng stage.visibleRect làm tâm)
-- [ ] A4 Gỡ ngay thứ gây lag đã biết (bỏ hoàn toàn hiệu ứng blur/backdrop-filter phía sau popup kết quả; chỉ dùng nền tối mờ phẳng)
-- [ ] A5 Test tự động (sân khấu và biên: 1920x1080, 2560x1080, 1366x768, 1280x720, 390x844; zoom 67%, 100%, 125%; vào/ra P và F11)
+- [x] A1 Khung phủ kín (Canvas và nền phủ kín 100% khung nhìn, sát mép, không viền, thanh điều khiển nằm đè lên cảnh, resize/fullscreen phản hồi tức thì)
+  Commit `67ade60`. Kiểm chứng: calculateStageLayout bỏ margins, stage.attach vào container, scene gắn listener resize/fullscreenchange, test matrix 5 viewport không letterbox/pillarbox.
+- [x] A2 Biên bằng vùng nhìn thấy (stage.bounds = đúng vùng nhìn thấy trừ lề an toàn 4-6% W, 6-8% H; mọi diễn viên chỉ sinh ra và di chuyển trong biên)
+  Commit `67ade60`. Kiểm chứng: calculateStageLayout gán padX 5% W, padY 7% H, crowdManager.reclampAllToStageBounds kẹp lại khi resize, test/stage.test.ts PASS 100%.
+- [x] A3 Người trúng luôn nhìn thấy (người trúng ngoài biên đi nhanh vào vùng nhìn thấy; mode dùng stage.visibleRect làm tâm)
+  Commit `67ade60`. Kiểm chứng: crowdManager.ensureChosenVisible đưa người ngoài biên đi nhanh vào vùng nhìn thấy qua preActionHook, các mode dùng stage.visibleRect.centerX/centerY.
+- [x] A4 Gỡ ngay thứ gây lag đã biết (bỏ hoàn toàn hiệu ứng blur/backdrop-filter phía sau popup kết quả; chỉ dùng nền tối mờ phẳng)
+  Commit `67ade60`. Kiểm chứng: gỡ bỏ backdrop-filter: blur(3px) trên .result-floating-overlay trong src/ui/index.css, dùng nền phẳng rgba(45, 15, 35, 0.45), test A4.1 PASS.
+- [x] A5 Test tự động (sân khấu và biên: 1920x1080, 2560x1080, 1366x768, 1280x720, 390x844; zoom 67%, 100%, 125%; vào/ra P và F11)
+  Commit `67ade60`. Kiểm chứng: npx vitest run test/stage.test.ts PASS 26/26 tests, npm test PASS 43/43 files (693 tests), npm run build thành công.
 
 ## MỐC B: CHỌN CHẾ ĐỘ VÀ CÀI ĐẶT
 - [ ] B1 Tỉ lệ "Bất ngờ" bị lệch (migrate hệ số mặc định 1, giỏ xáo shuffle bag theo hệ số, test 10.000 lần sai số <= 2%, thêm Thống kê bốc vào Debug)

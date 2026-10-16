@@ -135,6 +135,16 @@ export class WorldScene {
   private configUnsub: (() => void) | null = null;
   private resultVisibilityUnsub: (() => void) | null = null;
   private anomalyOverlayElement: HTMLElement | null = null;
+  private isResultModalVisible: boolean = false;
+
+  constructor() {
+    this.resultVisibilityUnsub = globalEventBus.on('modal:result:visibility', (data: { visible: boolean }) => {
+      this.isResultModalVisible = Boolean(data?.visible);
+      if (this.sakuraPetals) {
+        this.sakuraPetals.isThrottled = this.isResultModalVisible;
+      }
+    });
+  }
 
   public async init(container: HTMLElement): Promise<Application> {
     this.container = container;
@@ -301,13 +311,6 @@ export class WorldScene {
       }
       if ((payload.config as unknown as { actorScale?: ActorScaleSetting }).actorScale) {
         this.crowdManager.setActorScale((payload.config as unknown as { actorScale: ActorScaleSetting }).actorScale);
-      }
-    });
-
-    // Lắng nghe trạng thái mở popup kết quả để tiết kiệm CPU/GPU theo F3
-    this.resultVisibilityUnsub = globalEventBus.on('modal:result:visibility', (data: { visible: boolean }) => {
-      if (this.sakuraPetals) {
-        this.sakuraPetals.isThrottled = Boolean(data?.visible);
       }
     });
 

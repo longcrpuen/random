@@ -25,6 +25,7 @@ export class SakuraPetalsSystem {
   private colorType = new Uint8Array(80); // 0 = hồng phấn, 1 = hồng đào sen, 2 = hồng kem
 
   public isThrottled: boolean = false;
+  public activeParticleCount: number = 0;
   private initialized = false;
 
   constructor() {
@@ -74,6 +75,7 @@ export class SakuraPetalsSystem {
 
     // Hạ tần số/số lượng hạt xuống tối thiểu khi popup kết quả đang mở theo F3
     const count = this.isThrottled ? 4 : (reducedEffects ? 8 : Math.min(this.maxParticles, targetParticleCount ?? 48));
+    this.activeParticleCount = count;
     this.graphics.clear();
 
     const windBoost = windIntensity * 4.2; // Gió thổi cuốn cánh hoa bay nhanh

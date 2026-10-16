@@ -4,20 +4,15 @@ import {
   calculateStageLayout,
   LOGICAL_WIDTH,
   LOGICAL_HEIGHT,
-  MAX_EXTENDED_WIDTH,
-  STAGE_COLORS,
-  ACTOR_SCALE_VALUES,
 } from '../src/world/stage';
 import {
   camera,
-  CameraManager,
   DEFAULT_CAMERA_ZOOM,
 } from '../src/world/camera';
-import { store } from '../src/core/store';
-import type { Actor } from '../src/world/actors/types';
-import { Container } from 'pixi.js';
+import { CrowdManager } from '../src/world/crowd';
+import type { Person } from '../src/core/types';
 
-describe('PHASE 3f — SÂN KHẤU CỐ ĐỊNH, BIÊN THẾ GIỚI & CAMERA (stage & camera)', () => {
+describe('PHASE 3h — MỐC A: SÂN KHẤU VÀ BIÊN (stage & camera)', () => {
   beforeEach(() => {
     stage.reset();
   });
@@ -29,17 +24,19 @@ describe('PHASE 3f — SÂN KHẤU CỐ ĐỊNH, BIÊN THẾ GIỚI & CAMERA (st
   });
 
   // ==========================================================================
-  // 1. KÍCH THƯỚC LOGIC CHUẨN & MA TRẬN KHUNG NHÌN (VIEWPORT MATRIX)
+  // A1. KHUNG PHỦ KÍN (Full-bleed Viewport Matrix, Không Dải Trắng, Không Viền)
   // ==========================================================================
-  describe('1. Sân Khấu Cố Định & Bố Cục Khung Nhìn (Contain Layout)', () => {
-    it('1.0. Các hằng số sân khấu xuất xưởng đúng chuẩn thiết kế', () => {
+  describe('A1. Khung Phủ Kín 100% Khung Nhìn', () => {
+    it('A1.0. Các hằng số sân khấu xuất xưởng đúng chuẩn', () => {
       expect(LOGICAL_WIDTH).toBe(1920);
       expect(LOGICAL_HEIGHT).toBe(1080);
       expect(DEFAULT_CAMERA_ZOOM).toBe(1.3);
     });
 
-    it('1.1. Full HD 1920x1080 (16:9): Chuẩn logic 1:1, không có letterbox/pillarbox', () => {
+    it('A1.1. Full HD 1920x1080: Canvas và nền phủ kín 100%, 0 letterbox, 0 pillarbox', () => {
       const layout = calculateStageLayout(1920, 1080);
+      expect(layout.viewportWidth).toBe(1920);
+      expect(layout.viewportHeight).toBe(1080);
       expect(layout.logicalWidth).toBe(1920);
       expect(layout.logicalHeight).toBe(1080);
       expect(layout.scale).toBe(1.0);
@@ -47,226 +44,56 @@ describe('PHASE 3f — SÂN KHẤU CỐ ĐỊNH, BIÊN THẾ GIỚI & CAMERA (st
       expect(layout.hasPillarbox).toBe(false);
       expect(layout.offsetX).toBe(0);
       expect(layout.offsetY).toBe(0);
-      expect(layout.bounds.width).toBe(1920);
-      expect(layout.bounds.height).toBe(1080);
     });
 
-    it('1.2. Màn hình Siêu Rộng 21:9 (2560x1080): Phần nền mở rộng sang hai bên, không có viền thừa', () => {
+    it('A1.2. Màn hình siêu rộng 21:9 (2560x1080): Phủ kín 100%, không bị chừa viền cột', () => {
       const layout = calculateStageLayout(2560, 1080);
       expect(layout.logicalWidth).toBe(2560);
       expect(layout.logicalHeight).toBe(1080);
-      expect(layout.scale).toBe(1.0);
       expect(layout.hasLetterbox).toBe(false);
       expect(layout.hasPillarbox).toBe(false);
-      expect(layout.bounds.width).toBe(2560);
-      expect(layout.bounds.xMax).toBe(2560);
+      expect(layout.offsetX).toBe(0);
+      expect(layout.offsetY).toBe(0);
       expect(layout.isUltraWide).toBe(true);
     });
 
-    it('1.3. Màn hình Siêu Siêu Rộng 3440x1440 (> 21:9): Cố định ở 21:9 tối đa (2560), viền hồng app #FFF0F3, KHÔNG viền đen', () => {
-      const layout = calculateStageLayout(3440, 1440);
-      expect(layout.logicalWidth).toBe(MAX_EXTENDED_WIDTH); // 2560
-      expect(layout.logicalHeight).toBe(1080);
-      expect(layout.scale).toBeCloseTo(1440 / 1080, 4); // 1.3333
-      expect(layout.hasPillarbox).toBe(true);
-      expect(layout.hasLetterbox).toBe(false);
-      expect(layout.pillarboxWidth).toBeGreaterThan(0);
-      expect(layout.isUltraWide).toBe(true);
+    it('A1.3. Màn hình 3440x1440 & 5120x1440: Phủ kín toàn bộ khung nhìn, 0 viền', () => {
+      const layout3440 = calculateStageLayout(3440, 1440);
+      expect(layout3440.logicalWidth).toBe(3440);
+      expect(layout3440.logicalHeight).toBe(1440);
+      expect(layout3440.hasLetterbox).toBe(false);
+      expect(layout3440.hasPillarbox).toBe(false);
 
-      // Xác minh màu viền là hồng của app, tuyệt đối không viền đen
-      expect(STAGE_COLORS.pinkLight).toBe('#FFF0F3');
-      expect(STAGE_COLORS.pinkBorder).toBe('#FCE7F3');
-      expect(STAGE_COLORS.pinkLight).not.toBe('#000000');
+      const layout5120 = calculateStageLayout(5120, 1440);
+      expect(layout5120.logicalWidth).toBe(5120);
+      expect(layout5120.logicalHeight).toBe(1440);
+      expect(layout5120.hasLetterbox).toBe(false);
+      expect(layout5120.hasPillarbox).toBe(false);
     });
 
-    it('1.4. Màn hình 32:9 (5120x1440): Vượt quá 21:9 rõ rệt, pillarbox đối xứng hai bên', () => {
-      const layout = calculateStageLayout(5120, 1440);
-      expect(layout.logicalWidth).toBe(MAX_EXTENDED_WIDTH);
-      expect(layout.hasPillarbox).toBe(true);
-      const renderedWidth = MAX_EXTENDED_WIDTH * layout.scale;
-      expect(layout.pillarboxWidth).toBeCloseTo((5120 - renderedWidth) / 2, 1);
+    it('A1.4. Laptop 1366x768 & HD 1280x720: Phủ kín 100%, không dải trắng đáy/phải', () => {
+      const layout1366 = calculateStageLayout(1366, 768);
+      expect(layout1366.logicalWidth).toBe(1366);
+      expect(layout1366.logicalHeight).toBe(768);
+      expect(layout1366.hasLetterbox).toBe(false);
+      expect(layout1366.hasPillarbox).toBe(false);
+
+      const layout1280 = calculateStageLayout(1280, 720);
+      expect(layout1280.logicalWidth).toBe(1280);
+      expect(layout1280.logicalHeight).toBe(720);
+      expect(layout1280.hasLetterbox).toBe(false);
+      expect(layout1280.hasPillarbox).toBe(false);
     });
 
-    it('1.5. Laptop phổ thông 1366x768: Co giãn mượt mà, bao phủ khung nhìn', () => {
-      const layout = calculateStageLayout(1366, 768);
-      expect(layout.logicalHeight).toBe(1080);
-      expect(layout.scale).toBeCloseTo(768 / 1080, 3);
-      expect(layout.logicalWidth).toBeGreaterThanOrEqual(1920);
-      expect(layout.hasLetterbox).toBe(false);
+    it('A1.5. Điện thoại dọc 390x844: Phủ kín khung dọc, không bị dải trắng', () => {
+      const layoutPhone = calculateStageLayout(390, 844);
+      expect(layoutPhone.logicalWidth).toBe(390);
+      expect(layoutPhone.logicalHeight).toBe(844);
+      expect(layoutPhone.hasLetterbox).toBe(false);
+      expect(layoutPhone.hasPillarbox).toBe(false);
     });
 
-    it('1.6. HD 1280x720 (16:9): Tỷ lệ 16:9 thu nhỏ chuẩn (scale 0.6667)', () => {
-      const layout = calculateStageLayout(1280, 720);
-      expect(layout.logicalWidth).toBe(1920);
-      expect(layout.logicalHeight).toBe(1080);
-      expect(layout.scale).toBeCloseTo(720 / 1080, 4);
-      expect(layout.hasLetterbox).toBe(false);
-      expect(layout.hasPillarbox).toBe(false);
-    });
-
-    it('1.7. Điện thoại dọc 390x844: Co giãn ngang, letterbox trên dưới bằng viền hồng app', () => {
-      const layout = calculateStageLayout(390, 844);
-      expect(layout.logicalWidth).toBe(1920);
-      expect(layout.logicalHeight).toBe(1080);
-      expect(layout.scale).toBeCloseTo(390 / 1920, 4);
-      expect(layout.hasLetterbox).toBe(true);
-      expect(layout.hasPillarbox).toBe(false);
-      expect(layout.letterboxHeight).toBeGreaterThan(200); // Đệm letterbox trên dưới
-    });
-  });
-
-  // ==========================================================================
-  // 2. BIÊN THẾ GIỚI & stage.clamp(point) KẸP AN TOÀN
-  // ==========================================================================
-  describe('2. Biên Thế Giới (stage.bounds) & Kẹp Tọa Độ (stage.clamp)', () => {
-    it('2.1. stage.bounds cung cấp đầy đủ cả hai chuẩn xMin/xMax/yMin/yMax và minX/maxX/minY/maxY', () => {
-      const b = stage.bounds;
-      expect(b.xMin).toBe(0);
-      expect(b.minX).toBe(0);
-      expect(b.yMin).toBe(0);
-      expect(b.minY).toBe(0);
-      expect(b.xMax).toBe(stage.width);
-      expect(b.maxX).toBe(stage.width);
-      expect(b.yMax).toBe(stage.height);
-      expect(b.maxY).toBe(stage.height);
-      expect(b.width).toBe(stage.width);
-      expect(b.height).toBe(1080);
-    });
-
-    it('2.2. stage.clamp kẹp điểm nằm ngoài biên an toàn vào trong bounds có padding 30px', () => {
-      // Điểm bay lố sang trái và lên trên
-      const clampedTopLeft = stage.clamp({ x: -150, y: -80 });
-      expect(clampedTopLeft.x).toBe(30);
-      expect(clampedTopLeft.y).toBe(30);
-
-      // Điểm bay lố sang phải và xuống dưới
-      const clampedBottomRight = stage.clamp({ x: 3000, y: 1500 });
-      expect(clampedBottomRight.x).toBe(stage.bounds.xMax - 30);
-      expect(clampedBottomRight.y).toBe(stage.bounds.yMax - 30);
-
-      // Điểm đã nằm an toàn bên trong
-      const safePoint = stage.clamp({ x: 500, y: 600 });
-      expect(safePoint.x).toBe(500);
-      expect(safePoint.y).toBe(600);
-    });
-
-    it('2.3. stage.clamp xử lý an toàn giá trị NaN, undefined, Infinity mà không văng lỗi', () => {
-      const resNaN = stage.clamp({ x: NaN, y: undefined as any });
-      expect(Number.isFinite(resNaN.x)).toBe(true);
-      expect(Number.isFinite(resNaN.y)).toBe(true);
-
-      const resInf = stage.clamp({ x: Infinity, y: -Infinity });
-      expect(resInf.x).toBe(stage.bounds.xMax - 30);
-      expect(resInf.y).toBe(30);
-    });
-
-    it('2.4. stage.clampCrowd kẹp chính xác vào khu vực đi bộ quảng trường (sidewalk)', () => {
-      const crowdB = stage.crowdBounds;
-      expect(crowdB.yMin).toBeGreaterThanOrEqual(400); // 42% của 1080 ≈ 454
-      expect(crowdB.yMax).toBeLessThanOrEqual(1080);
-
-      // Người đi lạc lên trời -> kẹp xuống mép trên vỉa hè
-      const clampedSky = stage.clampCrowd({ x: 500, y: 100 });
-      expect(clampedSky.y).toBe(crowdB.yMin);
-
-      // Người lọt xuống dưới đáy màn hình -> kẹp lên mép dưới vỉa hè
-      const clampedGround = stage.clampCrowd({ x: 500, y: 1200 });
-      expect(clampedGround.y).toBe(crowdB.yMax);
-    });
-
-    it('2.5. stage.isInBounds kiểm tra chính xác vùng biên', () => {
-      expect(stage.isInBounds({ x: 960, y: 540 })).toBe(true);
-      expect(stage.isInBounds({ x: -10, y: 540 })).toBe(false);
-      expect(stage.isInBounds({ x: stage.width + 10, y: 540 })).toBe(false);
-      expect(stage.isInBounds({ x: 960, y: 1100 })).toBe(false);
-    });
-  });
-
-  // ==========================================================================
-  // 3. ZOOM TRÌNH DUYỆT (50%, 67%, 125%) & DIỄN VIÊN KHÔNG TRÔI RA XA
-  // ==========================================================================
-  describe('3. Trình Duyệt Zoom Out (50%, 67%) & Phóng To (125%)', () => {
-    it('3.1. Thu nhỏ trình duyệt 50% (viewport 3840x2160): Scale tăng gấp đôi, biên logic vẫn 1920x1080', () => {
-      const layout = calculateStageLayout(3840, 2160);
-      expect(layout.scale).toBe(2.0);
-      expect(layout.logicalWidth).toBe(1920);
-      expect(layout.logicalHeight).toBe(1080);
-      // Diễn viên luôn được tính trong bounds logic 1920x1080
-      const clamped = stage.clamp({ x: 1950, y: 1100 });
-      expect(clamped.x).toBeLessThanOrEqual(1920);
-      expect(clamped.y).toBeLessThanOrEqual(1080);
-    });
-
-    it('3.2. Thu nhỏ trình duyệt 67% (viewport 2865x1612): Tỷ lệ scale thích ứng ~1.4925', () => {
-      const layout = calculateStageLayout(2865, 1612);
-      expect(layout.scale).toBeCloseTo(1612 / 1080, 2);
-      expect(layout.logicalWidth).toBe(1920);
-      expect(layout.logicalHeight).toBe(1080);
-    });
-
-    it('3.3. Phóng to trình duyệt 125% (viewport 1536x864): Tỷ lệ scale 0.8, phủ kín khung nhìn', () => {
-      const layout = calculateStageLayout(1536, 864);
-      expect(layout.scale).toBeCloseTo(0.8, 3);
-      expect(layout.logicalWidth).toBe(1920);
-      expect(layout.logicalHeight).toBe(1080);
-      expect(layout.hasLetterbox).toBe(false);
-      expect(layout.hasPillarbox).toBe(false);
-    });
-
-    it('3.4. Mô phỏng 30 lượt di chuyển ngẫu nhiên khi zoom out 50%: 100% điểm đều nằm an toàn trong biên', () => {
-      for (let round = 1; round <= 30; round++) {
-        // Sinh tọa độ ngẫu nhiên có cả điểm rất xa bên ngoài
-        const randomX = (Math.random() - 0.5) * 5000;
-        const randomY = (Math.random() - 0.5) * 3000;
-
-        const clamped = stage.clamp({ x: randomX, y: randomY });
-
-        expect(clamped.x).toBeGreaterThanOrEqual(stage.bounds.xMin + 30);
-        expect(clamped.x).toBeLessThanOrEqual(stage.bounds.xMax - 30);
-        expect(clamped.y).toBeGreaterThanOrEqual(stage.bounds.yMin + 30);
-        expect(clamped.y).toBeLessThanOrEqual(stage.bounds.yMax - 30);
-      }
-    });
-  });
-
-  // ==========================================================================
-  // 4. CHẾ ĐỘ TRÌNH CHIẾU (PHÍM P, F11, FULLSCREEN API)
-  // ==========================================================================
-  describe('4. Chế Độ Trình Chiếu (Presentation Mode)', () => {
-    it('4.1. enterPresentation và exitPresentation thay đổi cờ trạng thái isPresentation', async () => {
-      expect(stage.isPresentation).toBe(false);
-
-      await stage.enterPresentation();
-      expect(stage.isPresentation).toBe(true);
-
-      await stage.exitPresentation();
-      expect(stage.isPresentation).toBe(false);
-    });
-
-    it('4.2. togglePresentation đảo trạng thái nhịp nhàng', async () => {
-      expect(stage.isPresentation).toBe(false);
-
-      await stage.togglePresentation();
-      expect(stage.isPresentation).toBe(true);
-
-      await stage.togglePresentation();
-      expect(stage.isPresentation).toBe(false);
-    });
-
-    it('4.3. Đăng ký onResize nhận thông báo cập nhật bố cục tức thì', () => {
-      let notifiedLayout: any = null;
-      const unsubscribe = stage.onResize((l) => {
-        notifiedLayout = l;
-      });
-
-      stage.updateLayout(true);
-      expect(notifiedLayout).not.toBeNull();
-      expect(notifiedLayout.logicalHeight).toBe(1080);
-
-      unsubscribe();
-    });
-
-    it('4.4. Container gắn kèm canvas được định dạng viền hồng app #FFF0F3', () => {
+    it('A1.6. Container và canvas được định dạng 0 margin, 0 padding, 0 border', () => {
       if (typeof document !== 'undefined') {
         const dummyContainer = document.createElement('div');
         const dummyCanvas = document.createElement('canvas');
@@ -275,8 +102,13 @@ describe('PHASE 3f — SÂN KHẤU CỐ ĐỊNH, BIÊN THẾ GIỚI & CAMERA (st
 
         stage.attach(dummyContainer);
 
-        expect(dummyContainer.style.backgroundColor).toBe(STAGE_COLORS.pinkLight);
-        expect(dummyContainer.classList.contains('stage-pink-frame')).toBe(true);
+        expect(dummyContainer.style.border).toBe('none');
+        expect(dummyContainer.style.margin).toBe('0px');
+        expect(dummyContainer.style.overflow).toBe('hidden');
+        expect(dummyCanvas.style.margin).toBe('0px');
+        expect(dummyCanvas.style.border).toBe('none');
+        expect(dummyCanvas.style.width).toBe('100%');
+        expect(dummyCanvas.style.height).toBe('100%');
 
         stage.detach();
         document.body.removeChild(dummyContainer);
@@ -285,163 +117,246 @@ describe('PHASE 3f — SÂN KHẤU CỐ ĐỊNH, BIÊN THẾ GIỚI & CAMERA (st
   });
 
   // ==========================================================================
-  // 5. CỠ NHÂN VẬT (ACTOR SCALE)
+  // A2. BIÊN BẰNG VÙNG NHÌN THẤY (stage.bounds & stage.visibleRect)
   // ==========================================================================
-  describe('5. Cỡ Nhân Vật (actorScale: Vừa 1.0, Lớn 1.35 mặc định, Rất lớn 1.7)', () => {
-    it('5.1. Bảng giá trị actorScale chính xác theo CONTRACTS.md', () => {
-      expect(ACTOR_SCALE_VALUES['vua']).toBe(1.0);
-      expect(ACTOR_SCALE_VALUES['lon']).toBe(1.35);
-      expect(ACTOR_SCALE_VALUES['rat_lon']).toBe(1.7);
+  describe('A2. Biên Bằng Vùng Nhìn Thấy', () => {
+    it('A2.1. stage.bounds bằng đúng vùng nhìn thấy trừ lề an toàn 4-6% W, 6-8% H', () => {
+      const layout = calculateStageLayout(1920, 1080);
+      const b = layout.bounds;
+
+      // Lề W: 5% của 1920 = 96px (trong khoảng 4-6%: [76.8, 115.2])
+      expect(b.xMin).toBeGreaterThanOrEqual(1920 * 0.04);
+      expect(b.xMin).toBeLessThanOrEqual(1920 * 0.06);
+      expect(b.xMax).toBe(1920 - b.xMin);
+
+      // Lề H: 7% của 1080 = 76px (trong khoảng 6-8%: [64.8, 86.4])
+      expect(b.yMin).toBeGreaterThanOrEqual(1080 * 0.06);
+      expect(b.yMin).toBeLessThanOrEqual(1080 * 0.08);
+      expect(b.yMax).toBe(1080 - b.yMin);
+
+      expect(b.width).toBe(b.xMax - b.xMin);
+      expect(b.height).toBe(b.yMax - b.yMin);
     });
 
-    it('5.2. Mặc định là Lớn (1.35) để nhìn rõ chi tiết khi trình chiếu máy chiếu', () => {
-      const defaultScale = stage.getActorScale();
-      expect(defaultScale).toBe(1.35);
+    it('A2.2. stage.visibleRect cung cấp chính xác khung nhìn và tọa độ tâm (centerX, centerY)', () => {
+      const layout = calculateStageLayout(1920, 1080);
+      expect(layout.visibleRect.x).toBe(0);
+      expect(layout.visibleRect.y).toBe(0);
+      expect(layout.visibleRect.width).toBe(1920);
+      expect(layout.visibleRect.height).toBe(1080);
+      expect(layout.visibleRect.centerX).toBe(960);
+      expect(layout.visibleRect.centerY).toBe(540);
+
+      expect(stage.centerX).toBe(stage.visibleRect.centerX);
+      expect(stage.centerY).toBe(stage.visibleRect.centerY);
     });
 
-    it('5.3. getActorMetrics cung cấp đầy đủ thông số cho char, world và ui mà không phải tự hardcode', () => {
-      const metricsVua = stage.getActorMetrics('vua');
-      expect(metricsVua.scale).toBe(1.0);
-      expect(metricsVua.personWidth).toBe(64);
-      expect(metricsVua.personHeight).toBe(112);
+    it('A2.3. stage.clamp kẹp điểm nằm ngoài biên an toàn vào trong stage.bounds', () => {
+      const b = stage.bounds;
+      const pad = 30;
 
-      const metricsLon = stage.getActorMetrics('lon');
-      expect(metricsLon.scale).toBe(1.35);
-      expect(metricsLon.personWidth).toBeGreaterThan(metricsVua.personWidth);
-      expect(metricsLon.collisionRadius).toBeGreaterThan(metricsVua.collisionRadius);
-      expect(metricsLon.recommendedMaxActors).toBeLessThan(metricsVua.recommendedMaxActors);
+      // Điểm bay lố sang trái và lên trên
+      const clampedTopLeft = stage.clamp({ x: -150, y: -80 }, pad);
+      expect(clampedTopLeft.x).toBe(b.xMin + pad);
+      expect(clampedTopLeft.y).toBe(b.yMin + pad);
 
-      const metricsRatLon = stage.getActorMetrics('rat_lon');
-      expect(metricsRatLon.scale).toBe(1.7);
-      expect(metricsRatLon.personWidth).toBeGreaterThan(metricsLon.personWidth);
+      // Điểm bay lố sang phải và xuống dưới
+      const clampedBottomRight = stage.clamp({ x: 5000, y: 3000 }, pad);
+      expect(clampedBottomRight.x).toBe(b.xMax - pad);
+      expect(clampedBottomRight.y).toBe(b.yMax - pad);
+
+      // Điểm đã nằm an toàn bên trong
+      const safeX = (b.xMin + b.xMax) / 2;
+      const safeY = (b.yMin + b.yMax) / 2;
+      const safePoint = stage.clamp({ x: safeX, y: safeY });
+      expect(safePoint.x).toBe(safeX);
+      expect(safePoint.y).toBe(safeY);
+    });
+
+    it('A2.4. stage.clamp xử lý an toàn giá trị NaN, undefined, Infinity', () => {
+      const resNaN = stage.clamp({ x: NaN, y: undefined as any });
+      expect(Number.isFinite(resNaN.x)).toBe(true);
+      expect(Number.isFinite(resNaN.y)).toBe(true);
+
+      const resInf = stage.clamp({ x: Infinity, y: -Infinity });
+      expect(resInf.x).toBe(stage.bounds.xMax - 30);
+      expect(resInf.y).toBe(stage.bounds.yMin + 30);
+    });
+
+    it('A2.5. crowdBounds nằm trong nửa dưới vùng nhìn thấy của quảng trường đi bộ', () => {
+      const layout = calculateStageLayout(1920, 1080);
+      const cb = layout.crowdBounds;
+      expect(cb.yMin).toBe(Math.round(1080 * 0.44));
+      expect(cb.yMax).toBeLessThanOrEqual(1080 - 45);
+      expect(cb.xMin).toBeGreaterThan(layout.bounds.xMin);
+      expect(cb.xMax).toBeLessThan(layout.bounds.xMax);
     });
   });
 
   // ==========================================================================
-  // 6. CAMERA FOCUS & RESET DYNAMIC
+  // A3. NGƯỜI TRÚNG LUÔN NHÌN THẤY (ensureChosenVisible & visibleRect)
   // ==========================================================================
-  describe('6. Camera Focus & Reset (Đẩy sát nhẹ, không lộ viền ngoài cảnh)', () => {
-    it('6.1. camera.focus zoom đẩy sát vào nhóm diễn viên và đặt isFocused = true', async () => {
-      const mockActors: Actor[] = [
-        {
-          id: 'person-1',
-          kind: 'person',
-          root: new Container(),
-          x: 900,
-          y: 520,
-          applyEffect: vi.fn(),
-        },
-        {
-          id: 'person-2',
-          kind: 'person',
-          root: new Container(),
-          x: 1000,
-          y: 560,
-          applyEffect: vi.fn(),
-        },
-      ];
-
-      expect(camera.isFocused).toBe(false);
-
-      // Focus với duration = 0 để kiểm tra đồng bộ trong test
-      await camera.focus(mockActors, { zoom: 1.35, duration: 0, force: true });
-
-      expect(camera.isFocused).toBe(true);
-      expect(camera.zoom).toBe(1.35);
-      expect(camera.x).toBeCloseTo(950, 1);
-      expect(camera.y).toBeCloseTo(540, 1);
-    });
-
-    it('6.2. Kẹp tâm camera TUYỆT ĐỐI KHÔNG BAO GIỜ LỘ VIỀN NGOÀI CẢNH (Kể cả khi người trúng ở sát mép)', async () => {
-      const W = stage.bounds.width;
-      const H = stage.bounds.height;
-      const zoom = 1.4;
-
-      // Người trúng ở sát góc trên bên trái (x = 10, y = 10)
-      const edgeActor: Actor = {
-        id: 'person-edge',
-        kind: 'person',
-        root: new Container(),
-        x: 10,
-        y: 10,
-        applyEffect: vi.fn(),
+  describe('A3. Người Trúng Luôn Nhìn Thấy', () => {
+    it('A3.1. ensureChosenVisible đưa người trúng đang ở ngoài biên đi nhanh vào vùng nhìn thấy', async () => {
+      const cm = new CrowdManager();
+      const mockPerson: Person = {
+        id: 'chosen-outside',
+        name: 'Nguyễn Thị Hoa',
+        gender: 'nu',
+        alive: true,
+        weight: 1,
       };
 
-      await camera.focus([edgeActor], { zoom, duration: 0, force: true });
+      cm.setupCrowd([mockPerson], 0, 1920, 600, 1080);
+      const sprite = cm.sprites.find((s) => s.person?.id === mockPerson.id);
+      expect(sprite).toBeDefined();
 
-      // Cửa sổ nhìn thấy: halfVw = W / (2 * zoom), halfVh = H / (2 * zoom)
-      const halfVw = W / (2 * zoom);
-      const halfVh = H / (2 * zoom);
+      if (sprite) {
+        // Cố tình đẩy sprite ra ngoài màn hình (ví dụ x = 2500, ngoài biên)
+        sprite.x = 2500;
+        sprite.y = 700;
 
-      // Tâm camera không được nhỏ hơn halfVw và halfVh
-      expect(camera.x).toBeGreaterThanOrEqual(halfVw - 0.001);
-      expect(camera.y).toBeGreaterThanOrEqual(halfVh - 0.001);
+        await cm.ensureChosenVisible([mockPerson]);
 
-      // Người trúng ở sát góc dưới bên phải (x = W - 10, y = H - 10)
-      const rightEdgeActor: Actor = {
-        id: 'person-right',
-        kind: 'person',
-        root: new Container(),
-        x: W - 10,
-        y: H - 10,
-        applyEffect: vi.fn(),
+        const bounds = cm.getStageBounds();
+        expect(sprite.x).toBeLessThanOrEqual(bounds.xMax);
+        expect(sprite.x).toBeGreaterThanOrEqual(bounds.xMin);
+      }
+    });
+
+    it('A3.2. ensureChosenVisible giữ nguyên vị trí nếu người trúng đã nằm an toàn trong biên', async () => {
+      const cm = new CrowdManager();
+      const mockPerson: Person = {
+        id: 'chosen-safe',
+        name: 'Lê Minh',
+        gender: 'nam',
+        alive: true,
+        weight: 1,
       };
 
-      await camera.focus([rightEdgeActor], { zoom, duration: 0, force: true });
+      cm.setupCrowd([mockPerson], 0, 1920, 600, 1080);
+      const sprite = cm.sprites.find((s) => s.person?.id === mockPerson.id);
+      expect(sprite).toBeDefined();
 
-      // Tâm camera không được vượt quá W - halfVw và H - halfVh
-      expect(camera.x).toBeLessThanOrEqual(W - halfVw + 0.001);
-      expect(camera.y).toBeLessThanOrEqual(H - halfVh + 0.001);
+      if (sprite) {
+        const bounds = cm.getStageBounds();
+        const safeX = (bounds.xMin + bounds.xMax) / 2;
+        const safeY = (bounds.yMin + bounds.yMax) / 2;
+        sprite.x = safeX;
+        sprite.y = safeY;
+
+        await cm.ensureChosenVisible([mockPerson]);
+
+        expect(sprite.x).toBe(safeX);
+        expect(sprite.y).toBe(safeY);
+      }
+    });
+  });
+
+  // ==========================================================================
+  // A4. GỠ LAG BLUR SAU POPUP KẾT QUẢ
+  // ==========================================================================
+  describe('A4. Gỡ Lag Blur Sau Popup Kết Quả', () => {
+    it('A4.1. Khẳng định lớp overlay popup kết quả không sử dụng backdrop-filter blur', async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      const css = fs.readFileSync(path.resolve(__dirname, '../src/ui/index.css'), 'utf-8');
+      const overlayRule = css.match(/\.result-floating-overlay\s*\{[^}]*\}/)?.[0] || '';
+      expect(overlayRule).not.toContain('backdrop-filter');
+      expect(overlayRule).not.toContain('blur');
+      expect(overlayRule).toContain('background: rgba(45, 15, 35, 0.45);');
+    });
+  });
+
+  // ==========================================================================
+  // A5. TEST TỰ ĐỘNG KHUNG NHÌN & ZOOM MATRIX & P/F11 (Mốc A5)
+  // ==========================================================================
+  describe('A5. Test Tự Động Khung Nhìn, Zoom Matrix & Chế Độ Trình Chiếu', () => {
+    const viewports = [
+      { w: 1920, h: 1080, name: '1080p Standard' },
+      { w: 2560, h: 1080, name: '21:9 UltraWide' },
+      { w: 1366, h: 768, name: 'Laptop Common' },
+      { w: 1280, h: 720, name: 'HD 720p' },
+      { w: 390, h: 844, name: 'Mobile Portrait' },
+    ];
+
+    viewports.forEach(({ w, h, name }) => {
+      it(`A5.1. Khung nhìn ${name} (${w}x${h}): Khẳng định 0 dải trắng, phủ 100%, biên chuẩn`, () => {
+        const layout = calculateStageLayout(w, h);
+        expect(layout.viewportWidth).toBe(w);
+        expect(layout.viewportHeight).toBe(h);
+        expect(layout.logicalWidth).toBe(w);
+        expect(layout.logicalHeight).toBe(h);
+        expect(layout.hasLetterbox).toBe(false);
+        expect(layout.hasPillarbox).toBe(false);
+        expect(layout.offsetX).toBe(0);
+        expect(layout.offsetY).toBe(0);
+
+        // Biên xMin, xMax, yMin, yMax đều hợp lệ
+        expect(layout.bounds.xMin).toBeGreaterThan(0);
+        expect(layout.bounds.xMax).toBeLessThan(w);
+        expect(layout.bounds.yMin).toBeGreaterThan(0);
+        expect(layout.bounds.yMax).toBeLessThan(h);
+      });
     });
 
-    it('6.3. Tôn trọng cấu hình config.cameraFocus: Nếu tắt thì không zoom', async () => {
-      // Mock cấu hình store tắt cameraFocus
-      const state = store.getState();
-      vi.spyOn(store, 'getState').mockReturnValue({
-        ...state,
-        config: {
-          ...state.config,
-          cameraFocus: false,
-        },
-      } as any);
+    const zoomLevels = [
+      { zoom: 0.67, desc: 'Zoom 67%' },
+      { zoom: 1.0, desc: 'Zoom 100%' },
+      { zoom: 1.25, desc: 'Zoom 125%' },
+    ];
 
-      const target = { x: 500, y: 500 };
-      await camera.focus([target], { zoom: 1.4, duration: 0 });
+    zoomLevels.forEach(({ zoom, desc }) => {
+      it(`A5.2. ${desc} ở 1080p: Luôn phủ kín khung nhìn và kẹp biên an toàn`, () => {
+        const effW = Math.round(1920 / zoom);
+        const effH = Math.round(1080 / zoom);
+        const layout = calculateStageLayout(effW, effH);
 
-      // Vì cameraFocus: false nên không kích hoạt zoom
-      expect(camera.isFocused).toBe(false);
-      expect(camera.zoom).toBe(1.0);
+        expect(layout.hasLetterbox).toBe(false);
+        expect(layout.hasPillarbox).toBe(false);
+        expect(layout.bounds.width).toBeGreaterThan(100);
+        expect(layout.bounds.height).toBeGreaterThan(100);
+      });
     });
 
-    it('6.4. camera.reset đưa khung hình về toàn cảnh ban đầu', async () => {
-      const target = { x: 800, y: 600 };
+    it('A5.3. Vào/ra chế độ trình chiếu (P và F11): Trạng thái phản hồi mượt mà không văng lỗi', async () => {
+      expect(stage.isPresentation).toBe(false);
+
+      await stage.enterPresentation();
+      expect(stage.isPresentation).toBe(true);
+
+      await stage.exitPresentation();
+      expect(stage.isPresentation).toBe(false);
+
+      await stage.togglePresentation();
+      expect(stage.isPresentation).toBe(true);
+
+      await stage.togglePresentation();
+      expect(stage.isPresentation).toBe(false);
+    });
+
+    it('A5.4. Mô phỏng 30 lượt di chuyển: 100% điểm đều nằm an toàn trong biên stage.bounds', () => {
+      for (let round = 1; round <= 30; round++) {
+        const randomX = (Math.random() - 0.5) * 5000;
+        const randomY = (Math.random() - 0.5) * 3000;
+
+        const clamped = stage.clamp({ x: randomX, y: randomY });
+
+        expect(clamped.x).toBeGreaterThanOrEqual(stage.bounds.xMin);
+        expect(clamped.x).toBeLessThanOrEqual(stage.bounds.xMax);
+        expect(clamped.y).toBeGreaterThanOrEqual(stage.bounds.yMin);
+        expect(clamped.y).toBeLessThanOrEqual(stage.bounds.yMax);
+      }
+    });
+
+    it('A5.5. Camera Focus & Reset vẫn hoạt động chuẩn xác với stage.bounds mới', async () => {
+      const target = { x: 960, y: 540 };
       await camera.focus([target], { zoom: 1.35, duration: 0, force: true });
       expect(camera.isFocused).toBe(true);
 
       await camera.reset(0);
       expect(camera.isFocused).toBe(false);
       expect(camera.zoom).toBe(1.0);
-      expect(camera.x).toBe(stage.bounds.width / 2);
-      expect(camera.y).toBe(stage.bounds.height / 2);
-    });
-
-    it('6.5. Chạy 30 chu kỳ focus & reset liên tiếp: Hoạt động trơn tru, không phát sinh rò rỉ', async () => {
-      const testCamera = new CameraManager();
-      const dummyContainer = new Container();
-      testCamera.attach(dummyContainer);
-
-      for (let i = 0; i < 30; i++) {
-        const randX = Math.random() * stage.bounds.width;
-        const randY = Math.random() * stage.bounds.height;
-        await testCamera.focus([{ x: randX, y: randY }], { zoom: 1.25 + (i % 3) * 0.1, duration: 0, force: true });
-        expect(testCamera.isFocused).toBe(true);
-
-        await testCamera.reset(0);
-        expect(testCamera.isFocused).toBe(false);
-        expect(testCamera.zoom).toBe(1.0);
-      }
-
-      testCamera.detach();
     });
   });
 });

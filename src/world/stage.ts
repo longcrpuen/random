@@ -57,6 +57,15 @@ export interface StageBounds {
   maxY: number;
 }
 
+export interface VisibleRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+}
+
 export interface StageLayout {
   viewportWidth: number;
   viewportHeight: number;
@@ -74,6 +83,7 @@ export interface StageLayout {
   dpr: number;
   isPresentation: boolean;
   bounds: StageBounds;
+  visibleRect: VisibleRect;
   crowdBounds: StageBounds;
 }
 
@@ -101,8 +111,9 @@ export interface StageInitOptions {
 // ============================================================================
 
 /**
- * Tính toán bố cục co giãn 'contain' cho bất kỳ kích thước viewport nào
- * Hỗ trợ mở rộng nền tối đa 21:9 (2560x1080), vượt quá thì pillarbox màu hồng #FFF0F3.
+ * Tính toán bố cục phủ kín 100% khung nhìn cho bất kỳ kích thước viewport nào (Phase 3h - Mốc A).
+ * Sát mép, không viền, không dải trắng letterbox/pillarbox.
+ * stage.bounds = đúng vùng nhìn thấy trừ lề an toàn 4-6% chiều rộng, 6-8% chiều cao.
  */
 export function calculateStageLayout(
   viewportWidth: number,
@@ -118,78 +129,57 @@ export function calculateStageLayout(
   const isPresentation = options?.isPresentation ?? false;
   const dpr = options?.dpr ?? (typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
 
-  let logicalWidth = LOGICAL_WIDTH;
-  const logicalHeight = LOGICAL_HEIGHT;
-  let scale: number;
-  let offsetX = 0;
-  let offsetY = 0;
-  let hasPillarbox = false;
-  let hasLetterbox = false;
-  let pillarboxWidth = 0;
-  let letterboxHeight = 0;
-  let isUltraWide = false;
+  // Mốc A1: Canvas và nền phủ kín 100% khung nhìn, sát mép, 0 viền
+  const logicalWidth = safeVpW;
+  const logicalHeight = safeVpH;
+  const scale = 1.0;
+  const offsetX = 0;
+  const offsetY = 0;
+  const hasPillarbox = false;
+  const hasLetterbox = false;
+  const pillarboxWidth = 0;
+  const letterboxHeight = 0;
+  const isUltraWide = ar > 1.85;
 
-  // Trường hợp màn hình rộng hơn hoặc bằng 16:9
-  if (ar >= BASE_ASPECT_RATIO) {
-    // Tỷ lệ tối đa cho phép mở rộng nền: 21:9 (~2.3333 hoặc 2560/1080 = 2.37037)
-    const maxAr = MAX_EXTENDED_WIDTH / LOGICAL_HEIGHT; // 2560 / 1080 ≈ 2.37037
-
-    if (ar <= maxAr) {
-      // Mở rộng nền ngang tự nhiên để phủ kín khung nhìn (0 viền thừa)
-      logicalWidth = Math.round(LOGICAL_HEIGHT * ar);
-      scale = safeVpH / LOGICAL_HEIGHT;
-      offsetX = 0;
-      offsetY = 0;
-      isUltraWide = ar > 1.85;
-    } else {
-      // Vượt quá tỷ lệ 21:9 (như 32:9): cố định ở 2560x1080 và tạo viền pillarbox hồng app
-      logicalWidth = MAX_EXTENDED_WIDTH;
-      scale = safeVpH / LOGICAL_HEIGHT;
-      const renderedWidth = logicalWidth * scale;
-      offsetX = Math.max(0, (safeVpW - renderedWidth) / 2);
-      offsetY = 0;
-      hasPillarbox = true;
-      pillarboxWidth = offsetX;
-      isUltraWide = true;
-    }
-  } else {
-    // Màn hình hẹp hơn 16:9 (như 16:10, 4:3, hoặc điện thoại dọc 390x844)
-    // Co theo chiều ngang để luôn hiển thị trọn vẹn cảnh sân khấu 1920x1080
-    logicalWidth = LOGICAL_WIDTH;
-    scale = safeVpW / LOGICAL_WIDTH;
-    const renderedHeight = LOGICAL_HEIGHT * scale;
-    offsetX = 0;
-    offsetY = Math.max(0, (safeVpH - renderedHeight) / 2);
-    hasLetterbox = true;
-    letterboxHeight = offsetY;
-    isUltraWide = false;
-  }
+  // Mốc A2: stage.bounds = ĐÚNG vùng nhìn thấy trừ lề an toàn nhỏ (5% W ~ 4-6%, 7% H ~ 6-8%)
+  const padX = Math.round(safeVpW * 0.05);
+  const padY = Math.round(safeVpH * 0.07);
 
   const bounds: StageBounds = {
-    xMin: 0,
-    xMax: logicalWidth,
-    yMin: 0,
-    yMax: logicalHeight,
-    width: logicalWidth,
-    height: logicalHeight,
-    minX: 0,
-    maxX: logicalWidth,
-    minY: 0,
-    maxY: logicalHeight,
+    xMin: padX,
+    xMax: safeVpW - padX,
+    yMin: padY,
+    yMax: safeVpH - padY,
+    width: Math.max(1, safeVpW - 2 * padX),
+    height: Math.max(1, safeVpH - 2 * padY),
+    minX: padX,
+    maxX: safeVpW - padX,
+    minY: padY,
+    maxY: safeVpH - padY,
   };
 
-  // Vùng đi bộ của đám đông trên quảng trường (chiếm 55-60% phía dưới)
-  const crowdYMin = Math.max(180, Math.round(logicalHeight * 0.42));
-  const crowdYMax = Math.round(logicalHeight - 45);
+  const visibleRect: VisibleRect = {
+    x: 0,
+    y: 0,
+    width: safeVpW,
+    height: safeVpH,
+    centerX: safeVpW / 2,
+    centerY: safeVpH / 2,
+  };
+
+  // Vùng đi bộ của đám đông trên quảng trường (chiếm 50-60% phía dưới vùng nhìn thấy)
+  const crowdYMin = Math.max(padY + 40, Math.round(safeVpH * 0.44));
+  const crowdYMax = Math.round(safeVpH - Math.max(padY, 45));
+  const crowdPadX = padX + 20;
   const crowdBounds: StageBounds = {
-    xMin: 40,
-    xMax: logicalWidth - 40,
+    xMin: crowdPadX,
+    xMax: safeVpW - crowdPadX,
     yMin: crowdYMin,
     yMax: crowdYMax,
-    width: Math.max(0, logicalWidth - 80),
-    height: Math.max(0, crowdYMax - crowdYMin),
-    minX: 40,
-    maxX: logicalWidth - 40,
+    width: Math.max(1, safeVpW - 2 * crowdPadX),
+    height: Math.max(1, crowdYMax - crowdYMin),
+    minX: crowdPadX,
+    maxX: safeVpW - crowdPadX,
     minY: crowdYMin,
     maxY: crowdYMax,
   };
@@ -211,6 +201,7 @@ export function calculateStageLayout(
     dpr,
     isPresentation,
     bounds,
+    visibleRect,
     crowdBounds,
   };
 }
@@ -286,6 +277,27 @@ export class StageManager {
 
   public get isPresentationMode(): boolean {
     return this._isPresentation;
+  }
+
+  /**
+   * Vùng nhìn thấy thực tế trên màn hình (Phase 3h - Mốc A)
+   */
+  public get visibleRect(): VisibleRect {
+    return this._layout.visibleRect;
+  }
+
+  /**
+   * Tọa độ tâm ngang X của vùng nhìn thấy
+   */
+  public get centerX(): number {
+    return this._layout.visibleRect.centerX;
+  }
+
+  /**
+   * Tọa độ tâm dọc Y của vùng nhìn thấy
+   */
+  public get centerY(): number {
+    return this._layout.visibleRect.centerY;
   }
 
   /**
@@ -642,7 +654,12 @@ export class StageManager {
 
     this._layout = newLayout;
 
-    // Áp dụng viền hồng app và định vị canvas nếu có container
+    // Cập nhật Pixi Renderer nếu có
+    if (this._pixiApp?.renderer?.resize) {
+      this._pixiApp.renderer.resize(newLayout.viewportWidth, newLayout.viewportHeight);
+    }
+
+    // Áp dụng định vị canvas nếu có container
     if (this._container) {
       this.applyContainerLayout(newLayout);
     }
@@ -696,14 +713,24 @@ export class StageManager {
       .stage-pink-frame {
         background-color: ${STAGE_COLORS.pinkLight} !important;
         box-sizing: border-box;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
       body.presentation-mode {
         overflow: hidden !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background-color: ${STAGE_COLORS.pinkLight} !important;
       }
-      body.presentation-mode .stage-container {
+      body.presentation-mode .stage-container,
+      body.presentation-mode #game-root,
+      body.presentation-mode #canvas-container {
         width: 100vw !important;
         height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
       }
     `;
     document.head.appendChild(style);
@@ -720,34 +747,27 @@ export class StageManager {
     }
   }
 
-  private applyContainerLayout(layout: StageLayout): void {
+  private applyContainerLayout(_layout: StageLayout): void {
     if (!this._container) return;
 
-    // Thiết lập màu nền viền hồng cho container (TUYỆT ĐỐI KHÔNG viền đen)
+    // Thiết lập màu nền cho container, loại bỏ hoàn toàn viền thừa
     this._container.style.backgroundColor = STAGE_COLORS.pinkLight;
+    this._container.style.border = 'none';
+    this._container.style.margin = '0';
+    this._container.style.padding = '0';
+    this._container.style.overflow = 'hidden';
     this._container.classList.add('stage-pink-frame');
 
     const canvas = this._container.querySelector('canvas') as HTMLCanvasElement | null;
     if (canvas) {
-      // Co giãn và định vị canvas căn giữa khung nhìn
+      // Canvas phủ kín 100% khung nhìn, sát mép, 0 margin
       canvas.style.display = 'block';
-      canvas.style.margin = '0 auto';
-
-      if (layout.hasLetterbox) {
-        canvas.style.marginTop = `${layout.offsetY}px`;
-        canvas.style.marginBottom = `${layout.offsetY}px`;
-      } else {
-        canvas.style.marginTop = '0px';
-        canvas.style.marginBottom = '0px';
-      }
-
-      if (layout.hasPillarbox) {
-        canvas.style.marginLeft = `${layout.offsetX}px`;
-        canvas.style.marginRight = `${layout.offsetX}px`;
-      } else {
-        canvas.style.marginLeft = 'auto';
-        canvas.style.marginRight = 'auto';
-      }
+      canvas.style.margin = '0';
+      canvas.style.padding = '0';
+      canvas.style.border = 'none';
+      canvas.style.outline = 'none';
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
     }
   }
 }

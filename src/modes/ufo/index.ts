@@ -91,7 +91,7 @@ export const ufoMode: UFOPickMode = {
   weight: 5,
 
   hatchPoint(): { x: number; y: number } {
-    return activeUfoActor ? activeUfoActor.hatchPoint() : { x: 0, y: 0 };
+    return activeUfoActor ? activeUfoActor.hatchPoint() : { x: stage.centerX, y: stage.bounds.yMin + 140 };
   },
 
   abort(reason?: string): void {

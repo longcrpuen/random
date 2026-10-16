@@ -45,7 +45,7 @@ import {
 } from './actors';
 import { speech, type SpeechOptions } from './speech';
 import { buildCreature, type CreatureActor } from './character/creature';
-import { registerMetricsProvider } from '../core/engine';
+import { registerMetricsProvider, registerPreActionHook } from '../core/engine';
 import {
   createPinkSkyGradient,
   createAnimatedSun,
@@ -208,6 +208,11 @@ export class WorldScene {
       speechActiveCount: this.speech.getActiveCount(),
     }));
 
+    // Đăng ký preActionHook đảm bảo người trúng luôn nhìn thấy trong biên (Mốc A3)
+    registerPreActionHook(async (chosen) => {
+      await this.crowdManager.ensureChosenVisible(chosen);
+    });
+
     // Khởi tạo phòng thử hiệu ứng nền (F6)
     if (!this.debugModal && typeof document !== 'undefined') {
       this.debugModal = new BackdropDebugModal();
@@ -253,13 +258,18 @@ export class WorldScene {
       this.stepFrame(delta);
     });
 
-    // Lắng nghe resize
+    // Lắng nghe resize và fullscreenchange (Mốc A1)
     this.resizeHandler = () => {
       if (this.app) {
         this.app.resize();
         this.buildWorld();
+        this.crowdManager.reclampAllToStageBounds();
       }
     };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.resizeHandler);
+      document.addEventListener('fullscreenchange', this.resizeHandler);
+    }
     // Lắng nghe sự kiện kết thúc lượt bốc để resetAll() dọn dẹp cảnh tự động
     this.roundEndListener = () => {
       this.resetAll();
@@ -1268,7 +1278,10 @@ export class WorldScene {
       this.keydownHandler = null;
     }
     if (this.resizeHandler) {
-      window.removeEventListener('resize', this.resizeHandler);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', this.resizeHandler);
+        document.removeEventListener('fullscreenchange', this.resizeHandler);
+      }
       this.resizeHandler = null;
     }
     if (this.roundEndListener) {
@@ -1284,6 +1297,7 @@ export class WorldScene {
       this.configUnsub = null;
     }
     this.clearSceneViolations();
+    registerPreActionHook(null);
     if (this.anomalyOverlayElement && this.anomalyOverlayElement.parentNode) {
       this.anomalyOverlayElement.parentNode.removeChild(this.anomalyOverlayElement);
       this.anomalyOverlayElement = null;

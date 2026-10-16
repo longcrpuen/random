@@ -59,6 +59,15 @@ export interface RequestRoundOptions {
   skipSurpriseIntro?: boolean;
 }
 
+let preActionHook: ((chosen: readonly Person[]) => Promise<void>) | null = null;
+
+/**
+ * Đăng ký hook tiền xử lý trước khi mode bắt đầu hoạt cảnh (Mốc A3)
+ */
+export function registerPreActionHook(fn: ((chosen: readonly Person[]) => Promise<void>) | null): void {
+  preActionHook = fn;
+}
+
 /**
  * Tính toán ngân sách thời gian tối đa (ms) cho lượt bốc tùy theo số người N:
  * Ngân sách = 4500 + N * 850 (ms), kẹp tối đa 22000ms.
@@ -543,6 +552,14 @@ export class Engine {
 
       const runnerPromise = (async () => {
         try {
+          if (preActionHook) {
+            try {
+              await preActionHook(chosen);
+            } catch (err) {
+              console.warn('[PickEngine] Lỗi preActionHook:', err);
+            }
+          }
+
           if (options?.customRunner) {
             await options.customRunner(ctx, chosen);
           } else {

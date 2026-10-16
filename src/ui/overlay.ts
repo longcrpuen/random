@@ -14,6 +14,7 @@ import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core
 import { isModeDisabled } from '../core/config';
 import { getChoreoTimeScale, resetChoreoTimeScale } from '../core/choreo';
 import { perfHUD } from './perf-hud';
+import { stage } from '../world/stage';
 import './overflow-audit';
 
 export class UIOverlay {
@@ -228,13 +229,9 @@ export class UIOverlay {
   public togglePresentationMode(): void {
     this.isPresentationMode = !this.isPresentationMode;
     if (this.isPresentationMode) {
-      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
+      stage.enterPresentation().catch(() => {});
     } else {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
+      stage.exitPresentation().catch(() => {});
     }
     this.render();
   }
@@ -646,8 +643,7 @@ export class UIOverlay {
     const togglePresBtn = document.getElementById('btn-toggle-presentation');
     if (togglePresBtn) {
       togglePresBtn.onclick = () => {
-        this.isPresentationMode = true;
-        this.render();
+        this.togglePresentationMode();
       };
     }
 

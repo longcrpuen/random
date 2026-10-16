@@ -14,6 +14,7 @@ import { adaptiveQuality } from './core/adaptive-quality';
 import { perfStats } from './core/perf-stats';
 import { engine, PickEngine } from './core/engine';
 import { detectDisplayRefreshRate, getRefreshRateReport } from './core/display-refresh-rate';
+import { stage } from './world/stage';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -43,6 +44,7 @@ async function bootstrap(): Promise<void> {
   if (canvasContainer) {
     try {
       const app = await worldScene.init(canvasContainer);
+      stage.attach(canvasContainer, app);
       console.log('PixiJS v8 Scene đã khởi tạo thành công với 5 lớp parallax.');
 
       // 2b. Đo tần số quét màn hình vật lý & báo cáo giới hạn FPS (Mục 5.1)

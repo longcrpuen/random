@@ -293,6 +293,118 @@ export class CrowdManager {
     };
   }
 
+  /**
+   * Kẹp lại vị trí toàn bộ diễn viên trong cảnh theo stage.bounds hiện tại (Phase 3h - Mốc A2)
+   * Chạy tức thì khi resize/fullscreen để không ai bị trôi ngoài biên.
+   */
+  public reclampAllToStageBounds(): void {
+    for (const sprite of this.sprites) {
+      if (!sprite.isControlled) {
+        const clamped = this.clampToStage({ x: sprite.x, y: sprite.y });
+        sprite.x = clamped.x;
+        sprite.y = clamped.y;
+        sprite.baseY = clamped.y;
+        sprite.root.x = clamped.x;
+        sprite.root.y = clamped.y;
+        if (sprite.bubble) {
+          sprite.bubble.updatePosition(clamped.x, clamped.y, 0, sprite.baseScale, sprite.getHeadOffsetY());
+        }
+      }
+    }
+  }
+
+  /**
+   * Đảm bảo mọi người được chọn (chosen) luôn nhìn thấy và nằm trong stage.bounds (Phase 3h - Mốc A3).
+   * Nếu người trúng đang ở ngoài biên hoặc quá sát mép, đưa họ vào trong biên an toàn
+   * bằng cách đi nhanh vào (không dịch chuyển tức thời).
+   */
+  public async ensureChosenVisible(chosen: readonly Person[]): Promise<void> {
+    const bounds = this.getStageBounds();
+    const innerPadX = Math.round(60 * this.actorScaleMultiplier);
+    const innerMinX = bounds.xMin + innerPadX;
+    const innerMaxX = Math.max(innerMinX, bounds.xMax - innerPadX);
+    const innerMinY = bounds.yMin + 20;
+    const innerMaxY = Math.max(innerMinY, bounds.yMax - 20);
+
+    const movePromises: Promise<void>[] = [];
+
+    for (const person of chosen) {
+      const sprite = this.sprites.find((s) => s.person?.id === person.id);
+      if (!sprite) continue;
+
+      const isOutside =
+        sprite.x < innerMinX ||
+        sprite.x > innerMaxX ||
+        sprite.y < innerMinY ||
+        sprite.y > innerMaxY;
+
+      if (isOutside) {
+        const targetX = Math.max(innerMinX, Math.min(innerMaxX, sprite.x));
+        const targetY = Math.max(innerMinY, Math.min(innerMaxY, sprite.y));
+
+        movePromises.push(
+          new Promise<void>((resolve) => {
+            const startX = sprite.x;
+            const startY = sprite.y;
+            const dir = targetX >= startX ? 1 : -1;
+            sprite.direction = dir;
+            sprite.isControlled = true;
+
+            const startTime = performance.now();
+            const durationMs = 350;
+
+            const step = () => {
+              const now = performance.now();
+              const progress = Math.min(1, (now - startTime) / durationMs);
+              const ease = progress * (2 - progress);
+
+              const curX = startX + (targetX - startX) * ease;
+              const curY = startY + (targetY - startY) * ease;
+
+              sprite.x = curX;
+              sprite.y = curY;
+              sprite.baseY = curY;
+              sprite.root.x = curX;
+              sprite.root.y = curY;
+
+              if (sprite.bubble) {
+                sprite.bubble.updatePosition(curX, curY, 0, sprite.baseScale, sprite.getHeadOffsetY());
+              }
+
+              if (progress < 1) {
+                if (typeof requestAnimationFrame !== 'undefined') {
+                  requestAnimationFrame(step);
+                } else {
+                  sprite.x = targetX;
+                  sprite.y = targetY;
+                  sprite.baseY = targetY;
+                  sprite.root.x = targetX;
+                  sprite.root.y = targetY;
+                  sprite.isControlled = false;
+                  resolve();
+                }
+              } else {
+                sprite.x = targetX;
+                sprite.y = targetY;
+                sprite.baseY = targetY;
+                sprite.root.x = targetX;
+                sprite.root.y = targetY;
+                sprite.isControlled = false;
+                resolve();
+              }
+            };
+
+            step();
+          })
+        );
+      }
+    }
+
+    if (movePromises.length > 0) {
+      await Promise.all(movePromises);
+    }
+  }
+
   public setActorScale(scale: ActorScaleSetting): void {
     this.actorScaleSetting = scale;
     this.actorScaleMultiplier = getActorScaleMultiplier(scale);

@@ -78,6 +78,7 @@ export interface CreatureActor extends Actor {
   currentPose: PoseType;
   isCustomAvatar?: boolean;
   avatarSprite?: Sprite;
+  shadow?: Graphics;
 
   playWalk(delta: number): void;
   playFlail(delta: number): void;
@@ -1031,6 +1032,7 @@ export function buildCreature(
       parts.bodyContainer.rotation = 0;
       parts.bodyContainer.skew.x = 0;
     },
+    shadow: parts.shadow,
   };
 
   return actor;

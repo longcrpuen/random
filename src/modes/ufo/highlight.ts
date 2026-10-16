@@ -26,6 +26,7 @@ export interface SparkleParticle {
  */
 export class VictimHighlightManager {
   public root: Container;
+  public groundShadowsContainer: Container;
   public spotlightsContainer: Container;
   public aurasContainer: Container;
   public sparklesContainer: Container;
@@ -35,17 +36,22 @@ export class VictimHighlightManager {
   // Bản đồ theo dõi từng nạn nhân được chọn
   private victimAuras = new Map<string, Graphics>();
   private victimSpotlights = new Map<string, Graphics>();
+  private victimGroundShadows = new Map<string, Graphics>();
   private activeVictimIds = new Set<string>();
 
-  // Bảng màu highlight chuẩn Phase 3e
+  // Bảng màu highlight chuẩn Phase 3e & 3i
   public static readonly COLOR_GOLD = 0xffe082; // Vàng rực ấm
   public static readonly COLOR_PINK = 0xff8fab; // Hồng sen neon
   public static readonly COLOR_WHITE = 0xffffff;
   public static readonly COLOR_MINT = 0x5eead4;
+  public static readonly COLOR_SHADOW = 0x6b3a5b; // Màu mận chuẩn StyleKit
 
   constructor(parent: Container) {
     this.root = new Container();
     this.root.label = 'VictimHighlightRoot';
+
+    this.groundShadowsContainer = new Container();
+    this.groundShadowsContainer.label = 'GroundShadowsLayer';
 
     this.spotlightsContainer = new Container();
     this.spotlightsContainer.label = 'SpotlightsLayer';
@@ -56,6 +62,7 @@ export class VictimHighlightManager {
     this.sparklesContainer = new Container();
     this.sparklesContainer.label = 'SparklesLayer';
 
+    this.root.addChild(this.groundShadowsContainer);
     this.root.addChild(this.spotlightsContainer);
     this.root.addChild(this.aurasContainer);
     this.root.addChild(this.sparklesContainer);
@@ -66,30 +73,32 @@ export class VictimHighlightManager {
   /**
    * Khởi tạo hiệu ứng nổi bật cho danh sách nhân vật trúng (chosen)
    */
-  public registerVictims(sprites: PersonSprite[]): void {
-    for (const sprite of sprites) {
-      if (!sprite || !sprite.id) continue;
+  public registerVictims(sprites: PersonSprite[], startCoords?: Array<{ x: number; y: number }>): void {
+    sprites.forEach((sprite, index) => {
+      if (!sprite || !sprite.id) return;
       this.activeVictimIds.add(sprite.id);
 
       // 1. Áp dụng highlight effect lên PersonSprite (Actor Registry)
       sprite.applyEffect?.('highlight', { color: VictimHighlightManager.COLOR_GOLD });
 
-      // 2. Tạo viền sáng / aura graphics
+      // 2. Tạo viền sáng / aura graphics (halo tĩnh nằm SAU người)
       const auraG = new Graphics();
       this.aurasContainer.addChild(auraG);
       this.victimAuras.set(sprite.id, auraG);
 
-      // 3. Tạo chùm spotlight rọi riêng từ UFO
-      const spotG = new Graphics();
-      this.spotlightsContainer.addChild(spotG);
-      this.victimSpotlights.set(sprite.id, spotG);
+      // 3. Bóng đổ trên mặt đất tại vị trí cũ (thu nhỏ và mờ dần khi người bay lên)
+      const startPt = startCoords?.[index] || { x: sprite.root.x, y: sprite.root.y };
+      const shadowG = new Graphics();
+      shadowG.ellipse(startPt.x, startPt.y + 48, 20, 7).fill({ color: VictimHighlightManager.COLOR_SHADOW, alpha: 0.22 });
+      this.groundShadowsContainer.addChild(shadowG);
+      this.victimGroundShadows.set(sprite.id, shadowG);
 
       // 4. Bubble tên phóng lớn (1.8x) nảy lên & viền sáng rực rỡ (C2)
       if (sprite.bubble) {
         sprite.bubble.setHighlighted?.(true);
         sprite.bubble.root.scale.set(1.8, 1.8);
       }
-    }
+    });
   }
 
   /**
@@ -97,66 +106,50 @@ export class VictimHighlightManager {
    */
   public updateVictim(
     sprite: PersonSprite,
-    hatchX: number,
-    hatchY: number,
+    _hatchX: number,
+    _hatchY: number,
     progress: number,
-    delta: number
+    delta: number,
+    startPt?: { x: number; y: number }
   ): void {
     if (!sprite || !this.activeVictimIds.has(sprite.id)) return;
 
     this.time += 0.05 * delta;
     const auraG = this.victimAuras.get(sprite.id);
-    const spotG = this.victimSpotlights.get(sprite.id);
+    const shadowG = this.victimGroundShadows.get(sprite.id);
 
     const x = sprite.root.x;
     const y = sprite.root.y;
 
-    const pulse = 0.5 + 0.35 * Math.sin(this.time * 6 + progress * Math.PI * 4);
-    const colorRim = (Math.floor(this.time * 4) % 2 === 0)
-      ? VictimHighlightManager.COLOR_GOLD
-      : VictimHighlightManager.COLOR_PINK;
-
-    // 1. Vẽ Viền sáng / Rim Light tỏa rực quanh người
-    if (auraG) {
-      auraG.clear();
-      // Quầng sáng mềm bên ngoài
-      auraG
-        .ellipse(x, y - 4, 38, 54)
-        .fill({ color: colorRim, alpha: 0.38 * pulse });
-
-      // Viền rim neon rực rỡ ôm sát thân thể
-      auraG
-        .ellipse(x, y - 4, 32, 46)
-        .stroke({ width: 3.5, color: VictimHighlightManager.COLOR_PINK, alpha: 0.85 * pulse, join: 'round', cap: 'round' });
+    // 1. Bóng trên mặt đất nhỏ dần và mờ dần theo độ tiến trình (I2)
+    if (shadowG && startPt) {
+      shadowG.clear();
+      const shadowScale = Math.max(0, 1 - progress);
+      if (shadowScale > 0.02) {
+        shadowG
+          .ellipse(startPt.x, startPt.y + 48, 20 * shadowScale, 7 * shadowScale)
+          .fill({ color: VictimHighlightManager.COLOR_SHADOW, alpha: 0.22 * shadowScale });
+      }
     }
 
-    // 2. Vẽ Chùm tia sáng đậm hơn quanh người (Focused Spotlight Beam)
-    if (spotG) {
-      spotG.clear();
-      const topHalfW = 26;
-      const bottomHalfW = 44;
+    // 2. Halo tĩnh NẰM SAU người (không nhân bản sprite, không dao động alpha mạnh theo I2)
+    if (auraG) {
+      auraG.clear();
+      // Quầng sáng mềm vàng ấm NẰM SAU người (alpha ổn định 0.45, không nhấp nháy)
+      auraG
+        .ellipse(x, y - 6, 38, 52)
+        .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.45 });
 
-      // Tia sáng nón rọi thẳng từ cửa đĩa bay
-      spotG
-        .poly([
-          hatchX - topHalfW, hatchY,
-          hatchX + topHalfW, hatchY,
-          x + bottomHalfW, y + 26,
-          x - bottomHalfW, y + 26,
-        ])
-        .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.28 * pulse });
-
-      // Đĩa sáng hội tụ ngay dưới chân người bị hút
-      spotG
-        .ellipse(x, y + 24, bottomHalfW * 1.15, 16)
-        .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.38 * pulse })
-        .stroke({ width: 2, color: VictimHighlightManager.COLOR_PINK, alpha: 0.65, join: 'round', cap: 'round' });
+      // Viền rim neon mềm mại ôm nhẹ lấy thân thể (alpha ổn định 0.60)
+      auraG
+        .ellipse(x, y - 6, 32, 44)
+        .stroke({ width: 3, color: VictimHighlightManager.COLOR_PINK, alpha: 0.60, join: 'round', cap: 'round' });
     }
 
     // 3. Vệt sao lấp lánh (Trailing sparkles) theo sau người khi bay lên
     if (progress > 0.05 && progress < 0.95) {
       this.spawnSparkle(x, y + 16 + Math.random() * 14);
-      if (Math.random() < 0.6) {
+      if (Math.random() < 0.5) {
         this.spawnSparkle(x + (Math.random() - 0.5) * 28, y - 6 + (Math.random() - 0.5) * 24);
       }
     }
@@ -267,6 +260,14 @@ export class VictimHighlightManager {
       this.victimAuras.delete(spriteId);
     }
 
+    const shadowG = this.victimGroundShadows.get(spriteId);
+    if (shadowG) {
+      shadowG.clear();
+      this.groundShadowsContainer.removeChild(shadowG);
+      shadowG.destroy();
+      this.victimGroundShadows.delete(spriteId);
+    }
+
     const spotG = this.victimSpotlights.get(spriteId);
     if (spotG) {
       spotG.clear();
@@ -289,6 +290,11 @@ export class VictimHighlightManager {
       auraG.destroy();
     });
     this.victimAuras.clear();
+
+    this.victimGroundShadows.forEach((shadowG) => {
+      shadowG.destroy();
+    });
+    this.victimGroundShadows.clear();
 
     this.victimSpotlights.forEach((spotG) => {
       spotG.destroy();

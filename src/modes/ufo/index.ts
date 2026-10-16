@@ -257,6 +257,10 @@ export const ufoMode: UFOPickMode = {
       audio.stop('ufo_beam_loop');
       void camera.reset(0.2);
       allSprites.forEach((s) => s.clearPose());
+      chosenSprites.forEach((s) => {
+        s.isControlled = false;
+        if (s.built?.shadow) s.built.shadow.visible = true;
+      });
       backdrop.resetAllEffects();
       actors.resetAll();
       speech.clearByOwner('ufo');
@@ -574,15 +578,19 @@ export const ufoMode: UFOPickMode = {
           });
           speech.clearByOwner('ufo');
 
-          // YÊU CẦU C2: Đăng ký danh sách nạn nhân & PHÓNG TO BẢNG TÊN NGƯỜI TRÚNG 1.8x
-          highlightManager?.registerVictims(chosenSprites);
-
           // Chuyển toàn bộ sprite người trúng vào suctionContainer (nằm dưới ufo.root nhưng trên đám đông)
           chosenSprites.forEach((s) => {
             if (!s || !s.root || (s.root as any).destroyed || !s.root.position) return;
+            s.isControlled = true;
+            if (s.built?.shadow) {
+              s.built.shadow.visible = false;
+            }
             victimStartCoords.push({ x: s.root.x, y: s.root.y });
             suctionContainer.addChild(s.root);
           });
+
+          // YÊU CẦU C2 & I2: Đăng ký danh sách nạn nhân, tạo bóng đất thu nhỏ dần và halo tĩnh
+          highlightManager?.registerVictims(chosenSprites, victimStartCoords);
         },
       });
 
@@ -642,6 +650,8 @@ export const ufoMode: UFOPickMode = {
               const bezierPos = cubicBezier(p0, p1, p2, p3, rawProg);
               sprite.root.x = bezierPos.x;
               sprite.root.y = bezierPos.y;
+              sprite.root.alpha = 1.0;
+              sprite.root.visible = true;
 
               // C1: CẤM BÓP MÉO NHÂN VẬT — scale X và Y luôn bằng nhau (scale đều)
               const uniformZoom = 1.0 + Math.sin(rawProg * Math.PI) * 0.18;
@@ -673,8 +683,8 @@ export const ufoMode: UFOPickMode = {
                 sprite.setPose('flail', { lock: true, force: true });
               }
 
-              // Cập nhật hiệu ứng nổi bật
-              highlightManager?.updateVictim(sprite, hp.x, hp.y, rawProg, dt);
+              // Cập nhật hiệu ứng nổi bật (halo tĩnh và bóng chân nhỏ dần trên đất theo I2)
+              highlightManager?.updateVictim(sprite, hp.x, hp.y, rawProg, dt, startPt);
 
               // Khi nhân vật đã chui hoàn toàn qua mép cửa bụng đĩa
               if (rawProg >= 0.98 && !swallowedVictims.has(sprite.id)) {
@@ -880,6 +890,11 @@ export const ufoMode: UFOPickMode = {
 
       chosenSprites.forEach((sprite) => {
         if (sprite && sprite.root && !sprite.root.destroyed) {
+          sprite.isControlled = false;
+          if (sprite.built?.shadow) {
+            sprite.built.shadow.visible = true;
+            sprite.built.shadow.alpha = 0.18;
+          }
           if (worldScene.crowdManager?.charactersContainer) {
             worldScene.crowdManager.charactersContainer.addChild(sprite.root);
           }

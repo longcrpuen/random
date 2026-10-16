@@ -42,6 +42,7 @@ export interface BuiltCharacter {
   creatureKind?: CreatureKind;
   setArmLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
   config: CharacterVisualConfig;
+  shadow?: Graphics;
 }
 
 export interface PresetCharacterInfo {
@@ -489,6 +490,7 @@ export function buildCustomStickerCharacter(
     isCustomAvatar: true,
     avatarSprite,
     config,
+    shadow,
   };
 }
 
@@ -532,6 +534,7 @@ export function buildCharacter(
       creature,
       creatureKind,
       config,
+      shadow: creature.shadow,
     };
     return built;
   }
@@ -941,6 +944,7 @@ export function buildCharacter(
     isCustomAvatar: false,
     setArmLayers,
     config,
+    shadow,
   };
 
   Object.defineProperty(built, 'frontArm', {

@@ -1,22 +1,1223 @@
 {
-  "timestamp": "2026-10-16T04:01:52.571Z",
+  "timestamp": "2026-10-16T04:23:01.794Z",
   "fps": {
-    "avgFps": 107.4,
-    "estimatedHz": 143,
-    "totalFrames": 162
+    "avgFps": 80.4,
+    "estimatedHz": 72,
+    "totalFrames": 121
   },
   "totalRounds": 12,
   "timeoutCount": 0,
-  "errorCount": 0,
+  "errorCount": 240,
   "webglLostCount": 0,
   "sceneHealthyCount": 12,
-  "errors": [],
+  "errors": [
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502228
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502282
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502306
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502307
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502347
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502375
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502400
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502634
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502684
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502716
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502737
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502760
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502778
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502802
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502821
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502855
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502882
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502898
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502921
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502952
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124502993
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503020
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503045
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503063
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503084
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'y')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20605)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503115
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi khi thực thi cue.visual: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.triggerGagsForSprites (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:20378)\n    at Object.visual (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:34239)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:36422)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503148
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503149
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503170
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503217
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503237
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503270
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503290
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503318
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503356
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503386
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503404
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503429
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503456
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503503
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503528
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503546
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503563
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503589
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503631
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503659
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503681
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503694
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503719
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503742
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503759
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503789
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503823
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503840
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503879
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503906
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503923
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503947
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503967
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124503987
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504006
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504028
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504054
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504075
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504097
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504145
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504164
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504173
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504212
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504237
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504262
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504293
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504328
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504342
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi khi thực thi cue.visual: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35570\n    at Array.forEach (<anonymous>)\n    at Object.visual (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35541)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:36422)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504388
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot set properties of null (setting 'x')\n    at qt.applySkirtGag (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:522:20864)\n    at sn.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:21013)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:35057)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504389
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504389
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504402
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504425
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504453
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504480
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504510
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504540
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504563
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504583
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504603
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504627
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504655
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504674
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504695
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504715
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504733
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504759
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504792
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504814
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504823
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504845
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504872
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504922
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504938
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504961
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504979
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124504993
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505018
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505033
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505059
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505090
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505106
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505126
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505148
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505171
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505199
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505214
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505232
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505262
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505285
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505319
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505351
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505371
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505413
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505436
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505459
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505482
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505519
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505544
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505569
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505595
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505620
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505646
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505680
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505703
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505720
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505739
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505795
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505796
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505835
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505866
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505894
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505895
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505921
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505950
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124505984
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506032
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506056
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506072
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506104
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506123
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506154
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506168
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506195
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506211
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506233
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506251
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506280
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506311
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506333
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506378
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506397
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506425
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506446
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506468
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506498
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506511
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506533
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506557
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506574
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506605
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506613
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506637
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506654
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506674
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506695
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506720
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506749
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506768
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506800
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506825
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506845
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506873
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506901
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506961
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506962
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124506996
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507044
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507044
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507076
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507114
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507139
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507153
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507189
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507202
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507223
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507255
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507285
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507307
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507341
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507359
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507378
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507412
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507457
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507458
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507479
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507498
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507521
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507561
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507577
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507597
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507617
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507641
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507670
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507698
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507742
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507750
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507771
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507793
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507823
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507879
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507882
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507883
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507910
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507928
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507956
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124507982
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508026
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508027
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508045
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508075
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508100
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508120
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508148
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508166
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508190
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508207
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508224
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508248
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508276
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508293
+    },
+    {
+      "type": "console.error",
+      "text": "[ChoreoTimeline] Lỗi onUpdate tween: TypeError: Cannot read properties of null (reading 'x')\n    at get x (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:59904)\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36130\n    at Array.forEach (<anonymous>)\n    at Object.onUpdate (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:36090)\n    at Te.update (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:37159)\n    at a (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:38022)",
+      "timestamp": 1792124508315
+    },
+    {
+      "type": "console.error",
+      "text": "[Engine] Ngoại lệ trong mode.run(\"ufo\"): TypeError: Cannot read properties of null (reading 'set')\n    at http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:39555\n    at Array.forEach (<anonymous>)\n    at Object.run (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:624:39444)\n    at async http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:46376\n    at async Zt.requestRound (http://127.0.0.1:50777/assets/mode-ufo-C8dzBAUb.js:378:47310)\n    at async <anonymous>:27:21",
+      "timestamp": 1792124509413
+    },
+    {
+      "type": "exception",
+      "desc": "TypeError: Cannot read properties of null (reading '_x')\n    at be.updateLocalTransform (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:63058)\n    at jl (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:582:24420)\n    at Xl (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:582:23808)\n    at Yl._updateRenderGroups (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:582:27221)\n    at Yl.render (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:582:25794)\n    at Ih.emit (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:36:24841)\n    at tx.render (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:36:27072)\n    at yi.render (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:36:33268)\n    at Rr.emit (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:72680)\n    at we.update (http://127.0.0.1:50777/assets/pixi-core-LtVFnGGS.js:4:75130)",
+      "timestamp": 1792124509505
+    }
+  ],
   "results": [
     {
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 7777,
+      "durationMs": 8075,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -35,7 +1236,7 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 9214,
+      "durationMs": 9569,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -54,7 +1255,7 @@
       "index": 3,
       "mode": "claw",
       "picks": 1,
-      "durationMs": 9889,
+      "durationMs": 4734,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -73,7 +1274,7 @@
       "index": 4,
       "mode": "claw",
       "picks": 5,
-      "durationMs": 19888,
+      "durationMs": 9150,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -92,7 +1293,7 @@
       "index": 5,
       "mode": "tsunami",
       "picks": 1,
-      "durationMs": 8568,
+      "durationMs": 8599,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -111,7 +1312,7 @@
       "index": 6,
       "mode": "tsunami",
       "picks": 5,
-      "durationMs": 9812,
+      "durationMs": 9836,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -130,7 +1331,7 @@
       "index": 7,
       "mode": "pelican",
       "picks": 1,
-      "durationMs": 3709,
+      "durationMs": 3666,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -149,7 +1350,7 @@
       "index": 8,
       "mode": "pelican",
       "picks": 5,
-      "durationMs": 6166,
+      "durationMs": 6047,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -168,7 +1369,7 @@
       "index": 9,
       "mode": "aura-dog",
       "picks": 1,
-      "durationMs": 5372,
+      "durationMs": 5320,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -187,7 +1388,7 @@
       "index": 10,
       "mode": "aura-dog",
       "picks": 5,
-      "durationMs": 7776,
+      "durationMs": 7795,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -206,7 +1407,7 @@
       "index": 11,
       "mode": "surprise",
       "picks": 1,
-      "durationMs": 7764,
+      "durationMs": 3798,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -225,7 +1426,7 @@
       "index": 12,
       "mode": "surprise",
       "picks": 5,
-      "durationMs": 7801,
+      "durationMs": 7789,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {

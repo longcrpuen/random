@@ -550,7 +550,8 @@ export const ufoMode: UFOPickMode = {
 
           // 1. KÉO NGƯỜI TRÚNG THEO ĐƯỜNG CONG BEZIER HỘI TỤ VỀ hatchPoint()
           chosenSprites.forEach((sprite, index) => {
-            const startPt = victimStartCoords[index] || { x: sprite.root.x, y: sprite.root.y };
+            if (!sprite || !sprite.root || sprite.root.destroyed) return;
+            const startPt = victimStartCoords[index] || { x: sprite.root.x || 0, y: sprite.root.y || 0 };
             const startFrac = victimCount > 1 ? index * staggerFraction : 0;
             const liftWindow = victimCount > 1 ? Math.max(0.24, 0.90 - startFrac) : 0.88;
 
@@ -810,15 +811,21 @@ export const ufoMode: UFOPickMode = {
       });
 
       chosenSprites.forEach((sprite) => {
-        worldScene.crowdManager.charactersContainer.addChild(sprite.root);
-        sprite.root.visible = true;
-        sprite.root.alpha = 1;
-        sprite.root.scale.set(1, 1);
-        sprite.clearPose();
+        if (sprite && sprite.root && !sprite.root.destroyed) {
+          if (worldScene.crowdManager?.charactersContainer) {
+            worldScene.crowdManager.charactersContainer.addChild(sprite.root);
+          }
+          sprite.root.visible = true;
+          sprite.root.alpha = 1;
+          if (sprite.root.scale) sprite.root.scale.set(1, 1);
+          sprite.clearPose();
+        }
       });
 
       allSprites.forEach((sprite) => {
-        sprite.clearPose();
+        if (sprite && !sprite.root?.destroyed) {
+          sprite.clearPose();
+        }
       });
     }
   },

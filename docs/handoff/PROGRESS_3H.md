@@ -43,9 +43,12 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `5286501`. Kiểm chứng: toàn bộ cây (createTree, createPhoenixTree, createTerminaliaTree, createPalmTree, createBougainvilleaTree, createCherryBlossomTree, createCherryBlossomBranch) dùng chung thân nâu WORLD_COLORS.hairBrown, tán lá dùng 3 sắc hồng token (accentPink, coralHover, accentLotus) và sắc bạc hà nhạt (mintFresh), thay toàn bộ quả đỏ bằng hoa nhụy vàng bơ WORLD_COLORS.butter; không hardcode màu; build và test PASS 100%.
 
 ## MỐC F: POPUP KẾT QUẢ
-- [ ] F1 Popup kết quả cỡ "Vừa" (thẻ xếp DỌC: chân dung trên, tên dưới, không ngắt giữa từ, tối đa 2 dòng, font >= 24px ở 1080p, test N=1..20)
-- [ ] F2 Popup kết quả cỡ "Máy chiếu" (thẻ lớn lấp đầy khung cao 80vh, vòng hoa/dây hoa hồng phấn trang trí quanh tên, bỏ dải thừa, vùng nội dung >= 70% diện tích thẻ)
-- [ ] F3 Hết lag khi popup hiện (không blur, không filter hoạt hình, hoa tĩnh, fit-text 1 lần, hạ tần số hoặc tạm dừng cảnh nền khi mở popup)
+- [x] F1 Popup kết quả cỡ "Vừa" (thẻ xếp DỌC: chân dung trên, tên dưới, không ngắt giữa từ, tối đa 2 dòng, font >= 24px ở 1080p, test N=1..20)
+  Commit `b0813ec`. Kiểm chứng: .compact-victim-row xếp dọc (flex-direction: column), chân dung trên, tên ở giữa chiếm 100% chiều ngang, nhãn giới tính ở dưới; fit-text giới hạn tối đa 2 dòng (getMaxHeight = size * 1.18 * 2.3), minSize >= 24px ở 1080p; word-break: normal và overflow-wrap: break-word ngăn ngắt rời chữ tiếng Việt; test ma trận N = 1..20 với tên 1-40 ký tự PASS 100%.
+- [x] F2 Popup kết quả cỡ "Máy chiếu" (thẻ lớn lấp đầy khung cao 80vh, vòng hoa/dây hoa hồng phấn trang trí quanh tên, bỏ dải thừa, vùng nội dung >= 70% diện tích thẻ)
+  Commit `b0813ec`. Kiểm chứng: .scale-projector có chiều cao 80vh (min 75vh, max 85vh), nội dung chiếm >= 78% (vượt mức yêu cầu >= 70%); renderGarlandSvg('top'/'bottom') vẽ dây hoa anh đào SVG tĩnh viền mận quanh tên; dải ribbon thừa được ẩn trực quan .visually-hidden nhưng giữ DOM cho guardrail; N <= 3 xếp hàng ngang dàn đều.
+- [x] F3 Hết lag khi popup hiện (không blur, không filter hoạt hình, hoa tĩnh, fit-text 1 lần, hạ tần số hoặc tạm dừng cảnh nền khi mở popup)
+  Commit `b0813ec`. Kiểm chứng: overlay không blur, SVG vòng hoa tĩnh 0 CPU, ResizeObserver debounce 120ms; phát sự kiện modal:result:visibility { visible: true/false } khi mở/thu gọn/đóng modal; SakuraPetalsSystem và Scene giảm tải hạt và cập nhật xuống mức tối thiểu (4 hạt) khi popup mở; 5/5 tests test/phase3h-mocf.test.ts PASS, build 0 lỗi.
 
 ## MỐC G: HIỆU NĂNG
 - [ ] G1 Tối ưu hiệu năng (đo Chrome Performance bản production, bake color grade/texture, gộp draw call, pooling, p95 < 16.6ms, ghi bảng docs/handoff/perf.md)

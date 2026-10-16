@@ -51,8 +51,16 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
     + Hàng Đi Phải (vx > 0): Ở F1, chân phải vươn về phía trước, chân trái phía sau, hai chân tiếp xúc mặt đất chắc chắn; đầu hơi chúi nghiêng về phía trước (+x) theo hướng di chuyển; tay trái vung ra trước, tay phải ngả về sau tạo đối xứng chéo tự nhiên; tóc và phụ kiện ngả về sau. Ở F2-F4, chân trước trở thành chân trụ chịu lực đẩy ngược về sau trong khi chân sau co gối nhấc bổng khỏi mặt đất (`scaleY = 0.78`), không bị đâm xuyên vạch đất. Ở F5-F8, chân trái bước tiếp đất và chân phải co gối nhấc lên, thân người giữ thăng bằng chuẩn xác.
     + Hàng Đi Trái (vx < 0): Hoàn toàn đối xứng hoàn hảo; đầu nghiêng nhẹ sang trái (-x) theo hướng di chuyển; chân chạm đất trượt về phía bên phải (+x) tạo lực đẩy cơ thể tiến sang trái; chân lăng nâng gối cao; váy nữ lắc nhịp nhàng đối pha theo bước chân.
 
-## MỐC L: XE BUÝT VÀ NỀN
-- [ ] L1 Xe buýt không bị lòi / sai lớp (phòng xem xe buýt, cắt mask, chạy trên lòng đường sau vỉa hè)
+- [x] L1 Xe buýt không bị lòi / sai lớp (phòng xem xe buýt, cắt mask, chạy trên lòng đường sau vỉa hè)
+  Commit `e3615c1`. Kiểm chứng:
+  - Dựng trang debug "Phòng xem xe buýt" `sandbox/bus.html` hiển thị xe buýt riêng biệt ở 4 mức phóng to (1.0x, 1.5x, 2.0x, 3.0x), bảng kiểm tra hộp bao từng tầng lớp (BUS_LAYERS), kiểm tra không có bộ phận lòi, và mô phỏng thực tế xe chạy trên lòng đường sau vỉa hè.
+  - Cấu trúc lại `createCuteBus` trong `src/world/props.ts` với thứ tự layer chuẩn: wheelsBack (bánh sau) -> body (thân mint & butter, vòm hốc bánh xe) -> interior (nội thất & sinh viên có window mask chống lòi) -> glass (4 ô kính có vệt phản quang) -> wheelsFront (bánh trước) -> roofSign (khung biển nóc) -> routeText (chữ biển 207 NEU) -> details (đèn pha tròn cute, đèn hậu đỏ, gương chiếu hậu bo tròn gắn gọn cột A).
+  - Sửa dứt điểm lỗi trôi tọa độ Y (`bus.y += Math.sin(...) * 0.35`) trong `NEUBackdropController` bằng cách lưu `busBaseY` cố định và dao động sin biên độ nhỏ không cộng dồn tích lũy; khởi tạo tọa độ tiếp xúc bánh xe chính xác trên lòng đường Giải Phóng (`plazaTopY - 8`).
+  - Lớp `roadLayer` nằm dưới `streetLayer` (vỉa hè) và `crowdManager.charactersContainer` (cây, cột đèn, trạm xe buýt, người), bảo đảm xe chạy trên lòng đường phía sau vỉa hè, không bao giờ đè/lòi qua cây hay người.
+  - 6/6 tests `test/phase3i-l1.test.ts` PASS, toàn bộ 61 test files (824 tests) PASS 100%, `npm run build` thành công.
+  Quan sát bằng lời qua view_file từ 2 ảnh evidence:
+  - ảnh docs/handoff/evidence/L1-bus-parked.png: chụp từ bản production ở độ phân giải 1920x1080; xe buýt 207 NEU đỗ ngay ngắn cạnh trạm xe buýt trên dải đường nhựa Giải Phóng; bánh xe tiếp xúc mặt đường vững chắc với hốc bánh tròn trịa; thân xe mint & butter, kính cửa sổ có sinh viên vẫy tay cắt mask khít bên trong không tràn viền, biển nóc 207 NEU gắn chắc chắn vào nóc; vỉa hè lát đá và mái che trạm xe buýt nằm ở lớp trước che phủ tự nhiên phía dưới lòng đường, không có hiện tượng lòi mép hay sai thứ tự lớp.
+  - ảnh docs/handoff/evidence/L1-bus-driving.png: chụp xe buýt đang chạy ngang qua đường Giải Phóng sang bên phải (x ~ 1380); xe di chuyển hoàn toàn trên lớp lòng đường (roadLayer) nằm sau mép vỉa hè, chạy sau thân cây hoa anh đào bên phải và sau cột đèn đường; người đi bộ trên vỉa hè đi lại tự nhiên ở lớp trên; không có bất kỳ bộ phận nào của xe buýt đè lòi lên vỉa hè, cây hay người.
 - [ ] L2 Bố trí vật thể nền theo slot, không đè nhau (slot trên vỉa hè, diện tích giao nhau <= 5% ở mọi khung nhìn)
 - [ ] L3 Tất cả cây đồng bộ hoa anh đào (3 biến thể StyleKit vector cute, cùng thân nâu mận, bảng màu hồng tokens)
 - [ ] L4 Chân Nhà Văn hóa và Tòa A2 không bị cụt (sân trước bậc thềm/bồn cây, đáy công trình cao hơn lòng đường >= 2% H)

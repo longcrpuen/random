@@ -167,6 +167,23 @@ async function bootstrap(): Promise<void> {
           };
           console.info('[Claw] Đã kích hoạt chế độ ?claw=still.');
         }
+
+        // L1: Hỗ trợ query parameter ?bus=parked và ?bus=driving phục vụ kiểm chuẩn & bằng chứng xe buýt
+        const busParam = urlParams.get('bus');
+        if (busParam && worldScene.neuController?.bus) {
+          const bus = worldScene.neuController.bus;
+          bus.visible = true;
+          worldScene.neuController.busActive = true;
+          if (busParam === 'parked') {
+            bus.x = Math.round(app.screen.width * 0.44); // Đỗ cạnh trạm xe buýt
+            worldScene.neuController.busSpeed = 0;
+            console.info('[Bus] Đã kích hoạt chế độ ?bus=parked (đỗ tại trạm).');
+          } else if (busParam === 'driving') {
+            bus.x = Math.round(app.screen.width * 0.72); // Đang chạy ngang đường sau vỉa hè, cây, người
+            worldScene.neuController.busSpeed = 0;
+            console.info('[Bus] Đã kích hoạt chế độ ?bus=driving (chạy ngang).');
+          }
+        }
       }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

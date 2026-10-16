@@ -973,6 +973,7 @@ export function createWarmPinkTributeOverlay(width: number, height: number): Con
  */
 export class NEUBackdropController {
   public bus: Container | null = null;
+  public busBaseY: number = 0;
   public busActive: boolean = false;
   public busProgress: number = 0;
   public busSpeed: number = 2.4;
@@ -986,10 +987,14 @@ export class NEUBackdropController {
 
   constructor(options: {
     bus?: Container;
+    busBaseY?: number;
     lakeRipples?: Graphics;
     students?: Container[];
   }) {
-    if (options.bus) this.bus = options.bus;
+    if (options.bus) {
+      this.bus = options.bus;
+      this.busBaseY = options.busBaseY ?? options.bus.y;
+    }
     if (options.lakeRipples) this.lakeRipples = options.lakeRipples;
     if (options.students) {
       this.studentSprites = options.students.map((st, idx) => ({
@@ -1004,20 +1009,24 @@ export class NEUBackdropController {
   public update(delta: number, screenWidth: number): void {
     const dt = delta * 16.66;
 
-    // 1. Xe buýt lăn bánh nhún nhảy
+    // 1. Xe buýt lăn bánh nhún nhảy trên lòng đường Giải Phóng
     if (this.bus) {
       if (!this.busActive) {
         this.busIntervalTimer -= dt;
         if (this.busIntervalTimer <= 0) {
           this.busActive = true;
-          this.bus.x = -160;
+          this.bus.x = -200;
+          this.bus.y = this.busBaseY;
           this.bus.visible = true;
+          this.busProgress = 0;
         }
       } else {
+        this.busProgress += 0.08 * delta;
         this.bus.x += this.busSpeed * delta;
-        this.bus.y = this.bus.y + Math.sin(performance.now() * 0.012) * 0.35;
+        // Nhún nhẹ dạng sóng sin quanh busBaseY cố định, KHÔNG cộng dồn tích lũy
+        this.bus.y = this.busBaseY + Math.sin(this.busProgress) * 1.2;
 
-        if (this.bus.x > screenWidth + 180) {
+        if (this.bus.x > screenWidth + 200) {
           this.busActive = false;
           this.bus.visible = false;
           this.busIntervalTimer = this.busIntervalDuration;
@@ -1148,9 +1157,13 @@ export function buildNEUBackdropLayers(
   props.push(busStop);
 
   // 5. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (Chạy trên lòng đường, sau vỉa hè/cột/cây/người)
-  const cuteBus = createCuteBus(baseScale * 0.98);
-  cuteBus.x = -160;
-  cuteBus.y = plazaTopY - 24 * baseScale;
+  const busScale = baseScale * 0.98;
+  const cuteBus = createCuteBus(busScale);
+  cuteBus.x = -200;
+  // Bánh xe tiếp xúc mặt đường Giải Phóng (roadY: plazaTopY - 36 đến plazaTopY + 4, làn xe chạy ở y = plazaTopY - 8)
+  // Trong createCuteBus, tâm bánh xe ở y = 16 * scale, bán kính 10.5 * scale => đáy bánh xe tại y = 26.5 * scale
+  const busWheelBottomOffset = 26.5 * busScale;
+  cuteBus.y = (plazaTopY - 8) - busWheelBottomOffset;
   cuteBus.visible = false;
   // cuteBus không push vào nearLandmarks (để không bị đè/lòi qua cây/cột); được quản lý trên roadLayer
   backdropRegistry.registerLandmark('bus', cuteBus);
@@ -1336,6 +1349,7 @@ export function buildNEUBackdropLayers(
 
   const controller = new NEUBackdropController({
     bus: cuteBus,
+    busBaseY: cuteBus.y,
     lakeRipples,
     students: [student1, student2, student3],
   });

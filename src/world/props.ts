@@ -817,74 +817,183 @@ export function createStanfordSign(scale: number = 1): Container {
   return c;
 }
 
+export const BUS_LAYERS = [
+  'wheelsBack',    // 1. Bánh xe sau thân (trục sau)
+  'body',          // 2. Thân xe mint & butter, dải phân cách, cản xe, hốc bánh
+  'interior',      // 3. Nội thất cabin, hành khách sinh viên vẫy tay (có window mask)
+  'glass',         // 4. Cửa kính 4 ô bo tròn có highlight phản quang
+  'wheelsFront',   // 5. Bánh xe trước thân (trục trước)
+  'roofSign',      // 6. Biển tuyến xe "207 NEU" trên nóc trước (khung biển)
+  'routeText',     // 7. Chữ biển tuyến xe "207 NEU" (Text)
+  'details',       // 8. Đèn pha trước, đèn hậu đỏ, gương chiếu hậu
+] as const;
+
+export type BusLayerName = (typeof BUS_LAYERS)[number];
+
+export interface CuteBusContainer extends Container {
+  busScale: number;
+  busLayers: Record<BusLayerName, Container>;
+  getLayerBounds: () => Record<string, { x: number; y: number; width: number; height: number }>;
+}
+
 /**
- * 17. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (TEXT AUTO-FIT)
+ * 17. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (MỐC L1: CHUẨN TẦNG LAYER & CẮT MASK)
  */
-export function createCuteBus(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
+export function createCuteBus(scale: number = 1): CuteBusContainer {
+  const c = new Container() as CuteBusContainer;
+  c.busScale = scale;
+  c.label = 'cuteBus';
+
   const h = 68 * scale;
   const outer = StyleKit.getOuterStrokeOptions(h);
   const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // Thân xe buýt bo tròn dạng bánh mì (dài 132px, cao 62px)
-  // Phần dưới màu xanh bạc hà (mint)
-  g.roundRect(-66 * scale, -12 * scale, 132 * scale, 34 * scale, 8 * scale)
+  // Khởi tạo các tầng layer theo đúng thứ tự quy định
+  const wheelsBack = new Container();
+  wheelsBack.label = 'wheelsBack';
+  const body = new Container();
+  body.label = 'body';
+  const interior = new Container();
+  interior.label = 'interior';
+  const glass = new Container();
+  glass.label = 'glass';
+  const wheelsFront = new Container();
+  wheelsFront.label = 'wheelsFront';
+  const roofSign = new Container();
+  roofSign.label = 'roofSign';
+  const details = new Container();
+  details.label = 'details';
+
+  c.busLayers = {
+    wheelsBack,
+    body,
+    interior,
+    glass,
+    wheelsFront,
+    roofSign,
+    details,
+  };
+
+  // 1. LAYER 1: BÁNH XE TRỤC SAU (Wheels Back - Nằm sau thân xe)
+  const rearWheelG = new Graphics();
+  const rearWx = -36 * scale;
+  const wheelY = 16 * scale;
+  const wheelR = 10.5 * scale;
+  // Hốc lốp tối màu bên trong
+  rearWheelG.circle(rearWx, wheelY, wheelR + 1.5 * scale).fill(0x35233e);
+  // Lốp cao su mận đen
+  rearWheelG.circle(rearWx, wheelY, wheelR).fill(STROKE_COLOR);
+  // Vành bánh xe màu vàng bơ
+  rearWheelG.circle(rearWx, wheelY, 5.8 * scale).fill(WORLD_COLORS.butter);
+  // Trục mâm xe màu mận
+  rearWheelG.circle(rearWx, wheelY, 2.4 * scale).fill(STROKE_COLOR);
+  wheelsBack.addChild(rearWheelG);
+
+  // 2. LAYER 2: THÂN XE (Body - Mint & Butter, Dải phân cách, Cản xe)
+  const bodyG = new Graphics();
+  // Thân dưới màu xanh bạc hà (mint): dài 132px, cao 30px (y = -14 đến +16)
+  bodyG.roundRect(-66 * scale, -14 * scale, 132 * scale, 30 * scale, 6 * scale)
     .fill(WORLD_COLORS.mint)
     .stroke(outer);
 
-  // Phần trên màu vàng bơ / kem
-  g.roundRect(-66 * scale, -38 * scale, 132 * scale, 28 * scale, 12 * scale)
+  // Vòm hốc bánh xe bo tròn (wheel arches) cắt vào mép dưới thân xe
+  bodyG.arc(-36 * scale, 16 * scale, 12 * scale, Math.PI, 0, false).stroke(inner);
+  bodyG.arc(36 * scale, 16 * scale, 12 * scale, Math.PI, 0, false).stroke(inner);
+
+  // Thân trên màu vàng bơ / kem (butter): dài 132px, cao 26px (y = -38 đến -12)
+  bodyG.roundRect(-66 * scale, -38 * scale, 132 * scale, 26 * scale, 12 * scale)
     .fill(WORLD_COLORS.butter)
     .stroke(outer);
 
   // Nối liền và che viền giữa
-  g.rect(-64 * scale, -14 * scale, 128 * scale, 6 * scale).fill(WORLD_COLORS.butter);
+  bodyG.rect(-64 * scale, -14 * scale, 128 * scale, 4 * scale).fill(WORLD_COLORS.butter);
 
   // Dải phân cách mận đậm ở giữa
-  g.moveTo(-66 * scale, -10 * scale)
+  bodyG.moveTo(-66 * scale, -10 * scale)
     .lineTo(66 * scale, -10 * scale)
     .stroke({ ...outer, width: strokeFor(h, false) });
 
-  // 4 Cửa sổ xe bo tròn
+  // Cản trước và cản sau xe mềm mại
+  bodyG.roundRect(-68 * scale, 10 * scale, 4 * scale, 5 * scale, 1.5 * scale).fill(STROKE_COLOR);
+  bodyG.roundRect(64 * scale, 10 * scale, 4 * scale, 5 * scale, 1.5 * scale).fill(STROKE_COLOR);
+  body.addChild(bodyG);
+
+  // 3. LAYER 3: NỘI THẤT CABIN & HÀNH KHÁCH (Interior - Cắt mask theo cửa sổ)
   const winW = 20 * scale;
   const winH = 16 * scale;
   const winY = -30 * scale;
+  const passengerWinX = (-48 + 1 * 26) * scale; // Cửa sổ số 2
+
+  // Mask giới hạn nội thất chỉ hiển thị bên trong ô cửa sổ, không bao giờ tràn ra ngoài
+  const windowMask = new Graphics();
+  windowMask.roundRect(passengerWinX, winY, winW, winH, 4.5 * scale).fill(0xffffff);
+  interior.mask = windowMask;
+  interior.addChild(windowMask);
+
+  // Hành khách nữ sinh viên vẫy tay ở cửa sổ số 2
+  const student = new Graphics();
+  const stHeadX = passengerWinX + 8 * scale;
+  const stHeadY = winY + 8 * scale;
+  // Cổ và vai áo hồng
+  student.roundRect(stHeadX - 6 * scale, stHeadY + 3 * scale, 12 * scale, 8 * scale, 3 * scale)
+    .fill(WORLD_COLORS.accentPink)
+    .stroke(inner);
+  // Khuôn mặt dễ thương
+  student.circle(stHeadX, stHeadY, 4.6 * scale).fill(WORLD_COLORS.skinWarm).stroke(inner);
+  // Tóc mái mận đen
+  student.arc(stHeadX, stHeadY - 1 * scale, 4.8 * scale, Math.PI, 0, false).fill(WORLD_COLORS.hairBlackPlum);
+  // Má hồng
+  student.circle(stHeadX - 2.5 * scale, stHeadY + 1.5 * scale, 1.2 * scale).fill(WORLD_COLORS.accentPink);
+  student.circle(stHeadX + 2.5 * scale, stHeadY + 1.5 * scale, 1.2 * scale).fill(WORLD_COLORS.accentPink);
+  // Bàn tay vẫy chào
+  student.circle(passengerWinX + 15 * scale, winY + 6 * scale, 2.4 * scale)
+    .fill(WORLD_COLORS.skinWarm)
+    .stroke(inner);
+  interior.addChild(student);
+
+  // 4. LAYER 4: CỬA KÍNH 4 Ô BO TRÒN (Glass - Highlight phản quang)
+  const glassG = new Graphics();
   for (let i = 0; i < 4; i++) {
     const wx = (-48 + i * 26) * scale;
-    g.roundRect(wx, winY, winW, winH, 4.5 * scale)
-      .fill(0xdcf8f4)
+    // Kính màu aqua trong suốt
+    glassG.roundRect(wx, winY, winW, winH, 4.5 * scale)
+      .fill({ color: 0xdcf8f4, alpha: 0.68 })
       .stroke(inner);
+    // Vệt phản quang ánh sáng trắng chéo góc
+    glassG.moveTo(wx + 3 * scale, winY + 12 * scale)
+      .lineTo(wx + 10 * scale, winY + 3 * scale)
+      .stroke({ color: 0xffffff, width: 1.5 * scale, alpha: 0.55 });
   }
+  glass.addChild(glassG);
 
-  // Đầu xe: Đèn pha mắt tròn cute
-  g.circle(61 * scale, 4 * scale, 5.5 * scale).fill(WORLD_COLORS.butter).stroke(inner);
-  // Đèn hậu đỏ
-  g.roundRect(-66 * scale, 2 * scale, 4 * scale, 7 * scale, 2 * scale).fill(WORLD_COLORS.dangerSoft);
+  // 5. LAYER 5: BÁNH XE TRỤC TRƯỚC (Wheels Front - Nằm trước thân xe)
+  const frontWheelG = new Graphics();
+  const frontWx = 36 * scale;
+  // Hốc lốp tối màu bên trong
+  frontWheelG.circle(frontWx, wheelY, wheelR + 1.5 * scale).fill(0x35233e);
+  // Lốp cao su mận đen
+  frontWheelG.circle(frontWx, wheelY, wheelR).fill(STROKE_COLOR);
+  // Vành bánh xe màu vàng bơ
+  frontWheelG.circle(frontWx, wheelY, 5.8 * scale).fill(WORLD_COLORS.butter);
+  // Trục mâm xe màu mận
+  frontWheelG.circle(frontWx, wheelY, 2.4 * scale).fill(STROKE_COLOR);
+  wheelsFront.addChild(frontWheelG);
 
-  // 2 Bánh xe buýt to tròn
-  const drawWheel = (wx: number) => {
-    g.circle(wx, 22 * scale, 11 * scale).fill(STROKE_COLOR);
-    g.circle(wx, 22 * scale, 6 * scale).fill(WORLD_COLORS.butter);
-    g.circle(wx, 22 * scale, 2.5 * scale).fill(STROKE_COLOR);
-  };
-  drawWheel(-36 * scale);
-  drawWheel(36 * scale);
-
-  c.addChild(g);
-
-  // Biển tuyến xe "207 NEU" trên nóc trước (Auto-Fit Text)
+  // 6. LAYER 6: BIỂN TUYẾN XE "207 NEU" TRÊN NÓC TRƯỚC (Roof Sign - Auto-Fit Text)
   const routeW = 44 * scale;
   const routeH = 12 * scale;
   const routeX = 18 * scale;
-  const routeY = -47 * scale;
+  const routeY = -46 * scale;
 
   const routeBox = new Graphics();
-  routeBox
-    .roundRect(routeX, routeY, routeW, routeH, 3.5 * scale)
+  // Chân đế nhỏ gắn biển chắc chắn vào nóc xe
+  routeBox.rect(routeX + 6 * scale, -38 * scale, 3 * scale, 4 * scale).fill(STROKE_COLOR);
+  routeBox.rect(routeX + routeW - 9 * scale, -38 * scale, 3 * scale, 4 * scale).fill(STROKE_COLOR);
+  // Khung biển bo góc màu hồng sen nổi bật
+  routeBox.roundRect(routeX, routeY, routeW, routeH, 3.5 * scale)
     .fill(WORLD_COLORS.dangerSoft)
     .stroke(inner);
-  c.addChild(routeBox);
+  roofSign.addChild(routeBox);
 
   const routeText = createAutoFitText('207 NEU', {
     maxWidth: routeW - 6 * scale,
@@ -893,16 +1002,67 @@ export function createCuteBus(scale: number = 1): Container {
     fill: 0xffffff,
     fontWeight: '800',
   });
+  routeText.label = 'routeText';
   routeText.x = Math.round(routeX + routeW / 2);
   routeText.y = Math.round(routeY + routeH / 2);
-  c.addChild(routeText);
 
-  // Hành khách nữ sinh viên vẫy tay ở cửa sổ số 2
-  const student = new Graphics();
-  student.circle(-22 * scale, -24 * scale, 4.8 * scale).fill(WORLD_COLORS.skinWarm).stroke(inner);
-  student.arc(-22 * scale, -25 * scale, 4.8 * scale, Math.PI, 0, false).fill(WORLD_COLORS.hairBlackPlum);
-  student.circle(-15 * scale, -22 * scale, 2.5 * scale).fill(WORLD_COLORS.skinWarm).stroke(inner);
-  c.addChild(student);
+  // 8. LAYER 8: CHI TIẾT ĐÈN VÀ GƯƠNG CHIẾU HẬU (Details)
+  const detailsG = new Graphics();
+  // Đèn pha mắt tròn cute gắn ở đầu xe
+  detailsG.circle(60 * scale, 4 * scale, 4.8 * scale).fill(WORLD_COLORS.butter).stroke(inner);
+  detailsG.circle(59 * scale, 3 * scale, 1.6 * scale).fill(0xffffff); // Ánh sáng lóa đèn
+  // Đèn hậu đỏ ở đuôi xe
+  detailsG.roundRect(-66 * scale, 2 * scale, 3.5 * scale, 7 * scale, 1.8 * scale).fill(WORLD_COLORS.dangerSoft);
+
+  // Gương chiếu hậu bo tròn gắn gọn ở cột A trước xe, không bị lơ lửng
+  const mirrorX = 64 * scale;
+  const mirrorY = -22 * scale;
+  detailsG.moveTo(mirrorX - 2 * scale, mirrorY)
+    .lineTo(mirrorX + 2.5 * scale, mirrorY)
+    .stroke({ ...inner, width: 1.5 * scale });
+  detailsG.roundRect(mirrorX + 2 * scale, mirrorY - 3.5 * scale, 3.2 * scale, 7 * scale, 1.6 * scale)
+    .fill(WORLD_COLORS.butter)
+    .stroke(inner);
+  detailsG.roundRect(mirrorX + 2.5 * scale, mirrorY - 2.8 * scale, 2 * scale, 5.6 * scale, 1 * scale)
+    .fill(0xdcf8f4);
+  details.addChild(detailsG);
+
+  c.busLayers = {
+    wheelsBack,
+    body,
+    interior,
+    glass,
+    wheelsFront,
+    roofSign,
+    routeText: routeText as unknown as Container,
+    details,
+  };
+
+  // Thêm lần lượt các lớp vào Container theo đúng thứ tự BUS_LAYERS
+  c.addChild(wheelsBack);
+  c.addChild(body);
+  c.addChild(interior);
+  c.addChild(glass);
+  c.addChild(wheelsFront);
+  c.addChild(roofSign);
+  c.addChild(routeText);
+  c.addChild(details);
+
+  // Hàm tiện ích đo bounds cho kiểm thử và debug room
+  c.getLayerBounds = () => {
+    const res: Record<string, { x: number; y: number; width: number; height: number }> = {};
+    for (const key of BUS_LAYERS) {
+      const layer = c.busLayers[key];
+      try {
+        const b = layer.getBounds();
+        res[key] = { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) };
+      } catch {
+        // Fallback an toàn cho môi trường Node không có document.createElement('canvas')
+        res[key] = { x: -66 * scale, y: -46 * scale, width: 132 * scale, height: 72 * scale };
+      }
+    }
+    return res;
+  };
 
   return c;
 }

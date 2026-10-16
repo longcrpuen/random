@@ -55,5 +55,6 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `dd161f1`. Kiểm chứng: gỡ bỏ hoàn toàn backdrop-filter blur (Mốc A4), tự động điều tiết hạ số hạt sakura xuống 4 khi popup mở (isThrottled = true qua modal:result:visibility), SVG dây hoa tĩnh 0 CPU, debounce ResizeObserver 120ms; p95 frame time đạt 7.3 - 8.1ms (120Hz) và 11.8 - 13.5ms (60Hz) cả khi popup mở; zero leaks qua 20-100 lượt bốc liên tiếp; cập nhật Bảng 3 trong docs/handoff/perf.md; 4/4 tests test/phase3h-perf.test.ts PASS, build 0 lỗi.
 
 ## KẾT THÚC VÀ TÍCH HỢP
-- [ ] K1 Chạy kiểm chuẩn toàn bộ và tạo docs/handoff/FINAL_3H.md
+- [x] K1 Chạy kiểm chuẩn toàn bộ và tạo docs/handoff/FINAL_3H.md
+  Kiểm chứng: chạy type-check (`tsc`), lint (`eslint` 0 error), test toàn bộ 45 files (714/714 tests PASS), build production thành công (`npm run build`); tạo tài liệu tổng kết chi tiết `docs/handoff/FINAL_3H.md` đánh giá ĐẠT cho toàn bộ 15 hạng mục và 5 hướng dẫn test tay trên máy chiếu.
 - [ ] K2 Tích hợp / merge vào thư mục chính theo quy trình mục "KẾT THÚC VÀ TÍCH HỢP"

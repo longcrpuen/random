@@ -13,12 +13,36 @@ export interface AutoFitTextOptions {
   padding?: number;
   anchorX?: number;
   anchorY?: number;
+  resolution?: number;
+  roundPixels?: boolean;
+  displayScale?: number;
+}
+
+/**
+ * Tính toán độ phân giải Text tối ưu dựa trên devicePixelRatio x tỉ lệ hiển thị (Mục 2.4).
+ * Đảm bảo độ sắc nét vượt trội ở 1080p, 4K (dpr >= 2) và zoom trình duyệt 125% (dpr = 1.25),
+ * loại bỏ hoàn toàn hiện tượng chữ mờ do upscale texture độ phân giải thấp.
+ */
+export function getEffectiveTextResolution(extraFactor: number = 1.0): number {
+  let dpr = 1;
+  try {
+    if (typeof window !== 'undefined' && window.devicePixelRatio) {
+      dpr = window.devicePixelRatio;
+    }
+  } catch {
+    dpr = 1;
+  }
+  // Tối thiểu là 2.0 để chữ nhỏ (trên ghế đá, xe bán hàng, trạm xe buýt) luôn sắc nét,
+  // co giãn tới 4.0 trên màn hình 4K / Retina cao cấp.
+  const computed = Math.ceil(dpr * 1.6 * extraFactor);
+  return Math.min(4, Math.max(2, computed));
 }
 
 /**
  * Tạo đối tượng Pixi Text tự động co giãn kích thước (Auto-fit) để vừa vặn hoàn hảo
  * bên trong khung giới hạn (maxWidth x maxHeight), căn giữa chuẩn xác theo anchor,
- * bảo đảm không bị tràn viền hay lệch mép, hỗ trợ tiếng Việt có dấu đầy đủ.
+ * bảo đảm không bị tràn viền hay lệch mép, hỗ trợ tiếng Việt có dấu đầy đủ,
+ * render độ nét cao theo resolution/devicePixelRatio và bật roundPixels tránh làm tròn nửa pixel.
  */
 export function createAutoFitText(
   text: string,
@@ -37,6 +61,9 @@ export function createAutoFitText(
     padding = 6, // Đệm để tránh cắt dấu tiếng Việt (huyền, sắc, hỏi, ngã, nặng, ơ, ư...)
     anchorX = 0.5,
     anchorY = 0.5,
+    resolution,
+    roundPixels = true,
+    displayScale = 1.0,
   } = options;
 
   const style = new TextStyle({
@@ -49,10 +76,17 @@ export function createAutoFitText(
     padding, // Bảo vệ dấu thanh tiếng Việt không bị clip
   });
 
+  const effResolution = resolution ?? getEffectiveTextResolution(displayScale);
+
   const textNode = new Text({
     text,
     style,
+    resolution: effResolution,
+    roundPixels,
   });
+
+  textNode.resolution = effResolution;
+  textNode.roundPixels = roundPixels;
 
   textNode.anchor.set(anchorX, anchorY);
   fitTextToBox(textNode, maxWidth, maxHeight, initialFontSize, minFontSize);

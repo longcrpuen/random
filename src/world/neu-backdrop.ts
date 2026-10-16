@@ -804,7 +804,7 @@ export function createStanfordPhoVongStall(scale: number = 1): Container {
     fontWeight: '700',
   });
   signText.x = 0;
-  signText.y = signY + signH / 2;
+  signText.y = Math.round(signY + signH / 2);
   c.addChild(signText);
 
   backdropRegistry.registerLandmark('stanfordStall', c);
@@ -870,8 +870,8 @@ export function createBusStopShelter(scale: number = 1): Container {
     fill: 0xffffff,
     fontWeight: '800',
   });
-  busText.x = poleX;
-  busText.y = -24 * scale;
+  busText.x = Math.round(poleX);
+  busText.y = Math.round(-24 * scale);
   c.addChild(busText);
 
   // Auto-fit text "207 GIẢI PHÓNG" trên nóc trạm
@@ -882,8 +882,8 @@ export function createBusStopShelter(scale: number = 1): Container {
     fill: STROKE_COLOR,
     fontWeight: '700',
   });
-  stopText.x = w / 2;
-  stopText.y = 16 * scale;
+  stopText.x = Math.round(w / 2);
+  stopText.y = Math.round(16 * scale);
   c.addChild(stopText);
 
   backdropRegistry.registerLandmark('busStop', c);

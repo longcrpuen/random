@@ -486,7 +486,7 @@ export function createStoneBench(scale: number = 1, inscription: string = 'NEU 1
       fontWeight: '700',
     });
     benchText.x = 0;
-    benchText.y = backY + backH / 2;
+    benchText.y = Math.round(backY + backH / 2);
     c.addChild(benchText);
   }
 
@@ -699,7 +699,7 @@ export function createTeaStand(scale: number = 1): Container {
     fontWeight: '800',
   });
   signText.x = 0;
-  signText.y = bodyY + bodyH / 2;
+  signText.y = Math.round(bodyY + bodyH / 2);
   c.addChild(signText);
 
   return c;
@@ -744,7 +744,7 @@ export function createBusStopSign(scale: number = 1): Container {
     fontWeight: '800',
   });
   busLabel.x = 0;
-  busLabel.y = boxY + 2 * scale + redH / 2;
+  busLabel.y = Math.round(boxY + 2 * scale + redH / 2);
   c.addChild(busLabel);
 
   // Chữ "207 GIẢI PHÓNG" auto-fit trên nền vàng bơ
@@ -757,7 +757,7 @@ export function createBusStopSign(scale: number = 1): Container {
     fontWeight: '800',
   });
   stopName.x = 0;
-  stopName.y = boxY + redH + (boxH - redH) / 2;
+  stopName.y = Math.round(boxY + redH + (boxH - redH) / 2);
   c.addChild(stopName);
 
   return c;
@@ -887,8 +887,8 @@ export function createCuteBus(scale: number = 1): Container {
     fill: 0xffffff,
     fontWeight: '800',
   });
-  routeText.x = routeX + routeW / 2;
-  routeText.y = routeY + routeH / 2;
+  routeText.x = Math.round(routeX + routeW / 2);
+  routeText.y = Math.round(routeY + routeH / 2);
   c.addChild(routeText);
 
   // Hành khách nữ sinh viên vẫy tay ở cửa sổ số 2

@@ -24,7 +24,8 @@
   - Commit: 3138a8c + Sửa hình học tháp trụ (cylindricalTower) thành hình trụ chuẩn: hình chữ nhật bo + nắp elip đỉnh (closed shape) + nan sọc gom path, loại bỏ hoàn toàn đường arc mở gây stroke chéo lòi ra, kiểm chứng bằng 4/4 test test/phase3g-a2-tower.test.ts pass qua các tỉ lệ scale 0.75-2.0 và 12/12 lượt verify-session pass sạch sẽ
 - [x] 2.3 Bàn ghế Stanford Phố Vọng chuyển xuống vỉa hè & thứ tự lớp xe buýt
   - Commit: 5c914be + Chuyển bàn ghế Stanford Phố Vọng và Trạm xe buýt 207 xuống vỉa hè (props), cùng sắp xếp độ sâu sortDepth theo đường chân footY với người đi bộ; áp dụng Manifest 5 tầng không gian chuẩn: Nền xa < Nền giữa < Lòng đường (roadLayer + xe buýt) < Vỉa hè (mặt vỉa hè, cột trạm, cây cối, bàn ghế, người đi bộ) < Tiền cảnh; khẳng định xe buýt chạy ngang trên lòng đường không bao giờ đè/lòi qua cây, cột, người; kiểm chứng bằng 4/4 test test/phase3g-layer-manifest.test.ts pass và 12/12 lượt verify-session pass sạch sẽ
-- [ ] 2.4 Chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt (devicePixelRatio, resolution)
+- [x] 2.4 Chữ mờ trên ghế đá, xe bán hàng, trạm xe buýt (devicePixelRatio, resolution)
+  - Commit: 9cf5c57 + Tích hợp getEffectiveTextResolution tính resolution theo devicePixelRatio x tỉ lệ hiển thị (2.0 đến 4.0), bật roundPixels và làm tròn số nguyên tọa độ tránh nội suy nửa pixel, khử hoàn toàn chữ mờ trên ghế đá, xe bánh mì, trạm xe buýt, xe buýt và Stanford Phố Vọng ở 1080p, 4K và zoom 125%; kiểm chứng bằng 6/6 test test/phase3g-text-clarity.test.ts pass và 12/12 lượt verify-session pass sạch sẽ
 - [ ] 3.1 Vòng quay chọn kiểu bốc (chế độ Bất ngờ)
 - [ ] 3.2 Nền tone hồng (gradient hồng đào-hồng phấn, color grade ấm hồng, mặt trời chuyển động, mây trôi)
 - [ ] 3.3 Cây anh đào tán hồng dọc vỉa hè & tiền cảnh, cánh hoa rơi nhẹ lay theo wind

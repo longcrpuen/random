@@ -14,14 +14,26 @@ export { toaA2LayerManager, TOA_A2_LAYER_MANIFEST };
 export type { ToaA2LayerId };
 
 import {
+  allocateSidewalkSlots,
+  computeAABBOverlapRatio,
+  extractContainerWorldBounds,
+  measureMaxSidewalkPropsOverlap,
+  type SidewalkSlotItem,
+  type SidewalkLayoutOptions,
+  type SidewalkPlacedResult,
+} from './scene/sidewalk-slots';
+export {
+  allocateSidewalkSlots,
+  computeAABBOverlapRatio,
+  extractContainerWorldBounds,
+  measureMaxSidewalkPropsOverlap,
+};
+export type { SidewalkSlotItem, SidewalkLayoutOptions, SidewalkPlacedResult };
+
+import {
   createStoneBench,
-  createPhoenixTree,
-  createTerminaliaTree,
-  createPalmTree,
   createTeaStand,
   createCuteBus,
-  createBackpackStudent,
-  createBougainvilleaTree,
   createFlowerBed,
   createFlowerPot,
   createCherryBlossomTree,
@@ -1092,6 +1104,7 @@ export interface NEUBackdropBuildResult {
   props: Container[];
   controller: NEUBackdropController;
   pinkOverlay?: Container;
+  sidewalkBounds?: Map<string, { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number }>;
 }
 
 /**
@@ -1104,7 +1117,8 @@ export function buildNEUBackdropLayers(
   plazaTopY: number,
   promenadeH: number,
   assignEntity: (c: Container, getFootY: () => number, type: 'prop' | 'pet', isPet?: boolean) => Container,
-  dogProp: Container | null
+  dogProp: Container | null,
+  visibleRect?: { x: number; y: number; width: number; height: number }
 ): NEUBackdropBuildResult {
   const skyline = createDistantHanoiSkyline(width, plazaTopY);
   const nearLandmarks: Container[] = [];
@@ -1116,6 +1130,7 @@ export function buildNEUBackdropLayers(
 
   // Tính toán scale thích ứng theo chiều rộng màn hình
   const baseScale = Math.min(1.0, Math.max(0.75, width / 1150));
+  const vRect = visibleRect ?? { x: 0, y: 0, width, height };
 
   // 1. NHÀ VĂN HÓA / HỘI TRƯỜNG A (Nằm nổi bật bên trái)
   const nhaVanHoa = createNhaVanHoa(baseScale * 0.96);
@@ -1140,207 +1155,182 @@ export function buildNEUBackdropLayers(
     lakeLayer.addChild(lakeRipples);
   }
 
-  // 3. QUÁN NƯỚC "STANFORD PHỐ VỌNG" (Chuyển xuống vỉa hè, cùng lớp/độ sâu với người đi bộ)
-  const stanfordStall = createStanfordPhoVongStall(baseScale * 0.95);
-  stanfordStall.isRenderGroup = true;
-  stanfordStall.x = Math.max(300 * baseScale, width * 0.34);
-  stanfordStall.y = plazaTopY + 16 * baseScale;
-  assignEntity(stanfordStall, () => stanfordStall.y + 28 * baseScale * 0.95, 'prop');
-  props.push(stanfordStall);
-
-  // 4. TRẠM XE BUÝT "207 GIẢI PHÓNG" (Đặt ở mép vỉa hè, che trước xe buýt khi xe chạy ngang)
-  const busStop = createBusStopShelter(baseScale * 0.95);
-  busStop.isRenderGroup = true;
-  busStop.x = Math.min(width * 0.52, toaA2.x - 110 * baseScale);
-  busStop.y = plazaTopY - 26 * baseScale;
-  assignEntity(busStop, () => busStop.y + 85 * baseScale * 0.95, 'prop');
-  props.push(busStop);
-
-  // 5. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (Chạy trên lòng đường, sau vỉa hè/cột/cây/người)
+  // 3. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (Chạy trên lòng đường, sau vỉa hè/cột/cây/người)
   const busScale = baseScale * 0.98;
   const cuteBus = createCuteBus(busScale);
   cuteBus.x = -200;
   // Bánh xe tiếp xúc mặt đường Giải Phóng (roadY: plazaTopY - 36 đến plazaTopY + 4, làn xe chạy ở y = plazaTopY - 8)
-  // Trong createCuteBus, tâm bánh xe ở y = 16 * scale, bán kính 10.5 * scale => đáy bánh xe tại y = 26.5 * scale
   const busWheelBottomOffset = 26.5 * busScale;
   cuteBus.y = (plazaTopY - 8) - busWheelBottomOffset;
   cuteBus.visible = false;
-  // cuteBus không push vào nearLandmarks (để không bị đè/lòi qua cây/cột); được quản lý trên roadLayer
   backdropRegistry.registerLandmark('bus', cuteBus);
 
-  // 6. CÂY XANH & PROPS KHUÔN VIÊN TRƯỜNG (Rải vào propsList chuẩn footY)
-  // Cây hoa phượng vĩ đỏ rực rỡ bên Hội trường A
-  const phoenixTree = createPhoenixTree(baseScale * 1.05);
-  phoenixTree.x = nhaVanHoa.x + 340 * baseScale * 0.96 + 28 * baseScale;
-  phoenixTree.y = plazaTopY + 14;
-  assignEntity(phoenixTree, () => phoenixTree.y + 88 * baseScale * 1.05, 'prop');
-  props.push(phoenixTree);
+  // 4. BỐ TRÍ VẬT THỂ NỀN DỌC VỈA HÈ THEO SLOT KHÔNG ĐÈ NHAU (MỐC L2)
+  const stanfordStall = createStanfordPhoVongStall(baseScale * 0.95);
+  stanfordStall.isRenderGroup = true;
+
+  const busStop = createBusStopShelter(baseScale * 0.95);
+  busStop.isRenderGroup = true;
+
+  const bench1 = createStoneBench(baseScale * 0.98, 'KÍNH TẶNG NEU');
+  const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
+  const teaStand = createTeaStand(baseScale * 0.95);
+
+  const cherryTreeLeft = createCherryBlossomTree(baseScale * 1.05);
+  const cherryTreeMid = createCherryBlossomTree(baseScale * 1.02);
+  const cherryTreeRight = createCherryBlossomTree(baseScale * 0.98);
+
+  const pot1 = createFlowerPot(baseScale * 0.95);
+  const pot2 = createFlowerPot(baseScale * 0.95);
+
+  const sidewalkSlotItems: SidewalkSlotItem[] = [
+    {
+      id: 'prop-cherry-left',
+      name: 'Cây hoa anh đào nở rộ (trái)',
+      container: cherryTreeLeft,
+      nominalWidth: 85,
+      nominalHeight: 110,
+      tier: 'back',
+      localBounds: { minX: -42, maxX: 42, minY: -58, maxY: 46 },
+      getFootY: () => cherryTreeLeft.y + 46 * baseScale * 1.05,
+    },
+    {
+      id: 'prop-pot-left',
+      name: 'Chậu hoa sứ trái',
+      container: pot1,
+      nominalWidth: 26,
+      nominalHeight: 30,
+      tier: 'mid',
+      localBounds: { minX: -13, maxX: 13, minY: -18, maxY: 12 },
+      getFootY: () => pot1.y + 12 * baseScale * 0.95,
+    },
+    {
+      id: 'prop-stanford',
+      name: 'Quán Stanford Phố Vọng',
+      container: stanfordStall,
+      nominalWidth: 104,
+      nominalHeight: 78,
+      tier: 'back',
+      localBounds: { minX: -52, maxX: 52, minY: -50, maxY: 26 },
+      getFootY: () => stanfordStall.y + 26 * baseScale * 0.95,
+    },
+    {
+      id: 'prop-bench-1',
+      name: 'Ghế đá NEU 1',
+      container: bench1,
+      nominalWidth: 72,
+      nominalHeight: 48,
+      tier: 'mid',
+      localBounds: { minX: -36, maxX: 36, minY: -19, maxY: 29 },
+      getFootY: () => bench1.y + 24 * baseScale * 0.98,
+    },
+    {
+      id: 'prop-bus-stop',
+      name: 'Trạm xe buýt 207 Giải Phóng',
+      container: busStop,
+      nominalWidth: 140,
+      nominalHeight: 124,
+      centerXOffset: 70,
+      tier: 'back',
+      localBounds: { minX: 0, maxX: 140, minY: -36, maxY: 85 },
+      getFootY: () => busStop.y + 85 * baseScale * 0.95,
+    },
+    {
+      id: 'prop-tea-stand',
+      name: 'Xe đẩy bánh mì que',
+      container: teaStand,
+      nominalWidth: 78,
+      nominalHeight: 46,
+      tier: 'front',
+      localBounds: { minX: -39, maxX: 39, minY: -20, maxY: 25 },
+      getFootY: () => teaStand.y + 24 * baseScale * 0.95,
+    },
+    {
+      id: 'prop-cherry-mid',
+      name: 'Cây hoa anh đào vừa (giữa)',
+      container: cherryTreeMid,
+      nominalWidth: 85,
+      nominalHeight: 110,
+      tier: 'back',
+      localBounds: { minX: -42, maxX: 42, minY: -58, maxY: 46 },
+      getFootY: () => cherryTreeMid.y + 46 * baseScale * 1.02,
+    },
+    {
+      id: 'prop-bench-2',
+      name: 'Ghế đá NEU 2',
+      container: bench2,
+      nominalWidth: 72,
+      nominalHeight: 48,
+      tier: 'mid',
+      localBounds: { minX: -36, maxX: 36, minY: -19, maxY: 29 },
+      getFootY: () => bench2.y + 24 * baseScale * 0.98,
+    },
+    {
+      id: 'prop-pot-right',
+      name: 'Chậu hoa sứ phải',
+      container: pot2,
+      nominalWidth: 26,
+      nominalHeight: 30,
+      tier: 'mid',
+      localBounds: { minX: -13, maxX: 13, minY: -18, maxY: 12 },
+      getFootY: () => pot2.y + 12 * baseScale * 0.95,
+    },
+    {
+      id: 'prop-cherry-right',
+      name: 'Cây hoa anh đào non (phải)',
+      container: cherryTreeRight,
+      nominalWidth: 76,
+      nominalHeight: 96,
+      tier: 'back',
+      localBounds: { minX: -38, maxX: 38, minY: -52, maxY: 42 },
+      getFootY: () => cherryTreeRight.y + 42 * baseScale * 0.98,
+    },
+  ];
+
+  // Phân bổ các khe không đè nhau dọc vỉa hè
+  const slotResult = allocateSidewalkSlots(sidewalkSlotItems, {
+    visibleRect: vRect,
+    plazaTopY,
+    promenadeH,
+    baseScale,
+  });
+
+  // Đăng ký vào props array và entities
+  for (const item of sidewalkSlotItems) {
+    assignEntity(item.container, item.getFootY!, 'prop');
+    props.push(item.container);
+  }
+
+  // Đăng ký cây vào registry cho hiệu ứng gió
   backdropRegistry.registerTree({
-    container: phoenixTree,
-    baseX: phoenixTree.x,
-    baseY: phoenixTree.y,
+    container: cherryTreeLeft,
+    baseX: cherryTreeLeft.x,
+    baseY: cherryTreeLeft.y,
     baseRotation: 0,
-    kind: 'phoenix',
+    kind: 'cherry',
+    flexibility: 1.25,
+  });
+  backdropRegistry.registerTree({
+    container: cherryTreeMid,
+    baseX: cherryTreeMid.x,
+    baseY: cherryTreeMid.y,
+    baseRotation: 0,
+    kind: 'cherry',
+    flexibility: 1.2,
+  });
+  backdropRegistry.registerTree({
+    container: cherryTreeRight,
+    baseX: cherryTreeRight.x,
+    baseY: cherryTreeRight.y,
+    baseRotation: 0,
+    kind: 'cherry',
     flexibility: 1.15,
   });
 
-  // Cây bàng trường học tỏa bóng mát
-  const terminaliaTree = createTerminaliaTree(baseScale * 1.0);
-  terminaliaTree.x = Math.max(260, width * 0.26);
-  terminaliaTree.y = plazaTopY + 18;
-  assignEntity(terminaliaTree, () => terminaliaTree.y + 85 * baseScale * 1.0, 'prop');
-  props.push(terminaliaTree);
-  backdropRegistry.registerTree({
-    container: terminaliaTree,
-    baseX: terminaliaTree.x,
-    baseY: terminaliaTree.y,
-    baseRotation: 0,
-    kind: 'terminalia',
-    flexibility: 1.0,
-  });
-
-  // Cây hoa giấy / hoa anh đào hồng phấn tri ân phụ nữ ở tiền cảnh (không che nhân vật)
-  const bougainvilleaTree = createBougainvilleaTree(baseScale * 1.02);
-  bougainvilleaTree.x = Math.min(width - 55 * baseScale, width * 0.94);
-  bougainvilleaTree.y = plazaTopY + 16;
-  assignEntity(bougainvilleaTree, () => bougainvilleaTree.y + 86 * baseScale * 1.02, 'prop');
-  props.push(bougainvilleaTree);
-  backdropRegistry.registerTree({
-    container: bougainvilleaTree,
-    baseX: bougainvilleaTree.x,
-    baseY: bougainvilleaTree.y,
-    baseRotation: 0,
-    kind: 'phoenix',
-    flexibility: 1.2,
-  });
-
-  // Cây anh đào tán lá hồng 1 (dọc vỉa hè phía trái, gần Hội trường A)
-  const cherryTree1 = createCherryBlossomTree(baseScale * 1.05);
-  cherryTree1.x = Math.max(160 * baseScale, nhaVanHoa.x + 260 * baseScale);
-  cherryTree1.y = plazaTopY + 22 * baseScale;
-  assignEntity(cherryTree1, () => cherryTree1.y + 85 * baseScale * 1.05, 'prop');
-  props.push(cherryTree1);
-  backdropRegistry.registerTree({
-    container: cherryTree1,
-    baseX: cherryTree1.x,
-    baseY: cherryTree1.y,
-    baseRotation: 0,
-    kind: 'cherry',
-    flexibility: 1.25,
-  });
-
-  // Cây anh đào tán lá hồng 2 (dọc vỉa hè phía phải, gần Tòa A2)
-  const cherryTree2 = createCherryBlossomTree(baseScale * 1.08);
-  cherryTree2.x = Math.min(width - 90 * baseScale, width * 0.82);
-  cherryTree2.y = plazaTopY + 20 * baseScale;
-  assignEntity(cherryTree2, () => cherryTree2.y + 85 * baseScale * 1.08, 'prop');
-  props.push(cherryTree2);
-  backdropRegistry.registerTree({
-    container: cherryTree2,
-    baseX: cherryTree2.x,
-    baseY: cherryTree2.y,
-    baseRotation: 0,
-    kind: 'cherry',
-    flexibility: 1.25,
-  });
-
-  // 2 Cây cọ bên hồ Tòa A2
-  const palm1 = createPalmTree(baseScale * 0.95);
-  palm1.x = toaA2.x + 10 * a2Scale - 16 * baseScale;
-  palm1.y = plazaTopY + 10;
-  assignEntity(palm1, () => palm1.y + 65 * baseScale * 0.95, 'prop');
-  props.push(palm1);
-  backdropRegistry.registerTree({
-    container: palm1,
-    baseX: palm1.x,
-    baseY: palm1.y,
-    baseRotation: 0,
-    kind: 'palm',
-    flexibility: 1.25,
-  });
-
-  const palm2 = createPalmTree(baseScale * 0.95);
-  palm2.x = toaA2.x + a2Width - 10 * baseScale;
-  palm2.y = plazaTopY + 12;
-  assignEntity(palm2, () => palm2.y + 65 * baseScale * 0.95, 'prop');
-  props.push(palm2);
-  backdropRegistry.registerTree({
-    container: palm2,
-    baseX: palm2.x,
-    baseY: palm2.y,
-    baseRotation: 0,
-    kind: 'palm',
-    flexibility: 1.25,
-  });
-
-  // 2 Chậu hoa sứ xinh xắn đặt trên vỉa hè
-  const pot1 = createFlowerPot(baseScale * 0.95);
-  pot1.x = nhaVanHoa.x + 12 * baseScale;
-  pot1.y = plazaTopY + 26;
-  assignEntity(pot1, () => pot1.y + 12 * baseScale * 0.95, 'prop');
-  props.push(pot1);
-
-  const pot2 = createFlowerPot(baseScale * 0.95);
-  pot2.x = busStop.x + 115 * baseScale;
-  pot2.y = plazaTopY + 28;
-  assignEntity(pot2, () => pot2.y + 12 * baseScale * 0.95, 'prop');
-  props.push(pot2);
-
-  // 2 Ghế đá sân trường NEU
-  const bench1 = createStoneBench(baseScale * 0.98, 'KÍNH TẶNG NEU');
-  bench1.x = width * 0.35;
-  bench1.y = plazaTopY + 30;
-  assignEntity(bench1, () => bench1.y + 24 * baseScale * 0.98, 'prop');
-  props.push(bench1);
+  // Đăng ký ghế đá và xe đẩy vào registry
   backdropRegistry.registerBench(bench1);
-
-  const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
-  bench2.x = width * 0.72;
-  bench2.y = plazaTopY + 32;
-  assignEntity(bench2, () => bench2.y + 24 * baseScale * 0.98, 'prop');
-  props.push(bench2);
   backdropRegistry.registerBench(bench2);
-
-  // Xe đẩy trà đá / bánh mì que kèm bó hoa hồng tri ân 20/10
-  const teaStand = createTeaStand(baseScale * 0.95);
-  teaStand.x = width * 0.49;
-  teaStand.y = plazaTopY + 30;
-  assignEntity(teaStand, () => teaStand.y + 24 * baseScale * 0.95, 'prop');
-  props.push(teaStand);
   backdropRegistry.registerBench(teaStand);
-
-  // 3 Sinh viên NEU đeo balo làm người qua đường
-  const student1 = createBackpackStudent({
-    scale: baseScale * 0.98,
-    gender: 'nu',
-    holding: 'milktea',
-  });
-  student1.x = width * 0.16;
-  student1.y = plazaTopY + promenadeH - 12;
-  assignEntity(student1, () => student1.y + 16 * baseScale * 0.98, 'prop');
-  props.push(student1);
-
-  const student2 = createBackpackStudent({
-    scale: baseScale * 0.98,
-    gender: 'nam',
-    holding: 'book',
-  });
-  student2.x = width * 0.60;
-  student2.y = plazaTopY + promenadeH - 10;
-  assignEntity(student2, () => student2.y + 16 * baseScale * 0.98, 'prop');
-  props.push(student2);
-
-  const student3 = createBackpackStudent({
-    scale: baseScale * 0.96,
-    gender: 'nu',
-    shirtColor: WORLD_COLORS.butter,
-    backpackColor: WORLD_COLORS.mint,
-    holding: 'none',
-  });
-  student3.x = width * 0.83;
-  student3.y = plazaTopY + promenadeH - 8;
-  assignEntity(student3, () => student3.y + 16 * baseScale * 0.96, 'prop');
-  props.push(student3);
 
   // Chú chó nhỏ lon ton nếu có
   if (dogProp) {
@@ -1351,7 +1341,7 @@ export function buildNEUBackdropLayers(
     bus: cuteBus,
     busBaseY: cuteBus.y,
     lakeRipples,
-    students: [student1, student2, student3],
+    students: [],
   });
 
   return {
@@ -1361,5 +1351,6 @@ export function buildNEUBackdropLayers(
     props,
     controller,
     pinkOverlay,
+    sidewalkBounds: slotResult.allocatedBounds,
   };
 }

@@ -864,15 +864,6 @@ export function createCuteBus(scale: number = 1): CuteBusContainer {
   const details = new Container();
   details.label = 'details';
 
-  c.busLayers = {
-    wheelsBack,
-    body,
-    interior,
-    glass,
-    wheelsFront,
-    roofSign,
-    details,
-  };
 
   // 1. LAYER 1: BÁNH XE TRỤC SAU (Wheels Back - Nằm sau thân xe)
   const rearWheelG = new Graphics();

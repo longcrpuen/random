@@ -56,6 +56,7 @@ import {
 import { SakuraPetalsSystem } from './scene/sakura-petals';
 import { NEUFaunaController } from './scene/neu-fauna';
 import { getActorFacing, drawDirectionArrow } from './locomotion';
+import { stage } from './stage';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
 export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions, ActorScaleSetting };
@@ -503,7 +504,8 @@ export class WorldScene {
         plazaTopY,
         promenadeH,
         assignEntity,
-        this.dogProp
+        this.dogProp,
+        stage?.visibleRect
       );
 
       this.farHousesLayer.addChild(neuResult.skyline);
@@ -556,9 +558,10 @@ export class WorldScene {
         cleanedProps.push(p);
         const ent = p as unknown as GroundEntityContainer;
         const footYFn = ent.getFootY ? () => ent.getFootY!() : undefined;
-        const propName = propCounter === 0 ? 'Ghế đá NEU 1' : propCounter === 1 ? 'Ghế đá NEU 2' : 'Xe đẩy bánh mì que';
+        const propId = p.label || `prop-neu-${propCounter}`;
+        const propName = p.label || (propCounter === 0 ? 'Ghế đá NEU 1' : propCounter === 1 ? 'Ghế đá NEU 2' : 'Xe đẩy bánh mì que');
         const propActor = new PropActor({
-          id: `prop-neu-${propCounter}`,
+          id: propId,
           name: propName,
           root: p,
           getFootY: footYFn,

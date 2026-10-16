@@ -37,6 +37,7 @@ export class ResultModal {
   }
 
   public setDisplayScale(_scale?: string): void {
+    void _scale;
     // Mốc M1: Chỉ còn một bố cục duy nhất tự thích nghi theo N, bỏ qua các cỡ cũ
     if (this.isOpen) {
       this.render();

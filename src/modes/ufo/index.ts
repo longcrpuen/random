@@ -194,8 +194,8 @@ export const ufoMode: UFOPickMode = {
     // Thu thập danh sách nhân vật
     const allSprites = [...worldScene.crowdManager.sprites];
     const chosenIds = new Set(chosen.map((p) => p.id));
-    const chosenSprites = allSprites.filter((s) => !s.isFiller && chosenIds.has(s.id));
-    const remainingSprites = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
+    const chosenSprites = allSprites.filter((s) => Boolean(s && s.root && !s.isFiller && chosenIds.has(s.id)));
+    const remainingSprites = allSprites.filter((s) => Boolean(s && (s.isFiller || !chosenIds.has(s.id))));
 
     // Cấu hình vùng phủ mục tiêu cho chùm tia
     if (chosenSprites.length > 0) {
@@ -544,7 +544,11 @@ export const ufoMode: UFOPickMode = {
       // C1: CẤM bóp méo nhân vật (scale đều),
       // Chui vào bụng đĩa có mask, đĩa nhún, bò reo mừng (mood: 'cheer'/'laugh').
       // =========================================================================
-      const victimCount = chosenSprites.length;
+      // Lọc danh sách nạn nhân có root hợp lệ, không bị destroyed
+      const validVictims = chosenSprites.filter(
+        (s) => s && s.root && !(s.root as any).destroyed && (s.root as any).position
+      );
+      const victimCount = validVictims.length;
       const durSuction = (2.4 + Math.min(2.0, victimCount * 0.35)) * dramaFactor;
       const timeSuction = timeBeam + durFullBeam;
       timeline.addLabel('phase_suction', timeSuction);
@@ -576,24 +580,27 @@ export const ufoMode: UFOPickMode = {
           speech.clearByOwner('ufo');
 
           // Chuyển toàn bộ sprite người trúng vào suctionContainer (nằm dưới ufo.root nhưng trên đám đông)
-          chosenSprites.forEach((s) => {
-            if (!s || !s.root || (s.root as any).destroyed || !s.root.position) return;
+          validVictims.forEach((s) => {
             s.isControlled = true;
             if (s.built?.shadow) {
               s.built.shadow.visible = false;
             }
-            victimStartCoords.push({ x: s.root.x, y: s.root.y });
+            try {
+              victimStartCoords.push({ x: s.root.x, y: s.root.y });
+            } catch {
+              victimStartCoords.push({ x: 0, y: 0 });
+            }
             suctionContainer.addChild(s.root);
           });
 
           // YÊU CẦU C2 & I2: Đăng ký danh sách nạn nhân, tạo bóng đất thu nhỏ dần và halo tĩnh
-          highlightManager?.registerVictims(chosenSprites, victimStartCoords);
+          highlightManager?.registerVictims(validVictims, victimStartCoords);
         },
       });
 
       // Nhịp hút ufo_pull phân bổ đều theo số lượng nạn nhân kèm thoại
       const staggerFraction = victimCount > 1 ? Math.min(0.68, 0.65 / Math.max(1, victimCount - 1)) : 0;
-      chosenSprites.forEach((sprite, idx) => {
+      validVictims.forEach((sprite, idx) => {
         const pullTime = timeSuction + idx * staggerFraction * durSuction;
         timeline.addCue(pullTime, {
           label: `ufo_pull_${idx}`,
@@ -622,9 +629,17 @@ export const ufoMode: UFOPickMode = {
           suctionMaskG.rect(hp.x - 3000, hp.y, 6000, 4000).fill(0xffffff);
 
           // 1. NGƯỜI TRÚNG ĐƯỢC NHẤC LÊN THẬT THEO ĐƯỜNG CONG BEZIER HỘI TỤ VỀ hatchPoint()
-          chosenSprites.forEach((sprite, index) => {
-            if (!sprite || !sprite.root || sprite.root.destroyed) return;
-            const startPt = victimStartCoords[index] || { x: sprite.root.x || 0, y: sprite.root.y || 0 };
+          validVictims.forEach((sprite, index) => {
+            if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
+            let rootX = 0;
+            let rootY = 0;
+            try {
+              rootX = sprite.root.x;
+              rootY = sprite.root.y;
+            } catch {
+              // Ignore if detached
+            }
+            const startPt = victimStartCoords[index] || { x: rootX, y: rootY };
             const startFrac = victimCount > 1 ? index * staggerFraction : 0;
             const liftWindow = victimCount > 1 ? Math.max(0.24, 0.90 - startFrac) : 0.88;
 

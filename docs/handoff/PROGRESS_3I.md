@@ -110,5 +110,12 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3i.md` và quy tắc `doc
     - ảnh docs/handoff/evidence/M1-result-N5.png ($N = 5$): Lưới tự động bố trí 5 thẻ theo 2 hàng (hàng trên 3, hàng dưới 2 căn giữa) với cỡ chữ 24px đồng đều; dải ruy băng dự phòng an toàn (Backup Ribbon) bên dưới liệt kê đầy đủ toàn bộ 5 cái tên; tuyệt đối không có thanh cuộn hay tràn chữ ra ngoài viewport.
 
 ## KẾT THÚC
-- [ ] K1 Kiểm chuẩn toàn diện và FINAL_3I.md
+- [x] K1 Kiểm chuẩn toàn diện và FINAL_3I.md
+  - Hoàn tất toàn bộ các mốc kiểm chuẩn trong Phase 3i:
+    * `npx tsc --noEmit`: 0 lỗi type-check.
+    * `npm run lint`: 0 lỗi ESLint.
+    * `npm test`: 65/65 test files, 848/848 tests PASS 100%.
+    * `npm run build`: Vite production build thành công trong 3.61s.
+    * `scripts/verify-session.mjs`: Quét tự động 15 lượt trên toàn bộ 5 chế độ (UFO, Claw, Tsunami, Pelican, Aura Dog) ở $N=1, 5, 15$: 15/15 PASS, 0 timeout abort, 0 lỗi console/runtime, FPS trung bình 58 FPS, sức khỏe cảnh 15/15 hoàn hảo.
+  - Tạo tài liệu bàn giao hoàn chỉnh `docs/handoff/FINAL_3I.md` gồm bảng tổng hợp ĐẠT của tất cả các mốc, bằng chứng nghiệm thu, xác nhận 0 lỗi tồn, 5 điểm khuyến nghị kiểm tra tay trên máy chiếu thực tế, và lệnh tích hợp Git.
 

@@ -75,7 +75,7 @@ export class VictimHighlightManager {
    */
   public registerVictims(sprites: PersonSprite[], startCoords?: Array<{ x: number; y: number }>): void {
     sprites.forEach((sprite, index) => {
-      if (!sprite || !sprite.id) return;
+      if (!sprite || !sprite.id || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
       this.activeVictimIds.add(sprite.id);
 
       // 1. Áp dụng highlight effect lên PersonSprite (Actor Registry)
@@ -87,7 +87,15 @@ export class VictimHighlightManager {
       this.victimAuras.set(sprite.id, auraG);
 
       // 3. Bóng đổ trên mặt đất tại vị trí cũ (thu nhỏ và mờ dần khi người bay lên)
-      const startPt = startCoords?.[index] || { x: sprite.root.x, y: sprite.root.y };
+      let rootX = 0;
+      let rootY = 0;
+      try {
+        rootX = sprite.root.x;
+        rootY = sprite.root.y;
+      } catch {
+        // Safe fallback if container is detached
+      }
+      const startPt = startCoords?.[index] || { x: rootX, y: rootY };
       const shadowG = new Graphics();
       shadowG.ellipse(startPt.x, startPt.y + 48, 20, 7).fill({ color: VictimHighlightManager.COLOR_SHADOW, alpha: 0.22 });
       this.groundShadowsContainer.addChild(shadowG);
@@ -112,14 +120,20 @@ export class VictimHighlightManager {
     delta: number,
     startPt?: { x: number; y: number }
   ): void {
-    if (!sprite || !this.activeVictimIds.has(sprite.id)) return;
+    if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position || !this.activeVictimIds.has(sprite.id)) return;
 
     this.time += 0.05 * delta;
     const auraG = this.victimAuras.get(sprite.id);
     const shadowG = this.victimGroundShadows.get(sprite.id);
 
-    const x = sprite.root.x;
-    const y = sprite.root.y;
+    let x = 0;
+    let y = 0;
+    try {
+      x = sprite.root.x;
+      y = sprite.root.y;
+    } catch {
+      return;
+    }
 
     // 1. Bóng trên mặt đất nhỏ dần và mờ dần theo độ tiến trình (I2)
     if (shadowG && startPt) {

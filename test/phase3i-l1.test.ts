@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { createCuteBus, BUS_LAYERS } from '../src/world/props';
 import { NEUBackdropController } from '../src/world/neu-backdrop';
 import { Container } from 'pixi.js';
@@ -56,8 +58,6 @@ describe('PHASE 3i — MỐC L1: XE BUÝT KHÔNG BỊ LÒI & ĐÚNG THỨ TỰ L
   });
 
   it('5. Trang debug "Phòng xem xe buýt" sandbox/bus.html tồn tại và chứa đủ 4 mức phóng to cùng bảng 7 tầng', () => {
-    const fs = require('fs');
-    const path = require('path');
     const busHtmlPath = path.resolve(process.cwd(), 'sandbox', 'bus.html');
     expect(fs.existsSync(busHtmlPath)).toBe(true);
     const content = fs.readFileSync(busHtmlPath, 'utf-8');

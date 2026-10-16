@@ -717,8 +717,12 @@ export class UFOActor {
     this.shadowG.visible = visible;
   }
 
-  public showCapturedVictims(_victims: Person[]): void {}
-  public addSwallowedVictim(_victim: Person): void {}
+  public showCapturedVictims(_victims: Person[]): void {
+    void _victims;
+  }
+  public addSwallowedVictim(_victim: Person): void {
+    void _victim;
+  }
 
   public destroy(): void {
     this.root.destroy({ children: true });

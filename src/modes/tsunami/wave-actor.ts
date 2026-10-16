@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { StyleKit } from '../../world/style/stylekit';
+import { getTsunamiCoverageBounds } from './coverage';
 
 /**
  * Bảng màu sóng thần & nước dâng Pastel hài hòa với nền hồng phấn của app theo DESIGN.md
@@ -59,6 +60,7 @@ export class RisingWaterActor extends Container {
   public waveStyle: WaveStyle = 'rising';
   public reducedEffects: boolean = false;
   public stageBounds: WaveStageBounds | null = null;
+  public visibleRect: { x: number; y: number; width: number; height: number; centerX?: number; centerY?: number } | null = null;
 
   // Các tầng đồ họa
   private deepLayerG = new Graphics();
@@ -113,16 +115,20 @@ export class RisingWaterActor extends Container {
   ): void {
     this.warningG.clear();
     if (progress <= 0 || progress > 1) return;
+    const p = progress;
 
     const strokePlum = StyleKit.getOuterStrokeOptions(40, {
       width: 1.8,
       color: StyleKit.STROKE_COLOR,
     });
-    const p = Math.min(1, Math.max(0, progress));
-
-    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
-    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
-    const width = maxX - minX;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const width = cov.width;
 
     // 1. Nước rỉ ra từ mép đường và miệng cống
     const leakPositions = [
@@ -236,8 +242,14 @@ export class RisingWaterActor extends Container {
     // Giữ tương thích ngược với waveFrontX
     this.waveFrontX = screenWidth * (1 - this.waterLevel);
 
-    const minX = this.stageBounds ? this.stageBounds.xMin - 40 : -40;
-    const maxX = this.stageBounds ? this.stageBounds.xMax + 40 : screenWidth + 40;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const maxX = cov.maxX;
 
     const step = this.reducedEffects ? 36 : 18;
     const pointsDeep: { x: number; y: number }[] = [];
@@ -362,8 +374,8 @@ export class RisingWaterActor extends Container {
     for (let i = 1; i < points.length; i++) {
       g.lineTo(points[i]!.x, points[i]!.y);
     }
-    g.lineTo(maxX, screenHeight + 40);
-    g.lineTo(minX, screenHeight + 40);
+    g.lineTo(maxX, screenHeight + 100);
+    g.lineTo(minX, screenHeight + 100);
     g.closePath();
     g.fill({ color: opts.color, alpha: opts.alpha });
   }

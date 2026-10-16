@@ -137,6 +137,22 @@ async function bootstrap(): Promise<void> {
           (window as unknown as { __STILL_UFO__?: unknown }).__STILL_UFO__ = stillUfo;
           console.info('[UFO] Đã kích hoạt chế độ ?ufo=still với buildUfo cố định.');
         }
+
+        // J1 & J2: Hỗ trợ query parameter ?tsunami=still phục vụ kiểm định & test hồi quy ảnh sóng thần
+        if (urlParams.get('tsunami') === 'still') {
+          const { RisingWaterActor } = await import('./modes/tsunami/wave-actor');
+          const { UnderwaterEnvironment } = await import('./modes/tsunami/underwater');
+          const { AirBubbleActor } = await import('./modes/tsunami/bubble-actor');
+          const { TsunamiWaterSplash, TsunamiDizzyStars } = await import('./modes/tsunami/landing-effect');
+          (window as unknown as any).__TSUNAMI_STILL__ = {
+            RisingWaterActor,
+            UnderwaterEnvironment,
+            AirBubbleActor,
+            TsunamiWaterSplash,
+            TsunamiDizzyStars,
+          };
+          console.info('[Tsunami] Đã kích hoạt chế độ ?tsunami=still.');
+        }
       }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

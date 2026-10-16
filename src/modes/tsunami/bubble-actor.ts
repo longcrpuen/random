@@ -6,6 +6,7 @@ import { ACTOR_SCALE_VALUES } from '../../core/config';
 import { assertTargetIsChosen } from '../../core/engine';
 import { TSUNAMI_COLORS } from './wave-actor';
 import { StyleKit } from '../../world/style/stylekit';
+import { bubbles } from '../../world/bubble-controller';
 
 /**
  * Diễn viên Quả Bong Bóng Khí Khổng Lồ (Air Bubble Actor — Phase 3f)
@@ -253,9 +254,10 @@ export class AirBubbleActor extends Container {
     sprite.direction = 1;
     sprite.baseScale = this.personScale;
 
-    // Khóa tọa độ x, y để sprite.update() không dịch chuyển sprite ra ngoài bóng
-    sprite.x = 0;
-    sprite.y = this.personOffsetY;
+    sprite.x = this.x;
+    sprite.y = this.y + this.personOffsetY;
+    sprite.root.visible = true;
+    sprite.root.alpha = 1;
   }
 
   /**
@@ -274,9 +276,14 @@ export class AirBubbleActor extends Container {
 
     this.attachedSprite = sprite;
 
-    // Ẩn bóng tên thông thường trên đầu phố
-    if (sprite.bubble) {
+    // Nếu không phải đang trong chế độ focus tập trung thì ẩn bóng tên phố, ngược lại ưu tiên bóng tập trung
+    if (sprite.bubble && !bubbles.isFocused(sprite.id)) {
       sprite.bubble.setVisible(false);
+    }
+    if (bubbles.isFocused(sprite.id)) {
+      this.namePlateContainer.visible = false;
+    } else {
+      this.namePlateContainer.visible = true;
     }
 
     // Đưa vào trạng thái vùng vẫy qua Pose API chuẩn hóa
@@ -358,22 +365,23 @@ export class AirBubbleActor extends Container {
     // C1: Cấm bóp méo nhân vật - quả cầu nước giữ scale đều 1.0 (không squash & stretch lệch trục)
     this.scale.set(1, 1);
 
-    // Giữ chắc nhân vật luôn ở tâm bóng và duy trì động tác đạp chân bơi lội (chỉ khi còn gắn trong bóng)
     if (
       this.attachedSprite &&
       this.attachedSprite.root &&
       !(this.attachedSprite.root as any).destroyed &&
       this.attachedSprite.root.position &&
       this.attachedSprite.root.scale &&
-      this.attachedSprite.root.parent === this
+      (this.attachedSprite.root.parent === this.personHolder || this.attachedSprite.root.parent === this)
     ) {
       const isCustom = this.attachedSprite.built?.isCustomAvatar ?? false;
       const creature = this.attachedSprite.built?.creature;
 
       this.attachedSprite.root.position.set(0, this.personOffsetY);
       this.attachedSprite.root.scale.set(this.personScale, this.personScale);
-      this.attachedSprite.x = 0;
-      this.attachedSprite.y = this.personOffsetY;
+      this.attachedSprite.root.visible = true;
+      this.attachedSprite.root.alpha = 1;
+      this.attachedSprite.x = this.x;
+      this.attachedSprite.y = this.y + this.personOffsetY;
 
       if (creature) {
         // Sinh vật / mascot preset quẫy đạp chân cánh

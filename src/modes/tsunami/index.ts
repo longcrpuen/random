@@ -92,16 +92,20 @@ export const tsunamiMode: PickMode = {
       ctx.reportProgress?.('song_up', 0.5);
       await new Promise((r) => setTimeout(r, 20));
       ctx.reportProgress?.('duoi_nuoc', 0.7);
+      ctx.reportProgress?.('bubble_float', 0.75);
       await new Promise((r) => setTimeout(r, 20));
       for (let i = 0; i < chosen.length; i++) {
-        ctx.reportProgress?.(`pop_${i}`, 0.82 + (i / Math.max(1, chosen.length)) * 0.06);
+        ctx.reportProgress?.(`pop_${i}`, 0.80 + (i / Math.max(1, chosen.length)) * 0.04);
         await new Promise((r) => setTimeout(r, 10));
-        ctx.reportProgress?.(`fall_${i}`, 0.88 + (i / Math.max(1, chosen.length)) * 0.06);
+        ctx.reportProgress?.(`fall_${i}`, 0.84 + (i / Math.max(1, chosen.length)) * 0.04);
+        await new Promise((r) => setTimeout(r, 10));
+        ctx.reportProgress?.(`landed_${i}`, 0.88 + (i / Math.max(1, chosen.length)) * 0.04);
         await new Promise((r) => setTimeout(r, 10));
       }
-      ctx.reportProgress?.('outro', 0.85);
-      ctx.reportProgress?.('nuoc_rut', 0.95);
+      ctx.reportProgress?.('outro', 0.95);
+      ctx.reportProgress?.('nuoc_rut', 0.96);
       await new Promise((r) => setTimeout(r, 20));
+      ctx.reportProgress?.('result:show', 1.0);
       ctx.reportProgress?.('hoan_tat', 1.0);
       return;
     }
@@ -155,15 +159,58 @@ export const tsunamiMode: PickMode = {
       });
     }
 
+    // Vùng nhìn thấy thực tế (visibleRect)
+    const visibleRect = stage?.visibleRect || {
+      x: 0,
+      y: 0,
+      width: screenWidth,
+      height: screenHeight,
+      centerX: screenWidth * 0.5,
+      centerY: screenHeight * 0.5,
+    };
+
     // Khởi tạo các diễn viên: Nước dâng từ đáy và Môi trường dưới nước
     const risingWater = new RisingWaterActor('rising');
     risingWater.reducedEffects = reducedEffects;
     risingWater.stageBounds = stageBounds;
+    risingWater.visibleRect = visibleRect;
 
     const underwater = new UnderwaterEnvironment();
     underwater.reducedEffects = reducedEffects;
-    underwater.resize(screenWidth, screenHeight, stageBounds);
+    underwater.resize(screenWidth, screenHeight, stageBounds, visibleRect);
     underwater.visible = false;
+
+    // Lắng nghe resize / fullscreenchange để tính lại kích thước bao phủ hai bên (J1)
+    const onStageResize = () => {
+      const curW = app.screen.width;
+      const curH = app.screen.height;
+      const curBounds = stage?.bounds || {
+        xMin: 0,
+        xMax: curW,
+        yMin: 0,
+        yMax: curH,
+        width: curW,
+        height: curH,
+        minX: 0,
+        maxX: curW,
+        minY: 0,
+        maxY: curH,
+      };
+      const curVisibleRect = stage?.visibleRect || {
+        x: 0,
+        y: 0,
+        width: curW,
+        height: curH,
+        centerX: curW * 0.5,
+        centerY: curH * 0.5,
+      };
+      risingWater.stageBounds = curBounds;
+      risingWater.visibleRect = curVisibleRect;
+      underwater.resize(curW, curH, curBounds, curVisibleRect);
+    };
+
+    window.addEventListener('resize', onStageResize);
+    document.addEventListener('fullscreenchange', onStageResize);
 
     worldScene.ufoLayer.addChild(risingWater);
     worldScene.ufoLayer.addChild(underwater);
@@ -178,14 +225,6 @@ export const tsunamiMode: PickMode = {
 
     // Phân bổ trước vị trí đích (layout slots) cho N người trúng theo stage.visibleRect và actorScale (D1)
     const N = chosenSprites.length;
-    const visibleRect = stage?.visibleRect || {
-      x: 0,
-      y: 0,
-      width: screenWidth,
-      height: screenHeight,
-      centerX: screenWidth * 0.5,
-      centerY: screenHeight * 0.5,
-    };
     const slots = computeBubbleLayout(
       N,
       screenWidth,
@@ -455,13 +494,29 @@ export const tsunamiMode: PickMode = {
         },
       });
 
+      // NHÃN & CUE bubble_float (J2): Khẳng định mọi bong bóng đều chứa người con visible
+      const timeBubbleFloat = timeC + durC * 0.65;
+      timeline.addLabel('bubble_float', timeBubbleFloat);
+      timeline.addCue('bubble_float', {
+        label: 'bubble_float',
+        visual: () => {
+          ctx.reportProgress?.('bubble_float', 0.75);
+          bubbleActors.forEach((bubble) => {
+            if (bubble.attachedSprite) {
+              bubble.attachedSprite.root.visible = true;
+              bubble.attachedSprite.root.alpha = 1;
+            }
+          });
+        },
+      });
+
       // ==============================================================
       // GIAI ĐOẠN D: NƯỚC RÚT, BONG BÓNG VỠ & RƠI THẬT SỰ XUỐNG ĐẤT (~2.8s)
       // - Khi nước bắt đầu rút xuống:
       //   + Từng quả bong bóng nổ ('pop_i')
-      //   + Người ở trong được nhả ra, RƠI THẬT SỰ theo trọng lực g = 9.8 xuống mặt đất
-      //   + Tiếp đất ('fall_i'): Bắn nước tung tóe (TsunamiWaterSplash),
-      //     squash & bounce đàn hồi, mắt hoa vòng sao quay trên đầu (TsunamiDizzyStars)
+      //   + Người ở trong được nhả ra, RƠI THẬT SỰ theo trọng lực g = 9.8 ('fall_i')
+      //   + Tiếp đất ('landed_i'): Bắn nước tung tóe (TsunamiWaterSplash),
+      //     co gối squash & bounce, mắt hoa vòng sao quay trên đầu (TsunamiDizzyStars)
       //   + CÔNG BỐ TÊN NGAY LẬP TỨC khi nhân vật chạm đất (khớp 100% hình, tiếng và sự kiện)
       //   + N > 1: So le nhịp nhàng
       // ==============================================================
@@ -507,12 +562,14 @@ export const tsunamiMode: PickMode = {
       for (let i = 0; i < bubbleActors.length; i++) {
         const bubble = bubbleActors[i]!;
         const popTime = timeDrainStart + i * staggerDelay;
-        const fallTime = popTime + durFall;
+        const fallStartTime = popTime + 0.08;
+        const landTime = fallStartTime + durFall;
         const popLabel = `pop_${i}`;
         const fallLabel = `fall_${i}`;
+        const landedLabel = `landed_${i}`;
         const person = chosen[i];
 
-        // 1. NHÃN pop_i: Bong bóng nổ, nhả người
+        // 1. NHÃN pop_i: Bong bóng nổ, giọt nước + sparkle, sfx bubble_pop, nhả người
         timeline.addLabel(popLabel, popTime);
         timeline.addCue(popLabel, {
           label: popLabel,
@@ -520,7 +577,7 @@ export const tsunamiMode: PickMode = {
           visual: () => {
             const rel = bubble.releasePerson();
             bubble.pop();
-            ctx.reportProgress?.(popLabel, 0.85 + (i / Math.max(1, N)) * 0.07);
+            ctx.reportProgress?.(popLabel, 0.82 + (i / Math.max(1, N)) * 0.04);
 
             if (rel && worldScene.crowdManager) {
               const sp = rel.sprite;
@@ -554,9 +611,22 @@ export const tsunamiMode: PickMode = {
           },
         });
 
-        // Diễn hoạt rơi tự do theo gia tốc trọng trường g = 9.8 từ popTime đến fallTime
+        // 2. NHÃN fall_i: Bắt đầu rơi tự do theo gia tốc trọng trường g = 9.8
+        timeline.addLabel(fallLabel, fallStartTime);
+        timeline.addCue(fallLabel, {
+          label: fallLabel,
+          visual: () => {
+            ctx.reportProgress?.(fallLabel, 0.86 + (i / Math.max(1, N)) * 0.04);
+            const rel = releasedSprites.get(i);
+            if (rel) {
+              rel.sprite.setPose('flail', { lock: true });
+            }
+          },
+        });
+
+        // Diễn hoạt rơi tự do theo gia tốc trọng trường g = 9.8 từ fallStartTime đến landTime
         timeline.addTween({
-          start: popTime,
+          start: fallStartTime,
           duration: durFall,
           ease: ChoreoEase.linear,
           onUpdate: (p) => {
@@ -583,14 +653,14 @@ export const tsunamiMode: PickMode = {
           },
         });
 
-        // 2. NHÃN fall_i: Tiếp đất, nảy squash & bounce, bắn nước, hoa mắt vòng sao, CÔNG BỐ TÊN NGAY LẬP TỨC
-        timeline.addLabel(fallLabel, fallTime);
-        timeline.addCue(fallLabel, {
-          label: fallLabel,
+        // 3. NHÃN landed_i: Tiếp đất, nảy co gối squash & bounce, bắn nước, hoa mắt vòng sao, CÔNG BỐ TÊN NGAY LẬP TỨC
+        timeline.addLabel(landedLabel, landTime);
+        timeline.addCue(landedLabel, {
+          label: landedLabel,
           sfx: 'wave_crash',
           visual: () => {
             const rel = releasedSprites.get(i);
-            ctx.reportProgress?.(fallLabel, 0.90 + (i / Math.max(1, N)) * 0.05);
+            ctx.reportProgress?.(landedLabel, 0.90 + (i / Math.max(1, N)) * 0.04);
 
             if (rel) {
               const sp = rel.sprite;
@@ -635,7 +705,7 @@ export const tsunamiMode: PickMode = {
 
         // Diễn hoạt squash & bounce đàn hồi sau khi tiếp đất
         timeline.addTween({
-          start: fallTime,
+          start: landTime,
           duration: durLanding,
           ease: ChoreoEase.linear,
           onUpdate: (p) => {
@@ -689,10 +759,10 @@ export const tsunamiMode: PickMode = {
       // ==============================================================
       const durOutro = Math.max(0.85, 0.85 * dramaFactor);
       const timeFinish = timeDrainStart + durAllFalls;
-      timeline.addLabel('phase_finish', timeFinish);
+      timeline.addLabel('outro', timeFinish);
 
-      timeline.addCue('phase_finish', {
-        label: 'hoan_tat_cue',
+      timeline.addCue('outro', {
+        label: 'outro',
         visual: () => {
           ctx.reportProgress?.('outro', 0.95);
           backdrop.resetAllEffects();
@@ -701,7 +771,7 @@ export const tsunamiMode: PickMode = {
       });
 
       timeline.addTween({
-        start: 'phase_finish',
+        start: 'outro',
         duration: durOutro,
         ease: ChoreoEase.linear,
         onUpdate: (t) => {
@@ -712,7 +782,15 @@ export const tsunamiMode: PickMode = {
         },
       });
 
-      timeline.addLabel('final_end', timeFinish + durOutro);
+      const timeResult = timeFinish + durOutro;
+      timeline.addLabel('result:show', timeResult);
+      timeline.addCue('result:show', {
+        label: 'result:show',
+        visual: () => {
+          ctx.reportProgress?.('result:show', 1.0);
+        },
+      });
+      timeline.addLabel('final_end', timeResult + 0.1);
 
       // Chạy toàn bộ chuỗi hoạt ảnh đồng bộ ChoreoTimeline được bảo vệ bởi choreo.step
       await choreo.step(
@@ -762,6 +840,9 @@ export const tsunamiMode: PickMode = {
         }
         bubble.destroy({ children: true });
       }
+
+      window.removeEventListener('resize', onStageResize);
+      document.removeEventListener('fullscreenchange', onStageResize);
 
       risingWater.destroy();
       underwater.destroy();

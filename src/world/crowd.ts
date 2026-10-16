@@ -713,10 +713,12 @@ export class CrowdManager {
       }
 
       // 3. Culling & Ngủ actor ngoài màn hình (sleep offscreen actors - Mục 5.3)
-      const isOffscreen = sprite.x < bounds.xMin - 60 || sprite.x > bounds.xMax + 60;
-      sprite.root.visible = !isOffscreen;
-      if (sprite.bubble) {
-        sprite.bubble.root.visible = !isOffscreen && sprite.alive;
+      const isOffscreen = !sprite.isControlled && (sprite.x < bounds.xMin - 60 || sprite.x > bounds.xMax + 60);
+      if (!sprite.isControlled) {
+        sprite.root.visible = !isOffscreen;
+        if (sprite.bubble) {
+          sprite.bubble.root.visible = !isOffscreen && sprite.alive;
+        }
       }
 
       // 4. Tuần tra trong stage.bounds: Quay đầu nhịp nhàng khi chạm mép biên an toàn

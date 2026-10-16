@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
 import { StyleKit } from '../../world/style/stylekit';
+import { getTsunamiCoverageBounds } from './coverage';
 
 export interface BoidFish {
   x: number;
@@ -99,6 +100,7 @@ export class UnderwaterEnvironment extends Container {
   public bubbles: WaterBubble[] = [];
   public floatingProps: FloatingProp[] = [];
   public stageBounds: UnderwaterStageBounds | null = null;
+  public visibleRect: { x: number; y: number; width: number; height: number; centerX?: number; centerY?: number } | null = null;
 
   private causticsTime: number = 0;
   public reducedEffects: boolean = false;
@@ -193,19 +195,28 @@ export class UnderwaterEnvironment extends Container {
   public resize(
     screenWidth: number,
     screenHeight: number,
-    bounds?: UnderwaterStageBounds
+    bounds?: UnderwaterStageBounds,
+    visibleRect?: { x: number; y: number; width: number; height: number }
   ): void {
     if (bounds) {
       this.stageBounds = bounds;
     }
+    if (visibleRect) {
+      this.visibleRect = visibleRect;
+    }
 
     this.waterTintG.clear();
 
-    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
-    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
-    const minY = this.stageBounds ? this.stageBounds.yMin : 0;
-    const width = maxX - minX;
-    const height = screenHeight;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const minY = cov.minY - 40;
+    const width = cov.width;
+    const height = cov.height + 80;
 
     // Màn nước chính xanh ngọc aqua pastel trong suốt
     this.waterTintG
@@ -214,12 +225,12 @@ export class UnderwaterEnvironment extends Container {
 
     // Lớp gradient biển sâu ở đáy màn hình
     this.waterTintG
-      .rect(minX, height * 0.45, width, height * 0.55)
+      .rect(minX, height * 0.45, width, height * 0.55 + 40)
       .fill({ color: TSUNAMI_COLORS.deepOcean, alpha: 0.22 });
 
     // Lớp ánh sáng mặt nước ở đỉnh
     this.waterTintG
-      .rect(minX, minY, width, 80)
+      .rect(minX, minY, width, 120)
       .fill({ color: TSUNAMI_COLORS.lightAqua, alpha: 0.18 });
   }
 
@@ -253,9 +264,15 @@ export class UnderwaterEnvironment extends Container {
     this.causticsG.clear();
     if (this.reducedEffects) return;
 
-    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
-    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
-    const width = maxX - minX;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const maxX = cov.maxX;
+    const width = cov.width;
 
     const t = this.causticsTime;
     const rayCount = 8;
@@ -308,8 +325,14 @@ export class UnderwaterEnvironment extends Container {
 
     const fishCount = this.reducedEffects ? 10 : this.fishList.length;
 
-    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
-    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const maxX = cov.maxX;
 
     // Boids parameters
     const visualRange = 130;
@@ -681,8 +704,14 @@ export class UnderwaterEnvironment extends Container {
     void screenHeight;
     this.propsG.clear();
 
-    const minX = this.stageBounds ? this.stageBounds.xMin : 0;
-    const maxX = this.stageBounds ? this.stageBounds.xMax : screenWidth;
+    const cov = getTsunamiCoverageBounds(
+      screenWidth,
+      screenHeight,
+      this.visibleRect ?? undefined,
+      this.stageBounds ?? undefined
+    );
+    const minX = cov.minX;
+    const maxX = cov.maxX;
 
     const strokePlum = StyleKit.getOuterStrokeOptions(40, {
       width: 1.8,

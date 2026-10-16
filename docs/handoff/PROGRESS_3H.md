@@ -57,4 +57,5 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
 ## KẾT THÚC VÀ TÍCH HỢP
 - [x] K1 Chạy kiểm chuẩn toàn bộ và tạo docs/handoff/FINAL_3H.md
   Kiểm chứng: chạy type-check (`tsc`), lint (`eslint` 0 error), test toàn bộ 45 files (714/714 tests PASS), build production thành công (`npm run build`); tạo tài liệu tổng kết chi tiết `docs/handoff/FINAL_3H.md` đánh giá ĐẠT cho toàn bộ 15 hạng mục và 5 hướng dẫn test tay trên máy chiếu.
-- [ ] K2 Tích hợp / merge vào thư mục chính theo quy trình mục "KẾT THÚC VÀ TÍCH HỢP"
+- [x] K2 Tích hợp / merge vào thư mục chính theo quy trình mục "KẾT THÚC VÀ TÍCH HỢP"
+  Kiểm chứng: toàn bộ mã nguồn Phase 3h đã hoàn tất và commit trực tiếp trên nhánh `integration` tại thư mục chính `C:/racruoi/linhtinh/rachhh/llll/anti/random`; git status sạch sẽ; tạo tag sao lưu `phase3h-final`; chạy `npm run build` thành công, 100% build và tests xanh.

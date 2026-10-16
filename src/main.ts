@@ -13,6 +13,7 @@ import { globalEventBus } from './core/event-bus';
 import { adaptiveQuality } from './core/adaptive-quality';
 import { perfStats } from './core/perf-stats';
 import { engine, PickEngine } from './core/engine';
+import { detectDisplayRefreshRate, getRefreshRateReport } from './core/display-refresh-rate';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -43,6 +44,12 @@ async function bootstrap(): Promise<void> {
     try {
       const app = await worldScene.init(canvasContainer);
       console.log('PixiJS v8 Scene đã khởi tạo thành công với 5 lớp parallax.');
+
+      // 2b. Đo tần số quét màn hình vật lý & báo cáo giới hạn FPS (Mục 5.1)
+      detectDisplayRefreshRate().then(() => {
+        const report = getRefreshRateReport();
+        console.info(`[TẦN SỐ QUÉT MÀN HÌNH] ${report.statement}`);
+      }).catch(() => {});
 
       // 3. Khởi tạo đám đông (30 người mẫu + 15 người qua đường = 45 nhân vật)
       await store.initAvatarsFromDB();

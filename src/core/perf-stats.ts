@@ -1,8 +1,10 @@
 import { getEngineMetrics } from './engine';
 import { store } from './store';
+import { getDetectedRefreshRate, detectDisplayRefreshRate } from './display-refresh-rate';
 
 export interface PerfStatsSnapshot {
   fps: number;
+  refreshRate: number;
   frameTimeMs: number;
   p95FrameTimeMs: number;
   drawCalls: number;
@@ -41,6 +43,7 @@ export class PerfStatsTracker {
 
   constructor() {
     this.hookWebGL();
+    detectDisplayRefreshRate().catch(() => {});
   }
 
   public static getInstance(): PerfStatsTracker {
@@ -184,6 +187,7 @@ export class PerfStatsTracker {
 
     return {
       fps: Math.round(this.currentFps * 10) / 10,
+      refreshRate: getDetectedRefreshRate(),
       frameTimeMs: Math.round(this.currentFrameTime * 10) / 10,
       p95FrameTimeMs: Math.round(this.p95FrameTime * 10) / 10,
       drawCalls: this.lastFrameDrawCalls,

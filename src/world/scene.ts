@@ -241,10 +241,13 @@ export class WorldScene {
     // Khởi tạo cảnh quan thế giới
     this.buildWorld();
 
-    // Vòng lặp cập nhật chuyển động 60fps
+    // Bỏ mọi giới hạn FPS tự đặt (Mục 5.1: maxFPS = 0 cho phép mở khóa 120Hz/144Hz+)
+    app.ticker.maxFPS = 0;
+
+    // Vòng lặp cập nhật chuyển động tách biệt logic 120Hz khỏi render (Mục 5.1)
     app.ticker.add((ticker) => {
       const delta = ticker.deltaTime;
-      this.update(delta);
+      this.stepFrame(delta);
     });
 
     // Lắng nghe resize
@@ -721,8 +724,32 @@ export class WorldScene {
     );
   }
 
+  private logicAccumulator = 0;
+  public static readonly FIXED_LOGIC_STEP = 0.5; // Bước logic cố định 120Hz (base 60fps = 0.5)
+
   /**
-   * Cập nhật chuyển động từng frame (60fps)
+   * Tách logic 120Hz khỏi render qua time accumulator (Mục 5.1)
+   * Chạy bước logic cố định 120Hz mượt mà độc lập với tần số quét của màn hình
+   */
+  public stepFrame(rawDelta: number): void {
+    const FIXED_STEP = WorldScene.FIXED_LOGIC_STEP;
+    const clampedDelta = Math.min(rawDelta, 3.0); // Ngăn ngừa spiral of death khi lag đột ngột
+    this.logicAccumulator += clampedDelta;
+
+    let subSteps = 0;
+    while (this.logicAccumulator >= FIXED_STEP && subSteps < 6) {
+      this.update(FIXED_STEP);
+      this.logicAccumulator -= FIXED_STEP;
+      subSteps++;
+    }
+
+    if (this.logicAccumulator > FIXED_STEP) {
+      this.logicAccumulator = 0;
+    }
+  }
+
+  /**
+   * Cập nhật chuyển động từng frame (bước logic cố định)
    */
   public update(delta: number): void {
     if (!this.app) return;

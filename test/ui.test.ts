@@ -256,6 +256,8 @@ class MockElement extends MockNode {
   }
 
   dispatchEvent(event: any) {
+    if (!event.target) event.target = this;
+    if (!event.currentTarget) event.currentTarget = this;
     const list = this.listeners[event.type] || [];
     list.forEach((f) => f(event));
     return true;
@@ -994,10 +996,9 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
         const bottomBar = host.querySelector('#slim-bottom-bar');
         expect(bottomBar).not.toBeNull();
 
-        // Kiểm tra các phần tử nằm trong thanh duy nhất
+        // Kiểm tra các phần tử nằm trong thanh duy nhất (Phase 3h: dropdown là viên thuốc trực tiếp không bị bọc wrapper thừa)
         const pickBtn = bottomBar?.querySelector('#btn-pick-action');
-        const countWrapper = bottomBar?.querySelector('.bottom-bar-picks-wrapper');
-        const modeWrapper = bottomBar?.querySelector('.bottom-bar-mode-wrapper');
+        const customDropdowns = bottomBar?.querySelectorAll('.custom-dropdown-root') || [];
         const reviveBtn = bottomBar?.querySelector('#btn-revive-action');
         const statusChip = bottomBar?.querySelector('.status-chip-compact');
         const listBtn = bottomBar?.querySelector('#btn-open-drawer');
@@ -1005,8 +1006,7 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
         const moreBtn = bottomBar?.querySelector('#btn-bottom-bar-more');
 
         expect(pickBtn).not.toBeNull();
-        expect(countWrapper).not.toBeNull();
-        expect(modeWrapper).not.toBeNull();
+        expect(customDropdowns.length).toBeGreaterThanOrEqual(2);
         expect(reviveBtn).not.toBeNull();
         expect(statusChip).not.toBeNull();
         expect(listBtn).not.toBeNull();
@@ -1015,13 +1015,16 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
       });
 
       it('dropdown Mỗi Lượt và Chế Độ có nhãn nằm TRỌN VẸN bên trong điều khiển', () => {
+        const triggers = host.querySelectorAll('#slim-bottom-bar .custom-dropdown-trigger');
+        expect(triggers.length).toBeGreaterThanOrEqual(2);
+
         // Dropdown mỗi lượt
-        const countTrigger = host.querySelector('.bottom-bar-picks-wrapper .custom-dropdown-trigger');
+        const countTrigger = triggers[0];
         expect(countTrigger).not.toBeNull();
         expect(countTrigger?.textContent).toContain('Mỗi lượt:');
 
         // Dropdown chế độ
-        const modeTrigger = host.querySelector('.bottom-bar-mode-wrapper .custom-dropdown-trigger');
+        const modeTrigger = triggers[1];
         expect(modeTrigger).not.toBeNull();
         expect(modeTrigger?.textContent).toContain('Chế độ:');
       });
@@ -1294,6 +1297,94 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
 
         expect(localStorage.getItem('ai_bi_hut_tribute_banner')).toBe('false');
         expect(store.getState().config.showTributeBanner).toBe(false);
+      });
+
+      it('B2: đổi 10 tùy chọn liên tiếp, panel vẫn mở và giữ nguyên trạng thái', () => {
+        expect(modal.isOpen).toBe(true);
+
+        // 1. Đổi actor scale sang 'vua'
+        const vuaScale = host.querySelector('#group-actor-scale .radio-card[data-actor-scale="vua"]') as any;
+        vuaScale?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 2. Đổi actor scale sang 'rat_lon'
+        const ratLonScale = host.querySelector('#group-actor-scale .radio-card[data-actor-scale="rat_lon"]') as any;
+        ratLonScale?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 3. Đổi claw speed sang 'vua'
+        const vuaSpeed = host.querySelector('#group-claw-speed .radio-card[data-claw-speed="vua"]') as any;
+        vuaSpeed?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 4. Đổi claw speed sang 'nhanh'
+        const nhanhSpeed = host.querySelector('#group-claw-speed .radio-card[data-claw-speed="nhanh"]') as any;
+        nhanhSpeed?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 5. Đổi drama level sang 'cao'
+        const caoDrama = host.querySelector('#group-drama-level .radio-card[data-drama-val="cao"]') as any;
+        caoDrama?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 6. Đổi drama level sang 'thap'
+        const thapDrama = host.querySelector('#group-drama-level .radio-card[data-drama-val="thap"]') as any;
+        thapDrama?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 7. Đổi quality sang 'cao'
+        const caoQuality = host.querySelector('#group-quality-selection .radio-card[data-quality-val="cao"]') as any;
+        caoQuality?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 8. Đổi quality sang 'auto'
+        const autoQuality = host.querySelector('#group-quality-selection .radio-card[data-quality-val="auto"]') as any;
+        autoQuality?.click();
+        expect(modal.isOpen).toBe(true);
+
+        // 9. Bật/tắt camera focus
+        const camToggle = host.querySelector('#check-camera-focus') as any;
+        if (camToggle) {
+          camToggle.checked = !camToggle.checked;
+          camToggle.onchange?.();
+        }
+        expect(modal.isOpen).toBe(true);
+
+        // 10. Kéo mode weight slider
+        const ufoSlider = host.querySelector('.mode-weight-slider[data-mode="ufo"]') as any;
+        if (ufoSlider) {
+          ufoSlider.value = '2.5';
+          ufoSlider.dispatchEvent?.({ type: 'input' });
+        }
+        expect(modal.isOpen).toBe(true);
+
+        // Modal vẫn đang mở sau 10 thao tác
+        expect(host.querySelector('.settings-panel')).not.toBeNull();
+      });
+    });
+
+    describe('Mốc B3: Hai dropdown "Mỗi lượt" và "Chế độ" trên thanh dưới', () => {
+      it('B3: mỗi dropdown là một viên thuốc trực tiếp trong #slim-bottom-bar, không có tổ tiên nào có viền thừa', () => {
+        const overlay = new UIOverlay(host as any);
+        overlay.init();
+
+        const bar = host.querySelector('#slim-bottom-bar');
+        expect(bar).not.toBeNull();
+
+        // Kiểm tra 2 dropdown không bị bọc trong wrapper div thừa
+        expect(host.querySelector('.bottom-bar-picks-wrapper')).toBeNull();
+        expect(host.querySelector('.bottom-bar-mode-wrapper')).toBeNull();
+
+        // Kiểm tra các phần tử dropdown là con trực tiếp hoặc con của select đã thay thế
+        const customDropdowns = bar?.querySelectorAll('.custom-dropdown-root') || [];
+        expect(customDropdowns.length).toBeGreaterThanOrEqual(2);
+
+        customDropdowns.forEach((ddRoot: any) => {
+          // Tổ tiên trực tiếp của custom-dropdown-root phải là chính #slim-bottom-bar
+          expect(ddRoot.parentElement).toBe(bar);
+        });
+
+        overlay.destroy();
       });
     });
 

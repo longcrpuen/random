@@ -28,6 +28,9 @@ export class SettingsModal {
   private render(): void {
     if (!this.isOpen) return;
 
+    const previousScroll = this.container.querySelector('.settings-body');
+    const savedScrollTop = previousScroll ? previousScroll.scrollTop : 0;
+
     const config = store.getState().config;
     const quips = store.getState().quips;
     const activeList = store.getActiveList();
@@ -640,6 +643,11 @@ export class SettingsModal {
     `;
 
     this.bindEvents();
+
+    const restoredScroll = this.container.querySelector('.settings-body');
+    if (restoredScroll && savedScrollTop > 0) {
+      restoredScroll.scrollTop = savedScrollTop;
+    }
   }
 
   private bindEvents(): void {
@@ -653,31 +661,114 @@ export class SettingsModal {
       };
     }
 
-    // 1. Mode Selection Radio Cards
+    // Ngăn chặn sự kiện click bên trong thẻ modal lan ra ngoài backdrop gây đóng nhầm
+    const modalCard = this.container.querySelector('.modal-panel') || this.container.querySelector('.modal');
+    if (modalCard) {
+      modalCard.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    }
+
+    // Helper cập nhật trạng thái radio-card in-place mà không cần dựng lại cả panel
+    const updateRadioGroup = (groupSelector: string, clickedCard: HTMLElement | null) => {
+      if (!clickedCard) return;
+      const group = this.container.querySelector(groupSelector);
+      if (!group) return;
+      group.querySelectorAll('.radio-card').forEach((card) => {
+        card.classList.remove('active');
+        card.setAttribute('aria-checked', 'false');
+      });
+      clickedCard.classList.add('active');
+      clickedCard.setAttribute('aria-checked', 'true');
+    };
+
+    // 1. Mode Selection Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-mode-selection .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         if (target.classList.contains('disabled')) return;
         const modeVal = target.getAttribute('data-mode-val');
         if (modeVal) {
+          updateRadioGroup('#group-mode-selection', target);
           store.updateConfig({ modeSelection: modeVal });
-          this.render();
         }
       });
     });
 
-    // 2. Mode Weights Sliders & Number inputs
+    // 2. Mode Weights Sliders & Number inputs (Cập nhật in-place mượt mà)
     const handleModeWeightChange = (modeId: string, rawVal: number) => {
       const sanitized = sanitizeModeWeight(rawVal);
       const currentWeights = { ...store.getState().config.modeWeights, [modeId]: sanitized };
       store.updateConfig({ modeWeights: currentWeights });
 
-      // Nếu mode đang chọn vừa bị tắt (weight = 0), tự động chuyển về surprise để tránh lỗi
-      if (sanitized === 0 && store.getState().config.modeSelection === modeId) {
-        store.updateConfig({ modeSelection: 'surprise' });
+      // Cập nhật giá trị hiển thị trên slider & input số
+      const slider = this.container.querySelector(`.mode-weight-slider[data-mode="${modeId}"]`) as HTMLInputElement | null;
+      if (slider && parseFloat(slider.value) !== sanitized) {
+        slider.value = String(sanitized);
+      }
+      const numInput = this.container.querySelector(`.mode-weight-num-input[data-mode="${modeId}"]`) as HTMLInputElement | null;
+      if (numInput && parseFloat(numInput.value) !== sanitized) {
+        numInput.value = String(sanitized);
       }
 
-      this.render();
+      // Cập nhật giao diện hàng (badge Tắt & class mode-disabled)
+      const row = this.container.querySelector(`[data-mode-row="${modeId}"]`);
+      if (row) {
+        const info = row.querySelector('.mode-weight-info');
+        if (sanitized === 0) {
+          row.classList.add('mode-disabled');
+          if (!info?.querySelector('.badge-mode-off')) {
+            const badge = document.createElement('span');
+            badge.className = 'badge-mode-off';
+            badge.textContent = 'Tắt';
+            info?.appendChild(badge);
+          }
+        } else {
+          row.classList.remove('mode-disabled');
+          info?.querySelector('.badge-mode-off')?.remove();
+        }
+      }
+
+      // Cập nhật thẻ radio tương ứng trong nhóm chọn chế độ
+      const modeCard = this.container.querySelector(`#group-mode-selection [data-mode-val="${modeId}"]`);
+      if (modeCard) {
+        if (sanitized === 0) {
+          modeCard.classList.add('disabled');
+          modeCard.setAttribute('aria-disabled', 'true');
+          const title = modeCard.querySelector('.radio-card-title');
+          if (title && !title.querySelector('.badge-mode-off-inline')) {
+            const badge = document.createElement('span');
+            badge.className = 'badge-mode-off-inline';
+            badge.textContent = '(đang tắt)';
+            title.appendChild(badge);
+          }
+        } else {
+          modeCard.classList.remove('disabled');
+          modeCard.removeAttribute('aria-disabled');
+          modeCard.querySelector('.badge-mode-off-inline')?.remove();
+        }
+      }
+
+      // Nếu mode đang chọn vừa bị tắt (weight = 0), tự động chuyển về surprise
+      if (sanitized === 0 && store.getState().config.modeSelection === modeId) {
+        store.updateConfig({ modeSelection: 'surprise' });
+        updateRadioGroup('#group-mode-selection', this.container.querySelector('#group-mode-selection [data-mode-val="surprise"]') as HTMLElement);
+      }
+
+      // Cập nhật cảnh báo nếu tất cả mode bị tắt
+      const allModes = modeRegistry.getAll();
+      const hasAny = PickEngine.hasAnyModeEnabled(allModes, currentWeights);
+      let alertBox = document.getElementById('alert-no-modes-enabled');
+      if (!hasAny && !alertBox) {
+        alertBox = document.createElement('div');
+        alertBox.className = 'settings-alert-warning';
+        alertBox.id = 'alert-no-modes-enabled';
+        alertBox.textContent = '⚠️ Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.';
+        const groupHeader = this.container.querySelector('.settings-group-header');
+        groupHeader?.parentElement?.insertBefore(alertBox, groupHeader.nextSibling);
+      } else if (hasAny && alertBox) {
+        alertBox.remove();
+      }
     };
 
     this.container.querySelectorAll('.mode-weight-slider').forEach((slider) => {
@@ -727,32 +818,32 @@ export class SettingsModal {
       };
     }
 
-    // 2b. Actor Scale Radio Cards (Phase 3f)
+    // 2b. Actor Scale Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-actor-scale .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         const scaleVal = target.getAttribute('data-actor-scale');
         if (scaleVal) {
+          updateRadioGroup('#group-actor-scale', target);
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ai_bi_hut_actor_scale', scaleVal);
           }
           store.updateConfig({ actorScale: scaleVal } as any);
-          this.render();
         }
       });
     });
 
-    // 2c. Claw Speed Radio Cards (Phase 3f)
+    // 2c. Claw Speed Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-claw-speed .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         const speedVal = target.getAttribute('data-claw-speed');
         if (speedVal) {
+          updateRadioGroup('#group-claw-speed', target);
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ai_bi_hut_claw_speed', speedVal);
           }
           store.updateConfig({ clawSpeed: speedVal } as any);
-          this.render();
         }
       });
     });
@@ -778,41 +869,41 @@ export class SettingsModal {
       };
     }
 
-    // 3. Result Scale Radio Cards
+    // 3. Result Scale Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-result-scale .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         const scaleVal = target.getAttribute('data-scale-val');
         if (scaleVal) {
+          updateRadioGroup('#group-result-scale', target);
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ai_bi_hut_result_scale', scaleVal);
           }
-          this.render();
         }
       });
     });
 
-    // 4. Drama Level Radio Cards
+    // 4. Drama Level Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-drama-level .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
         if (dramaVal) {
+          updateRadioGroup('#group-drama-level', target);
           store.updateConfig({ dramaLevel: dramaVal });
-          this.render();
         }
       });
     });
 
-    // 4b. Quality Level Radio Cards
+    // 4b. Quality Level Radio Cards (Cập nhật in-place)
     this.container.querySelectorAll('#group-quality-selection .radio-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         const target = (e.currentTarget as HTMLElement);
         const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'toi_da' | 'cao' | 'vua' | 'thap';
         if (qualityVal) {
+          updateRadioGroup('#group-quality-selection', target);
           const reducedEffects = qualityVal === 'thap';
           store.updateConfig({ qualityLevel: qualityVal, reducedEffects });
-          this.render();
         }
       });
     });

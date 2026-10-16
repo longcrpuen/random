@@ -240,6 +240,16 @@ body {
   transition: transform 0.2s var(--ease-out-expo);
 }
 
+[data-ui] .slim-bottom-bar .custom-dropdown-root {
+  display: inline-flex;
+  align-items: center;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
 [data-ui] .slim-bottom-bar .btn-pick-slim,
 [data-ui] .slim-bottom-bar .custom-dropdown-trigger,
 [data-ui] .slim-bottom-bar .btn-secondary-slim,
@@ -251,6 +261,10 @@ body {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
+}
+
+[data-ui] .slim-bottom-bar .custom-dropdown-trigger {
+  border-radius: var(--radius-pill);
 }
 
 [data-ui] .btn-pick-slim {

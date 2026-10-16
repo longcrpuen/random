@@ -459,45 +459,41 @@ export class UIOverlay {
             </button>
 
             <!-- 2. Mỗi lượt: N người ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
-            <div class="bottom-bar-item bottom-bar-picks-wrapper">
-              <select id="select-picks-per-round" class="stepper-select">
-                ${[1, 2, 3, 4, 5, 10, 15, 20]
-                  .map(
-                    (n) =>
-                      `<option value="${n}" ${
-                        state.config.picksPerRound === n ? 'selected' : ''
-                      }>${n} người</option>`
-                  )
-                  .join('')}
-              </select>
-            </div>
+            <select id="select-picks-per-round" class="stepper-select">
+              ${[1, 2, 3, 4, 5, 10, 15, 20]
+                .map(
+                  (n) =>
+                    `<option value="${n}" ${
+                      state.config.picksPerRound === n ? 'selected' : ''
+                    }>${n} người</option>`
+                )
+                .join('')}
+            </select>
 
             <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
-            <div class="bottom-bar-item bottom-bar-mode-wrapper">
-              <select id="select-mode-bottom-bar" class="stepper-select">
-                <option value="surprise" data-icon="${this.escapeHtml(icons.dice)}" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
-                ${allModes
-                  .map((m) => {
-                    const isOff = isModeDisabled(m.id, state.config.modeWeights);
-                    const modeIcon =
-                      m.id === 'ufo'
-                        ? icons.ufo
-                        : m.id === 'tsunami'
-                        ? icons.wave
-                        : m.id === 'claw'
-                        ? icons.claw
-                        : m.id === 'pelican'
-                        ? icons.pelican
-                        : m.id === 'aura-dog'
-                        ? icons.dog
-                        : icons.sparkle;
-                    return `<option value="${m.id}" data-icon="${this.escapeHtml(modeIcon)}" ${
-                      state.config.modeSelection === m.id ? 'selected' : ''
-                    } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
-                  })
-                  .join('')}
-              </select>
-            </div>
+            <select id="select-mode-bottom-bar" class="stepper-select">
+              <option value="surprise" data-icon="${this.escapeHtml(icons.dice)}" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
+              ${allModes
+                .map((m) => {
+                  const isOff = isModeDisabled(m.id, state.config.modeWeights);
+                  const modeIcon =
+                    m.id === 'ufo'
+                      ? icons.ufo
+                      : m.id === 'tsunami'
+                      ? icons.wave
+                      : m.id === 'claw'
+                      ? icons.claw
+                      : m.id === 'pelican'
+                      ? icons.pelican
+                      : m.id === 'aura-dog'
+                      ? icons.dog
+                      : icons.sparkle;
+                  return `<option value="${m.id}" data-icon="${this.escapeHtml(modeIcon)}" ${
+                    state.config.modeSelection === m.id ? 'selected' : ''
+                  } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
+                })
+                .join('')}
+            </select>
 
             <!-- 4. Nút Hồi sinh (Mục phụ) -->
             <button id="btn-revive-action" class="btn-secondary btn-secondary-slim bottom-bar-secondary-item" ${aliveCount === totalCount ? 'disabled' : ''} title="Hồi sinh những người đã bị hút">

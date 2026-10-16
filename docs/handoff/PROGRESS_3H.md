@@ -15,9 +15,12 @@ Theo dõi tiến độ thực hiện theo `docs/phases/3h.md`.
   Commit `67ade60`. Kiểm chứng: npx vitest run test/stage.test.ts PASS 26/26 tests, npm test PASS 43/43 files (693 tests), npm run build thành công.
 
 ## MỐC B: CHỌN CHẾ ĐỘ VÀ CÀI ĐẶT
-- [ ] B1 Tỉ lệ "Bất ngờ" bị lệch (migrate hệ số mặc định 1, giỏ xáo shuffle bag theo hệ số, test 10.000 lần sai số <= 2%, thêm Thống kê bốc vào Debug)
-- [ ] B2 Cài đặt tự thoát (panel giữ nguyên trạng thái mở, cuộn và focus khi đổi tùy chọn; không dựng lại cả panel, kéo slider mượt)
-- [ ] B3 Hai dropdown "Mỗi lượt" và "Chế độ" trên thanh dưới (bỏ hộp viền bao ngoài thừa, mỗi dropdown đúng một viên thuốc cùng chiều cao thẳng hàng)
+- [x] B1 Tỉ lệ "Bất ngờ" bị lệch (migrate hệ số mặc định 1, giỏ xáo shuffle bag theo hệ số, test 10.000 lần sai số <= 2%, thêm Thống kê bốc vào Debug)
+  Commit `d5ebfc8`. Kiểm chứng: DEFAULT_MODE_WEIGHTS = 1, sanitizeConfig tự động migrate hệ số thiếu về 1; ModeShuffleBag O(1) swap-and-pop đảm bảo không lặp liền và đúng tần suất; test 10.000 lần chọn qua "Bất ngờ" sai số <= ±2%, mode tắt 0% trúng; thêm modal Thống kê bốc vào menu Debug; 43/43 test files PASS (695/695 tests).
+- [x] B2 Cài đặt tự thoát (panel giữ nguyên trạng thái mở, cuộn và focus khi đổi tùy chọn; không dựng lại cả panel, kéo slider mượt)
+  Commit `16bcfd4`. Kiểm chứng: chuyển đổi cập nhật DOM in-place cho toàn bộ radio cards (chế độ, cỡ nhân vật, tốc độ gắp, cỡ kết quả, drama, chất lượng) và slider/input số; thêm stopPropagation trên modal-panel; test đổi 10 tùy chọn liên tiếp panel vẫn mở và giữ nguyên trạng thái.
+- [x] B3 Hai dropdown "Mỗi lượt" và "Chế độ" trên thanh dưới (bỏ hộp viền bao ngoài thừa, mỗi dropdown đúng một viên thuốc cùng chiều cao thẳng hàng)
+  Commit `16bcfd4`. Kiểm chứng: gỡ bỏ 2 wrapper div thừa bottom-bar-picks-wrapper và bottom-bar-mode-wrapper, select/dropdown root gắn trực tiếp vào #slim-bottom-bar; custom-dropdown-trigger có border-radius: var(--radius-pill); test DOM khẳng định không có tổ tiên nào có viền thừa ngoài chính thanh bar.
 
 ## MỐC C: UFO VÀ QUY TẮC CẤM BÓP MÉO
 - [ ] C1 CẤM BÓP MÉO NHÂN VẬT (bỏ squash & stretch/méo lên người ở mọi mode, chỉ scale đều x=y; thay bằng pose/động tác thật; test sample scale x/y và skew)

@@ -3588,6 +3588,122 @@ body {
   }
 }
 
+/* ==========================================================================
+   PRESENTATION MODE (CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH) — LỖI 7
+   ========================================================================== */
+body.presentation-mode .header-bar,
+body.presentation-mode .side-drawer,
+body.presentation-mode .drawer-toggle,
+body.presentation-mode .slim-bottom-bar-wrapper,
+body.presentation-mode .fab-container,
+body.presentation-mode .perf-hud,
+body.presentation-mode .debug-menu-container {
+  display: none !important;
+}
 
+/* Khung Bốc Random (Presentation Pick Bar / HUD) */
+body.presentation-mode .presentation-pick-bar,
+.presentation-mode .presentation-pick-bar,
+.presentation-pick-bar,
+[data-ui] .presentation-dock {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex !important;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px;
+  background-color: var(--color-surface-card);
+  border: 3px solid var(--color-stroke-plum);
+  border-radius: 9999px;
+  box-shadow: 0 4px 0 var(--color-stroke-plum);
+  z-index: 1000;
+  pointer-events: auto;
+}
 
+.presentation-count-chip {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-stroke-plum);
+  background-color: var(--color-butter);
+  border: 2px solid var(--color-stroke-plum);
+  border-radius: 9999px;
+  padding: 5px 14px;
+  white-space: nowrap;
+}
 
+.btn-presentation-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-accent-pink);
+  color: #fff;
+  border: 2.5px solid var(--color-stroke-plum);
+  border-radius: 9999px;
+  padding: 8px 24px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--color-stroke-plum);
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+
+.btn-presentation-pick:hover:not(:disabled) {
+  background-color: var(--color-coral-hover);
+  transform: translateY(-1px);
+}
+
+.btn-presentation-pick:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-presentation-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-surface-elevated);
+  color: var(--color-stroke-plum);
+  border: 2px solid var(--color-stroke-plum);
+  border-radius: 9999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.btn-presentation-exit:hover {
+  background-color: var(--color-butter);
+  transform: translateY(-1px);
+}
+
+/* Giữ hiển thị Surprise Roulette và Result Modal trong Presentation Mode */
+body.presentation-mode .surprise-intro-banner,
+.presentation-mode .surprise-intro-banner {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 99999 !important;
+}
+
+body.presentation-mode .result-floating-overlay,
+.presentation-mode .result-floating-overlay,
+body.presentation-mode .result-modal,
+.presentation-mode .result-modal {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 999999 !important;
+}
+
+/* Phóng to Result Compact Card 1.25x khi ở chế độ trình chiếu */
+body.presentation-mode .result-compact-card,
+.presentation-mode .result-compact-card {
+  transform: scale(1.25);
+  transform-origin: center center;
+}

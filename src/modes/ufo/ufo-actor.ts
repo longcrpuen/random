@@ -100,9 +100,21 @@ export class UFOActor {
     return this.container;
   }
 
-  // Tọa độ và trạng thái thời gian
-  public x: number = 0;
-  public y: number = 0;
+  // Tọa độ và trạng thái thời gian (ràng buộc trực tiếp với this.root)
+  public get x(): number {
+    return this.root.x;
+  }
+  public set x(val: number) {
+    this.root.x = val;
+  }
+
+  public get y(): number {
+    return this.root.y;
+  }
+  public set y(val: number) {
+    this.root.y = val;
+  }
+
   private time: number = 0;
   private lightPhase: number = 0;
 

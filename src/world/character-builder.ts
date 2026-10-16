@@ -12,10 +12,12 @@ export const CHARACTER_Z_LAYERS = {
   SHADOW: 0,
   BACK_HAIR: 10,
   BACK_ARM: 20,
+  BACK_LEG: 30,
   LEGS: 30,
   UNDERWEAR: 40,
   BOTTOMS: 50,
   TORSO: 60,
+  FRONT_LEG: 65,
   FRONT_ARM: 70,
   HEAD: 80,
   ACCESSORY: 90,
@@ -32,6 +34,8 @@ export interface BuiltCharacter {
   backArm?: Container;
   leftLeg: Container;
   rightLeg: Container;
+  frontLeg?: Container;
+  backLeg?: Container;
   leftPantLeg?: Container;
   rightPantLeg?: Container;
   bottomsContainer: Container;
@@ -602,8 +606,8 @@ export function buildCharacter(
   const rightLeg = new Container();
   leftLeg.position.set(-6, 18);
   rightLeg.position.set(6, 18);
-  leftLeg.zIndex = CHARACTER_Z_LAYERS.LEGS;
-  rightLeg.zIndex = CHARACTER_Z_LAYERS.LEGS;
+  leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+  rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
 
   const drawLeg = (leg: Container) => {
     const g = new Graphics();
@@ -953,6 +957,14 @@ export function buildCharacter(
   });
   Object.defineProperty(built, 'backArm', {
     get: () => (leftArm.zIndex < rightArm.zIndex ? leftArm : rightArm),
+    configurable: true,
+  });
+  Object.defineProperty(built, 'frontLeg', {
+    get: () => (leftLeg.zIndex >= rightLeg.zIndex ? leftLeg : rightLeg),
+    configurable: true,
+  });
+  Object.defineProperty(built, 'backLeg', {
+    get: () => (leftLeg.zIndex < rightLeg.zIndex ? leftLeg : rightLeg),
     configurable: true,
   });
 

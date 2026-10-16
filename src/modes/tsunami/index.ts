@@ -581,6 +581,8 @@ export const tsunamiMode: PickMode = {
 
             if (rel && worldScene.crowdManager) {
               const sp = rel.sprite;
+              sp.revealAsCapturedWinner();
+              worldScene.crowdManager.onTargetCaptured?.([sp.id]);
               // Reparent về charactersContainer để tự do di chuyển trong không gian thế giới
               worldScene.crowdManager.charactersContainer.addChild(sp.root);
               sp.x = rel.worldX;
@@ -685,9 +687,9 @@ export const tsunamiMode: PickMode = {
               // 3. Tư thế tiếp đất chiến thắng & choáng ngợp
               sp.setPose('armsUp', { lock: true });
 
-              // 4. Phục hồi hiển thị NameBubble trên đầu nhân vật
+              // 4. Phóng to và nổi bật NameBubble người trúng
+              sp.revealAsCapturedWinner();
               if (sp.bubble) {
-                sp.bubble.restoreName();
                 sp.bubble.setVisible(true);
               }
 

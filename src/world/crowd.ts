@@ -740,7 +740,7 @@ export class CrowdManager {
       }
 
       // Kẹp tọa độ chặt chẽ vào sân khấu logic (khi trong vùng hiển thị)
-      if (!sprite.isControlled && !isOffscreen) {
+      if (!sprite.isControlled && !sprite.isCaptured && !isOffscreen) {
         const clamped = this.clampToStage({ x: sprite.x, y: sprite.y });
         sprite.x = clamped.x;
         sprite.y = clamped.y;
@@ -918,25 +918,29 @@ export class CrowdManager {
   }
 
   /**
-   * Áp dụng khóa tập trung bảng tên theo Mốc I3
+   * Kích hoạt hiển thị nổi bật tên người trúng tại đúng khoảnh khắc bị bắt (Capture Climax Trigger)
    */
-  public applyBubbleFocus(chosenIds: Set<string>): void {
+  public onTargetCaptured(capturedIds: string[] | Set<string>): void {
+    const idSet = capturedIds instanceof Set ? capturedIds : new Set(capturedIds);
     for (const sprite of this.sprites) {
       if (!sprite.bubble) continue;
-      if (chosenIds.has(sprite.id) && sprite.alive) {
-        sprite.bubble.setHighlighted(true);
-        sprite.bubble.root.scale.set(1.65, 1.65);
-        sprite.bubble.root.alpha = 1.0;
-        sprite.bubble.setVisible(true);
-        sprite.bubble.root.visible = true;
+      if (idSet.has(sprite.id) && sprite.alive) {
+        sprite.revealAsCapturedWinner();
         if (sprite.bubble.root.parent !== this.bubblesContainer) {
           this.bubblesContainer.addChild(sprite.bubble.root);
         }
       } else {
+        sprite.bubble.root.alpha = 0;
         sprite.bubble.setVisible(false);
-        sprite.bubble.root.visible = false;
       }
     }
+  }
+
+  /**
+   * Áp dụng khóa tập trung bảng tên theo Mốc I3
+   */
+  public applyBubbleFocus(chosenIds: Set<string>): void {
+    this.onTargetCaptured(chosenIds);
   }
 
   /**

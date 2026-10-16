@@ -304,6 +304,40 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       break;
     }
 
+    case 'swim': {
+      // Động tác bơi / khua nước mượt mà liên tục (C1 smooth sinusoidal motion, không dùng Math.random()):
+      const swimPhase = (ctx.phase !== undefined ? ctx.phase : armPhase) * 1.8;
+      // Thân người nghiêng lượn sóng nhẹ như đang nổi trong nước
+      bodyRot = Math.sin(swimPhase * 0.5) * 0.16;
+      headRot = Math.sin(swimPhase * 0.5 - 0.3) * 0.1;
+      bodyY = Math.sin(swimPhase * 0.5) * 3;
+
+      // Hai tay quạt nước luân phiên nhịp nhàng (vươn lên quạt xuống)
+      rightArmRot = -0.95 + Math.sin(swimPhase) * 0.85;
+      leftArmRot = -0.95 + Math.sin(swimPhase + Math.PI) * 0.85;
+      armLayerLeft = 'back';
+      armLayerRight = 'front';
+
+      // Hai chân đạp nước so le mềm mại (flutter kick)
+      rightLegRot = Math.sin(swimPhase * 1.35) * 0.5;
+      leftLegRot = Math.sin(swimPhase * 1.35 + Math.PI) * 0.5;
+      rightLegScaleY = 1.0;
+      leftLegScaleY = 1.0;
+      rightPantLegRot = rightLegRot;
+      leftPantLegRot = leftLegRot;
+      pantLegStretch = 1.0 + Math.abs(Math.sin(swimPhase * 1.35)) * 0.05;
+
+      skirtSway = Math.sin(swimPhase * 0.5) * 0.15;
+      skirtSkew = Math.sin(swimPhase * 0.5) * 0.2;
+      skirtScaleY = 1.02;
+
+      customRot = Math.sin(swimPhase * 0.5) * 0.12;
+      customY = Math.sin(swimPhase * 0.5) * 4;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
+      break;
+    }
+
     case 'walk':
     default: {
       if (ctx.isPaused) {
@@ -325,17 +359,19 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleY = 1.0;
         customY = 0;
       } else {
-        // Chân bước đi bộ: chân chạm đất trượt ngược chiều đi so với hông, chân lăng co gối nhấc lên
-        rightLegRot = -Math.sin(legPhase) * 0.48;
-        leftLegRot = Math.sin(legPhase) * 0.48;
+        // Chu kỳ bước đi phi in [0, 2pi): Đối nghịch chân trước / chân sau
+        const maxLegAngle = 0.52;
+        const legSwing = -Math.sin(legPhase);
+        rightLegRot = legSwing * maxLegAngle;
+        leftLegRot = -legSwing * maxLegAngle;
 
         const cosP = Math.cos(legPhase);
         if (cosP <= 0) {
-          // Chân phải là chân trụ (stance), chạm đất phẳng; chân trái là chân lăng (swing), co gối nhấc lên
+          // Chân phải là chân trụ (stance), chạm đất phẳng; chân trái là chân lăng (swing, passing phase) co gối nhấc lên
           rightLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(rightLegRot)));
           leftLegScaleY = 0.78;
         } else {
-          // Chân trái là chân trụ (stance), chạm đất phẳng; chân phải là chân lăng (swing), co gối nhấc lên
+          // Chân trái là chân trụ (stance), chạm đất phẳng; chân phải là chân lăng (swing, passing phase) co gối nhấc lên
           leftLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(leftLegRot)));
           rightLegScaleY = 0.78;
         }
@@ -354,14 +390,21 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
           leftArmRot = Math.sin(legPhase) * 0.35;
           headRot = 0.12;
         } else {
-          // Tay đánh chéo bên ngược chân để cân bằng trọng tâm
-          rightArmRot = Math.sin(armPhase) * 0.45;
-          leftArmRot = -Math.sin(armPhase) * 0.45;
+          // Nguyên lý Đối nghịch Tay - Chân (Contralateral Arm-Leg Opposition) & Trễ pha (Overlapping Action):
+          // Tay trước (rightArm) ngược pha với chân trước (rightLeg), tay sau (leftArm) ngược pha với chân sau (leftLeg)
+          // có độ trễ pha nhẹ delta_lag = 0.18 rad tạo Overlapping Action và bất đối xứng 1.15x / 0.85x
+          const maxArmAngle = 0.45;
+          const frontArmWave = Math.sin(legPhase - 0.18);
+          const backArmWave = Math.sin(legPhase + Math.PI - 0.18);
+          rightArmRot = frontArmWave * maxArmAngle * (frontArmWave > 0 ? 1.15 : 0.85);
+          leftArmRot = backArmWave * maxArmAngle * (backArmWave > 0 ? 1.15 : 0.85);
           headRot = 0;
         }
 
-        bodyRot = 0;
-        bodyY = -Math.abs(Math.sin(legPhase * 2)) * 3.4;
+        // Đầy đủ 4 Pha Trọng Lượng: nhấp nhô tần số gấp đôi (2 * phi)
+        const verticalBob = -Math.cos(2 * legPhase) * 3.0; // 2.5px..3.5px
+        bodyY = verticalBob;
+        bodyRot = Math.sin(legPhase) * 0.008;
 
         customRot = Math.sin(legPhase) * 0.12;
         customY = -Math.abs(Math.sin(legPhase * 2)) * 6.5;

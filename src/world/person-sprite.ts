@@ -64,8 +64,9 @@ export class PersonSprite implements Actor {
   public personality: Personality = 'normal';
   public baseScale: number = 1;
 
-  // Thuộc tính diễn hoạt UFO phản trọng lực
+  // Thuộc tính diễn hoạt phản trọng lực / bị bắt
   public isControlled: boolean = false;
+  public isCaptured: boolean = false;
   public lookUpState: boolean = false;
   public floatOffsetY: number = 0;
   public floatRotation: number = 0;
@@ -241,7 +242,15 @@ export class PersonSprite implements Actor {
   }
 
   public resetActor(): void {
+    this.isCaptured = false;
     this.resetPose();
+  }
+
+  public revealAsCapturedWinner(): void {
+    this.isCaptured = true;
+    if (this.bubble) {
+      this.bubble.revealAsCapturedWinner();
+    }
   }
 
   /**
@@ -766,7 +775,7 @@ export class PersonSprite implements Actor {
       this.built.backHairContainer.rotation = -0.05 - Math.min(0.2, 0.08 * (Math.abs(vx) || 0.5)) + Math.sin(this.walkPhase * 2) * 0.04;
     }
 
-    if (!this.isControlled) {
+    if (!this.isControlled && !this.isCaptured) {
       this.root.x = this.x;
       this.root.y = this.y;
     } else {

@@ -13,6 +13,7 @@ export type PoseType =
   | 'coverBoxers'   // Hai tay che quần đùi bảo hộ chấm bi (cho nam / mặc quần)
   | 'dangle'        // Thả lỏng chân tay đung đưa khi bị túm cổ áo/sau gáy lên không
   | 'flail'         // Vùng vẫy đạp chân quẫy tay dữ dội trên không / trong nước
+  | 'swim'          // Động tác bơi / khua khoắng nhịp nhàng C1 trong nước (Tsunami Mode)
   | 'lookUp';       // Dừng lại ngước nhìn lên trời (càng gắp / đĩa bay rình)
 
 export interface PoseOptions {

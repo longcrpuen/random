@@ -145,7 +145,6 @@ export const ufoMode: UFOPickMode = {
     const visibleRect = stage.visibleRect;
     const visWidth = (visibleRect && visibleRect.width > 0) ? visibleRect.width : app.screen.width;
     const visHeight = (visibleRect && visibleRect.height > 0) ? visibleRect.height : app.screen.height;
-    const visX = (visibleRect && visibleRect.width > 0) ? visibleRect.x : 0;
     const visY = (visibleRect && visibleRect.height > 0) ? visibleRect.y : 0;
 
     const screenWidth = visWidth;
@@ -155,14 +154,14 @@ export const ufoMode: UFOPickMode = {
     const targetUfoWidth = visWidth * 0.32; // Chuẩn 32% bề rộng (trong khoảng [0.30, 0.34])
     const ufoResponsiveScale = targetUfoWidth / UFOActor.BASE_WIDTH;
 
-    // H6: Tâm UFO đặt tại centerX của visibleRect
-    const ufoTargetX = (visibleRect && visibleRect.centerX) ? visibleRect.centerX : (visX + visWidth * 0.5);
+    // H6: Tâm UFO đặt tại chính giữa stage.bounds
+    const centerX = (stage.bounds.xMin + stage.bounds.xMax) * 0.5;
+    const ufoTargetX = centerX;
 
     // H6: Vị trí lơ lửng sao cho ĂNG-TEN CÓ ĐỦ và cách mép trên vùng nhìn thấy tối thiểu 4% chiều cao (visHeight)
     // Đỉnh ăng-ten ở vị trí ufoTargetY - 160 * ufoResponsiveScale.
-    // Khoảng cách từ đỉnh ăng-ten tới mép trên visibleRect.y tối thiểu là visHeight * 0.045 (> 4%).
     const minSafeAntennaMargin = visHeight * 0.045;
-    const ufoTargetY = Math.round(visY + minSafeAntennaMargin + 160 * ufoResponsiveScale + 10);
+    const ufoTargetY = Math.round(stage.bounds.yMin + minSafeAntennaMargin + 160 * ufoResponsiveScale + 10);
 
     // Hệ số thời gian theo mức kịch tính (dramaLevel)
     let dramaFactor = 1.0;
@@ -472,7 +471,7 @@ export const ufoMode: UFOPickMode = {
             beam.setAlpha(0);
           }
 
-          beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
+          beam.update(dt, ufo.x, ufo.y, groundY, screenWidth);
           gagManager.update(dt, runningTime, allSprites);
         },
       });
@@ -498,7 +497,7 @@ export const ufoMode: UFOPickMode = {
           // Tia hút đạt độ mờ tối đa 0.85, mờ loang lổ nhìn xuyên qua được
           const beamAlpha = 0.45 + 0.4 * Math.min(1, t * 1.5);
           beam.setAlpha(beamAlpha);
-          beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
+          beam.update(dt, ufo.x, ufo.y, groundY, screenWidth);
           ufo.update(dt, groundY, screenWidth);
 
           if (worldScene.dogActor) {
@@ -579,9 +578,13 @@ export const ufoMode: UFOPickMode = {
           bubbles.focus(chosen.map((p) => p.id));
           speech.clearByOwner('ufo');
 
+          worldScene.crowdManager?.onTargetCaptured(validVictims.map((v) => v.id));
+
           // Chuyển toàn bộ sprite người trúng vào suctionContainer (nằm dưới ufo.root nhưng trên đám đông)
           validVictims.forEach((s) => {
             s.isControlled = true;
+            s.isCaptured = true;
+            s.revealAsCapturedWinner();
             if (s.built?.shadow) {
               s.built.shadow.visible = false;
             }
@@ -619,7 +622,7 @@ export const ufoMode: UFOPickMode = {
         onUpdate: (t, _eased, dt) => {
           runningTime += 0.05 * dt;
 
-          beam.update(dt, ufo.bodyContainer.x, ufo.bodyContainer.y, groundY, screenWidth);
+          beam.update(dt, ufo.x, ufo.y, groundY, screenWidth);
           ufo.update(dt, groundY, screenWidth);
 
           const hp = ufo.hatchPoint();

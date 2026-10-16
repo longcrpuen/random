@@ -229,6 +229,9 @@ export class UIOverlay {
    */
   public togglePresentationMode(): void {
     this.isPresentationMode = !this.isPresentationMode;
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('presentation-mode', this.isPresentationMode);
+    }
     if (this.isPresentationMode) {
       stage.enterPresentation().catch(() => {});
     } else {
@@ -245,6 +248,9 @@ export class UIOverlay {
   }
 
   public destroy(): void {
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('presentation-mode');
+    }
     if (this.keydownListener && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownListener);
       this.keydownListener = null;
@@ -336,8 +342,11 @@ export class UIOverlay {
     const noEligible = eligibleCount === 0;
     const allModesDisabled = !PickEngine.hasAnyModeEnabled(allModes, state.config.modeWeights);
 
-    // A. CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH
+    // A. CHẾ ĐỘ TRÌNH CHIẾU TOÀN MÀN HÌNH (LỖI 7)
     if (this.isPresentationMode) {
+      if (typeof document !== 'undefined') {
+        document.body.classList.add('presentation-mode');
+      }
       const presDisabled = isRunning || noEligible || allModesDisabled;
       const presTitle = allModesDisabled
         ? 'Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.'
@@ -345,14 +354,22 @@ export class UIOverlay {
         ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
         : 'Bốc người (Phím Space)';
 
+      const currentMode =
+        state.config.modeSelection === 'surprise'
+          ? 'Bất ngờ'
+          : modeRegistry.get(state.config.modeSelection)?.name || 'UFO';
+
+      const pickBtnLabel = isRunning ? `Đang bốc: ${currentMode}...` : 'BỐC!';
+
       this.container.innerHTML = `
-        <div class="presentation-dock">
+        <div class="presentation-dock presentation-pick-bar" data-ui>
           <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${presDisabled ? 'disabled' : ''} title="${presTitle}">
-            <span>BỐC!</span>
+            <span>${pickBtnLabel}</span>
             <span class="btn-shortcut-hint">Space</span>
           </button>
+          <span class="presentation-count-chip">Còn lại: ${eligibleCount}/${totalCount} người</span>
           <button id="btn-exit-presentation" class="btn-presentation-exit" title="Thoát chế độ trình chiếu (Phím P hoặc Esc)">
-            ${icons.close} <span>Thoát</span>
+            ${icons.close} <span>Thoát (P)</span>
           </button>
         </div>
       `;
@@ -365,6 +382,10 @@ export class UIOverlay {
         exitBtn.onclick = () => this.togglePresentationMode();
       }
       return;
+    } else {
+      if (typeof document !== 'undefined') {
+        document.body.classList.remove('presentation-mode');
+      }
     }
 
     // B. THANH TIÊU ĐỀ TRÊN CÙNG THU MỎNG

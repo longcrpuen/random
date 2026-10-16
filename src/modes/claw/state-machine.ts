@@ -589,6 +589,9 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
       ease: ChoreoEase.easeInQuad,
       onUpdate: (_p, eased, dt) => {
         victim.y = victimStartY + (victimDropY - victimStartY) * eased;
+        if (victim.root) {
+          victim.root.y = victim.y;
+        }
         victim.root.alpha = Math.max(0, 1 - eased * 0.9);
         claw.updatePhysics(dt);
         claw.updateClawPose();

@@ -125,7 +125,13 @@ async function run() {
         const rightLeg = sprite.built.rightLeg;
         const head = sprite.built.headContainer;
 
+        // Warm-up 5 frames để lerp/blend các khớp xương vào chu kỳ bước ổn định
+        for (let w = 0; w < 5; w++) {
+          sprite.update(1.0, 1920, 0, 1920);
+        }
+
         const frameData = [];
+        let prevGroundFootName = null;
         let prevFootRelX = null;
 
         for (let f = 0; f < frames; f++) {
@@ -145,9 +151,16 @@ async function run() {
           const footRelX = groundFoot.x - hip.x;
 
           let footSlideDx = 0;
-          if (prevFootRelX !== null) {
+          let footSlideChecked = false;
+          let footSlideCorrect = true;
+
+          if (prevGroundFootName === groundFootName && prevFootRelX !== null) {
             footSlideDx = footRelX - prevFootRelX;
+            footSlideChecked = true;
+            footSlideCorrect = (footSlideDx * sprite.vx) <= 0.001;
           }
+
+          prevGroundFootName = groundFootName;
           prevFootRelX = footRelX;
 
           frameData.push({
@@ -165,7 +178,8 @@ async function run() {
             rFootY: rFoot.y,
             footRelX,
             footSlideDx,
-            footSlideCorrect: f > 0 ? (footSlideDx * sprite.vx) < 0 : true,
+            footSlideChecked,
+            footSlideCorrect,
           });
         }
         return frameData;
@@ -191,8 +205,8 @@ async function run() {
       `${(f.headLeanCorrect ? 'PASS' : 'FAIL').padEnd(7)} | ` +
       `${f.groundFootName.padEnd(7)} | ` +
       `${f.footRelX.toFixed(2).padStart(8)} | ` +
-      `${f.footSlideDx.toFixed(2).padStart(11)} | ` +
-      `${f.footSlideCorrect ? 'PASS' : 'FAIL'}`
+      `${(f.footSlideChecked ? f.footSlideDx.toFixed(2) : 'switch').padStart(11)} | ` +
+      `${f.footSlideChecked ? (f.footSlideCorrect ? 'PASS' : 'FAIL') : 'STEP'}`
     );
   }
 
@@ -209,16 +223,16 @@ async function run() {
       `${(f.headLeanCorrect ? 'PASS' : 'FAIL').padEnd(7)} | ` +
       `${f.groundFootName.padEnd(7)} | ` +
       `${f.footRelX.toFixed(2).padStart(8)} | ` +
-      `${f.footSlideDx.toFixed(2).padStart(11)} | ` +
-      `${f.footSlideCorrect ? 'PASS' : 'FAIL'}`
+      `${(f.footSlideChecked ? f.footSlideDx.toFixed(2) : 'switch').padStart(11)} | ` +
+      `${f.footSlideChecked ? (f.footSlideCorrect ? 'PASS' : 'FAIL') : 'STEP'}`
     );
   }
 
   // Summary verdict
   const rightHeadPass = results.rightData.every(f => f.headLeanCorrect);
   const leftHeadPass = results.leftData.every(f => f.headLeanCorrect);
-  const rightFootPass = results.rightData.slice(1).every(f => f.footSlideCorrect);
-  const leftFootPass = results.leftData.slice(1).every(f => f.footSlideCorrect);
+  const rightFootPass = results.rightData.filter(f => f.footSlideChecked).every(f => f.footSlideCorrect);
+  const leftFootPass = results.leftData.filter(f => f.footSlideChecked).every(f => f.footSlideCorrect);
 
   console.log('\n=================== SUMMARY VERDICT ===================');
   console.log(`Right Head Lean (head.x - hip.x cùng dấu vx): ${rightHeadPass ? 'PASS' : 'FAIL'}`);

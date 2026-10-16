@@ -1,6 +1,7 @@
 import type { CrowdManager } from './crowd';
 import type { SpeechManager } from './speech/speech-manager';
 import { globalEventBus } from '../core/event-bus';
+import { store } from '../core/store';
 
 /**
  * BubbleController — API tập trung bảng tên & quản lý hiển thị NameBubble trong toàn bộ hệ thống
@@ -30,7 +31,11 @@ export class BubbleController {
   }
 
   private setupEventListeners(): void {
-    const onPickChosen = (data: { chosen?: Array<{ id: string }> }) => {
+    // Giữ nguyên kịch tính lúc mới bấm "Bốc!": CẤM ẩn bong bóng tên khi round đang chạy (store.isRunning)
+    const onPickChosen = (data?: { chosen?: Array<{ id: string }>; deferFocus?: boolean }) => {
+      if (data?.deferFocus || store.getState().isRunning) {
+        return;
+      }
       if (data?.chosen && data.chosen.length > 0) {
         this.focus(data.chosen.map((p) => p.id));
       }

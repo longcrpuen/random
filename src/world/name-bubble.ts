@@ -139,6 +139,58 @@ export class NameBubble {
     this.textNode.position.set(0, -textH / 2);
   }
 
+  public isCapturedWinner: boolean = false;
+
+  public revealAsCapturedWinner(): void {
+    this.isCapturedWinner = true;
+    this.root.visible = true;
+    this.root.alpha = 1.0;
+    this.root.zIndex = 9999;
+    this.restoreName();
+    this.drawWinnerBubble();
+    this.root.scale.set(1.65, 1.65);
+  }
+
+  private drawWinnerBubble(): void {
+    this.recomputeTextWidth();
+    const textW = Math.max(54, this.cachedTextWidth + 24);
+    const textH = 28;
+    const r = 12;
+    const halfW = textW / 2;
+
+    this.bgGraphics.clear();
+    const bgColor = WORLD_COLORS.butter; // #FFE082
+    const outerStrokeColor = WORLD_COLORS.strokePlum; // #6B3A5B
+    const innerStrokeColor = WORLD_COLORS.accentLotus; // #F72585
+
+    // Viền ngoài mận đậm dày 3.5px
+    this.bgGraphics
+      .roundRect(-halfW - 2, -textH - 2, textW + 4, textH + 4, r + 2)
+      .fill(bgColor)
+      .stroke({ width: 3.5, color: outerStrokeColor, join: 'round', cap: 'round' });
+
+    // Viền trong cánh sen rực rỡ
+    this.bgGraphics
+      .roundRect(-halfW, -textH, textW, textH, r)
+      .stroke({ width: 2.0, color: innerStrokeColor, join: 'round', cap: 'round' });
+
+    // Đuôi tam giác hướng xuống
+    this.bgGraphics
+      .poly([-7, 0, 7, 0, 0, 8])
+      .fill(bgColor)
+      .stroke({ width: 3.5, color: outerStrokeColor, join: 'round', cap: 'round' });
+
+    // Che nét phân cách đuôi
+    this.bgGraphics
+      .moveTo(-5, 0)
+      .lineTo(5, 0)
+      .stroke({ width: 4.5, color: bgColor });
+
+    this.textNode.style.fontWeight = '800';
+    this.textNode.style.fill = WORLD_COLORS.strokePlum;
+    this.textNode.position.set(0, -textH / 2);
+  }
+
   public setHighlighted(highlight: boolean): void {
     this.drawBubble(highlight);
   }
@@ -156,9 +208,11 @@ export class NameBubble {
   }
 
   public restoreName(): void {
+    this.isCapturedWinner = false;
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.textNode.text = displayName;
     this.textNode.style.fontSize = fontSize;
+    this.textNode.style.fontWeight = '700';
     this.recomputeTextWidth();
     this.drawBubble(false);
   }

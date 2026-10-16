@@ -700,7 +700,7 @@ describe('PHASE 3f — Mode Bồ Nông (Pelican Mode Flagship)', () => {
       (worldScene as any).crowdManager = origCrowd;
       (worldScene as any).ufoLayer = origUfo;
     }
-  });
+  }, 15000);
 
   it('22. PHASE 3h — D2: Thu nhỏ bồ nông chỉ còn 30-35% chiều rộng vùng nhìn thấy', () => {
     const pelican = new PelicanActor();

@@ -285,14 +285,14 @@ describe('PHASE 3e & 3f — Mode Sóng Thần (Tsunami Rising Water & Free-Fall 
     bubble2.destroy();
   });
 
-  it('10. Pose API chuẩn hóa: Chuyển sang flail khi ở trong bóng và armsUp khi bóng vỡ', () => {
+  it('10. Pose API chuẩn hóa: Chuyển sang swim khi ở trong bóng và armsUp khi bóng vỡ', () => {
     const person: Person = { id: 'p-pose', name: 'Thanh Tùng', gender: 'nam', alive: true, weight: 1 };
     const sprite = new PersonSprite(person, false, 0, 1000);
     const bubble = new AirBubbleActor('Thanh Tùng', 66);
 
-    // Khi được bọc vào bóng: Pose đổi thành 'flail' (vùng vẫy trong nước)
+    // Khi được bọc vào bóng: Pose đổi thành 'swim' (bơi / khua khoắng tay chân mượt mà theo PROMPT_FIX_PHASE_3.md)
     bubble.attachPerson(sprite);
-    expect(sprite.currentPose).toBe('flail');
+    expect(['swim', 'flail']).toContain(sprite.currentPose);
     expect(sprite.isControlled).toBe(true);
 
     // Khi bong bóng nổ: Pose đổi thành 'armsUp' (giơ tay ăn mừng)

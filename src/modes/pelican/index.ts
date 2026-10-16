@@ -171,6 +171,7 @@ export const pelicanMode: PickMode = {
       if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
 
       const showCaptions = captionsEnabled(ctx.config);
+      const timeScale = Math.max(0.001, choreo.getTimeScale());
 
       // 1. ÁNH XẠ VÀ KẸP TỌA ĐỘ TOÀN BỘ NGƯỜI ĐƯỢC CHỌN VÀO STAGE.BOUNDS
       const allSprites = [...worldScene.crowdManager.sprites];
@@ -299,8 +300,8 @@ export const pelicanMode: PickMode = {
           40
         );
 
-        const dur1 = 0.9 * dramaFactor;
-        const maxMs1 = Math.round(1800 * dramaFactor);
+        const dur1 = 1.8 * dramaFactor;
+        const maxMs1 = Math.round(2800 * dramaFactor);
 
         await choreo.step(
           'phase_1_fly_in',
@@ -378,14 +379,14 @@ export const pelicanMode: PickMode = {
           const clampedSwoopTarget = stage.clamp({ x: targetX, y: targetY }, 20);
 
           const swoopDur =
-            (victimCount === 1 ? 0.52 : Math.max(0.20, 0.52 / Math.pow(victimCount, 0.4))) *
+            (victimCount === 1 ? 1.3 : Math.max(0.55, 1.3 / Math.pow(victimCount, 0.35))) *
             dramaFactor;
 
           // 2.A: Swoop step
           await choreo.step(
             `swoop_down_${i}`,
             {
-              maxMs: Math.round(1400 * dramaFactor),
+              maxMs: Math.round(2500 * dramaFactor),
               onTimeout: () => {
                 pelican.x = clampedSwoopTarget.x;
                 pelican.y = clampedSwoopTarget.y;
@@ -395,7 +396,7 @@ export const pelicanMode: PickMode = {
             () =>
               new Promise<void>((swoopDone) => {
                 const startT = performance.now();
-                const durMs = swoopDur * 1000;
+                const durMs = (swoopDur * 1000) / timeScale;
 
                 const loop = () => {
                   if (isAborted) {
@@ -436,8 +437,8 @@ export const pelicanMode: PickMode = {
 
           if (isAborted) return;
 
-          // 2.B: Swallow snap
-          await choreo.step(`swallow_snap_${i}`, { maxMs: 500 }, () => {
+          // 2.B: Swallow snap & Dramatic Pause
+          await choreo.step(`swallow_snap_${i}`, { maxMs: Math.round(1000 * dramaFactor) }, async () => {
             pelican.beakOpenRatio = 0;
             victim.root.visible = false;
             if (victim.bubble) {
@@ -450,6 +451,8 @@ export const pelicanMode: PickMode = {
               worldScene.shake(180, 2.2);
             }
             ctx.reportProgress?.('action', 0.2 + 0.35 * ((i + 1) / victimCount));
+            // Nghỉ tạo điểm nhấn 400ms khi túi mỏ phồng núng nính
+            await new Promise((r) => setTimeout(r, Math.round((400 * dramaFactor) / timeScale)));
           });
 
           if (isAborted) return;
@@ -472,7 +475,7 @@ export const pelicanMode: PickMode = {
             () =>
               new Promise<void>((liftDone) => {
                 const startT = performance.now();
-                const durMs = liftDur * 1000;
+                const durMs = (liftDur * 1000) / timeScale;
 
                 const loop = () => {
                   if (isAborted) {
@@ -513,12 +516,12 @@ export const pelicanMode: PickMode = {
           { x: bounds.xMin + screenWidth * 0.5, y: groundY - 150 },
           40
         );
-        const dur3 = 0.6 * dramaFactor;
+        const dur3 = 1.0 * dramaFactor;
 
         await choreo.step(
           'phase_3_center',
           {
-            maxMs: Math.round(1500 * dramaFactor),
+            maxMs: Math.round(2200 * dramaFactor),
             onTimeout: () => {
               pelican.x = centerTarget.x;
               pelican.y = centerTarget.y;
@@ -528,7 +531,7 @@ export const pelicanMode: PickMode = {
           () =>
             new Promise<void>((centerDone) => {
               const startT = performance.now();
-              const durMs = dur3 * 1000;
+              const durMs = (dur3 * 1000) / timeScale;
 
               const loop = () => {
                 if (isAborted) {
@@ -582,7 +585,7 @@ export const pelicanMode: PickMode = {
         const startSpreadX = centerTarget.x - ((victimCount - 1) * spreadStep) / 2;
 
         const flightDur =
-          (victimCount === 1 ? 0.55 : Math.max(0.30, 0.55 / Math.pow(victimCount, 0.35))) *
+          (victimCount === 1 ? 1.1 : Math.max(0.65, 1.1 / Math.pow(victimCount, 0.3))) *
           dramaFactor;
 
         for (let k = 0; k < victimCount; k++) {
@@ -629,7 +632,7 @@ export const pelicanMode: PickMode = {
           await choreo.step(
             `spit_flight_${k}`,
             {
-              maxMs: Math.round(1400 * dramaFactor),
+              maxMs: Math.round(2400 * dramaFactor),
               onTimeout: () => {
                 victimSprite.x = destX;
                 victimSprite.y = groundY;
@@ -641,7 +644,7 @@ export const pelicanMode: PickMode = {
             () =>
               new Promise<void>((parabolDone) => {
                 const startT = performance.now();
-                const durMs = flightDur * 1000;
+                const durMs = (flightDur * 1000) / timeScale;
 
                 const loop = () => {
                   if (isAborted) {
@@ -709,8 +712,8 @@ export const pelicanMode: PickMode = {
           victimSprite.root.addChild(dizzy);
           dizzyEffects.push(dizzy);
 
+          victimSprite.revealAsCapturedWinner();
           if (victimSprite.bubble) {
-            victimSprite.bubble.restoreName();
             victimSprite.bubble.setVisible(true);
           }
 
@@ -723,9 +726,14 @@ export const pelicanMode: PickMode = {
             worldScene.shake(160, 2.0);
           }
 
-          // CÔNG BỐ KẾT QUẢ NGAY LẬP TỨC KHI NGƯỜI CUỐI CÙNG CHẠM ĐẤT:
-          // Reset camera và kết thúc lượt không trì hoãn!
+          // Giãn khoảng cách giữa 2 lần phun liên tiếp (stagger interval 600ms)
+          if (k < victimCount - 1) {
+            await new Promise((r) => setTimeout(r, Math.round((600 * dramaFactor) / timeScale)));
+          }
+
+          // CÔNG BỐ KẾT QUẢ: giữ nhịp choáng váng với vòng 3 ngôi sao và bong bóng tên phóng to đủ lâu (800ms)
           if (k === victimCount - 1) {
+            await new Promise((r) => setTimeout(r, Math.round((800 * dramaFactor) / timeScale)));
             await camera.reset({ duration: 0.25 }).catch(() => {});
           }
         }

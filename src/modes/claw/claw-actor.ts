@@ -180,6 +180,17 @@ export class ClawActor extends Container {
   }
 
   /**
+   * Tọa độ điểm kẹp thực tế giữa 2 ngàm móc trong cùng không gian container
+   */
+  public getGripWorldPoint(): { x: number; y: number } {
+    const gripOffsetY = 40 * this.actorScaleMultiplier;
+    return {
+      x: this.clawX - Math.sin(this.swingAngle) * gripOffsetY,
+      y: this.clawY + Math.cos(this.swingAngle) * gripOffsetY,
+    };
+  }
+
+  /**
    * Cập nhật vị trí, góc xoay và độ mở các chấu càng
    * Dây cáp kim loại tính toán vị trí bám theo đầu càng mỗi frame, co giãn mượt mà ở mọi độ cao
    */
@@ -226,11 +237,20 @@ export class ClawActor extends Container {
     // 5. Vẽ chùm tia sáng rọi xuống mặt đất từ càng
     this.renderLightRay();
 
-    // 6. Nếu có nhân vật đang kẹp dính, cập nhật vị trí nhân vật theo càng
+    // 6. Nếu có nhân vật đang kẹp dính, cập nhật vị trí nhân vật theo điểm kẹp thực tế (LỖI 4)
     if (this.attachedVictim) {
-      this.attachedVictim.x = this.clawX;
-      this.attachedVictim.y = this.clawY + this.victimOffsetY;
-      this.attachedVictim.floatRotation = this.swingAngle * 0.75;
+      const grip = this.getGripWorldPoint();
+      const victimCollarOffsetY = 12 * this.actorScaleMultiplier;
+      const targetX = grip.x + Math.sin(this.swingAngle) * 4;
+      const targetY = grip.y + victimCollarOffsetY;
+      this.attachedVictim.x = targetX;
+      this.attachedVictim.y = targetY;
+      if (this.attachedVictim.root) {
+        this.attachedVictim.root.x = targetX;
+        this.attachedVictim.root.y = targetY;
+        this.attachedVictim.root.rotation = this.swingAngle * 0.85;
+      }
+      this.attachedVictim.floatRotation = this.swingAngle * 0.85;
     }
   }
 
@@ -406,7 +426,9 @@ export class ClawActor extends Container {
     this.attachedVictim = person;
     this.openRatio = 0.05; // Khép càng kẹp chặt
     person.isControlled = true;
+    person.isCaptured = true;
     person.setPose?.('dangle', { lock: true });
+    person.revealAsCapturedWinner?.();
     this.updateClawPose();
   }
 
@@ -417,7 +439,11 @@ export class ClawActor extends Container {
     const victim = this.attachedVictim;
     if (victim) {
       victim.isControlled = false;
+      victim.isCaptured = false;
       victim.unlockPose?.();
+      if (victim.root) {
+        victim.root.rotation = 0;
+      }
     }
     this.attachedVictim = null;
     this.openRatio = 0.85; // Mở càng bung ra

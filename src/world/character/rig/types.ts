@@ -14,7 +14,9 @@ export type PoseType =
   | 'dangle'        // Thả lỏng chân tay đung đưa khi bị túm cổ áo/sau gáy lên không
   | 'flail'         // Vùng vẫy đạp chân quẫy tay dữ dội trên không / trong nước
   | 'swim'          // Động tác bơi / khua khoắng nhịp nhàng C1 trong nước (Tsunami Mode)
-  | 'lookUp';       // Dừng lại ngước nhìn lên trời (càng gắp / đĩa bay rình)
+  | 'lookUp'        // Dừng lại ngước nhìn lên trời (càng gắp / đĩa bay rình)
+  | 'ufoMaleFlail'   // 4F-07: Nam khua tay múa chân vùng vẫy liên tục trên không
+  | 'ufoFemaleCover'; // 4F-07: Nữ che quần/váy + lắc người đạp chân liên tục trên không
 
 export interface PoseOptions {
   armPhase?: number;     // Pha vẫy tay (dùng trong ticker hoặc choreo)

@@ -32,7 +32,7 @@ export const CHARACTER_Z_LAYERS = {
   BACK_LEG: 30,
   LEGS: 30,
   FRONT_LEG: 38,
-  UNDERWEAR: 48,
+  UNDERWEAR: 40,
   BOTTOMS: 50,
   TORSO: 60,
   FRONT_ARM: 70,
@@ -58,6 +58,7 @@ export interface BuiltCharacter {
   leftPantSleeve?: Graphics;
   rightPantSleeve?: Graphics;
   shirtHemContainer?: Container;
+  torsoContainer?: Container;
   bottomsContainer: Container;
   underwearContainer: Container;
   isCustomAvatar: boolean;
@@ -340,6 +341,301 @@ export async function clearAvatar(personId: string): Promise<void> {
  * 4E-02: Thiết kế lại toàn bộ 8 kiểu tóc Chibi Vector 2 lớp cho 2 giới tính Nam & Nữ
  * (2 lớp: backHairGfx ở zIndex = 10/12 + frontHairGfx ở zIndex = 74 ôm trọn hộp sọ, mái cong, tóc mai 2 bên má)
  */
+/**
+ * 4F-01: Thiết kế lại 10 Kiểu Tóc Thịnh Hành Cho Nam & Nữ (Eye-Clearance Rule: y <= -8.0)
+ * + Kiểu 4 Nam: Plot Twist "Tóc Hoàng Cửu Bảo — Quả Đầu Lúa Đổ Miền Quê / Mào Gà Trống Choai Boy Phố"
+ */
+export function drawTrendyAnimeHair(
+  backHairGfx: Graphics,
+  frontHairGfx: Graphics,
+  gender: Gender,
+  styleIndex: number,
+  hairColor: number
+): void {
+  backHairGfx.clear();
+  frontHairGfx.clear();
+  const strokeOpts = { color: 0x6B3A5B, width: 2.5, join: 'round' as const, cap: 'round' as const };
+  const variant = ((styleIndex % 5) + 5) % 5; // 5 kiểu Nam + 5 kiểu Nữ
+
+  // LƯU Ý TỌA ĐỘ MẶT:
+  // Tâm đầu: (0, 0), Bán kính đầu: 14px (đỉnh sọ ở y = -14)
+  // Mắt: y = -3.5 (từ y = -5.7 đến y = -1.3)
+  // -> MỌI ĐƯỜNG MÁI TÓC Ở GIỮA MẶT (x từ -10 đến +10) PHẢI NẰM Ở y <= -8.0 ĐỂ LỘ 100% MẮT!
+
+  if (gender === 'nam') {
+    switch (variant) {
+      case 0: {
+        // Kiểu Nam 0: Korean Comma / Two-Block (Tóc rẽ ngôi 6/4 Hàn Quốc, mái cao trên mắt)
+        frontHairGfx
+          .moveTo(-14.5, -5)
+          .bezierCurveTo(-16.5, -16, -9, -23, 0, -23)
+          .bezierCurveTo(9, -23, 16.5, -16, 14.5, -5)
+          // Mai phải mỏng ở rìa x = 12..14.5:
+          .lineTo(12.5, -2)
+          .lineTo(11.5, -8.5)
+          // Đường mái uốn chữ C cao ở y = -8.5 .. -12 (LỘ RÕ 100% MẮT Ở y = -3.5!):
+          .bezierCurveTo(7, -8, 4, -9.5, 2, -13)
+          .bezierCurveTo(-1, -9.5, -6, -8, -11.5, -8.5)
+          // Mai trái mỏng:
+          .lineTo(-12.5, -2)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 1: {
+        // Kiểu Nam 1: Spiky Anime Shonen (Kiểu Gojo / Megumi — Tóc tỉa nhọn phồng lên trên, trán thoáng)
+        frontHairGfx
+          .moveTo(-14.5, -6)
+          .lineTo(-17, -14)
+          .lineTo(-13, -15)
+          .lineTo(-11, -24)
+          .lineTo(-5, -19)
+          .lineTo(0, -26)
+          .lineTo(5, -19)
+          .lineTo(11, -24)
+          .lineTo(13, -15)
+          .lineTo(17, -14)
+          .lineTo(14.5, -6)
+          // Đường chân tóc cao ở y = -8.5 .. -11 (Không bao giờ chạm vào mắt!):
+          .lineTo(11.5, -9)
+          .lineTo(6, -8)
+          .lineTo(2, -10.5)
+          .lineTo(-2, -8)
+          .lineTo(-7, -10.5)
+          .lineTo(-11.5, -9)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 2: {
+        // Kiểu Nam 2: Curtain Middle-Part (Tóc rẽ ngôi giữa lãng tử kiểu Levi, vén gọn sang 2 bên)
+        frontHairGfx
+          .moveTo(-15, -4)
+          .bezierCurveTo(-17, -16, -9, -23, 0, -21.5)
+          .bezierCurveTo(9, -23, 17, -16, 15, -4)
+          .lineTo(12.5, -3)
+          // Vén mái phải cao từ ngôi giữa (0, -14) sang thái dương (11.5, -8):
+          .bezierCurveTo(10, -8, 5, -9.5, 0, -14)
+          // Vén mái trái đối xứng từ (0, -14) sang (-11.5, -8):
+          .bezierCurveTo(-5, -9.5, -10, -8, -12.5, -3)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 3: {
+        // Kiểu Nam 3: Slicked-Back Pompadour / Undercut (Tóc vuốt ngược lịch lãm lộ 100% trán)
+        frontHairGfx
+          .moveTo(-13.5, -6)
+          .bezierCurveTo(-15.5, -19, -6, -25, 2, -24.5)
+          .bezierCurveTo(11, -24, 16, -17, 13.5, -6)
+          .lineTo(11.5, -8.5)
+          // Đường chân tóc vòng cao trên trán (y = -11):
+          .bezierCurveTo(6, -12, -6, -12, -11.5, -8.5)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      default: {
+        // KIỂU NAM 4 (PLOT TWIST HUYỀN THOẠI):
+        // "TÓC HOÀNG CỬU BẢO — QUẢ ĐẦU LÚA ĐỔ MIỀN QUÊ / MÀO GÀ TRỐNG CHOAI BOY PHỐ"
+        // Đặc trưng:
+        // 1. Đuôi gà (Mullet / Rooster Tail) vểnh nhọn ra phía sau gáy ở backHairGfx
+        // 2. Hai bên mai cạo fade gọn gàng
+        // 3. Chỏm tóc trên đỉnh vuốt sáp AKUMA dựng cao rồi đổ vắt chéo sang bên phải như bông lúa trĩu hạt,
+        //    nhuộm 2 tông màu: chân tóc Tím Khoai (#562B46) + ngọn tóc Vàng Lúa Chín (#FFE082) viền Hồng (#F72585)!
+        backHairGfx
+          // Đuôi gà Hoàng Cửu Bảo vểnh ra sau gáy bên dưới:
+          .moveTo(6, 2)
+          .quadraticCurveTo(19, 4, 22, 11)
+          .quadraticCurveTo(14, 12, 8, 7)
+          .closePath()
+          .fill({ color: 0xFFE082 })
+          .stroke(strokeOpts);
+
+        // Lớp chân tóc Undercut tím khoai (#562B46) cao trên trán (y = -10):
+        frontHairGfx
+          .moveTo(-12, -9)
+          .bezierCurveTo(-12, -18, 8, -18, 12, -9)
+          .bezierCurveTo(6, -11.5, -6, -11.5, -12, -9)
+          .closePath()
+          .fill({ color: 0x562B46 })
+          .stroke(strokeOpts);
+
+        // Ngọn tóc "Lúa Đổ Miền Quê" màu Vàng Lúa Chín (#FFE082) vổng cao rồi đổ vắt chéo sang bên phải:
+        frontHairGfx
+          .moveTo(-9, -12)
+          .bezierCurveTo(-11, -25, -1, -30, 8, -26)
+          // 3 mũi nhọn bông lúa đổ chéo sang phải (không che mắt!):
+          .lineTo(20, -18)
+          .lineTo(14, -15)
+          .lineTo(19, -11)
+          .bezierCurveTo(11, -9, 3, -10, -9, -12)
+          .closePath()
+          .fill({ color: 0xFFE082 })
+          .stroke(strokeOpts);
+
+        // Vệt highlight Hồng cánh sen (#F72585) đặc trưng boy phố trên ngọn lúa đổ:
+        frontHairGfx
+          .moveTo(-3, -21)
+          .quadraticCurveTo(6, -23, 14, -17)
+          .stroke({ color: 0xF72585, width: 2.4, cap: 'round' });
+        break;
+      }
+    }
+  } else {
+    // 5 KIỂU TÓC NỮ ANIME THỊNH HÀNH (Mái cao y <= -8.0, lộ rõ 100% đôi mắt to tròn!)
+    switch (variant) {
+      case 0: {
+        // Kiểu Nữ 0: Anime Hime Cut & High Bangs (Tóc Hime thẳng mượt, mái bằng cao trên mắt)
+        backHairGfx
+          .roundRect(-16.5, -14, 33, 28, 10)
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+
+        frontHairGfx
+          .moveTo(-15.5, 5)
+          .bezierCurveTo(-17.5, -12, -12, -23, 0, -23)
+          .bezierCurveTo(12, -23, 17.5, -12, 15.5, 5)
+          // Lọn mai Hime bên phải (chỉ nằm ở x = 12..15.5 ngoài rìa má):
+          .lineTo(12, 5)
+          .lineTo(11.5, -8.5)
+          // Đường mái bằng cong nhẹ ở y = -8.5 .. -9.5 (CAO HƠN MẮT 5PX!):
+          .bezierCurveTo(5, -8, -5, -8, -11.5, -8.5)
+          // Lọn mai Hime bên trái (x = -12..-15.5):
+          .lineTo(-12, 5)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 1: {
+        // Kiểu Nữ 1: High Anime Twin-Tails (Tóc buộc 2 chùm cao vểnh năng động + nơ hồng)
+        backHairGfx
+          // Chùm tóc đuôi ngựa cao bên trái & bên phải:
+          .moveTo(-13, -14)
+          .bezierCurveTo(-26, -20, -28, -2, -20, 10)
+          .bezierCurveTo(-15, 6, -14, -4, -13, -14)
+          .moveTo(13, -14)
+          .bezierCurveTo(26, -20, 28, -2, 20, 10)
+          .bezierCurveTo(15, 6, 14, -4, 13, -14)
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+
+        // Hai chiếc nơ buộc tóc hồng cánh sen (#F72585):
+        backHairGfx
+          .circle(-14, -14, 3.8)
+          .circle(14, -14, 3.8)
+          .fill({ color: 0xF72585 })
+          .stroke({ color: 0x6B3A5B, width: 2 });
+
+        frontHairGfx
+          .moveTo(-14.5, 1)
+          .bezierCurveTo(-16.5, -14, -10, -23, 0, -23)
+          .bezierCurveTo(10, -23, 16.5, -14, 14.5, 1)
+          .lineTo(12, 1)
+          .lineTo(11.5, -8.5)
+          // Mái rẽ ngôi giữa cao ở y = -8.5 .. -12:
+          .quadraticCurveTo(5, -8, 0, -12)
+          .quadraticCurveTo(-5, -8, -11.5, -8.5)
+          .lineTo(-12, 1)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 2: {
+        // Kiểu Nữ 2: Korean Butterfly Long Wavy Hair (Tóc xoăn sóng bồng bềnh + mái bay vén cao)
+        backHairGfx
+          .moveTo(-16, -12)
+          .bezierCurveTo(-22, -2, -21, 13, -13, 17)
+          .bezierCurveTo(-5, 20, 5, 20, 13, 17)
+          .bezierCurveTo(21, 13, 22, -2, 16, -12)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+
+        frontHairGfx
+          .moveTo(-15, 3)
+          .bezierCurveTo(-17, -14, -10, -23, 0, -23)
+          .bezierCurveTo(10, -23, 17, -14, 15, 3)
+          .lineTo(12, 2)
+          .bezierCurveTo(11, -8, 6, -9.5, 0, -13)
+          .bezierCurveTo(-6, -9.5, -11, -8, -12, 2)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      case 3: {
+        // Kiểu Nữ 3: Double Odango Space Buns (Tóc búi củ tỏi đôi Na Tra + ruy-băng vàng)
+        backHairGfx
+          .circle(-11, -22, 6.5)
+          .circle(11, -22, 6.5)
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        backHairGfx
+          .circle(-11, -17, 2.8)
+          .circle(11, -17, 2.8)
+          .fill({ color: 0xFFE082 })
+          .stroke({ color: 0x6B3A5B, width: 1.8 });
+
+        frontHairGfx
+          .moveTo(-14.5, 2)
+          .bezierCurveTo(-16.5, -14, -10, -22, 0, -22)
+          .bezierCurveTo(10, -22, 16.5, -14, 14.5, 2)
+          .lineTo(12, 2)
+          .lineTo(11.5, -8.5)
+          .bezierCurveTo(5, -8, -5, -8, -11.5, -8.5)
+          .lineTo(-12, 2)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+        break;
+      }
+      default: {
+        // Kiểu Nữ 4: Cute Short Bob With Star Hairpin (Tóc Bob ngắn vén tai cài kẹp ngôi sao vàng)
+        backHairGfx
+          .roundRect(-16, -13, 32, 21, 10)
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+
+        frontHairGfx
+          .moveTo(-14.5, 2)
+          .bezierCurveTo(-16.5, -14, -10, -23, 0, -23)
+          .bezierCurveTo(10, -23, 16.5, -14, 14.5, 2)
+          .lineTo(12, 1)
+          // Mái chéo vén cao từ (-4, -12) sang (11.5, -8.5) lộ trọn cả 2 mắt:
+          .bezierCurveTo(8, -8.5, 1, -9, -4, -12.5)
+          .bezierCurveTo(-7, -9, -10, -8.5, -11.5, -8.5)
+          .lineTo(-12, 1)
+          .closePath()
+          .fill({ color: hairColor })
+          .stroke(strokeOpts);
+
+        // Kẹp tóc vàng bơ (#FFE082) viền hồng (#F72585) bên thái dương trái:
+        frontHairGfx
+          .circle(-10.5, -11, 2.8)
+          .fill({ color: 0xFFE082 })
+          .stroke({ color: 0xF72585, width: 1.8 });
+        break;
+      }
+    }
+  }
+
+  // Vệt sáng bóng tóc (Anime Hair Highlight Arc) trên vòm đầu (y = -17):
+  frontHairGfx
+    .moveTo(-5.5, -16.5)
+    .quadraticCurveTo(0, -19, 5.5, -16.5)
+    .stroke({ color: 0xFFF7F2, width: 2, alpha: 0.65, cap: 'round' });
+}
+
+/**
+ * Hàm bao bọc tương thích ngược: chuyển đổi HairStyle string sang variant của drawTrendyAnimeHair
+ */
 export function drawRedesignedHair(
   backHairGfx: Graphics,
   frontHairGfx: Graphics,
@@ -347,20 +643,16 @@ export function drawRedesignedHair(
   styleIndex: number | HairStyle,
   hairColor: number
 ): void {
-  backHairGfx.clear();
-  frontHairGfx.clear();
-  const strokeOpts = { color: 0x6B3A5B, width: 2.6, join: 'round' as const, cap: 'round' as const };
-
   let variant = 0;
   if (typeof styleIndex === 'number') {
-    variant = ((styleIndex % 4) + 4) % 4;
+    variant = ((styleIndex % 5) + 5) % 5;
   } else if (gender === 'nam') {
     switch (styleIndex) {
       case 'short_neat': variant = 0; break;
-      case 'undercut': variant = 1; break;
-      case 'short_spiky': variant = 2; break;
+      case 'short_spiky': variant = 1; break;
+      case 'undercut': variant = 2; break;
       case 'curly_soft': variant = 3; break;
-      default: variant = 0; break;
+      default: variant = 4; break; // Kiểu 4: Tóc Hoàng Cửu Bảo!
     }
   } else {
     switch (styleIndex) {
@@ -368,204 +660,31 @@ export function drawRedesignedHair(
       case 'pigtails': variant = 1; break;
       case 'long_straight': variant = 2; break;
       case 'bun_high': variant = 3; break;
-      case 'curly_soft': variant = 2; break;
+      case 'curly_soft': variant = 4; break;
       default: variant = 0; break;
     }
   }
-
-  if (gender === 'nam') {
-    // 4 KIỂU TÓC NAM CHIBI HIỆN ĐẠI (Ôm trọn đỉnh đầu + có mai tóc 2 bên thái dương)
-    switch (variant) {
-      case 0: {
-        // Kiểu Nam 0: Layered Side-Swept (Tóc tỉa layer mái chéo Hàn Quốc mềm mại)
-        frontHairGfx
-          .moveTo(-15, -4)
-          .bezierCurveTo(-17, -16, -9, -23, 0, -23)
-          .bezierCurveTo(10, -23, 17, -16, 15, -3)
-          // Mai tóc phải
-          .lineTo(13, 1)
-          .lineTo(11, -6)
-          // Mái chéo 3 lọn cong mềm qua trán
-          .bezierCurveTo(6, -3, 1, -2, -3, -6)
-          .bezierCurveTo(-6, -3, -10, -3, -12, -6)
-          // Mai tóc trái
-          .lineTo(-13, 1)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      case 1: {
-        // Kiểu Nam 1: Fluffy Two-Block Comma / Curtain Part (Tóc rẽ ngôi 2 mái phồng bồng bềnh)
-        frontHairGfx
-          .moveTo(-15, -2)
-          .bezierCurveTo(-18, -15, -10, -24, 0, -22)
-          .bezierCurveTo(10, -24, 18, -15, 15, -2)
-          // Lọn mái phải uốn cong chữ C
-          .bezierCurveTo(12, -1, 7, -3, 2, -9)
-          // Ngôi giữa trán
-          .lineTo(0, -12)
-          // Lọn mái trái uốn cong chữ C đối xứng
-          .bezierCurveTo(-2, -9, -7, -3, -12, -1)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      case 2: {
-        // Kiểu Nam 2: Soft Anime Shag With Ahoge (Tóc rối phồng tự nhiên có lọn tóc vểnh đỉnh đầu)
-        frontHairGfx
-          .moveTo(-15, -2)
-          .bezierCurveTo(-17, -13, -12, -21, -3, -22)
-          // Lọn tóc Ahoge cong mềm trên đỉnh
-          .quadraticCurveTo(0, -27, 4, -22)
-          .bezierCurveTo(12, -21, 17, -13, 15, -2)
-          .lineTo(13, 2)
-          .lineTo(10, -5)
-          .lineTo(5, -2)
-          .lineTo(0, -6)
-          .lineTo(-5, -2)
-          .lineTo(-10, -5)
-          .lineTo(-13, 2)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      default: {
-        // Kiểu Nam 3: Rounded Pompadour / Clean Undercut (Tóc vuốt phồng tròn lịch lãm, không nhọn góc)
-        frontHairGfx
-          .moveTo(-14, -4)
-          .bezierCurveTo(-16, -18, -7, -25, 2, -24)
-          .bezierCurveTo(12, -24, 17, -16, 14, -4)
-          .lineTo(13, 0)
-          .lineTo(11, -7)
-          .bezierCurveTo(5, -10, -5, -10, -11, -7)
-          .lineTo(-13, 0)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-    }
-  } else {
-    // 4 KIỂU TÓC NỮ CHIBI DỄ THƯƠNG (Có lớp tóc sau backHairGfx + mái cong + 2 lọn tóc mai ôm má)
-    switch (variant) {
-      case 0: {
-        // Kiểu Nữ 0: Curved Hime Bob (Tóc Bob ngắn uốn cụp chữ C ôm trọn 2 bên má + mái bằng cong)
-        backHairGfx
-          .roundRect(-17, -16, 34, 26, 12)
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-
-        frontHairGfx
-          .moveTo(-16, 6)
-          .bezierCurveTo(-18, -12, -12, -23, 0, -23)
-          .bezierCurveTo(12, -23, 18, -12, 16, 6)
-          // Lọn mai phải cụp vào má
-          .quadraticCurveTo(13, 8, 12, 2)
-          .lineTo(11, -6)
-          // Mái vòm cong mềm mại
-          .bezierCurveTo(5, -4, -5, -4, -11, -6)
-          .lineTo(-12, 2)
-          .quadraticCurveTo(-13, 8, -16, 6)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      case 1: {
-        // Kiểu Nữ 1: Twin Pigtails & Ribbon Clips (Tóc buộc 2 chùm thấp đối xứng + mái rẽ mềm)
-        // Hai chùm tóc buộc 2 bên ở lớp sau:
-        backHairGfx
-          .ellipse(-18, 2, 6, 11)
-          .ellipse(18, 2, 6, 11)
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        // Hai nơ buộc tóc hồng đào (#FF8FAB):
-        backHairGfx
-          .circle(-15, -6, 3.2)
-          .circle(15, -6, 3.2)
-          .fill({ color: 0xFF8FAB })
-          .stroke({ color: 0x6B3A5B, width: 2 });
-
-        frontHairGfx
-          .moveTo(-15, 2)
-          .bezierCurveTo(-17, -14, -10, -23, 0, -23)
-          .bezierCurveTo(10, -23, 17, -14, 15, 2)
-          .lineTo(12, 2)
-          .lineTo(11, -5)
-          .quadraticCurveTo(5, -3, 0, -8)
-          .quadraticCurveTo(-5, -3, -11, -5)
-          .lineTo(-12, 2)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      case 2: {
-        // Kiểu Nữ 2: Wavy Cloud Long Hair (Tóc dài gợn sóng bồng bềnh đối xứng sau lưng — thay thế cục tròn cũ)
-        backHairGfx
-          .moveTo(-16, -12)
-          .bezierCurveTo(-21, -2, -20, 12, -13, 16)
-          .bezierCurveTo(-5, 19, 5, 19, 13, 16)
-          .bezierCurveTo(20, 12, 21, -2, 16, -12)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-
-        frontHairGfx
-          .moveTo(-15, 4)
-          .bezierCurveTo(-17, -14, -10, -23, 0, -23)
-          .bezierCurveTo(10, -23, 17, -14, 15, 4)
-          .lineTo(12, 3)
-          .lineTo(11, -6)
-          .bezierCurveTo(6, -3, -6, -3, -11, -6)
-          .lineTo(-12, 3)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-      default: {
-        // Kiểu Nữ 3: High Cute Odango Bun & Side Locks (Tóc búi củ tỏi tròn trên đỉnh + dải ruy-băng)
-        // Búi tóc tròn trên đỉnh (lớp sau):
-        backHairGfx
-          .circle(0, -25, 7.5)
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        // Dải nơ vàng bơ (#FFE082) ôm chân búi tóc:
-        backHairGfx
-          .roundRect(-7, -21, 14, 4, 2)
-          .fill({ color: 0xFFE082 })
-          .stroke({ color: 0x6B3A5B, width: 2 });
-
-        frontHairGfx
-          .moveTo(-15, 4)
-          .bezierCurveTo(-17, -14, -10, -22, 0, -22)
-          .bezierCurveTo(10, -22, 17, -14, 15, 4)
-          .lineTo(12, 3)
-          .lineTo(11, -5)
-          .quadraticCurveTo(4, -3, 0, -7)
-          .quadraticCurveTo(-4, -3, -11, -5)
-          .lineTo(-12, 3)
-          .closePath()
-          .fill({ color: hairColor })
-          .stroke(strokeOpts);
-        break;
-      }
-    }
-  }
-
-  // Vệt sáng bóng tóc (Anime Hair Highlight Arc) mềm mại trên đỉnh đầu:
-  frontHairGfx
-    .moveTo(-6, -16)
-    .quadraticCurveTo(0, -19, 6, -16)
-    .stroke({ color: 0xFFF7F2, width: 2, alpha: 0.65, cap: 'round' });
+  drawTrendyAnimeHair(backHairGfx, frontHairGfx, gender, variant, hairColor);
 }
 
 /**
- * 4E-03: Hàm vẽ chân + ống quần nam đối xứng tuyệt đối cho cả 2 chân (leftLeg & rightLeg)
+ * 4F-03: Hai ống quần (leftPantSleeve & rightPantSleeve) GIỐNG HỆT NHAU 100% ĐẾN TỪNG PIXEL
+ */
+export function drawSymmetricalPantSleeve(
+  sleeveGfx: Graphics,
+  pantStyle: 'shorts' | 'pants',
+  bottomColor: number
+): void {
+  sleeveGfx.clear();
+  const h = pantStyle === 'pants' ? 11.5 : 7.0; // Cả 2 chân có cùng chiều dài h chính xác 100%!
+  sleeveGfx
+    .roundRect(-4.2, -1, 8.4, h, 2.2)
+    .fill({ color: bottomColor })
+    .stroke({ color: 0x6B3A5B, width: 2.4 });
+}
+
+/**
+ * 4E-03 & 4F-03: Hàm vẽ chân + ống quần nam đối xứng tuyệt đối cho cả 2 chân (leftLeg & rightLeg)
  */
 export function buildSymmetricalLeg(
   isMale: boolean,
@@ -594,14 +713,10 @@ export function buildSymmetricalLeg(
     .fill({ color: 0x6B3A5B });
   legContainer.addChild(limbGfx);
 
-  // C. ỐNG QUẦN (pantSleeveGfx) — vẽ đối xứng tại tâm x = 0
+  // C. ỐNG QUẦN (pantSleeveGfx) — vẽ đối xứng tại tâm x = 0 qua drawSymmetricalPantSleeve
   const pantSleeveGfx = new Graphics();
   if (isMale || pantStyle !== 'skirt') {
-    const sleeveHeight = pantStyle === 'pants' ? 12.5 : 7.5;
-    pantSleeveGfx
-      .roundRect(-4.6, -1, 9.2, sleeveHeight, 2.5)
-      .fill({ color: bottomColor })
-      .stroke({ color: 0x6B3A5B, width: 2.4 });
+    drawSymmetricalPantSleeve(pantSleeveGfx, pantStyle === 'shorts' ? 'shorts' : 'pants', bottomColor);
   }
   legContainer.addChild(pantSleeveGfx);
 
@@ -929,47 +1044,29 @@ export function buildCharacter(
   const underwearGraphics = new Graphics();
 
   if (isFemale) {
-    // Quần bí bo chun màu trơn gọn gàng (bloomers), KHÔNG có chấm bi hay vòng tròn nhỏ thừa (4D-9)
+    // 4F-05: Quần đùi bảo hộ nhỏ gọn màu hồng phấn (#FFC2D1) cao đúng 5.5px sát hông
+    // Tuyệt đối không vẽ mảng trắng to đùng che cẳng chân!
     underwearGraphics
-      .roundRect(-10, 0, 20, 14, 5)
-      .fill(WORLD_COLORS.bgCream)
-      .stroke(strokeThick);
-    // Quần bí luôn ẩn mặc định, chỉ hiện khi váy tốc hoặc bị gió hất
+      .roundRect(-7.2, 0, 14.4, 5.5, 2.2)
+      .fill({ color: 0xFFC2D1 })
+      .stroke({ color: 0x6B3A5B, width: 2.2 });
     underwearContainer.visible = false;
   } else if (config.gender === 'nam') {
-    // Quần đùi boxer chấm bi hoạt hình cho nam - MỖI NGƯỜI MỘT MÀU KHÁC NHAU TỪ BẢNG MÀU DESIGN.MD
-    const boxerColors = [
-      WORLD_COLORS.accentPink,
-      WORLD_COLORS.mint,
-      WORLD_COLORS.butter,
-      WORLD_COLORS.lavender,
-      WORLD_COLORS.coralHover,
-      WORLD_COLORS.accentLotus,
-      WORLD_COLORS.dangerSoft,
-      WORLD_COLORS.textSubtle,
-    ];
-    const dotColor1 = boxerColors[Math.abs(config.bottomColor + config.shirtColor) % boxerColors.length]!;
-    const dotColor2 = boxerColors[Math.abs(config.bottomColor * 3 + 1) % boxerColors.length]!;
-
+    // 4F-06: Quần đùi chấm bi hoạt hình cho nam (polkaDotBoxers: nền trắng kem #FFF7F2 chấm bi hồng #F72585)
     underwearGraphics
-      .roundRect(-11, 0, 22, 14, 5)
-      .fill(WORLD_COLORS.bgCream)
-      .stroke(strokeThick);
-    // Đường xẻ đũng quần boxer
-    underwearGraphics.moveTo(0, 3).lineTo(0, 14).stroke(strokeThin);
-    underwearGraphics.circle(-5, 4, 1.8).fill(dotColor1);
-    underwearGraphics.circle(5, 4, 1.8).fill(dotColor1);
-    underwearGraphics.circle(0, 8, 1.8).fill(dotColor2);
-    underwearGraphics.circle(-6, 11, 1.8).fill(dotColor2);
-    underwearGraphics.circle(6, 11, 1.8).fill(dotColor1);
-    // Ẩn mặc định, chỉ hiện khi bị tuột quần dài (detachPants)
+      .roundRect(-7.8, 0, 15.6, 7.5, 2.5)
+      .fill({ color: 0xFFF7F2 })
+      .stroke({ color: 0x6B3A5B, width: 2.4 });
+    // 5 chấm bi hồng cánh sen (#F72585) nổi bật trên quần đùi:
+    for (const [dx, dy] of [[-4.5, 2.5], [0, 2.0], [4.5, 2.5], [-2.5, 5.2], [2.5, 5.2]] as const) {
+      underwearGraphics.circle(dx, dy, 1.35).fill({ color: 0xF72585 });
+    }
     underwearContainer.visible = false;
   } else {
-    // Quần bảo hộ trung tính cho giới tính khác
     underwearGraphics
-      .roundRect(-11, 0, 22, 14, 5)
-      .fill(WORLD_COLORS.bgCream)
-      .stroke(strokeThick);
+      .roundRect(-7.8, 0, 15.6, 7.5, 2.5)
+      .fill({ color: 0xFFF7F2 })
+      .stroke({ color: 0x6B3A5B, width: 2.4 });
     underwearContainer.visible = false;
   }
   underwearContainer.addChild(underwearGraphics);
@@ -996,66 +1093,67 @@ export function buildCharacter(
     overallG.moveTo(7, -8).lineTo(7, -14).stroke({ width: 3.5, color: config.bottomColor });
     overallG.circle(-7, -7, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
     overallG.circle(7, -7, 2).fill(WORLD_COLORS.butter).stroke(strokeThin);
-    // Hông và đũng
-    overallG.roundRect(-11, 0, 22, 10, 3).fill(config.bottomColor).stroke(strokeThick);
-    overallG.moveTo(0, 1).lineTo(0, 10).stroke(strokeThin);
+    overallG.roundRect(-7.2, 0, 14.4, 7.5, 2.5).fill(config.bottomColor).stroke(strokeThick);
     bottomsContainer.addChild(overallG);
 
-    // 2 ống quần riêng gắn trực tiếp vào bodyContainer để phân lớp độc lập (4D-10)
     leftPantLeg = new Container();
     leftPantLeg.position.set(-6, 18);
     leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
     const leftG = new Graphics();
-    leftG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
+    drawSymmetricalPantSleeve(leftG, 'pants', config.bottomColor);
     leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
     rightPantLeg.position.set(6, 18);
     rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
     const rightG = new Graphics();
-    rightG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
+    drawSymmetricalPantSleeve(rightG, 'pants', config.bottomColor);
     rightPantLeg.addChild(rightG);
 
     bodyContainer.addChild(leftPantLeg, rightPantLeg);
   } else {
-    // QUẦN NAM (PANTS / SHORTS):
-    // 1. Phần cạp quần đối xứng tại x = -9.5..+9.5
+    // 4F-03: QUẦN NAM (PANTS / SHORTS):
+    // 1. Phần cạp quần đối xứng tại x ∈ [-7.2, +7.2], TUYỆT ĐỐI KHÔNG LÒI BLOCK RA HÔNG
     const isShorts = config.bottomType === 'shorts';
     const pelvisG = new Graphics();
-    pelvisG.roundRect(-9.5, 0, 19, 6.5, 3).fill(config.bottomColor).stroke(strokeThick);
-    pelvisG.moveTo(0, 1).lineTo(0, 6.5).stroke(strokeThin);
+    pelvisG
+      .roundRect(-7.2, 0, 14.4, 7.5, 2.5)
+      .fill({ color: config.bottomColor })
+      .stroke({ color: 0x6B3A5B, width: 2.4 });
     bottomsContainer.addChild(pelvisG);
 
-    // 2. Hai ống quần riêng biệt gắn trực tiếp vào bodyContainer (4D-10)
-    const legLen = isShorts ? 10 : 20;
-
+    // 2. Hai ống quần riêng biệt đối xứng 100% qua drawSymmetricalPantSleeve
     leftPantLeg = new Container();
     leftPantLeg.position.set(-6, 18);
     leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
     const leftG = new Graphics();
-    leftG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
-    leftG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
+    drawSymmetricalPantSleeve(leftG, isShorts ? 'shorts' : 'pants', config.bottomColor);
     leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
     rightPantLeg.position.set(6, 18);
     rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
     const rightG = new Graphics();
-    rightG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
-    rightG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
+    drawSymmetricalPantSleeve(rightG, isShorts ? 'shorts' : 'pants', config.bottomColor);
     rightPantLeg.addChild(rightG);
 
     bodyContainer.addChild(leftPantLeg, rightPantLeg);
   }
   bodyContainer.addChild(bottomsContainer);
 
+  // Layer tracking container for PERSON_LAYERS.TORSO
+  const torsoBaseLayer = new Container();
+  torsoBaseLayer.zIndex = PERSON_LAYERS.TORSO;
+  bodyContainer.addChild(torsoBaseLayer);
+
   // --- THÂN MÌNH & ÁO (TORSO & SHIRT) ---
+  // 4F-02: Đặt torso ở zIndex = 62 nằm TRÊN pelvisWaistband (zIndex = 48) để thân áo liền mạch, không còn đường line ngang bụng!
   const torsoContainer = new Container();
   torsoContainer.position.set(0, 0);
-  torsoContainer.zIndex = isFemale ? CHARACTER_Z_LAYERS.TORSO : PERSON_LAYERS.TORSO;
+  torsoContainer.zIndex = isFemale ? CHARACTER_Z_LAYERS.TORSO : 62;
   const torsoGraphics = new Graphics();
 
-  // Thân áo bo tròn, đỉnh vai tại y = -4
+  // Thân áo bo tròn, đỉnh vai tại y = -4, phủ xuống che cạp quần
   torsoGraphics
     .roundRect(-11, -4, 22, 20, 6)
     .fill(config.shirtColor)
@@ -1069,16 +1167,11 @@ export function buildCharacter(
   torsoContainer.addChild(torsoGraphics);
   bodyContainer.addChild(torsoContainer);
 
-  // --- VẠT ÁO PHỦ CẠP QUẦN (SHIRT HEM - 4D-10) ---
+  // --- VẠT ÁO PHỦ CẠP QUẦN (SHIRT HEM) ---
+  // 4F-02: Xóa mọi nét vẽ gấu áo/đai bụng thừa cắt ngang bụng áo Nam. Giữ container để tương thích.
   const shirtHemContainer = new Container();
   shirtHemContainer.position.set(0, 0);
   shirtHemContainer.zIndex = PERSON_LAYERS.SHIRT_HEM;
-  if (!isFemale) {
-    const shirtHemG = new Graphics();
-    shirtHemG.roundRect(-11, 11, 22, 5, 2).fill(config.shirtColor).stroke(strokeThick);
-    shirtHemG.moveTo(-10, 14.5).lineTo(10, 14.5).stroke(strokeThin);
-    shirtHemContainer.addChild(shirtHemG);
-  }
   bodyContainer.addChild(shirtHemContainer);
 
   // --- HAI TAY (ARMS) — TAY TRƯỚC VÀ TAY SAU THÂN VỚI THỨ TỰ LAYER CHUẨN ---
@@ -1126,20 +1219,20 @@ export function buildCharacter(
     .stroke(strokeThick);
 
   // Má hồng đào phúng phính
-  headGraphics.circle(-9, -7, 3.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
-  headGraphics.circle(9, -7, 3.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
+  headGraphics.circle(-9, -1.5, 3.2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
+  headGraphics.circle(9, -1.5, 3.2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.55 });
 
-  // Mắt tròn hoạt hình có đốm sáng long lanh chuẩn StyleKit
-  headGraphics.circle(-6, -10, 2.8).fill(StyleKit.STROKE_COLOR);
-  headGraphics.circle(6, -10, 2.8).fill(StyleKit.STROKE_COLOR);
-  headGraphics.circle(-7, -11.2, 1.1).fill(0xffffff);
-  headGraphics.circle(5, -11.2, 1.1).fill(0xffffff);
+  // 4F-01: Mắt tròn hoạt hình chuẩn tại y = -3.5 (từ y = -5.7 đến y = -1.3), lộ rõ 100% dưới mái tóc (mái ở y <= -8.0)
+  headGraphics.circle(-6, -3.5, 2.2).fill(StyleKit.STROKE_COLOR);
+  headGraphics.circle(6, -3.5, 2.2).fill(StyleKit.STROKE_COLOR);
+  headGraphics.circle(-7, -4.5, 0.9).fill(0xffffff);
+  headGraphics.circle(5, -4.5, 0.9).fill(0xffffff);
 
   // Miệng cười xinh
-  headGraphics.arc(0, -5, 3, 0.2, Math.PI - 0.2, false).stroke(strokeThin);
+  headGraphics.arc(0, 1.5, 3, 0.2, Math.PI - 0.2, false).stroke(strokeThin);
   headContainer.addChild(headGraphics);
 
-  // --- TÓC TRƯỚC (HAIR FRONT 2 LỚP CHIBI VECTOR THEO THIẾT KẾ MỚI 4E-02) ---
+  // --- TÓC TRƯỚC (HAIR FRONT 2 LỚP CHIBI VECTOR THEO THIẾT KẾ MỚI 4F-01) ---
   const frontHair = new Graphics();
   frontHair.zIndex = 74;
   headContainer.addChild(frontHair);
@@ -1150,9 +1243,9 @@ export function buildCharacter(
   // --- PHỤ KIỆN (KÍNH MẮT / TAI NGHE / NÓN / KHĂN / HOODIE) ---
   if (config.accessory === 'glasses') {
     const glasses = new Graphics();
-    glasses.roundRect(-10, -13, 8, 6, 2).stroke(strokeThin);
-    glasses.roundRect(2, -13, 8, 6, 2).stroke(strokeThin);
-    glasses.moveTo(-2, -10).lineTo(2, -10).stroke(strokeThin);
+    glasses.roundRect(-10, -6.5, 8, 6, 2).stroke(strokeThin);
+    glasses.roundRect(2, -6.5, 8, 6, 2).stroke(strokeThin);
+    glasses.moveTo(-2, -3.5).lineTo(2, -3.5).stroke(strokeThin);
     headContainer.addChild(glasses);
   } else if (config.accessory === 'headphone') {
     const hp = new Graphics();
@@ -1214,6 +1307,7 @@ export function buildCharacter(
     leftPantSleeve: leftLegBuild.pantSleeveGfx,
     rightPantSleeve: rightLegBuild.pantSleeveGfx,
     shirtHemContainer,
+    torsoContainer,
     bottomsContainer,
     underwearContainer,
     isCustomAvatar: false,

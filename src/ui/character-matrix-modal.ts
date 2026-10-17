@@ -497,6 +497,12 @@ export class CharacterMatrixModal {
           if (built.rightPantSleeve) built.rightPantSleeve.visible = false;
           built.underwearContainer.visible = true;
         }
+      } else {
+        built.underwearContainer.visible = false;
+        if (built.leftPantLeg) built.leftPantLeg.visible = true;
+        if (built.rightPantLeg) built.rightPantLeg.visible = true;
+        if (built.leftPantSleeve) built.leftPantSleeve.visible = true;
+        if (built.rightPantSleeve) built.rightPantSleeve.visible = true;
       }
 
       const poseKey: PoseType =

@@ -257,7 +257,11 @@ export const ufoMode: UFOPickMode = {
       timeline.cancel();
       audio.stop('ufo_beam_loop');
       void camera.reset(0.2);
-      allSprites.forEach((s) => s.clearPose());
+      allSprites.forEach((s) => {
+        s.clearPose();
+        s.restoreOuterBottomsAfterRound();
+        s.setLevitationOffset(0);
+      });
       chosenSprites.forEach((s) => {
         s.isControlled = false;
         if (s.built?.shadow) s.built.shadow.visible = true;
@@ -300,6 +304,8 @@ export const ufoMode: UFOPickMode = {
 
           // 3. Toàn cảnh hoảng loạn, chạy tán loạn
           allSprites.forEach((sprite, idx) => {
+            sprite.restoreOuterBottomsAfterRound();
+            sprite.setLevitationOffset(0);
             sprite.setLookUp(false);
             const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
             sprite.setPanic(true, dir);
@@ -450,21 +456,23 @@ export const ufoMode: UFOPickMode = {
               actors.applyEffectToKind('npc', 'panic', { intensity: 0.8 });
               actors.applyEffectToKind('creature', 'float', { phase: 0 });
 
-              // Pose khóa ban đầu
+              // 4F-07: Chuyển sang MỨC ĐỘ 2 - UFO Bật Tia Hút: Quần/váy bay lên, mọi người lơ lửng, cử động liên tục
               allSprites.forEach((sprite) => {
                 if (!sprite.alive) return;
                 const gender = sprite.person?.gender || sprite.built.config.gender;
-                if (sprite.built.isCustomAvatar) {
+                sprite.stripOuterBottomsForRound();
+                if (sprite.built.isCustomAvatar || sprite.built.creature) {
                   sprite.setPose('flail', { lock: true, force: true });
                 } else if (gender === 'nam') {
-                  sprite.setPose('flail', { lock: true, force: true });
+                  sprite.setPose('ufoMaleFlail', { lock: true, force: true });
                 } else if (gender === 'nu') {
-                  sprite.setPose('holdSkirt', { lock: true, force: true });
+                  sprite.setPose('ufoFemaleCover', { lock: true, force: true });
                 } else {
                   sprite.setPose('flail', { lock: true, force: true });
                 }
                 sprite.setStrugglingFloating(true);
               });
+              gagManager.triggerGagsForSprites(allSprites, ctx.config.clothingGagAllowed);
             }
           } else {
             beam.setAlpha(0);
@@ -518,6 +526,9 @@ export const ufoMode: UFOPickMode = {
 
             // C1: CẤM BÓP MÉO NHÂN VẬT - scale X và Y luôn bằng 1.0
             sprite.setFloating(-(currentLift + swayY), swayRot, 1.0, 1.0);
+            const hoverLift = -36 - (idx % 3) * 7 + Math.sin(runningTime * 6.5 + idx) * 9;
+            sprite.setLevitationOffset(hoverLift);
+            sprite.updateDynamicPoseAnimation(dt);
           });
 
           // Đồ vật bay bổng
@@ -529,7 +540,7 @@ export const ufoMode: UFOPickMode = {
             prop.container.rotation = prop.baseRot + Math.sin(runningTime * 2.5 + phaseOffset) * 0.14 * (1 - prop.weight);
           });
 
-          gagManager.update(dt, runningTime, allSprites);
+          gagManager.update(dt, runningTime, allSprites, ufo.hatchPoint());
         },
       });
 
@@ -716,16 +727,13 @@ export const ufoMode: UFOPickMode = {
               if (sprite.built.isCustomAvatar || sprite.built.creature) {
                 sprite.setPose('flail', { lock: true, force: true });
               } else if (gender === 'nam') {
-                if (sprite.maleGagPose) {
-                  sprite.setPose('coverBoxers', { lock: true, force: true, keepGag: true });
-                } else {
-                  sprite.setPose('flail', { lock: true, force: true });
-                }
+                sprite.setPose('ufoMaleFlail', { lock: true, force: true, keepGag: true });
               } else if (gender === 'nu') {
-                sprite.setPose('holdSkirt', { lock: true, force: true, keepGag: true });
+                sprite.setPose('ufoFemaleCover', { lock: true, force: true, keepGag: true });
               } else {
                 sprite.setPose('flail', { lock: true, force: true });
               }
+              sprite.updateDynamicPoseAnimation(dt);
 
               // Cập nhật hiệu ứng nổi bật (halo tĩnh và bóng chân nhỏ dần trên đất theo I2)
               highlightManager?.updateVictim(sprite, hp.x, hp.y, rawProg, dt, startPt);
@@ -772,9 +780,11 @@ export const ufoMode: UFOPickMode = {
           remainingSprites.forEach((sprite) => {
             if (!sprite.alive) return;
             sprite.applyLandingBounce(fallT);
+            sprite.updateDynamicPoseAnimation(dt);
 
             if (fallT >= 0.7 && !sprite.isPanicking && sprite.calmingRunTimer <= 0) {
               sprite.setStrugglingFloating(false);
+              sprite.setLevitationOffset(0);
               sprite.clearPose();
               sprite.startCalmingRun(2200);
               speech.say(sprite.id, 'Hú hồn chim én!', { owner: 'ufo', ttl: 1800 });
@@ -800,7 +810,7 @@ export const ufoMode: UFOPickMode = {
             }
           });
 
-          gagManager.update(dt, runningTime, allSprites);
+          gagManager.update(dt, runningTime, allSprites, ufo.hatchPoint());
         },
       });
 
@@ -970,6 +980,8 @@ export const ufoMode: UFOPickMode = {
       allSprites.forEach((sprite) => {
         if (sprite && !sprite.root?.destroyed) {
           sprite.clearPose();
+          sprite.restoreOuterBottomsAfterRound();
+          sprite.setLevitationOffset(0);
         }
       });
     }

@@ -107,7 +107,8 @@ export class AirBubbleActor extends Container {
         this.backG.visible = val;
         this.frontG.visible = val;
         this.highlightG.visible = val;
-        this.namePlateContainer.visible = val;
+        this.namePlateContainer.visible = false;
+        this.namePlateContainer.renderable = false;
       },
       configurable: true,
     });
@@ -215,6 +216,8 @@ export class AirBubbleActor extends Container {
     const r = this.bubbleRadius;
 
     this.namePlateContainer.y = -r - 14;
+    this.namePlateContainer.visible = false;
+    this.namePlateContainer.renderable = false;
 
     try {
       if (this.namePlateText) {
@@ -300,11 +303,9 @@ export class AirBubbleActor extends Container {
     if (sprite.bubble && !bubbles.isFocused(sprite.id)) {
       sprite.bubble.setVisible(false);
     }
-    if (bubbles.isFocused(sprite.id)) {
-      this.namePlateContainer.visible = false;
-    } else {
-      this.namePlateContainer.visible = true;
-    }
+    // 4F-11: Ẩn hoàn toàn namePlateContainer cũ, hiển thị duy nhất WinnerNamePill to rõ trên topmostWinnerNameHUD
+    this.namePlateContainer.visible = false;
+    this.namePlateContainer.renderable = false;
 
     // Đưa vào trạng thái bơi qua Pose API chuẩn hóa (LỖI 5: không giật tay chân)
     sprite.markCapturedByMode(true);

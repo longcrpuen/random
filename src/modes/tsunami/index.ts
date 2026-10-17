@@ -102,6 +102,7 @@ export const tsunamiMode: TsunamiPickMode = {
     backdrop.resetAllEffects();
     actors.resetAll();
     speech.clearByOwner('tsunami');
+    stage.clearAllWinnerNamePills();
     camera.reset(0.2).catch(() => {});
   },
 
@@ -514,6 +515,12 @@ export const tsunamiMode: TsunamiPickMode = {
             bubble.setFlightProgress(t);
             bubble.updatePhysics(dt);
           });
+
+          // 4F-11: Giữ bảng tên to rõ WinnerNamePill rực rỡ xuyên suốt phase_c
+          chosenSprites.forEach((sprite) => {
+            stage.showWinnerNamePill(sprite);
+            stage.syncWinnerNamePillPosition(sprite);
+          });
         },
       });
 
@@ -619,6 +626,10 @@ export const tsunamiMode: TsunamiPickMode = {
             const shakeX = Math.sin(p * Math.PI * 12) * 5 * p;
             bubble.setShellTransform(hoverX + shakeX, hoverY, swell);
             bubble.setWarningStroke(true);
+            if (chosenSprite) {
+              stage.showWinnerNamePill(chosenSprite);
+              stage.syncWinnerNamePillPosition(chosenSprite);
+            }
           },
         });
 

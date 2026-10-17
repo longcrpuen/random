@@ -240,11 +240,12 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'flail': {
-      // VÙNG VẪY QUẪY ĐẠP TRÊN KHÔNG (NAM/KHAC TRONG UFO - 4B-03): Cả 2 tay ở layer trên zIndex = 80
+      // 4F-04: VÙNG VẪY QUẪY ĐẠP TRÊN KHÔNG — 2 TAY DANG RỘNG RA 2 BÊN NGOÀI THÂN (zIndex = 80)
       armLayerLeft = 'front';
       armLayerRight = 'front';
-      leftArmRot = -1.75 + Math.sin(armPhase * 2.8) * 0.8;
-      rightArmRot = 1.75 + Math.sin(armPhase * 2.8 + 1.0) * 0.8;
+      const wave = Math.sin(armPhase * 2.8) * 0.48;
+      leftArmRot = 1.95 + wave;   // Chĩa rộng sang bên TRÁI (~112 độ) và quạt lên xuống
+      rightArmRot = -1.95 - wave; // Chĩa rộng sang bên PHẢI (~-112 độ) và quạt lên xuống
       leftLegRot = Math.sin(legPhase * 2.0) * 0.65;
       rightLegRot = -Math.sin(legPhase * 2.0) * 0.65;
       leftPantLegRot = leftLegRot;
@@ -263,6 +264,61 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       customScaleX = 1.0;
       customScaleY = 1.0;
       customY = Math.sin(armPhase * 2) * 4.0;
+      break;
+    }
+
+    case 'ufoMaleFlail': {
+      // 4F-07: NAM KHUA TAY MÚA CHÂN VÙNG VẪY LIÊN TỤC TRÊN KHÔNG
+      armLayerLeft = 'front';
+      armLayerRight = 'front';
+      const wave = Math.sin(armPhase * 3.2) * 0.48;
+      leftArmRot = 1.95 + wave;   // Dang rộng sang bên TRÁI
+      rightArmRot = -1.95 - wave; // Dang rộng sang bên PHẢI
+      leftLegRot = Math.sin(legPhase * 2.8) * 0.68;
+      rightLegRot = -Math.sin(legPhase * 2.8) * 0.68;
+      leftPantLegRot = leftLegRot;
+      rightPantLegRot = rightLegRot;
+      pantLegStretch = 1.0;
+
+      skirtSway = 0;
+      skirtSkew = 0;
+      skirtScaleY = 1.0;
+
+      headRot = Math.sin(armPhase * 2.5) * 0.22;
+      bodyRot = Math.sin(legPhase * 2.0) * 0.14;
+      bodyY = Math.sin(legPhase * 2.5) * 4.0;
+
+      customRot = Math.sin(armPhase * 2) * 0.2;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
+      customY = Math.sin(armPhase * 2) * 4.0;
+      break;
+    }
+
+    case 'ufoFemaleCover': {
+      // 4F-07: NỮ CHE QUẦN BẢO HỘ + LẮC NGƯỜI ĐẠP CHÂN LIÊN TỤC TRÊN KHÔNG
+      armLayerLeft = 'front';
+      armLayerRight = 'front';
+      leftArmRot = -0.42 + Math.sin(armPhase * 2.2) * 0.12;
+      rightArmRot = 0.42 - Math.sin(armPhase * 2.2) * 0.12;
+      leftLegRot = Math.sin(legPhase * 3.0) * 0.48 + 0.1;
+      rightLegRot = -Math.sin(legPhase * 3.0) * 0.48 - 0.1;
+      leftPantLegRot = leftLegRot;
+      rightPantLegRot = rightLegRot;
+      pantLegStretch = 1.0;
+
+      skirtSway = Math.sin(armPhase * 2.5) * 0.25;
+      skirtSkew = Math.sin(armPhase * 2.5) * 0.28;
+      skirtScaleY = 1.05;
+
+      headRot = Math.sin(armPhase * 2.0) * 0.18;
+      bodyRot = Math.sin(armPhase * 2.5) * 0.12;
+      bodyY = Math.sin(armPhase * 2.8) * 3.5;
+
+      customRot = Math.sin(armPhase * 2) * 0.15;
+      customScaleX = 1.0;
+      customScaleY = 1.0;
+      customY = Math.sin(armPhase * 2) * 3.5;
       break;
     }
 

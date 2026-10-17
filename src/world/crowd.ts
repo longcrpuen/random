@@ -872,6 +872,14 @@ export class CrowdManager {
     // Cập nhật tọa độ bám theo người mượt mà mỗi frame
     for (let i = 0; i < count; i++) {
       const current = this.bubbleSpritesList[i]!;
+      // 4F-09: Khi nhân vật bị bắt (isCaptured = true), tắt hoàn toàn nameBubble nhỏ, chỉ giữ WinnerNamePill
+      if (current.isCaptured) {
+        if (current.bubble) {
+          current.bubble.root.renderable = false;
+          current.bubble.root.visible = false;
+        }
+        continue;
+      }
       const isFocused = bubbles.isFocused(current.id);
       if (bubbles.hasFocus() && !isFocused) {
         current.bubble!.root.visible = false;
@@ -937,12 +945,8 @@ export class CrowdManager {
       if (!sprite.bubble) continue;
       if (idSet.has(sprite.id) && sprite.alive) {
         sprite.revealAsCapturedWinner();
-        // 4B-07: Đưa NameBubble của người bị bắt lên Layer cao nhất toàn cảnh (zIndex = 999999)
-        if (this.capturedNameOverlayLayer && sprite.bubble.root.parent !== this.capturedNameOverlayLayer) {
-          this.capturedNameOverlayLayer.addChild(sprite.bubble.root);
-        } else if (sprite.bubble.root.parent !== this.bubblesContainer) {
-          this.bubblesContainer.addChild(sprite.bubble.root);
-        }
+        sprite.bubble.root.renderable = false;
+        sprite.bubble.root.visible = false;
       } else {
         sprite.bubble.root.alpha = 0;
         sprite.bubble.setVisible(false);
@@ -957,6 +961,11 @@ export class CrowdManager {
     for (const sprite of this.sprites) {
       if (!sprite.bubble) continue;
       if (chosenIds.has(sprite.id) && sprite.alive) {
+        if (sprite.isCaptured) {
+          sprite.bubble.root.renderable = false;
+          sprite.bubble.root.visible = false;
+          continue;
+        }
         sprite.bubble.setHighlighted(true);
         sprite.bubble.root.scale.set(1.65, 1.65);
         sprite.bubble.root.alpha = 1.0;

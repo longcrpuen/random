@@ -262,12 +262,111 @@ export class PersonSprite implements Actor {
     }
   }
 
+  public isBottomsStripped: boolean = false;
+
+  public syncBottomsVisibility(): void {
+    if (!this.built || this.built.isCustomAvatar) return;
+    const isMale = this.built.config.gender === 'nam';
+    if (this.isBottomsStripped) {
+      if (isMale) {
+        if (this.built.bottomsContainer) this.built.bottomsContainer.visible = false;
+        if (this.built.leftPantLeg) this.built.leftPantLeg.visible = false;
+        if (this.built.rightPantLeg) this.built.rightPantLeg.visible = false;
+        if (this.built.leftPantSleeve) this.built.leftPantSleeve.visible = false;
+        if (this.built.rightPantSleeve) this.built.rightPantSleeve.visible = false;
+        if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = false;
+        if (this.built.underwearContainer) this.built.underwearContainer.visible = true;
+      } else if (this.built.config.gender === 'nu') {
+        if (this.built.underwearContainer) this.built.underwearContainer.visible = true;
+      }
+    } else {
+      if (this.built.bottomsContainer) this.built.bottomsContainer.visible = true;
+      if (this.built.leftPantLeg) this.built.leftPantLeg.visible = true;
+      if (this.built.rightPantLeg) this.built.rightPantLeg.visible = true;
+      if (this.built.leftPantSleeve) this.built.leftPantSleeve.visible = true;
+      if (this.built.rightPantSleeve) this.built.rightPantSleeve.visible = true;
+      if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = true;
+      if (this.built.underwearContainer) this.built.underwearContainer.visible = false;
+    }
+  }
+
+  public stripOuterBottomsForRound(): void {
+    this.isBottomsStripped = true;
+    this.syncBottomsVisibility();
+  }
+
+  public restoreOuterBottomsAfterRound(): void {
+    this.isBottomsStripped = false;
+    this.syncBottomsVisibility();
+  }
+
+  public setLevitationOffset(offsetY: number): void {
+    this.floatOffsetY = offsetY;
+    if (this.built?.root) {
+      this.built.root.y = offsetY;
+    }
+  }
+
+  public updateDynamicPoseAnimation(dt: number): void {
+    if (!this.alive) return;
+    this.animPhase += 0.08 * dt;
+    const dynamicPhase = this.walkPhase + this.animPhase;
+    let armPhase = this.poseOptions.armPhase !== undefined ? this.poseOptions.armPhase : dynamicPhase;
+    let legPhase = this.poseOptions.legPhase !== undefined ? this.poseOptions.legPhase : dynamicPhase;
+
+    if (this.currentPose === 'flail' || this.currentPose === 'ufoMaleFlail' || this.isStrugglingFloating) {
+      armPhase = this.animPhase * 2.4;
+      legPhase = this.animPhase * 2.6;
+    } else if (this.currentPose === 'ufoFemaleCover' || this.currentPose === 'holdSkirt' || this.femaleHoldingSkirt) {
+      armPhase = this.animPhase * 2.0;
+      legPhase = this.animPhase * 2.2;
+    }
+
+    const dir = (this.direction >= 0 ? 1 : -1) as 1 | -1;
+    const angles = solvePoseAngles(this.currentPose, {
+      phase: dynamicPhase,
+      armPhase,
+      legPhase,
+      isPanicking: this.isPanicking,
+      isPaused: this.isPaused,
+      isPhoneCalling: this.isPhoneCalling,
+      direction: dir,
+    });
+
+    if (this.built?.bodyContainer) {
+      this.built.leftArm.rotation = angles.leftArmRot;
+      this.built.rightArm.rotation = angles.rightArmRot;
+      this.built.leftLeg.rotation = angles.leftLegRot;
+      this.built.rightLeg.rotation = angles.rightLegRot;
+      this.built.headContainer.rotation = angles.headRot;
+      this.built.bodyContainer.rotation = angles.bodyRot;
+      this.built.bodyContainer.y = angles.bodyY;
+      this.built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
+      this.updateDirectionLayers();
+    }
+  }
+
   public markCapturedByMode(captured: boolean): void {
     this.isCaptured = captured;
     this.isControlledByMode = captured;
     if (captured) {
       this.isControlled = true;
       this.speed = 0;
+      // 4F-09: BẮT BUỘC TẮT NGAY LẬP TỨC Ô TÊN NHỎ GỐC (nameBubble) VÀ BONG BÓNG THOẠI:
+      if (this.bubble) {
+        this.bubble.setVisible(false);
+        this.bubble.root.visible = false;
+        this.bubble.root.renderable = false;
+        this.bubble.root.alpha = 0;
+      }
+      this.clearSpeechBubble?.();
+    } else {
+      if (this.bubble) {
+        this.bubble.root.renderable = true;
+        this.bubble.setVisible(true);
+        this.bubble.root.visible = true;
+        this.bubble.root.alpha = 1;
+      }
     }
   }
 
@@ -277,36 +376,32 @@ export class PersonSprite implements Actor {
     if (this.bubble) {
       this.bubble.restoreName();
       this.bubble.setVisible(false);
+      this.bubble.root.visible = false;
     }
   }
 
-  public revealAsCapturedWinner(scale = 1.65): void {
+  public revealAsCapturedWinner(_scale = 1.65): void {
     this.markCapturedByMode(true);
-    // 4E-09: 1. Giữ nguyên kích cỡ nhân vật bình thường 1.0x (không phóng to 1.35x hay 1.7x)
+    // 4E-09: Giữ nguyên kích cỡ nhân vật bình thường 1.0x (không phóng to 1.35x hay 1.7x)
     this.root.scale.set(1, 1);
 
-    // 4E-09: 2. Xóa và chặn câu thoại (quip/speech), CHỈ hiển thị Tên phóng to
+    // 4E-09: Xóa và chặn câu thoại (quip/speech), CHỈ hiển thị Tên phóng to
     this.clearSpeechBubble();
     this.isSpeechBlocked = true;
 
-    // 4E-07 & 4E-10: 3. Hiển thị bảng tên trên topmostWinnerNameHUD (layer ưu tiên tuyệt đối zIndex = 9999999)
+    // 4F-09: TẮT HOÀN TOÀN BẢNG TÊN NHỎ GỐC (renderable = false) ĐỂ KHÔNG BAO GIỜ HIỆN 2 BẢNG TÊN TRÊN CANVAS
+    if (this.bubble) {
+      this.bubble.root.scale.set(_scale, _scale);
+      this.bubble.root.zIndex = 9999;
+      this.bubble.root.visible = true;
+      this.bubble.root.alpha = 1.0;
+      this.bubble.root.renderable = false; // Ngăn chặn hoàn toàn việc vẽ đè ô tên nhỏ lên canvas
+    }
+
+    // 4E-07, 4E-10 & 4F-09: CHỈ HIỂN THỊ DUY NHẤT 1 Ô TÊN TO (WinnerNamePill) TRÊN topmostWinnerNameHUD
     this.root.zIndex = 9999;
     stage.showWinnerNamePill(this);
-
-    if (this.bubble) {
-      this.bubble.setText(this.person?.name || this.name);
-      this.bubble.setHighlightedWinnerStyle(true);
-      this.bubble.setVisible(true);
-      this.bubble.root.visible = true;
-      this.bubble.root.alpha = 1;
-      this.bubble.root.scale.set(scale);
-      this.bubble.root.zIndex = 9999;
-      const targetLayer = PersonSprite.topmostCapturedNameLayer;
-      if (targetLayer && this.bubble.root.parent !== targetLayer) {
-        targetLayer.addChild(this.bubble.root);
-      }
-      this.syncTopmostCapturedNamePosition();
-    }
+    stage.syncWinnerNamePillPosition(this);
   }
 
   public hideCapturedWinnerName(): void {
@@ -314,22 +409,18 @@ export class PersonSprite implements Actor {
     if (this.bubble) {
       this.bubble.setVisible(false);
       this.bubble.root.visible = false;
+      this.bubble.root.renderable = false;
       this.bubble.root.alpha = 0;
     }
   }
 
   public syncTopmostCapturedNamePosition(): void {
     stage.syncWinnerNamePillPosition(this);
-    if (!this.bubble) return;
-    const targetLayer = PersonSprite.topmostCapturedNameLayer;
-    if (targetLayer && this.bubble.root.parent === targetLayer) {
-      try {
-        const headAnchorGlobal = this.root.toGlobal({ x: 0, y: this.getHeadOffsetY() - 10 });
-        const localPos = targetLayer.toLocal(headAnchorGlobal);
-        this.bubble.root.position.set(localPos.x, localPos.y);
-      } catch {
-        this.bubble.root.position.set(this.x, this.y - 60);
-      }
+    // 4F-09: Đảm bảo ô tên nhỏ gốc không bao giờ tự bật lại khi isCaptured === true
+    if (this.isCaptured && this.bubble) {
+      this.bubble.setVisible(false);
+      this.bubble.root.visible = false;
+      this.bubble.root.renderable = false;
     }
   }
 
@@ -408,9 +499,13 @@ export class PersonSprite implements Actor {
     } else if (pose === 'armsUp') {
       this.lookUpState = true;
       this.built.setArmLayers?.('back', 'front');
-    } else if (pose === 'flail') {
+    } else if (pose === 'flail' || pose === 'ufoMaleFlail') {
       this.isStrugglingFloating = true;
-      this.built.setArmLayers?.('back', 'front');
+      this.built.setArmLayers?.('front', 'front');
+    } else if (pose === 'ufoFemaleCover') {
+      this.femaleHoldingSkirt = true;
+      this.built.setArmLayers?.('front', 'front');
+      this.setBlushVisible(true);
     } else if (pose === 'dangle') {
       this.isStrugglingFloating = false;
       this.built.setArmLayers?.('back', 'front');
@@ -576,6 +671,12 @@ export class PersonSprite implements Actor {
       return;
     }
     this.isSleeping = false;
+
+    // 4F-09: Khi nhân vật bị bắt (isCaptured = true), chặn tuyệt đối vẽ bubble nhỏ
+    if (this.isCaptured && this.bubble) {
+      this.bubble.root.renderable = false;
+      this.bubble.root.visible = false;
+    }
 
     // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
     if (this.built.creature) {
@@ -1289,32 +1390,34 @@ export class PersonSprite implements Actor {
       this.built.rightPantLeg.scale.y = 1;
     }
 
-    // Khôi phục váy / quần về vị trí ban đầu
-    const bottoms = this.built.bottomsContainer;
-    if (bottoms && !bottoms.destroyed && bottoms.position) {
-      bottoms.visible = true;
-      bottoms.scale.set(1, 1);
-      bottoms.rotation = 0;
-      bottoms.skew.set(0, 0);
-      bottoms.position.set(0, 14);
-    }
-    if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed) {
-      this.built.leftPantLeg.visible = true;
-    }
-    if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed) {
-      this.built.rightPantLeg.visible = true;
-    }
-    if (this.built.leftPantSleeve && !this.built.leftPantSleeve.destroyed) {
-      this.built.leftPantSleeve.visible = true;
-    }
-    if (this.built.rightPantSleeve && !this.built.rightPantSleeve.destroyed) {
-      this.built.rightPantSleeve.visible = true;
-    }
-    if (this.built.shirtHemContainer && !this.built.shirtHemContainer.destroyed) {
-      this.built.shirtHemContainer.visible = true;
-    }
-    if (this.built.underwearContainer && !this.built.underwearContainer.destroyed) {
-      this.built.underwearContainer.visible = false;
+    // Khôi phục váy / quần về vị trí ban đầu (chỉ khi không bị tuột quần suốt lượt bốc)
+    if (!this.isBottomsStripped) {
+      const bottoms = this.built.bottomsContainer;
+      if (bottoms && !bottoms.destroyed && bottoms.position) {
+        bottoms.visible = true;
+        bottoms.scale.set(1, 1);
+        bottoms.rotation = 0;
+        bottoms.skew.set(0, 0);
+        bottoms.position.set(0, 14);
+      }
+      if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed) {
+        this.built.leftPantLeg.visible = true;
+      }
+      if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed) {
+        this.built.rightPantLeg.visible = true;
+      }
+      if (this.built.leftPantSleeve && !this.built.leftPantSleeve.destroyed) {
+        this.built.leftPantSleeve.visible = true;
+      }
+      if (this.built.rightPantSleeve && !this.built.rightPantSleeve.destroyed) {
+        this.built.rightPantSleeve.visible = true;
+      }
+      if (this.built.shirtHemContainer && !this.built.shirtHemContainer.destroyed) {
+        this.built.shirtHemContainer.visible = true;
+      }
+      if (this.built.underwearContainer && !this.built.underwearContainer.destroyed) {
+        this.built.underwearContainer.visible = false;
+      }
     }
 
     // Bong bóng phục hồi tên

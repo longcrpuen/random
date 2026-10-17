@@ -360,6 +360,11 @@ export class PoseGalleryModal {
           // Nếu pose là coverBoxers trên nam: ẩn quần để lộ sịp chấm bi
           if (pose === 'coverBoxers' && spec.gender === 'nam') {
             built.bottomsContainer.visible = false;
+            if (built.leftPantLeg) built.leftPantLeg.visible = false;
+            if (built.rightPantLeg) built.rightPantLeg.visible = false;
+            if (built.leftPantSleeve) built.leftPantSleeve.visible = false;
+            if (built.rightPantSleeve) built.rightPantSleeve.visible = false;
+            built.underwearContainer.visible = true;
           }
 
           this.items.push({

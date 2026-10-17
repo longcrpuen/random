@@ -20,7 +20,7 @@ import {
   type ClawPlan,
 } from './state-machine';
 
-import { PortalClawActor, drawOnePunchHyperspacePortal } from './portal-claw-actor';
+import { PortalClawActor, drawOnePunchHyperspacePortal, drawAnimeSingularityBlackHole } from './portal-claw-actor';
 import { stage } from '../../world/stage';
 
 export {
@@ -36,7 +36,7 @@ export {
 export { ClawActor } from './claw-actor';
 export { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 export { ClawGagManager } from './gags';
-export { PortalClawActor, drawOnePunchHyperspacePortal };
+export { PortalClawActor, drawOnePunchHyperspacePortal, drawAnimeSingularityBlackHole };
 
 function runPhase(
   durationMs: number,
@@ -198,9 +198,9 @@ export const clawMode: PickMode = {
     }
 
     const durationFactor = ctx.config.reducedEffects ? 0.45 : 1.0;
-    const openDuration = 550 * durationFactor;
+    const openDuration = 1250 * durationFactor;
     const snatchDuration = 650 * durationFactor;
-    const suspendDuration = 1350 * durationFactor;
+    const suspendDuration = 1500 * durationFactor;
     const warpDuration = 450 * durationFactor;
 
     // 4E-08: Khởi tạo các Cổng Không Gian Đa Chiều (One-Punch Man Blast Hyperspace Portal)

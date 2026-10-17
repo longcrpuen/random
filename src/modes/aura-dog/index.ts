@@ -7,12 +7,13 @@ import { worldScene, actors, speech, backdrop } from '../../world/scene';
 import {
   AuraDogActor,
   DEFAULT_HEADWEAR_TYPE,
-  drawMysticPinkPedestal,
+  drawCutePinkAngelCloudMount,
 } from './aura-dog-actor';
 export { OogwayPeachVortex } from './oogway-vortex';
+export { drawCutePinkAngelCloudMount };
 
 /**
- * 4E-05: Ấn Chú Hồ Ly & Dải Lụa Hồng Huyền Ảo (Mystic Pink Kon Seal & Silk Pedestal)
+ * 4F-10: Đệm Mây Kẹo Bông Hồng Có Cánh Thiên Thần Cute & Sao Băng
  * Nâng bổng các nhân vật chosen lên không trung khi Cụ Chó gõ trượng
  */
 export class LotusPedestalEffect extends Container {
@@ -27,7 +28,7 @@ export class LotusPedestalEffect extends Container {
 
   public drawPedestal(elapsed: number, idx: number = 0): void {
     this.pedestalGfx.clear();
-    drawMysticPinkPedestal(this.pedestalGfx, 0, 0, elapsed, idx);
+    drawCutePinkAngelCloudMount(this.pedestalGfx, 0, 0, elapsed, idx);
   }
 }
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';

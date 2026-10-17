@@ -2,7 +2,61 @@ import { Container, Graphics } from 'pixi.js';
 import type { PersonSprite } from '../../world/person-sprite';
 
 /**
- * 4E-08: Hàm vẽ Cổng Không Gian kiểu One-Punch Man (Blast's Hyperspace Gate)
+ * 4F-08: Hàm vẽ Hố Đen Vũ Trụ Anime (Accretion Disk + 16 hạt sao hút xoắn ốc vào tâm + sóng trọng lực)
+ */
+export function drawAnimeSingularityBlackHole(
+  gfx: Graphics,
+  cx: number,
+  cy: number,
+  openProgress: number, // 0 -> 1 trong 1250ms
+  elapsed: number,
+  seed: number
+): void {
+  if (openProgress <= 0.01) return;
+
+  // Giai đoạn đầu (0 -> 0.25): Vết nứt tia sét không-thời gian
+  if (openProgress < 0.25) {
+    const crackLen = 75 * (openProgress / 0.25);
+    gfx.moveTo(cx - crackLen, cy - 6)
+      .lineTo(cx - crackLen * 0.3, cy + 7)
+      .lineTo(cx + crackLen * 0.3, cy - 5)
+      .lineTo(cx + crackLen, cy + 4)
+      .stroke({ color: 0xF72585, width: 4, cap: 'round' });
+    return;
+  }
+
+  const scale = Math.min(1, (openProgress - 0.2) / 0.65);
+  const rx = 68 * scale;
+  const ry = 25 * scale;
+
+  // 1. Vòng sóng biến dạng trọng lực (Gravitational Lensing Ripple) lan ra ngoài:
+  const rippleP = (elapsed * 1.8 + seed) % 1;
+  gfx.ellipse(cx, cy, rx * (1.1 + rippleP * 0.6), ry * (1.1 + rippleP * 0.6))
+    .stroke({ color: 0x98E4D6, width: 2.5 * (1 - rippleP), alpha: 0.75 * (1 - rippleP) });
+
+  // 2. Đĩa Bồi Tụ Vũ Trụ (Accretion Disk) & Lõi Hố Đen (#562B46):
+  gfx.ellipse(cx, cy, rx * 1.25, ry * 1.3)
+    .fill({ color: 0xF72585, alpha: 0.32 })
+    .stroke({ color: 0xFFE082, width: 3, alpha: 0.9 });
+  gfx.ellipse(cx, cy, rx, ry)
+    .fill({ color: 0x562B46 })
+    .stroke({ color: 0x6B3A5B, width: 3.5 });
+
+  // 3. 16 Hạt Bụi Sao Vũ Trụ bị hút xoắn ốc từ ngoài vào tâm Hố Đen (Inward Spiral):
+  for (let k = 0; k < 16; k++) {
+    const cycle = ((elapsed * 1.6 + k / 16 + seed * 0.1) % 1);
+    const distFactor = 1.45 * (1 - cycle); // Thu hẹp từ 1.45x bán kính vào tâm 0
+    const angle = elapsed * 6 + k * ((Math.PI * 2) / 16) + (1 - distFactor) * 3.5;
+    const px = cx + Math.cos(angle) * rx * distFactor;
+    const py = cy + Math.sin(angle) * ry * distFactor;
+    const r = Math.max(1.5, 4.2 * distFactor);
+    gfx.circle(px, py, r)
+      .fill({ color: k % 2 === 0 ? 0xFFE082 : 0x98E4D6, alpha: Math.min(1, cycle * 3) });
+  }
+}
+
+/**
+ * 4E-08: Tương thích ngược với drawOnePunchHyperspacePortal
  */
 export function drawOnePunchHyperspacePortal(
   gfx: Graphics,
@@ -12,37 +66,7 @@ export function drawOnePunchHyperspacePortal(
   elapsed: number,
   seed: number
 ): void {
-  if (openScale <= 0.01) return;
-  const rx = 64 * openScale;
-  const ry = 23 * openScale;
-
-  // 1. Vành hào quang không gian bẻ cong ánh sáng bên ngoài:
-  gfx.ellipse(cx, cy, rx * 1.22, ry * 1.28)
-    .fill({ color: 0xF72585, alpha: 0.28 })
-    .stroke({ color: 0x98E4E6, width: 3, alpha: 0.85 });
-
-  // 2. Lõi Hố Đen Không Gian Đa Chiều (Void Core):
-  gfx.ellipse(cx, cy, rx, ry)
-    .fill({ color: 0x562B46 })
-    .stroke({ color: 0x6B3A5B, width: 3.5 });
-
-  // 3. Các vòng xoáy năng lượng đồng tâm bên trong cổng:
-  const pulse = 0.72 + Math.sin(elapsed * 10 + seed) * 0.12;
-  gfx.ellipse(cx, cy, rx * pulse, ry * pulse)
-    .stroke({ color: 0xF72585, width: 2.5, alpha: 0.9 });
-  gfx.ellipse(cx, cy, rx * 0.45, ry * 0.45)
-    .fill({ color: 0x98E4E6, alpha: 0.35 })
-    .stroke({ color: 0xFFE082, width: 2, alpha: 0.95 });
-
-  // 4. Các hạt sao & mảnh năng lượng hình học xoay quanh mép cổng (Blast Hyperspace motif):
-  for (let k = 0; k < 8; k++) {
-    const angle = elapsed * 4.5 * (k % 2 === 0 ? 1 : -1) + (k * Math.PI) / 4 + seed;
-    const sx = cx + Math.cos(angle) * rx * (k % 2 === 0 ? 0.82 : 1.08);
-    const sy = cy + Math.sin(angle) * ry * (k % 2 === 0 ? 0.82 : 1.08);
-    gfx.rect(sx - 2.5, sy - 2.5, 5, 5)
-      .fill({ color: k % 2 === 0 ? 0xFFE082 : 0x98E4E6 })
-      .stroke({ color: 0x6B3A5B, width: 1.5 });
-  }
+  drawAnimeSingularityBlackHole(gfx, cx, cy, openScale, elapsed, seed);
 }
 
 /**

@@ -8,7 +8,57 @@ import { OogwayPeachVortex } from './oogway-vortex';
 export { OogwayPeachVortex } from './oogway-vortex';
 
 /**
- * 4E-05: Vẽ Bệ Nâng Ấn Chú & Dải Lụa Hồng Huyền Ảo (Mystic Pink Kon Seal & Silk Pedestal)
+ * 4F-10: Thiết kế lại Bệ Nâng của Cụ Chó thành "Đệm Mây Kẹo Bông Hồng Có Cánh Thiên Thần Cute" (gọn sạch, không rối nét)
+ */
+export function drawCutePinkAngelCloudMount(
+  gfx: Graphics,
+  x: number,
+  footY: number,
+  elapsed: number,
+  idx: number = 0
+): void {
+  const bob = Math.sin(elapsed * 5 + idx) * 3;
+  const cy = footY + 6 + bob;
+  const wingFlap = Math.sin(elapsed * 9 + idx) * 5;
+
+  // 1. Vầng sáng hồng đào dịu nhẹ phía dưới đám mây (không viền):
+  gfx.ellipse(x, cy + 5, 36, 12)
+    .fill({ color: 0xFF8FAB, alpha: 0.28 });
+
+  // 2. Đôi Cánh Thiên Thần Nhỏ (Mini Chibi Angel Wings) vỗ nhẹ ở 2 bên đám mây:
+  for (const side of [-1, 1]) {
+    gfx.moveTo(x + side * 22, cy - 2)
+      .quadraticCurveTo(x + side * 38, cy - 14 - wingFlap, x + side * 34, cy + 2 - wingFlap * 0.5)
+      .quadraticCurveTo(x + side * 28, cy + 8, x + side * 20, cy + 4)
+      .closePath()
+      .fill({ color: 0xFFF7F2 })
+      .stroke({ color: 0x6B3A5B, width: 2.2, join: 'round' });
+  }
+
+  // 3. Thân Đám Mây Kẹo Bông Hồng Bầu Bĩnh — VẼ BẰNG 1 ĐƯỜNG BAO DUY NHẤT (0 nét chồng chéo bên trong!):
+  gfx.moveTo(x - 26, cy + 6)
+    .bezierCurveTo(x - 32, cy - 2, x - 22, cy - 11, x - 12, cy - 8)
+    .bezierCurveTo(x - 6, cy - 16, x + 6, cy - 16, x + 12, cy - 8)
+    .bezierCurveTo(x + 22, cy - 11, x + 32, cy - 2, x + 26, cy + 6)
+    .bezierCurveTo(x + 14, cy + 12, x - 14, cy + 12, x - 26, cy + 6)
+    .closePath()
+    .fill({ color: 0xFFE5EC })
+    .stroke({ color: 0x6B3A5B, width: 2.6, join: 'round', cap: 'round' });
+
+  // 4. Hai chấm má hồng đào (#FF8FAB) đáng yêu trên mặt đám mây (không viền):
+  gfx.ellipse(x - 11, cy + 1, 4.5, 2.5).fill({ color: 0xFF8FAB, alpha: 0.65 });
+  gfx.ellipse(x + 11, cy + 1, 4.5, 2.5).fill({ color: 0xFF8FAB, alpha: 0.65 });
+
+  // 5. Ba hạt sao vàng bơ (#FFE082) nhỏ lấp lánh dưới đáy mây:
+  for (let s = -1; s <= 1; s++) {
+    const sy = cy + 14 + ((elapsed * 22 + s * 7 + idx * 5) % 12);
+    const sx = x + s * 14;
+    gfx.circle(sx, sy, 2.4).fill({ color: 0xFFE082, alpha: 0.85 });
+  }
+}
+
+/**
+ * 4E-05: Tương thích ngược với drawMysticPinkPedestal
  */
 export function drawMysticPinkPedestal(
   gfx: Graphics,
@@ -17,44 +67,7 @@ export function drawMysticPinkPedestal(
   elapsed: number,
   idx: number = 0
 ): void {
-  const pulse = 1 + Math.sin(elapsed * 5 + idx) * 0.08;
-  const rot = elapsed * 2.2 + idx;
-
-  // Lớp 1: Hào quang elip hồng sương mai mờ ảo lan tỏa dưới chân
-  gfx.ellipse(x, footY + 4, 42 * pulse, 15 * pulse)
-    .fill({ color: 0xFFE5EC, alpha: 0.38 });
-  gfx.ellipse(x, footY + 4, 34 * pulse, 12 * pulse)
-    .fill({ color: 0xFFB3C6, alpha: 0.45 })
-    .stroke({ color: 0xFF8FAB, width: 2.5, alpha: 0.85 });
-
-  // Lớp 2: Vòng Ấn Chú Kép (Chainsaw Man Kon Seal Ring) xoay quanh chân
-  gfx.ellipse(x, footY + 4, 26 * pulse, 9 * pulse)
-    .stroke({ color: 0xF72585, width: 2.2, alpha: 0.9 });
-
-  // 8 điểm linh quang hồng xoay tròn trên vành ấn chú
-  for (let k = 0; k < 8; k++) {
-    const a = rot + (k * Math.PI) / 4;
-    const px = x + Math.cos(a) * 32 * pulse;
-    const py = footY + 4 + Math.sin(a) * 11 * pulse;
-    gfx.circle(px, py, k % 2 === 0 ? 3.2 : 2.0)
-      .fill({ color: k % 2 === 0 ? 0xF72585 : 0xFFE5EC, alpha: 0.85 });
-  }
-
-  // Lớp 3: Hai dải lụa tiên màu hồng đào (#FF8FAB) & hồng phấn (#FFC2D1) uốn lượn bay vút lên quanh thân
-  for (const side of [-1, 1]) {
-    const ribbonStartX = x + side * 24;
-    const ctrl1X = x + side * (34 + Math.sin(elapsed * 6 + idx) * 8);
-    const ctrl2X = x - side * (20 + Math.cos(elapsed * 6 + idx) * 8);
-    const topX = x + side * 14;
-    gfx.moveTo(ribbonStartX, footY + 2)
-      .bezierCurveTo(ctrl1X, footY - 28, ctrl2X, footY - 58, topX, footY - 86)
-      .stroke({
-        color: side === -1 ? 0xFF8FAB : 0xFFC2D1,
-        width: 3.5,
-        alpha: 0.55,
-        cap: 'round',
-      });
-  }
+  drawCutePinkAngelCloudMount(gfx, x, footY, elapsed, idx);
 }
 
 /**

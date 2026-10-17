@@ -71,9 +71,10 @@ export class UFOGagManager {
         const colorToken = this.DOT_COLORS[maleCount % this.DOT_COLORS.length]!;
         maleCount++;
 
+        sprite.stripOuterBottomsForRound?.();
         const detachedPants = sprite.detachPants(colorToken);
         if (detachedPants) {
-          sprite.setPose?.('coverBoxers', { keepGag: true, lock: true, force: true });
+          sprite.setPose?.('ufoMaleFlail', { keepGag: true, lock: true, force: true });
           detachedPants.zIndex = 9000;
           this.flyingPropsContainer.sortableChildren = true;
           this.flyingPropsContainer.addChild(detachedPants);
@@ -95,7 +96,7 @@ export class UFOGagManager {
         const variant = available[Math.floor(Math.random() * available.length)]!;
         this.lastSkirtVariant = variant;
 
-        sprite.setPose?.('holdSkirt', { keepGag: true, lock: true, force: true });
+        sprite.setPose?.('ufoFemaleCover', { keepGag: true, lock: true, force: true });
         sprite.applySkirtGag?.(variant, 0);
         sprite.setSkirtHoldingReaction?.(true);
       } else {
@@ -128,7 +129,12 @@ export class UFOGagManager {
   /**
    * Cập nhật chuyển động của các vật phẩm bay (quần, mũ)
    */
-  public update(delta: number, time: number, sprites: PersonSprite[]): void {
+  public update(
+    delta: number,
+    time: number,
+    sprites: PersonSprite[],
+    hatchPoint?: { x: number; y: number }
+  ): void {
     // 1. Cập nhật hiệu ứng động cho váy nữ
     for (const sprite of sprites) {
       const gender = sprite.person?.gender || sprite.built.config.gender;
@@ -137,18 +143,20 @@ export class UFOGagManager {
       }
     }
 
-    // 2. Cập nhật đồ bay (quần xoay tít bay cao 85px-145px trên đầu nạn nhân, mũ bay)
+    // 2. Cập nhật đồ bay (4F-05: bay cao hẳn lên 140px-220px phía trên đỉnh đầu nạn nhân, thu nhỏ dần)
     for (let i = this.flyingProps.length - 1; i >= 0; i--) {
       const prop = this.flyingProps[i]!;
       if (prop.targetSprite && prop.targetSprite.root && !(prop.targetSprite.root as any).destroyed) {
         const victim = prop.targetSprite;
         const idx = prop.index || 0;
-        const floatHeightAboveHead = 95 + Math.sin(time * 4 + idx) * 25;
-        const targetX = victim.root.x + Math.sin(time * 7 + idx) * 14;
-        const targetY = victim.root.y - 75 - floatHeightAboveHead;
+        const hatchX = hatchPoint ? hatchPoint.x : victim.root.x;
+        const highLiftY = 140 + Math.min(80, time * 12) + Math.sin(time * 5 + idx) * 18;
+        const targetX = victim.root.x + (hatchX - victim.root.x) * 0.35 + Math.sin(time * 7 + idx) * 16;
+        const targetY = Math.min(victim.root.y - 140, victim.root.y - highLiftY);
         prop.container.x += (targetX - prop.container.x) * Math.min(1, 0.25 * delta * 60);
         prop.container.y += (targetY - prop.container.y) * Math.min(1, 0.25 * delta * 60);
         prop.container.rotation = Math.sin(time * 8 + idx) * 0.55;
+        prop.container.scale.set(Math.max(0.45, 0.85 - Math.min(0.35, time * 0.05)));
         prop.container.zIndex = 9000;
         if (!victim.root.visible || victim.isCaptured === false) {
           prop.targetSprite = undefined;

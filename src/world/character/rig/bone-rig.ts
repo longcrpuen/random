@@ -56,7 +56,6 @@ export function computeFootY(y: number, baseScale: number = 1.0, actorScaleMulti
 export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneAngles {
   const armPhase = ctx.armPhase !== undefined ? ctx.armPhase : ctx.phase;
   const legPhase = ctx.legPhase !== undefined ? ctx.legPhase : ctx.phase;
-  const dir = ctx.direction !== undefined ? ctx.direction : 1;
 
   let leftLegRot = 0;
   let rightLegRot = 0;
@@ -72,8 +71,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   let leftArmRot = 0;
   let rightArmRot = 0;
-  let armLayerLeft: 'front' | 'back' = dir === 1 ? 'front' : 'back';
-  let armLayerRight: 'front' | 'back' = dir === 1 ? 'back' : 'front';
+  let armLayerLeft: 'front' | 'back' = 'front';
+  let armLayerRight: 'front' | 'back' = 'back';
 
   let headRot = 0;
   let bodyRot = 0;
@@ -393,8 +392,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleX = 1.0;
         customScaleY = 1.0;
       }
-      armLayerLeft = dir === 1 ? 'front' : 'back';
-      armLayerRight = dir === 1 ? 'back' : 'front';
+      armLayerLeft = 'front';
+      armLayerRight = 'back';
       break;
     }
   }

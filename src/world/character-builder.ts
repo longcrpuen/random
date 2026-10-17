@@ -990,6 +990,7 @@ export function buildCharacter(
     rightLeg,
     leftPantLeg,
     rightPantLeg,
+    shirtHemContainer,
     bottomsContainer,
     underwearContainer,
     isCustomAvatar: false,

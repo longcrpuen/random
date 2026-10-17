@@ -589,9 +589,9 @@ describe('Phase 3e Character, Pose & Creatures Verification', () => {
     expect(built.rightPantLeg).toBeDefined();
     expect(built.leftPantLeg).not.toBe(built.rightPantLeg);
 
-    // Thuộc bottomsContainer
-    expect(built.bottomsContainer.children).toContain(built.leftPantLeg);
-    expect(built.bottomsContainer.children).toContain(built.rightPantLeg);
+    // Thuộc bodyContainer theo manifest phân lớp độc lập PERSON_LAYERS (4D-10)
+    expect(built.bodyContainer.children).toContain(built.leftPantLeg);
+    expect(built.bodyContainer.children).toContain(built.rightPantLeg);
 
     // Khi bước đi trong PersonSprite: 2 ống quần xoay độc lập theo 2 chân
     const malePerson: Person = { id: 'p-male-pants', name: 'Trần Nam', gender: 'nam', weight: 1, alive: true };

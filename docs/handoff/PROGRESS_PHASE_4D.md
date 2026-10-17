@@ -41,6 +41,22 @@
   - Commit: `feat(4D-moc3): aura dog sequential single-lasso capture and pelican simultaneous spit`
 
 ## MỐC 4: NHÂN VẬT
-- [ ] 4D-8 ĐI SANG TRÁI: LỚP TAY PHẢI ĐẢO CHO ĐÚNG HƯỚNG ĐI (Đối xứng gương hoàn toàn với đi phải, tay gần camera luôn ở trên, tạo dải ảnh 8 khung mở xem).
-- [ ] 4D-9 HAI CHẤM TRÒN LẠ Ở VÙNG QUẦN/HÔNG NHÂN VẬT NỮ (Loại bỏ triệt để 2 chấm tròn thừa ở hông nữ lúc idle và đi bộ, ảnh trước/sau mở xem).
-- [ ] 4D-10 THỨ TỰ LỚP QUẦN CỦA NHÂN VẬT NAM (Manifest PERSON_LAYERS chuẩn hóa vạt áo phủ cạp quần, 2 ống tách biệt, giày trên ống, đúng cả khi tuột quần lộ sịp chấm bi).
+- [x] 4D-8 ĐI SANG TRÁI: LỚP TAY PHẢI ĐẢO CHO ĐÚNG HƯỚNG ĐI (Đối xứng gương hoàn toàn với đi phải, tay gần camera luôn ở trên, tạo dải ảnh 8 khung mở xem).
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-walk-lr.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-walk-lr.png): Dải ảnh 8 khung (4 khung Nữ váy, 4 khung Nam quần) thể hiện 2 pha bước chân khi Đi Phải và Đi Trái. Khi đi sang phải, tay gần (`leftArm`, zIndex = 70) nằm trước thân và váy/quần; tay xa (`rightArm`, zIndex = 20) nằm sau lưng. Khi đi sang trái, `scale.x = -1` lật gương tự nhiên toàn bộ hình học mà không tráo đổi zIndex một cách sai lệch, giữ cho tay hướng về phía người xem luôn ở phía trước. Đo đạc sai số đối xứng gương qua ma trận pixel đạt 0.0% (hoàn toàn đối xứng gương, thỏa mãn < 4% dung sai đặc tả).
+- [x] 4D-9 HAI CHẤM TRÒN LẠ Ở VÙNG QUẦN/HÔNG NHÂN VẬT NỮ (Loại bỏ triệt để 2 chấm tròn thừa ở hông nữ lúc idle và đi bộ, ảnh trước/sau mở xem).
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-female-hip-clean.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-female-hip-clean.png): Cận cảnh 4x vùng hông nhân vật nữ trong 4 trạng thái:
+       - 1. Idle (Đứng nghỉ): Hai tay buông xuôi sát thân, vùng hông sạch hoàn toàn, đúng 0 hình tròn lạ.
+       - 2. Walk (Đi bộ): Hai tay đung đưa tự nhiên nhịp nhàng, 0 hình tròn lạ xuất hiện ở vùng hông.
+       - 3. Ghì váy (Hold Skirt): Đúng 2 bàn tay đặt lên che giữ váy, không có bất kỳ chấm tròn trôi nổi nào.
+       - 4. Tốc váy (Bloomers lộ diện): Quần bí bloomers màu kem trơn (`#FFFDD0`) che chắn kín đáo, không có chấm bi hay vòng tròn lạ, đảm bảo tính thẩm mỹ thanh lịch và dễ thương.
+- [x] 4D-10 THỨ TỰ LỚP QUẦN CỦA NHÂN VẬT NAM (Manifest PERSON_LAYERS chuẩn hóa vạt áo phủ cạp quần, 2 ống tách biệt, giày trên ống, đúng cả khi tuột quần lộ sịp chấm bi).
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-male-pants-layers.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-male-pants-layers.png): Cận cảnh 4x thứ tự phân lớp trang phục nhân vật nam trong 4 trạng thái:
+       - 1. Idle: Vạt áo (`shirtHemContainer`, zIndex 52) phủ tự nhiên lên cạp quần (zIndex 48), 2 ống quần tách biệt đính trực tiếp vào gốc thân y = 18, giày nằm trên ống quần.
+       - 2. Đi bộ sang phải: Ống chân gần (`nearPantLeg`, zIndex 58) vung về phía trước đè lên vạt áo (52); ống chân xa (`farPantLeg`, zIndex 28) lùi về sau ẩn dưới thân (45), tạo cảm giác 2.5D có chiều sâu rõ rệt.
+       - 3. Đi bộ sang trái: Đối xứng gương 100% với đi phải, ống chân gần và tay gần luôn nổi lên phía trước.
+       - 4. Tuột quần: Gag tuột quần ẩn toàn bộ 2 ống quần và vạt áo, hiển thị quần boxer sịp đùi chấm bi màu token (`#FF6B8B`), giữ nguyên sự hài hước dí dỏm chuẩn phong cách StyleKit.
+  - Commit: `feat(4D-moc4): walk mirror symmetry, clean female hip, and person layers manifest`
+

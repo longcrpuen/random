@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PersonSprite } from '../src/world/person-sprite';
-import { buildCharacter, CHARACTER_Z_LAYERS } from '../src/world/character-builder';
+import { buildCharacter, CHARACTER_Z_LAYERS, PERSON_LAYERS } from '../src/world/character-builder';
 import { buildNEUBackdropLayers } from '../src/world/neu-backdrop';
 import type { Person } from '../src/core/types';
 
@@ -14,12 +14,12 @@ describe('Phase 4.A — 4A-01 & 4A-02: Directional Layering & Kinematics', () =>
     sprite.setPose('walk');
     sprite.update(1, 800);
 
-    // Khi đi sang trái: tay phải ở layer trên (70), tay trái layer dưới (20) (4B-01)
-    expect(sprite.built.rightArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
-    expect(sprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
-    // Chân phải ở layer trên (38), chân trái layer dưới (30)
-    expect(sprite.built.rightLeg.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_LEG);
-    expect(sprite.built.leftLeg.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_LEG);
+    // Khi đi sang trái: đối xứng gương hoàn toàn với đi sang phải (4D-8)
+    // Tay gần ở layer trên (FRONT_ARM/NEAR_ARM), tay xa ở layer dưới (BACK_ARM/FAR_ARM)
+    expect(sprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
+    expect(sprite.built.rightArm.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
+    expect(sprite.built.leftLeg.zIndex).toBe(PERSON_LAYERS.NEAR_LEG);
+    expect(sprite.built.rightLeg.zIndex).toBe(PERSON_LAYERS.FAR_LEG);
     // Khuôn mặt hướng sang trái
     expect(sprite.built.root.scale.x).toBeLessThan(0);
 
@@ -28,12 +28,11 @@ describe('Phase 4.A — 4A-01 & 4A-02: Directional Layering & Kinematics', () =>
     sprite.setPose('walk');
     sprite.update(1, 800);
 
-    // Khi đi sang phải: tay trái ở layer trên (70), tay phải layer dưới (20) (4B-01)
+    // Khi đi sang phải:
     expect(sprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
     expect(sprite.built.rightArm.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
-    // Chân trái ở layer trên (38), chân phải layer dưới (30)
-    expect(sprite.built.leftLeg.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_LEG);
-    expect(sprite.built.rightLeg.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_LEG);
+    expect(sprite.built.leftLeg.zIndex).toBe(PERSON_LAYERS.NEAR_LEG);
+    expect(sprite.built.rightLeg.zIndex).toBe(PERSON_LAYERS.FAR_LEG);
     // Khuôn mặt hướng sang phải
     expect(sprite.built.root.scale.x).toBeGreaterThan(0);
   });

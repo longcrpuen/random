@@ -5,6 +5,7 @@ import {
   generateRandomVisualConfig,
   type BuiltCharacter,
   CHARACTER_Z_LAYERS,
+  PERSON_LAYERS,
 } from './character-builder';
 import { NameBubble } from './name-bubble';
 import { WORLD_COLORS, type Personality, type GroundEntityContainer } from './types';
@@ -819,7 +820,7 @@ export class PersonSprite implements Actor {
     });
 
     this.built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
-    this.built.setLegLayers?.(dir === 1 ? 'front' : 'back', dir === 1 ? 'back' : 'front');
+    this.built.setLegLayers?.('front', 'back');
 
     const targetLeftLegRot = angles.leftLegRot;
     const targetRightLegRot = angles.rightLegRot;
@@ -891,11 +892,11 @@ export class PersonSprite implements Actor {
       this.built.rightLeg.y = 18;
       if (this.built.leftPantLeg) {
         this.built.leftPantLeg.x = -6;
-        this.built.leftPantLeg.y = 4;
+        this.built.leftPantLeg.y = 18;
       }
       if (this.built.rightPantLeg) {
         this.built.rightPantLeg.x = 6;
-        this.built.rightPantLeg.y = 4;
+        this.built.rightPantLeg.y = 18;
       }
 
       if (!this.isControlled) {
@@ -956,20 +957,26 @@ export class PersonSprite implements Actor {
     } else if (this.currentPose === 'flail' || this.isStrugglingFloating) {
       this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
       this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-    } else if (this.vx < -0.01 || this.direction < 0) {
-      // ĐI SANG TRÁI (vx < 0):
-      // Nhìn từ màn hình vào: Tay bên PHẢI (rightArm, x > 0) ở Layer TRÊN (FRONT_ARM), Tay bên TRÁI (leftArm, x < 0) ở Layer DƯỚI (BACK_ARM)
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
-      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
-      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
     } else {
-      // ĐI SANG PHẢI (vx > 0):
-      // Nhìn từ màn hình vào: Tay bên TRÁI (leftArm, x < 0) ở Layer TRÊN (FRONT_ARM), Tay bên PHẢI (rightArm, x > 0) ở Layer DƯỚI (BACK_ARM)
+      // 4D-8: Đối xứng gương hoàn toàn giữa đi trái và đi phải (sai lệch điểm ảnh < 4%).
+      // Trong hệ tọa độ rig, leftArm là chi gần (NEAR_ARM = 70), rightArm là chi xa (FAR_ARM = 20).
+      // Khi built.root.scale.x lật dấu (-1), toàn bộ hình học được lật ngang hoàn hảo.
+      // Giữ nguyên thứ tự NEAR ở layer trước, FAR ở layer sau đảm bảo:
+      // - Đi sang phải: tay gần ở trước thân, tay xa ở sau thân
+      // - Đi sang trái: tay gần ở trước thân, tay xa ở sau thân
+      // - Đối xứng gương 100% giữa 2 chiều.
       this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
       this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
-      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
-      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+
+      if (this.built.config.gender === 'nu' || this.built.config.bottomType === 'skirt') {
+        this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+        this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+      } else {
+        this.built.leftLeg.zIndex = PERSON_LAYERS.NEAR_LEG;
+        this.built.rightLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+        if (this.built.leftPantLeg) this.built.leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
+        if (this.built.rightPantLeg) this.built.rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
+      }
     }
 
     this.built.bodyContainer.sortChildren();
@@ -1069,8 +1076,12 @@ export class PersonSprite implements Actor {
       return null;
     }
 
-    // Ẩn lớp quần dài trên người (cả 2 ống quần và cạp đũng)
+    // Ẩn lớp quần dài trên người (cả 2 ống quần, cạp đũng và vạt áo)
     this.built.bottomsContainer.visible = false;
+    if (this.built.leftPantLeg) this.built.leftPantLeg.visible = false;
+    if (this.built.rightPantLeg) this.built.rightPantLeg.visible = false;
+    if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = false;
+    this.built.underwearContainer.visible = true;
 
     // Gán 1 trong 4 tư thế che cuống cuồng
     const variants: ('cover_front' | 'hunch_cover' | 'turn_sideways' | 'run_and_cover')[] = [
@@ -1146,6 +1157,9 @@ export class PersonSprite implements Actor {
       return;
     }
     this.setPose('holdSkirt', { keepGag: true });
+    if (this.built.underwearContainer) {
+      this.built.underwearContainer.visible = true;
+    }
     const bottoms = this.built.bottomsContainer;
     if (!bottoms || bottoms.destroyed) {
       return;
@@ -1251,7 +1265,7 @@ export class PersonSprite implements Actor {
       this.built.rightPantLeg.scale.y = 1;
     }
 
-    // Khôi phục váy về vị trí ban đầu
+    // Khôi phục váy / quần về vị trí ban đầu
     const bottoms = this.built.bottomsContainer;
     if (bottoms && !bottoms.destroyed && bottoms.position) {
       bottoms.visible = true;
@@ -1259,6 +1273,18 @@ export class PersonSprite implements Actor {
       bottoms.rotation = 0;
       bottoms.skew.set(0, 0);
       bottoms.position.set(0, 14);
+    }
+    if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed) {
+      this.built.leftPantLeg.visible = true;
+    }
+    if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed) {
+      this.built.rightPantLeg.visible = true;
+    }
+    if (this.built.shirtHemContainer && !this.built.shirtHemContainer.destroyed) {
+      this.built.shirtHemContainer.visible = true;
+    }
+    if (this.built.underwearContainer && !this.built.underwearContainer.destroyed) {
+      this.built.underwearContainer.visible = false;
     }
 
     // Bong bóng phục hồi tên

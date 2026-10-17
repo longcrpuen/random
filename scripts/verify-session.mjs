@@ -35,6 +35,7 @@ const isQuick = has('quick');
 const isStress100 = has('stress100');
 const customModes = flag('modes', null);
 const customPicks = flag('picks', null);
+const throttleRate = Number(flag('throttle', '1'));
 
 const MODES = customModes ? customModes.split(',') : ['ufo', 'claw', 'tsunami', 'pelican', 'aura-dog', 'surprise'];
 const PICKS = customPicks ? customPicks.split(',').map(Number) : (isQuick ? [1, 5] : [1, 5, 15]);
@@ -112,6 +113,11 @@ async function run() {
   const browser = await Browser.launch({ width: 1920, height: 1080 });
   const page = await browser.newPage({ width: 1920, height: 1080 });
 
+  if (throttleRate > 1) {
+    console.log(`--- KÍCH HOẠT CPU THROTTLING: ${throttleRate}x ---`);
+    await page.send('Emulation.setCPUThrottlingRate', { rate: throttleRate });
+  }
+
   const errors = [];
   const webglContextLostEvents = [];
 
@@ -167,6 +173,12 @@ async function run() {
       });
       bus.on('round:timeout', (data) => {
         window.__currentRoundEvents?.push({ name: 'round:timeout', time: Math.round(performance.now()), reason: data?.reason });
+      });
+      bus.on('round:abort', (data) => {
+        window.__currentRoundEvents?.push({ name: 'round:abort', time: Math.round(performance.now()), reason: data?.reason });
+      });
+      bus.on('mode:progress', (data) => {
+        window.__currentRoundEvents?.push({ name: `mode:progress:${data?.phase || data?.step || 'step'}`, time: Math.round(performance.now()), data });
       });
       bus.on('round:end', (data) => {
         window.__currentRoundEvents?.push({ name: 'round:end', time: Math.round(performance.now()), round: data?.round });
@@ -328,6 +340,7 @@ async function run() {
     // Đánh giá thứ tự sự kiện
     const events = roundResult.events;
     const hasTimeout = events.some((e) => e.name === 'round:timeout');
+    const hasAbort = events.some((e) => e.name === 'round:abort');
     const resultShowEvent = events.find((e) => e.name === 'result:show');
     const roundEndEvent = events.find((e) => e.name === 'round:end');
 
@@ -337,6 +350,9 @@ async function run() {
     if (hasTimeout) {
       orderStatus = 'TIMEOUT_WARN';
       orderDetail = 'Chốt chặn timeout kích hoạt!';
+    } else if (hasAbort) {
+      orderStatus = 'ABORT_WARN';
+      orderDetail = 'Vòng bị abort!';
     } else if (resultShowEvent && roundEndEvent) {
       // Result popup phải sau intro và action
       orderDetail = `duration=${roundResult.durationMs}ms, events=${events.map((e) => e.name).join('->')}`;

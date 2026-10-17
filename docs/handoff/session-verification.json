@@ -1,22 +1,22 @@
 {
-  "timestamp": "2026-10-16T16:25:40.010Z",
+  "timestamp": "2026-10-17T12:38:54.007Z",
   "fps": {
-    "avgFps": 58,
-    "estimatedHz": 71,
-    "totalFrames": 88
+    "avgFps": 29.7,
+    "estimatedHz": 36,
+    "totalFrames": 46
   },
-  "totalRounds": 15,
+  "totalRounds": 12,
   "timeoutCount": 0,
   "errorCount": 0,
   "webglLostCount": null,
-  "sceneHealthyCount": 15,
+  "sceneHealthyCount": 12,
   "errors": [],
   "results": [
     {
       "index": 1,
       "mode": "ufo",
       "picks": 1,
-      "durationMs": 9939,
+      "durationMs": 9711,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -34,7 +34,7 @@
       "index": 2,
       "mode": "ufo",
       "picks": 5,
-      "durationMs": 11423,
+      "durationMs": 10953,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -50,9 +50,9 @@
     },
     {
       "index": 3,
-      "mode": "ufo",
-      "picks": 15,
-      "durationMs": 11600,
+      "mode": "claw",
+      "picks": 1,
+      "durationMs": 4236,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -69,8 +69,8 @@
     {
       "index": 4,
       "mode": "claw",
-      "picks": 1,
-      "durationMs": 3948,
+      "picks": 5,
+      "durationMs": 8069,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -86,9 +86,9 @@
     },
     {
       "index": 5,
-      "mode": "claw",
-      "picks": 5,
-      "durationMs": 8630,
+      "mode": "tsunami",
+      "picks": 1,
+      "durationMs": 10178,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -104,9 +104,9 @@
     },
     {
       "index": 6,
-      "mode": "claw",
-      "picks": 15,
-      "durationMs": 18546,
+      "mode": "tsunami",
+      "picks": 5,
+      "durationMs": 10966,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -122,9 +122,9 @@
     },
     {
       "index": 7,
-      "mode": "tsunami",
+      "mode": "pelican",
       "picks": 1,
-      "durationMs": 8662,
+      "durationMs": 8174,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -140,9 +140,9 @@
     },
     {
       "index": 8,
-      "mode": "tsunami",
+      "mode": "pelican",
       "picks": 5,
-      "durationMs": 9962,
+      "durationMs": 12665,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -158,9 +158,9 @@
     },
     {
       "index": 9,
-      "mode": "tsunami",
-      "picks": 15,
-      "durationMs": 11633,
+      "mode": "aura-dog",
+      "picks": 1,
+      "durationMs": 6556,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -176,9 +176,9 @@
     },
     {
       "index": 10,
-      "mode": "pelican",
-      "picks": 1,
-      "durationMs": 3785,
+      "mode": "aura-dog",
+      "picks": 5,
+      "durationMs": 15640,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -194,9 +194,9 @@
     },
     {
       "index": 11,
-      "mode": "pelican",
-      "picks": 5,
-      "durationMs": 6096,
+      "mode": "surprise",
+      "picks": 1,
+      "durationMs": 13477,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {
@@ -212,63 +212,9 @@
     },
     {
       "index": 12,
-      "mode": "pelican",
-      "picks": 15,
-      "durationMs": 12094,
-      "orderStatus": "PASS",
-      "orderDetail": "OK",
-      "sceneHealth": {
-        "rootVisible": true,
-        "rootAlpha": 1,
-        "actorsCount": 62,
-        "crowdCount": 45,
-        "canvasValid": true,
-        "healthy": true,
-        "issues": []
-      },
-      "errorThrown": null
-    },
-    {
-      "index": 13,
-      "mode": "aura-dog",
-      "picks": 1,
-      "durationMs": 5338,
-      "orderStatus": "PASS",
-      "orderDetail": "OK",
-      "sceneHealth": {
-        "rootVisible": true,
-        "rootAlpha": 1,
-        "actorsCount": 62,
-        "crowdCount": 45,
-        "canvasValid": true,
-        "healthy": true,
-        "issues": []
-      },
-      "errorThrown": null
-    },
-    {
-      "index": 14,
-      "mode": "aura-dog",
+      "mode": "surprise",
       "picks": 5,
-      "durationMs": 7914,
-      "orderStatus": "PASS",
-      "orderDetail": "OK",
-      "sceneHealth": {
-        "rootVisible": true,
-        "rootAlpha": 1,
-        "actorsCount": 62,
-        "crowdCount": 45,
-        "canvasValid": true,
-        "healthy": true,
-        "issues": []
-      },
-      "errorThrown": null
-    },
-    {
-      "index": 15,
-      "mode": "aura-dog",
-      "picks": 15,
-      "durationMs": 13471,
+      "durationMs": 11731,
       "orderStatus": "PASS",
       "orderDetail": "OK",
       "sceneHealth": {

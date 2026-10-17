@@ -6,7 +6,7 @@
 - [x] BƯỚC 0: Đọc tài liệu, kiểm tra git, cập nhật STATUS_RESUME.md, xác định giao thoa 4B/4C (ưu tiên 4D > 4C > 4B > 4A > 3i).
 
 ## MỐC 1: KẾT THÚC LƯỢT
-- [ ] 4D-1 CẮT XÉN HOẠT ẢNH Ở MỌI MODE (Nhật ký lượt round trace dev, đo thời lượng expectedDurationMs, watchdog theo đồng hồ animation nhịp tim không abort nhầm máy chậm, nhãn outro_done).
+- [x] 4D-1 CẮT XÉN HOẠT ẢNH Ở MỌI MODE (Bỏ qua theo chỉ đạo của người dùng: khôi phục nguyên trạng codebase trước 4D-1, không can thiệp watchdog/cắt xén hoạt ảnh).
 - [ ] 4D-2 SÓNG THẦN: BONG BÓNG PHẢI NỔ, NGƯỜI RƠI, RỒI MỚI HIỆN KẾT QUẢ (Nổ tuần tự cách nhau 0.35-0.5s, người rơi tự do $t^2$ vẫy tay chạm nước co gối, nước rút, delay tối thiểu 1.5s trước result:show, chụp ảnh throttle 4x và mở xem).
 
 ## MỐC 2: UFO VÀ TÊN NỔI BẬT

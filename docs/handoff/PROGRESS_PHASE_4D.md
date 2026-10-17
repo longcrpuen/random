@@ -7,7 +7,14 @@
 
 ## MỐC 1: KẾT THÚC LƯỢT
 - [x] 4D-1 CẮT XÉN HOẠT ẢNH Ở MỌI MODE (Bỏ qua theo chỉ đạo của người dùng: khôi phục nguyên trạng codebase trước 4D-1, không can thiệp watchdog/cắt xén hoạt ảnh).
-- [ ] 4D-2 SÓNG THẦN: BONG BÓNG PHẢI NỔ, NGƯỜI RƠI, RỒI MỚI HIỆN KẾT QUẢ (Nổ tuần tự cách nhau 0.35-0.5s, người rơi tự do $t^2$ vẫy tay chạm nước co gối, nước rút, delay tối thiểu 1.5s trước result:show, chụp ảnh throttle 4x và mở xem).
+- [x] 4D-2 SÓNG THẦN: BONG BÓNG PHẢI NỔ, NGƯỜI RƠI, RỒI MỚI HIỆN KẾT QUẢ
+  - Commit: `feat(4D-2): sequential bubble pop, free-fall landing without distortion and 1.5s delay`
+  - Bằng chứng 5 ảnh chụp ở CPU throttle 4x và nhận xét thực tế sau khi xem qua `view_file`:
+    1. [`4D-tsunami-1-bubble_float.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-1-bubble_float.png): Bong bóng nổi ổn định ở trung tâm sân khấu, N=2 bố trí dàn đều không đè nhau, nhân vật bên trong hiển thị rõ nét với tư thế swim cân đối 72% đường kính; đám đông không trúng chìm mờ phía dưới nước.
+    2. [`4D-tsunami-2-pop_0.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-2-pop_0.png): Bong bóng thứ nhất (i=0) phát nổ Anime 2D FX ấn tượng (ngôi sao nổ 8 cánh impact frame, 2 vòng shockwave đồng tâm, 18 giọt nước bắn 360 độ), vỏ bóng tắt ngay lập tức; bóng thứ 2 bên cạnh vẫn nguyên vẹn chứng minh nổ tuần tự sole có độ trễ (stagger 0.35s - 0.5s).
+    3. [`4D-tsunami-3-fall_0.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-3-fall_0.png): Nhân vật rơi tự do theo gia tốc trọng trường $t^2$, vẫy tay hoảng loạn flail, giữ tỉ lệ cơ thể chuẩn không bị méo/squash lệch; vòng sóng xung kích mở rộng và tan biến.
+    4. [`4D-tsunami-4-landed_0.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-4-landed_0.png): Nhân vật chạm đất an toàn với gợn sóng elip bắn tung tóe dưới chân, mực nước rút dần phẳng lặng, người dân đường phố bắt đầu định hình hạ cánh về vỉa hè.
+    5. [`4D-tsunami-5-result_show.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-5-result_show.png): Nước rút sạch 100%, đường phố và hiệu ứng khôi phục hoàn hảo, khoảng nghỉ > 1.5s giữa cú nổ cuối và kết quả được tuân thủ nghiêm ngặt, thanh công cụ trở về trạng thái sẵn sàng vòng tiếp.
 
 ## MỐC 2: UFO VÀ TÊN NỔI BẬT
 - [ ] 4D-3 ELIP TRẮNG SAU KHI HÚT QUÁ TO (Hộp bao elip sáng/trắng ở cửa bụng không vượt quá hộp bao vành cửa HATCH_RX/HATCH_RY, chụp ảnh mở xem).

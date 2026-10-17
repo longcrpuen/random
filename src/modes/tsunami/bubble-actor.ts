@@ -338,6 +338,7 @@ export class AirBubbleActor extends Container {
 
   public hideBubbleShellImmediately(): void {
     this.isPopped = true;
+    this.visible = false;
     this.glowRimG.visible = false;
     this.glowRimG.alpha = 0;
     this.backG.visible = false;

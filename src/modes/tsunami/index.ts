@@ -1,6 +1,7 @@
 import { Graphics } from 'pixi.js';
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
+import { globalEventBus } from '../../core/event-bus';
 import { worldScene, backdrop, actors, speech } from '../../world/scene';
 import { stage } from '../../world/stage';
 import { camera } from '../../world/camera';
@@ -275,6 +276,34 @@ export const tsunamiMode: TsunamiPickMode = {
       visibleRect
     );
 
+    // Tạo sẵn bubbleActors cho N người trúng ngay từ đầu để timeline ghi nhận đầy đủ các nhãn pop_i, fall_i, landed_i (4D-2)
+    for (let i = 0; i < N; i++) {
+      const sprite = chosenSprites[i]!;
+      const slot = slots[i] ?? {
+        targetX: sprite.x,
+        targetY: 240,
+        radius: 66,
+      };
+
+      const bubble = new AirBubbleActor(
+        sprite.person?.name || sprite.name || 'Người Trúng',
+        slot.radius,
+        actorScale
+      );
+      bubble.reducedEffects = reducedEffects;
+      bubble.startX = sprite.x;
+      bubble.startY = sprite.y;
+      bubble.targetX = slot.targetX;
+      bubble.targetY = slot.targetY;
+      bubble.x = sprite.x;
+      bubble.y = sprite.y;
+      bubble.scale.set(0, 0);
+      bubble.visible = false;
+      worldScene.ufoLayer.addChild(bubble);
+      bubbleActors.push(bubble);
+      spriteBubbleMap.set(sprite, bubble);
+    }
+
     const timeline = new ChoreoTimeline();
     activeTimeline = timeline;
 
@@ -407,40 +436,17 @@ export const tsunamiMode: TsunamiPickMode = {
               // Dev assertion: Người trong bong bóng chính là chosen
               assertTargetIsChosen(sprite.id, chosen);
 
-              const slotIndex = chosenSprites.indexOf(sprite);
-              const slot = slots[slotIndex] ?? {
-                targetX: sprite.x,
-                targetY: 240,
-                radius: 66,
-              };
-
-              // Tạo bong bóng ngay tại tọa độ ban đầu của nhân vật
-              const bubble = new AirBubbleActor(
-                sprite.person?.name || sprite.name || 'Người Trúng',
-                slot.radius,
-                actorScale
-              );
-              bubble.reducedEffects = reducedEffects;
-              bubble.startX = sprite.x;
-              bubble.startY = sprite.y;
-              bubble.targetX = slot.targetX;
-              bubble.targetY = slot.targetY;
-
-              bubble.x = sprite.x;
-              bubble.y = sprite.y;
-              bubble.scale.set(0, 0);
-
-              // Reparent: nhân vật trở thành con trực tiếp của bong bóng
-              bubble.attachPerson(sprite, chosen);
-
-              worldScene.ufoLayer.addChild(bubble);
-              bubbleActors.push(bubble);
-              spriteBubbleMap.set(sprite, bubble);
+              // Sử dụng bong bóng đã được khởi tạo sẵn từ đầu hàm
+              const bubble = spriteBubbleMap.get(sprite);
+              if (bubble) {
+                bubble.visible = true;
+                bubble.attachPerson(sprite, chosen);
+              }
             }
 
             // Nếu đã được bọc bóng: diễn hoạt phình bóng đàn hồi quanh nhân vật
             const bubble = spriteBubbleMap.get(sprite);
-            if (bubble) {
+            if (bubble && bubbledSprites.has(sprite)) {
               const birthT = bubbleBirthTimes.get(sprite) ?? t;
               const age = Math.min(1, (t - birthT) / 0.28);
               bubble.setInflateProgress(age);
@@ -471,30 +477,12 @@ export const tsunamiMode: TsunamiPickMode = {
           chosenSprites.forEach((sprite) => {
             if (!bubbledSprites.has(sprite)) {
               bubbledSprites.add(sprite);
-              const slotIndex = chosenSprites.indexOf(sprite);
-              const slot = slots[slotIndex] ?? {
-                targetX: sprite.x,
-                targetY: 240,
-                radius: 66,
-              };
-
-              const bubble = new AirBubbleActor(
-                sprite.person?.name || sprite.name || 'Người Trúng',
-                slot.radius,
-                actorScale
-              );
-              bubble.reducedEffects = reducedEffects;
-              bubble.startX = sprite.x;
-              bubble.startY = sprite.y;
-              bubble.targetX = slot.targetX;
-              bubble.targetY = slot.targetY;
-              bubble.x = sprite.x;
-              bubble.y = sprite.y;
-
-              bubble.attachPerson(sprite, chosen);
-              worldScene.ufoLayer.addChild(bubble);
-              bubbleActors.push(bubble);
-              spriteBubbleMap.set(sprite, bubble);
+              const bubble = spriteBubbleMap.get(sprite);
+              if (bubble) {
+                bubble.visible = true;
+                bubble.attachPerson(sprite, chosen);
+                bubble.setInflateProgress(1);
+              }
             }
           });
 
@@ -541,6 +529,7 @@ export const tsunamiMode: TsunamiPickMode = {
         label: 'bubble_float',
         visual: () => {
           ctx.reportProgress?.('bubble_float', 0.75);
+          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'bubble_float', progress: 0.75 } as any);
           bubbleActors.forEach((bubble) => {
             if (bubble.attachedSprite) {
               bubble.attachedSprite.root.visible = true;
@@ -555,12 +544,12 @@ export const tsunamiMode: TsunamiPickMode = {
       // 4C-04: ĐẬP ĐI LÀM LẠI 100% HIỆU ỨNG BONG BÓNG PHÁT NỔ ANIME FX & NGƯỜI RƠI
       // ==============================================================
       const timeDrainStart = timeC + durC;
-      const staggerDelay = Math.max(0.25, 0.45 - N * 0.012) * dramaFactor;
+      const staggerDelay = Math.min(0.50, Math.max(0.35, 0.45 - N * 0.005)) * dramaFactor;
       const durSwell = 0.26; // 260ms phình căng rung lắc
-      const durBurst = 0.75; // 750ms nổ tung tóe kiểu Anime + rơi tự do chạm đất và nảy
+      const durBurst = 0.85; // 850ms nổ tung tóe Anime + rơi tự do chạm đất và nảy
       const durAllFalls = Math.max(
         2.5,
-        (Math.max(1, N) - 1) * staggerDelay + durSwell + durBurst + 0.4
+        (Math.max(1, N) - 1) * staggerDelay + durSwell + durBurst + 0.5
       ) * dramaFactor;
 
       worldScene.ufoLayer.sortableChildren = true;
@@ -604,7 +593,8 @@ export const tsunamiMode: TsunamiPickMode = {
 
         const hoverX = bubble.targetX;
         const hoverY = bubble.targetY;
-        const orig = bubble.attachedSprite ? initialPositions.get(bubble.attachedSprite) : null;
+        const chosenSprite = chosenSprites[i];
+        const orig = chosenSprite ? initialPositions.get(chosenSprite) : null;
         const landingX = orig ? orig.x : hoverX;
         const landingY = orig ? orig.y : groundY;
         const baseR = bubble.bubbleRadius || 56;
@@ -619,6 +609,7 @@ export const tsunamiMode: TsunamiPickMode = {
           label: popLabel,
           visual: () => {
             ctx.reportProgress?.(popLabel, 0.82 + (i / Math.max(1, N)) * 0.04);
+            globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: popLabel, progress: 0.82 + (i / Math.max(1, N)) * 0.04 } as any);
             bubble.setWarningStroke(true);
           },
         });
@@ -643,6 +634,7 @@ export const tsunamiMode: TsunamiPickMode = {
           sfx: 'bubble_pop',
           visual: () => {
             ctx.reportProgress?.(fallLabel, 0.86 + (i / Math.max(1, N)) * 0.04);
+            globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: fallLabel, progress: 0.86 + (i / Math.max(1, N)) * 0.04 } as any);
             if (!reducedEffects) {
               worldScene.shake(180, 4.5);
             }
@@ -651,11 +643,12 @@ export const tsunamiMode: TsunamiPickMode = {
             bubble.hideBubbleShellImmediately();
 
             const rel = bubble.releasePerson();
-            if (rel && worldScene.crowdManager) {
-              const sp = rel.sprite;
+            const sp = rel?.sprite ?? chosenSprite;
+            if (sp) {
               sp.revealAsCapturedWinner();
-              worldScene.crowdManager.onTargetCaptured?.([sp.id]);
-              worldScene.crowdManager.charactersContainer.addChild(sp.root);
+              worldScene.crowdManager?.onTargetCaptured?.([sp.id]);
+              const container = worldScene.crowdManager?.charactersContainer ?? worldScene.ufoLayer;
+              container.addChild(sp.root);
               sp.x = hoverX;
               sp.y = hoverY;
               sp.root.position.set(hoverX, hoverY);
@@ -684,6 +677,7 @@ export const tsunamiMode: TsunamiPickMode = {
           sfx: 'wave_crash',
           visual: () => {
             ctx.reportProgress?.(landedLabel, 0.90 + (i / Math.max(1, N)) * 0.04);
+            globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: landedLabel, progress: 0.90 + (i / Math.max(1, N)) * 0.04 } as any);
             const state = releasedSprites.get(i);
             if (state) {
               state.hasLanded = true;
@@ -768,24 +762,25 @@ export const tsunamiMode: TsunamiPickMode = {
 
             // 2B. NGƯỜI BỊ RƠI TỰ DO TỪ TRÊN CAO XUỐNG MẶT NƯỚC / VỈA HÈ THEO TRỌNG LỰC
             const dropProgress = Math.min(1, p / 0.68);
+            const baseScaleX = orig?.scaleX ?? 1;
+            const baseScaleY = orig?.scaleY ?? 1;
+
             if (dropProgress < 1) {
               // Gia tốc trọng lực t^2
               const fallT = dropProgress * dropProgress;
               sp.x = hoverX + (landingX - hoverX) * fallT;
               sp.y = hoverY + (landingY - hoverY) * fallT;
               sp.root.position.set(sp.x, sp.y);
-              // Stretch nhẹ theo chiều dọc khi đang rơi nhanh
-              sp.root.scale.set(0.92 * (orig?.scaleX ?? 1), 1.10 * (orig?.scaleY ?? 1));
+              // Giữ tỷ lệ chuẩn không méo hình (scale đều)
+              sp.root.scale.set(baseScaleX, baseScaleY);
+              sp.setPose('flail', { lock: true });
             } else {
-              // ĐÃ CHẠM MẶT NƯỚC: Bắn cột nước dưới chân + Squash & Bounce đàn hồi!
+              // ĐÃ CHẠM MẶT NƯỚC: Bắn cột nước dưới chân + co gối và bật nảy đàn hồi (không méo hình)
               const bounceU = (p - 0.68) / 0.32; // 0 -> 1
               sp.x = landingX;
-              sp.y = landingY - Math.sin(bounceU * Math.PI) * 24 * (1 - bounceU);
-
-              const squashX = (1 + Math.cos(bounceU * Math.PI * 2) * 0.22 * (1 - bounceU)) * (orig?.scaleX ?? 1);
-              const squashY = (1 - Math.cos(bounceU * Math.PI * 2) * 0.22 * (1 - bounceU)) * (orig?.scaleY ?? 1);
+              sp.y = landingY - Math.sin(bounceU * Math.PI) * 18 * (1 - bounceU);
               sp.root.position.set(sp.x, sp.y);
-              sp.root.scale.set(squashX, squashY);
+              sp.root.scale.set(baseScaleX, baseScaleY);
               sp.setPose('armsUp', { lock: true });
 
               // Vẽ vòng nước bắn tung tóe tại điểm rơi
@@ -842,7 +837,7 @@ export const tsunamiMode: TsunamiPickMode = {
       // ==============================================================
       // GIAI ĐOẠN E: HOÀN TẤT & KHÔI PHỤC TOÀN CẢNH (tối thiểu ~0.8s theo hợp đồng 1.1)
       // ==============================================================
-      const durOutro = Math.max(0.85, 0.85 * dramaFactor);
+      const durOutro = Math.max(1.5, 1.5 * dramaFactor);
       const timeFinish = timeDrainStart + durAllFalls;
       timeline.addLabel('outro', timeFinish);
 
@@ -867,12 +862,38 @@ export const tsunamiMode: TsunamiPickMode = {
         },
       });
 
-      const timeResult = timeFinish + durOutro;
+      // Tối thiểu 1.5 giây giữa pop cuối và result:show (4D-2)
+      const lastBurstTime = timeDrainStart + (Math.max(1, N) - 1) * staggerDelay + durSwell;
+      const timeResult = Math.max(timeFinish + durOutro, lastBurstTime + 1.6);
       timeline.addLabel('result:show', timeResult);
       timeline.addCue('result:show', {
         label: 'result:show',
         visual: () => {
           ctx.reportProgress?.('result:show', 1.0);
+          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'result:show', progress: 1.0 } as any);
+
+          // BẤT BIẾN DEV — 4D-2:
+          // Trước result:show số nhãn pop_i = N, mọi bong bóng ở trạng thái popped (không còn visible), mọi người ở trạng thái landed
+          const poppedBubbles = bubbleActors.filter((b) => b.isPopped && !b.visible);
+          const allPopped = poppedBubbles.length === N;
+          let allLanded = true;
+          for (let k = 0; k < N; k++) {
+            const st = releasedSprites.get(k);
+            if (!st || !st.hasLanded) {
+              allLanded = false;
+              break;
+            }
+          }
+
+          if (!allPopped || !allLanded) {
+            const warnMsg = `[Tsunami Invariant Error] Trước result:show: popped=${poppedBubbles.length}/${N}, allLanded=${allLanded}`;
+            console.error(warnMsg);
+            globalEventBus.emit('debug:warning', {
+              timestamp: Date.now(),
+              message: warnMsg,
+              round: ctx.round,
+            });
+          }
         },
       });
       timeline.addLabel('final_end', timeResult + 0.1);

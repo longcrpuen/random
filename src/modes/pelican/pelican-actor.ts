@@ -843,6 +843,20 @@ export class PelicanActor extends Container {
   }
 
   /**
+   * Phun / nhả TOÀN BỘ N người đồng loạt cùng một lúc (4D-7)
+   * Túi mỏ xẹp sạch ngay trong một nhịp
+   */
+  public spitAllPersons(): { sprite: PersonSprite; name: string }[] {
+    const released = [...this.swallowedVictims];
+    this.swallowedVictims = [];
+    this.pouchLevel = 0;
+    this.pouchJiggle = 1.0;
+    this.beakOpenRatio = 1.0;
+    this.updateBeakAndPouch();
+    return released;
+  }
+
+  /**
    * Nhả toàn bộ nhân vật ra ngoài cho màn kết quả (hoặc khôi phục)
    */
   public regurgitate(): { sprite: PersonSprite; name: string }[] {

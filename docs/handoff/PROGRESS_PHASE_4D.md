@@ -31,8 +31,14 @@
   - Commit: `feat(4D-moc2): ufo hatch flash constrained, natural victim colors, prominent name and monotonic shrink`
 
 ## MỐC 3: CƠ CHẾ CỤ CHÓ VÀ BỒ NÔNG
-- [ ] 4D-6 CỤ CHÓ BỐC TỪNG NGƯỜI MỘT (Mỗi người 1 chu kỳ tuần tự: chỉ gậy -> thòng lọng -> kéo -> túm -> giỏ nhún -> sang người kế; tại mọi thời điểm chỉ 1 dây).
-- [ ] 4D-7 BỒ NÔNG NHẢ MỘT LẦN TOÀN BỘ (Bay vào giữa ngửa cổ, 1 cú phun mạnh nhả đồng loạt N người tỏa quạt parabol không đè nhau, tiếp đất co gối sao choáng).
+- [x] 4D-6 CỤ CHÓ BỐC TỪNG NGƯỜI MỘT (Mỗi người 1 chu kỳ tuần tự: chỉ gậy -> thòng lọng -> kéo -> túm -> giỏ nhún -> sang người kế; tại mọi thời điểm chỉ 1 dây).
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-dog-single-lasso.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-dog-single-lasso.png): Cụ Chó ngự trên mây với đạo bào, nón lá, gậy trúc và giỏ tre sau lưng. Tại mọi thời điểm chỉ duy nhất 1 thòng lọng phát sáng (viền mận #6B3A5B, lõi hồng #FF8FAB và vàng bơ #FFE082) vươn từ đầu trượng tới cổ áo mục tiêu 0 đang nâng bổng trên đài sen hoa đào. Bảng tên của mục tiêu 0 phóng to nổi bật nhất 1.65x. Trong khi đó, người chờ (mục tiêu 1) đứng yên bình thường trên đất, bảng tên 1.0x vừa vặn và tuyệt đối không có dây thòng lọng nào móc vào.
+- [x] 4D-7 BỒ NÔNG NHẢ MỘT LẦN TOÀN BỘ (Bay vào giữa ngửa cổ, 1 cú phun mạnh nhả đồng loạt N người tỏa quạt parabol không đè nhau, tiếp đất co gối sao choáng).
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-pelican-simultaneous-spit.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-pelican-simultaneous-spit.png): Bồ Nông đứng tại trung tâm sân khấu, ngửa cổ há mỏ to (`beakOpenRatio = 1.0`, góc nghiêng 0.35 rad), túi mỏ xẹp sạch hoàn toàn (`pouchLevel = 0`) ngay trong nhịp phun đầu tiên. Tất cả 4 nạn nhân đồng loạt bay trên không trung theo các cung parabol tỏa hình quạt khác nhau (chênh lệch thời điểm bắt đầu bay = 0ms < 150ms; các điểm đáp x = 380, 680, 1240, 1540 cách đều không giao nhau, nằm gọn trong stage.bounds). Nhân vật flail xoay tít trên không giữ nguyên tỷ lệ không bị méo hình; tại miệng mỏ bung khói sao hoạt hình và giọt nước bọt sinh động.
+  - Test tự động: bộ test `test/phase4d-moc3.test.ts` (6 tests) cùng toàn bộ `test/aura-dog.test.ts` (25 tests) và `test/pelican.test.ts` (22 tests) đều xanh 100%, xác nhận bất biến dây thòng lọng <= 1, thứ tự bốc FIFO, nhả người đồng loạt < 150ms và destX cách nhau >= 45px.
+  - Commit: `feat(4D-moc3): aura dog sequential single-lasso capture and pelican simultaneous spit`
 
 ## MỐC 4: NHÂN VẬT
 - [ ] 4D-8 ĐI SANG TRÁI: LỚP TAY PHẢI ĐẢO CHO ĐÚNG HƯỚNG ĐI (Đối xứng gương hoàn toàn với đi phải, tay gần camera luôn ở trên, tạo dải ảnh 8 khung mở xem).

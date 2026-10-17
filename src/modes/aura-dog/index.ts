@@ -62,6 +62,7 @@ export class LotusPedestalEffect extends Container {
   }
 }
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
+import { globalEventBus } from '../../core/event-bus';
 import { WORLD_COLORS } from '../../world/types';
 import { StyleKit } from '../../world/style/stylekit';
 import { stage } from '../../world/stage';
@@ -126,6 +127,10 @@ let cleanupFn: (() => void) | null = null;
  *   + Gọi camera.focus nhẹ vào người được Cụ chỉ gậy (theo config.cameraFocus); gọi camera.reset khi hoàn tất.
  *   + Chú cún nhỏ đi theo phát ngôn câu thoại hài hước qua speech.say('creature-dog', ...).
  */
+function getPersonCollarPosition(sp: PersonSprite): { x: number; y: number } {
+  return { x: sp.x, y: sp.y - 36 * (sp.root.scale.y || 1) };
+}
+
 export const auraDogMode: AuraDogModePlugin = {
   id: 'aura-dog',
   name: 'Cụ Chó',
@@ -469,79 +474,161 @@ export const auraDogMode: AuraDogModePlugin = {
       // GIAI ĐOẠN 3: MỞ NÚT HỒ LÔ TIÊN & DẢI LỤA ÁNH SÁNG CUỐN XOẮN ỐC (1600ms) — 4C-11
       // Bọc an toàn qua choreo.step('gourd_suction', { maxMs, onTimeout })
       // ========================================================
-      const dur3 = (victimCount === 1 ? 1.6 : Math.min(2.6, 1.3 + victimCount * 0.12)) * dramaFactor;
-      const timelineGourd = new ChoreoTimeline();
-      timelineGourd.addLabel('gourd_suction', 0);
+      // ========================================================
+      // GIAI ĐOẠN 3: CỤ CHÓ BỐC TỪNG NGƯỜI MỘT TUẦN TỰ (4D-6)
+      // Mỗi người một chu kỳ:
+      // target_i -> lasso_i -> pull_i -> grab_i -> basket_i
+      // Tại mọi thời điểm CHỈ DUY NHẤT 1 người bị thòng lọng/kéo!
+      // ========================================================
+      const durPerVictim = (victimCount === 1 ? 2.8 : Math.max(1.7, 2.8 - (victimCount - 1) * 0.08)) * dramaFactor;
 
-      timelineGourd.addCue('gourd_suction', {
-        label: 'gourd_suction_cue',
-        sfx: 'sack_pull',
-        visual: () => {
-          // Nút Bầu Hồ Lô Tiên bật mở "BỐP!"
-          dogActor.setGourdOpen(true);
-          ctx.reportProgress?.('action', 0.65);
-        },
-      });
+      for (let idx = 0; idx < victimCount; idx++) {
+        if (isAborted) return;
+        const victimSprite = chosenSprites[idx]!;
+        const orig = originalPositions.get(victimSprite.id) || {
+          x: victimSprite.root.position.x,
+          y: victimSprite.root.position.y,
+        };
+        const lotus = lotusPedestals[idx];
+        const startY = Math.min(orig.y - 75 * lassoScale, 320);
 
-      const absorbedSet = new Set<string>();
+        const timelineVictim = new ChoreoTimeline();
+        timelineVictim.addLabel(`target_${idx}`, 0);
+        timelineVictim.addLabel(`lasso_${idx}`, 0.15 * durPerVictim);
+        timelineVictim.addLabel(`pull_${idx}`, 0.40 * durPerVictim);
+        timelineVictim.addLabel(`grab_${idx}`, 0.70 * durPerVictim);
+        timelineVictim.addLabel(`basket_${idx}`, 0.85 * durPerVictim);
 
-      timelineGourd.addTween({
-        start: 'gourd_suction',
-        duration: dur3,
-        ease: ChoreoEase.linear,
-        onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
-          dogActor.updateAura(totalTime);
-          dogActor.updateHover(totalTime);
+        timelineVictim.addCue(`target_${idx}`, {
+          label: `cue_target_${idx}`,
+          sfx: 'dog_tap',
+          visual: () => {
+            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `target_${idx}` } as any);
+            dogActor.staffAngle = -0.25;
+            // 4D-5: Bảng tên người đang bốc phóng to nổi bật nhất 1.65x
+            victimSprite.revealAsCapturedWinner(1.65);
+            // Các nạn nhân còn lại giữ cỡ vừa bình thường, chưa bị kéo
+            chosenSprites.forEach((other, j) => {
+              if (j !== idx && !dogActor.capturedPersonIds.includes(other.id)) {
+                other.bubble?.restoreName();
+                other.bubble?.setVisible(true);
+                other.bubble?.root.scale.set(1.0, 1.0);
+              }
+            });
+            if (captionsEnabled(ctx.config)) {
+              const line =
+                getPanicLine('dog', ctx.config) ||
+                AURA_DOG_VICTIM_QUIPS[(idx + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
+              speech.say(victimSprite.id, line, { owner: 'aura-dog', ttl: Math.round(durPerVictim * 1000) });
+            }
+            ctx.reportProgress?.('action', 0.45 + 0.40 * ((idx + 0.2) / victimCount));
+          },
+        });
 
-          lassoG.clear();
-          const tip = dogActor.getStaffTipPosition();
+        timelineVictim.addCue(`lasso_${idx}`, {
+          label: `cue_lasso_${idx}`,
+          sfx: 'sack_pull',
+          visual: () => {
+            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `lasso_${idx}` } as any);
+            dogActor.setGourdOpen(true);
+            victimSprite.setPose('flail', { lock: true });
+          },
+        });
 
-          for (let idx = 0; idx < victimCount; idx++) {
-            const victimSprite = chosenSprites[idx]!;
-            const orig = originalPositions.get(victimSprite.id) || {
-              x: victimSprite.root.position.x,
-              y: victimSprite.root.position.y,
-            };
-            const lotus = lotusPedestals[idx];
-            const startY = Math.min(orig.y - 75 * lassoScale, 320);
+        timelineVictim.addCue(`pull_${idx}`, {
+          label: `cue_pull_${idx}`,
+          sfx: 'dog_aura',
+          visual: () => {
+            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `pull_${idx}` } as any);
+            ctx.reportProgress?.('action', 0.45 + 0.40 * ((idx + 0.6) / victimCount));
+          },
+        });
 
-            // Tính tiến trình hút của từng nạn nhân với stagger mượt mà khi N > 1
-            const stagger = victimCount > 1 ? (idx / victimCount) * 0.35 : 0;
-            const progress = Math.max(0, Math.min(1, (t - stagger) / (1 - stagger * 0.75)));
+        timelineVictim.addCue(`grab_${idx}`, {
+          label: `cue_grab_${idx}`,
+          sfx: 'dog_tap',
+          visual: () => {
+            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `grab_${idx}` } as any);
+            dogActor.setHookPose(1.0);
+            victimSprite.setPose('dangle', { lock: true });
+          },
+        });
 
-            if (progress <= 0) {
-              // Chưa tới lượt hút: Vẫn lơ lửng trên đài sen
+        timelineVictim.addCue(`basket_${idx}`, {
+          label: `cue_basket_${idx}`,
+          sfx: 'result_pop',
+          visual: () => {
+            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `basket_${idx}` } as any);
+            dogActor.absorbVictim(victimSprite);
+            dogActor.sackBulge = 1.0;
+            dogActor.setDrawstringCinch(1.0);
+            dogActor.setHookPose(0.0);
+            dogActor.staffAngle = 0;
+            lassoG.clear();
+            victimSprite.hideCapturedWinnerName();
+            victimSprite.bubble?.setVisible(false);
+            if (lotus) lotus.visible = false;
+          },
+        });
+
+        timelineVictim.addTween({
+          start: `target_${idx}`,
+          duration: durPerVictim,
+          ease: ChoreoEase.linear,
+          onUpdate: (t, _eased, dt) => {
+            totalTime += dt * 0.016;
+            dogActor.updateAura(totalTime);
+            dogActor.updateHover(totalTime);
+
+            const tip = dogActor.getStaffTipPosition();
+            const sackMouth = dogActor.getSackMouthPosition();
+            lassoG.clear();
+
+            if (t < 0.15) {
+              // 1. Target: Cụ Chó nhắm trượng, người đứng chờ
               victimSprite.root.position.set(orig.x, startY);
               victimSprite.x = orig.x;
               victimSprite.y = startY;
               victimSprite.syncTopmostCapturedNamePosition();
-              if (lotus) {
-                lotus.position.set(orig.x, startY + 28 * lassoScale);
-                lotus.alpha = 1;
-              }
-            } else if (progress < 1) {
-              // Đang bị dải lụa hút: Bay theo đường xoắn ốc Bézier về phía Bầu Hồ Lô Tiên
-              const moveEased = ChoreoEase.easeInOutQuad(progress);
-              const baseX = orig.x + (tip.x - orig.x) * moveEased;
-              const baseY = startY + (tip.y - startY) * moveEased;
+            } else if (t < 0.40) {
+              // 2. Lasso: Dây thòng lọng duy nhất phóng từ đầu trượng tới cổ áo mục tiêu
+              const lassoProg = (t - 0.15) / 0.25;
+              const collar = getPersonCollarPosition(victimSprite);
+              const curEndX = tip.x + (collar.x - tip.x) * lassoProg;
+              const curEndY = tip.y + (collar.y - tip.y) * lassoProg;
+              const midX = (tip.x + curEndX) / 2;
+              const midY = (tip.y + curEndY) / 2 - 15 * lassoScale;
 
-              const spiralAngle = progress * Math.PI * 4 + idx * 1.5;
-              const spiralRadius = (1 - progress) * 55 * lassoScale;
-              const curX = baseX + Math.cos(spiralAngle) * spiralRadius;
-              const curY = baseY + Math.sin(spiralAngle) * spiralRadius * 0.55;
+              lassoG
+                .moveTo(tip.x, tip.y)
+                .quadraticCurveTo(midX, midY, curEndX, curEndY)
+                .stroke(StyleKit.getOuterStrokeOptions(targetDogHeight, { width: 3.6 * lassoScale }));
+              lassoG
+                .moveTo(tip.x, tip.y)
+                .quadraticCurveTo(midX, midY, curEndX, curEndY)
+                .stroke({ width: 2.6 * lassoScale, color: 0xFF8FAB, join: 'round', cap: 'round' });
+              lassoG
+                .moveTo(tip.x, tip.y)
+                .quadraticCurveTo(midX, midY, curEndX, curEndY)
+                .stroke({ width: 1.5 * lassoScale, color: WORLD_COLORS.butter, join: 'round', cap: 'round' });
+
+              victimSprite.root.position.set(orig.x, startY);
+              victimSprite.x = orig.x;
+              victimSprite.y = startY;
+              victimSprite.syncTopmostCapturedNamePosition();
+            } else if (t < 0.70) {
+              // 3. Pull: Dây kéo mục tiêu về phía Cụ Chó
+              const pullProg = (t - 0.40) / 0.30;
+              const pullEased = ChoreoEase.easeInOutQuad(pullProg);
+              const curX = orig.x + (tip.x - orig.x) * pullEased;
+              const curY = startY + (tip.y - startY) * pullEased;
 
               victimSprite.root.position.set(curX, curY);
               victimSprite.x = curX;
               victimSprite.y = curY;
 
-              const shrink = Math.max(0.01, 1 - progress);
-              victimSprite.root.scale.set(shrink, shrink);
-              victimSprite.floatRotation = progress * Math.PI * 3;
-
-              // Vẽ dải lụa ánh sáng hồng phấn #FF8FAB + vàng bơ #FFE082 cuốn lấy mục tiêu
-              const midX = (tip.x + curX) / 2 + Math.sin(totalTime * 8 + idx) * 16 * lassoScale;
-              const midY = (tip.y + curY) / 2 - 22 * (1 - progress) * lassoScale;
+              const midX = (tip.x + curX) / 2;
+              const midY = (tip.y + curY) / 2 - 20 * (1 - pullProg) * lassoScale;
 
               lassoG
                 .moveTo(tip.x, tip.y)
@@ -557,43 +644,42 @@ export const auraDogMode: AuraDogModePlugin = {
                 .stroke({ width: 1.5 * lassoScale, color: WORLD_COLORS.butter, join: 'round', cap: 'round' });
 
               if (lotus) {
-                lotus.alpha = Math.max(0, 1 - progress * 2.8);
-                lotus.scale.set(shrink);
+                lotus.alpha = Math.max(0, 1 - pullProg * 2.5);
               }
-
               victimSprite.syncTopmostCapturedNamePosition();
-              if (progress > 0.82) {
-                victimSprite.hideCapturedWinnerName();
-              }
+            } else if (t < 0.85) {
+              // 4. Grab: Cụ túm cổ áo, vung về phía miệng giỏ tre
+              const grabProg = (t - 0.70) / 0.15;
+              const grabEased = ChoreoEase.easeInOutQuad(grabProg);
+              const curX = tip.x + (sackMouth.x - tip.x) * grabEased;
+              const curY = tip.y + (sackMouth.y - tip.y) * grabEased;
+
+              victimSprite.root.position.set(curX, curY);
+              victimSprite.x = curX;
+              victimSprite.y = curY;
+              victimSprite.syncTopmostCapturedNamePosition();
             } else {
-              // Đã chui tọt vào Bầu Hồ Lô Tiên
-              if (!absorbedSet.has(victimSprite.id)) {
-                absorbedSet.add(victimSprite.id);
-                dogActor.absorbVictim(victimSprite);
-                if (lotus) lotus.visible = false;
-              }
+              // 5. Basket: Thu nhỏ vào giỏ tre, giỏ nhún
+              const basketProg = (t - 0.85) / 0.15;
+              const shrink = Math.max(0.01, 1 - basketProg);
+              victimSprite.root.scale.set(shrink, shrink);
+              victimSprite.root.position.set(sackMouth.x, sackMouth.y + basketProg * 20);
+              dogActor.sackBulge = Math.sin(basketProg * Math.PI) * 1.0;
             }
-          }
+          },
+        });
 
-          // Cuối pha 3: Bầu Hồ Lô nảy tưng tưng và đậy nắp lại
-          if (t >= 0.92) {
-            dogActor.sackBulge = 1.0;
-            dogActor.setGourdOpen(false);
-            dogActor.setDrawstringCinch(1.0);
-          }
-        },
-      });
-
-      await choreo.step('gourd_suction', {
-        maxMs: Math.round(dur3 * 1000) + 1500,
-        onTimeout: () => {
-          timelineGourd.cancel();
-        },
-      }, async () => {
-        if (isAborted) return;
-        activeTimeline = timelineGourd;
-        await timelineGourd.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
-      });
+        await choreo.step(`victim_cycle_${idx}`, {
+          maxMs: Math.round(durPerVictim * 1000) + 1200,
+          onTimeout: () => {
+            timelineVictim.cancel();
+          },
+        }, async () => {
+          if (isAborted) return;
+          activeTimeline = timelineVictim;
+          await timelineVictim.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
+        });
+      }
 
       // Đảm bảo toàn bộ chosen được ghi nhận vào dogActor
       chosenSprites.forEach((s) => {
@@ -671,7 +757,8 @@ export const auraDogMode: AuraDogModePlugin = {
 
       auraDogMode.lastCapturedIds = [...dogActor.capturedPersonIds];
       auraDogMode.lastCapturedPersons = [...dogActor.capturedPersons];
-
+      globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_done' } as any);
+      await choreo.step('outro_done', { maxMs: 100 }, async () => {});
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       activeTimeline?.stop();
@@ -727,4 +814,17 @@ export const auraDogMode: AuraDogModePlugin = {
       }
     }
   },
+  expectedDurationMs,
 };
+
+/**
+ * Ước tính thời lượng cần thiết của Cụ Chó theo số lượng N người (4D-1 & 4D-6)
+ */
+export function expectedDurationMs(n: number, config?: any): number {
+  const dramaFactor = config?.dramaLevel === 'thap' ? 0.75 : config?.dramaLevel === 'cao' ? 1.25 : 1.0;
+  const introSec = 1.2;
+  const waveSec = 1.1;
+  const perVictimSec = n === 1 ? 2.8 : Math.max(1.7, 2.8 - (n - 1) * 0.08);
+  const outroSec = 1.0;
+  return Math.round((introSec + waveSec + n * perVictimSec + outroSec) * 1000 * dramaFactor);
+}

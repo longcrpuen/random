@@ -5,6 +5,7 @@ import { PelicanActor } from './pelican-actor';
 import { DizzyStarsEffect } from './dizzy-stars';
 import { SpitParticlesEffect } from './spit-particles';
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
+import { globalEventBus } from '../../core/event-bus';
 import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
 import { audio } from '../../audio/api';
@@ -625,188 +626,205 @@ export const pelicanMode: PickMode = {
         }
 
         // ==============================================================
-        // BƯỚC 4: "ĨA RA / PHUN RA" TỪNG NGƯỜI VÀ TIẾP ĐẤT SQUASH & BOUNCE
+        // BƯỚC 4: "PHUN RA / NHẢ NGƯỜI" ĐỒNG LOẠT TOÀN BỘ (4D-7)
+        // MỘT cú phun mạnh duy nhất: tất cả N người cùng bay theo các cung parabol tỏa hình quạt
         // ==============================================================
-        const spreadStep = Math.min(
-          70 * actorScale,
-          (bounds.width * 0.65) / Math.max(1, victimCount)
-        );
-        const startSpreadX = centerTarget.x - ((victimCount - 1) * spreadStep) / 2;
+        // Pha 1: Bồ nông hít hơi làm ngực phồng căng, má đỏ ửng #FF758F (450ms)
+        pelican.isHoldingBreath = true;
+        pelican.showSweatDrop = false;
+        pelican.updateFlight(0.016);
+        await new Promise((r) => setTimeout(r, Math.round((450 * dramaFactor) / timeScale)));
+
+        // CUE PHUN RA ĐỒNG LOẠT: Mỏ há to, chúi tới trước bắn pháo cối "BÙM!", túi xẹp sạch ngay trong 1 nhịp
+        pelican.isHoldingBreath = false;
+        pelican.beakOpenRatio = 1.0;
+        pelican.neckHeadContainer.rotation = 0.35;
+        soundEffects.playPelicanSpit();
+        audio.play('result_pop');
+
+        globalEventBus.emit('mode:progress', { mode: 'pelican', phase: 'spit_all' } as any);
+
+        const releasedAll = pelican.spitAllPersons();
+        const beakOffset = pelican.getBeakContactOffset();
+        const spitStartX = pelican.x + beakOffset.x * pelican.scale.x;
+        const spitStartY = pelican.y + beakOffset.y * pelican.scale.y;
+
+        releasedAll.forEach((item) => {
+          const sp = item.sprite;
+          sp.root.visible = true;
+          sp.root.alpha = 1;
+          sp.setPose('flail');
+          sp.x = spitStartX;
+          sp.y = spitStartY;
+          sp.root.position.set(spitStartX, spitStartY);
+        });
+
+        // Chùm khói sao hoạt hình và giọt nước bọt tại miệng mỏ
+        for (let p = 0; p < 2; p++) {
+          const dir = p === 0 ? (pelican.scale.x >= 0 ? 1 : -1) : (pelican.scale.x >= 0 ? -1 : 1);
+          const spitFx = new SpitParticlesEffect(spitStartX, spitStartY, dir);
+          worldScene.crowdManager.charactersContainer.addChild(spitFx);
+          spitParticlesList.push(spitFx);
+
+          const starPuff = new CartoonStarPuffEffect(spitStartX, spitStartY, dir);
+          worldScene.crowdManager.charactersContainer.addChild(starPuff);
+          spitParticlesList.push(starPuff);
+        }
+
+        if (!ctx.config.reducedEffects) {
+          worldScene.shake(200, 2.5);
+        }
+        ctx.reportProgress?.('ia_ra', 0.70);
+
+        // Tính toán các điểm tiếp đất destX độc lập, không đè nhau, cách nhau >= 45 * actorScale trong stage.bounds
+        const destXList: number[] = [];
+        const minPersonSpacing = Math.max(48 * actorScale, 45);
+        if (victimCount === 1) {
+          destXList.push(stage.clampCrowd({ x: centerTarget.x + 60 * pelican.scale.x, y: groundY }, 30).x);
+        } else {
+          const totalSpan = (victimCount - 1) * minPersonSpacing;
+          const maxAvailSpan = bounds.width - 80;
+          if (totalSpan <= maxAvailSpan) {
+            let startX = centerTarget.x - totalSpan / 2;
+            if (startX < bounds.xMin + 40) startX = bounds.xMin + 40;
+            if (startX + totalSpan > bounds.xMax - 40) startX = bounds.xMax - 40 - totalSpan;
+            for (let k = 0; k < victimCount; k++) {
+              destXList.push(startX + k * minPersonSpacing);
+            }
+          } else {
+            const step = maxAvailSpan / (victimCount - 1);
+            for (let k = 0; k < victimCount; k++) {
+              destXList.push(bounds.xMin + 40 + k * step);
+            }
+          }
+        }
 
         const flightDur =
-          (victimCount === 1 ? 1.1 : Math.max(0.65, 1.1 / Math.pow(victimCount, 0.3))) *
+          (victimCount === 1 ? 1.05 : Math.max(0.75, 1.05 / Math.pow(victimCount, 0.25))) *
           dramaFactor;
+        const durMs = (flightDur * 1000) / timeScale;
 
-        for (let k = 0; k < victimCount; k++) {
-          if (isAborted) return;
-          const rawDestX = startSpreadX + k * spreadStep;
-          const destX = stage.clampCrowd({ x: rawDestX, y: groundY }, 30).x;
-          const victimSprite = chosenSprites[k]!;
-
-          // Pha 3: Bồ nông hít hơi làm ngực phồng căng, má đỏ ửng #FF758F (450ms)
-          pelican.isHoldingBreath = true;
-          pelican.showSweatDrop = false;
-          pelican.updateFlight(0.016);
-          await new Promise((r) => setTimeout(r, Math.round((450 * dramaFactor) / timeScale)));
-
-          // CUE PHUN RA: Mỏ há to, chúi tới trước bắn pháo cối "BÙM!", túi xẹp 1 nấc
-          pelican.isHoldingBreath = false;
-          pelican.beakOpenRatio = 1.0;
-          pelican.neckHeadContainer.rotation = 0.28;
-          soundEffects.playPelicanSpit();
-          audio.play('result_pop');
-
-          const released = pelican.spitOnePerson();
-          if (released) {
-            const sp = released.sprite;
-            sp.root.visible = true;
-            sp.root.alpha = 1;
-            sp.setPose('flail');
-
-            const beakOffset = pelican.getBeakContactOffset();
-            const spitStartX = pelican.x + beakOffset.x * pelican.scale.x;
-            const spitStartY = pelican.y + beakOffset.y * pelican.scale.y;
-
-            sp.x = spitStartX;
-            sp.y = spitStartY;
-            sp.root.position.set(spitStartX, spitStartY);
-
-            // 1. Giọt nước bọt
-            const spitFx = new SpitParticlesEffect(
-              spitStartX,
-              spitStartY,
-              destX >= spitStartX ? 1 : -1
-            );
-            worldScene.crowdManager.charactersContainer.addChild(spitFx);
-            spitParticlesList.push(spitFx);
-
-            // 2. Chùm khói sao hoạt hình (Cartoon Star Puff) tại miệng mỏ
-            const starPuff = new CartoonStarPuffEffect(
-              spitStartX,
-              spitStartY,
-              destX >= spitStartX ? 1 : -1
-            );
-            worldScene.crowdManager.charactersContainer.addChild(starPuff);
-            spitParticlesList.push(starPuff);
-          }
-
-          ctx.reportProgress?.('ia_ra', 0.55 + 0.35 * ((k + 1) / victimCount));
-
-          // Parabol flight step
-          const spitStartX = pelican.x;
-          const spitStartY = pelican.y;
-
-          await choreo.step(
-            `spit_flight_${k}`,
-            {
-              maxMs: Math.round(2400 * dramaFactor),
-              onTimeout: () => {
-                victimSprite.x = destX;
-                victimSprite.y = groundY;
-                victimSprite.root.position.set(destX, groundY);
-                pelican.beakOpenRatio = 0;
-                pelican.neckHeadContainer.rotation = 0;
-              },
+        // TẤT CẢ N NGƯỜI CÙNG BAY ĐỒNG LOẠT (chênh lệch bắt đầu = 0ms < 150ms)
+        await choreo.step(
+          'spit_flight_all',
+          {
+            maxMs: Math.round(durMs + 2000),
+            onTimeout: () => {
+              for (let k = 0; k < victimCount; k++) {
+                const sp = chosenSprites[k]!;
+                const destX = destXList[k]!;
+                sp.x = destX;
+                sp.y = groundY;
+                sp.root.position.set(destX, groundY);
+                sp.root.rotation = 0;
+                sp.resetPose();
+              }
+              pelican.beakOpenRatio = 0;
+              pelican.neckHeadContainer.rotation = 0;
             },
-            () =>
-              new Promise<void>((parabolDone) => {
-                const startT = performance.now();
-                const durMs = (flightDur * 1000) / timeScale;
+          },
+          () =>
+            new Promise<void>((parabolDone) => {
+              const startT = performance.now();
 
-                const loop = () => {
-                  if (isAborted) {
-                    parabolDone();
-                    return;
-                  }
-                  const elapsed = performance.now() - startT;
-                  const t = Math.min(1.0, elapsed / durMs);
+              const loop = () => {
+                if (isAborted) {
+                  parabolDone();
+                  return;
+                }
+                const elapsed = performance.now() - startT;
+                const t = Math.min(1.0, elapsed / durMs);
 
-                  // Khép dần mỏ lại sau cú phun
-                  if (t > 0.3) {
-                    pelican.beakOpenRatio = Math.max(0, 1.0 - (t - 0.3) * 2.5);
-                    pelican.neckHeadContainer.rotation = Math.max(0, 0.28 - (t - 0.3) * 0.7);
-                    pelican.updateBeakAndPouch();
-                  }
+                // Khép dần mỏ lại sau cú phun
+                if (t > 0.25) {
+                  pelican.beakOpenRatio = Math.max(0, 1.0 - (t - 0.25) * 2.5);
+                  pelican.neckHeadContainer.rotation = Math.max(0, 0.35 - (t - 0.25) * 0.9);
+                  pelican.updateBeakAndPouch();
+                }
 
-                  // Quỹ đạo Parabol vút lên rồi rơi xuống đất
-                  const arcHeight =
-                    Math.sin(t * Math.PI) * (victimCount > 5 ? 65 : 95) * actorScale;
-                  victimSprite.x = spitStartX + (destX - spitStartX) * t;
-                  victimSprite.y = spitStartY + (groundY - spitStartY) * t - arcHeight;
-                  victimSprite.root.position.set(victimSprite.x, victimSprite.y);
+                // Cập nhật vị trí từng người theo quỹ đạo parabol tỏa hình quạt
+                for (let k = 0; k < victimCount; k++) {
+                  const sp = chosenSprites[k]!;
+                  const destX = destXList[k]!;
+                  const fanFactor = 1.0 + 0.35 * Math.sin(((k + 0.5) / victimCount) * Math.PI);
+                  const arcHeight = (victimCount > 5 ? 70 : 100) * actorScale * fanFactor;
+
+                  sp.x = spitStartX + (destX - spitStartX) * t;
+                  sp.y = spitStartY + (groundY - spitStartY) * t - Math.sin(t * Math.PI) * arcHeight;
+                  sp.root.position.set(sp.x, sp.y);
 
                   // Xoay tít trên không
-                  victimSprite.root.rotation = t * Math.PI * 4;
+                  sp.root.rotation = t * Math.PI * 4 * (destX >= spitStartX ? 1 : -1);
 
-                  // C1: Cấm bóp méo nhân vật - scale đều x=y, tiếp đất nhún nảy bằng applyLandingBounce
-                  victimSprite.root.scale.set(actorScale, actorScale);
-                  if (t > 0.75) {
-                    const landT = (t - 0.75) / 0.25;
-                    victimSprite.applyLandingBounce(landT);
+                  // Cấm bóp méo nhân vật - scale đều x=y
+                  sp.root.scale.set(actorScale, actorScale);
+                  if (t > 0.8) {
+                    const landT = (t - 0.8) / 0.2;
+                    sp.applyLandingBounce(landT);
                   }
 
-                  victimSprite.syncTopmostCapturedNamePosition();
+                  sp.syncTopmostCapturedNamePosition();
+                }
 
-                  if (t >= 1.0) {
-                    parabolDone();
-                    return;
-                  }
+                if (t >= 1.0) {
+                  parabolDone();
+                  return;
+                }
 
-                  if (typeof requestAnimationFrame !== 'undefined') {
-                    requestAnimationFrame(loop);
-                  } else {
-                    setTimeout(loop, 16);
-                  }
-                };
-                loop();
-              })
-          );
+                if (typeof requestAnimationFrame !== 'undefined') {
+                  requestAnimationFrame(loop);
+                } else {
+                  setTimeout(loop, 16);
+                }
+              };
+              loop();
+            })
+        );
 
-          if (isAborted) return;
+        if (isAborted) return;
 
-          // TIẾP ĐẤT: Squash bounce, vòng sao choáng váng theo actorScale, bubble tên nảy lên
-          soundEffects.playSquashBounce();
-          audio.play('result_pop');
+        // TIẾP ĐẤT ĐỒNG LOẠT: Squash bounce, vòng sao choáng váng theo actorScale, bảng tên nổi bật
+        soundEffects.playSquashBounce();
+        audio.play('result_pop');
+        if (!ctx.config.reducedEffects) {
+          worldScene.shake(160, 2.0);
+        }
 
-          victimSprite.y = groundY;
-          victimSprite.root.position.set(destX, groundY);
-          victimSprite.root.rotation = 0;
-          victimSprite.root.scale.set(actorScale, actorScale);
-          victimSprite.resetPose();
+        for (let k = 0; k < victimCount; k++) {
+          const sp = chosenSprites[k]!;
+          const destX = destXList[k]!;
+
+          sp.y = groundY;
+          sp.x = destX;
+          sp.root.position.set(destX, groundY);
+          sp.root.rotation = 0;
+          sp.root.scale.set(actorScale, actorScale);
+          sp.resetPose();
 
           // Vòng sao choáng váng thích ứng kích cỡ nhân vật actorScale
           const dizzy = new DizzyStarsEffect();
           dizzy.position.set(0, -68 * actorScale);
           dizzy.scale.set(actorScale, actorScale);
-          victimSprite.root.addChild(dizzy);
+          sp.root.addChild(dizzy);
           dizzyEffects.push(dizzy);
 
-          victimSprite.revealAsCapturedWinner();
-          victimSprite.syncTopmostCapturedNamePosition();
-          if (victimSprite.bubble) {
-            victimSprite.bubble.setVisible(true);
+          sp.revealAsCapturedWinner();
+          sp.syncTopmostCapturedNamePosition();
+          if (sp.bubble) {
+            sp.bubble.setVisible(true);
           }
 
           if (showCaptions) {
             const quip = PELICAN_DIZZY_QUIPS[(k + ctx.round) % PELICAN_DIZZY_QUIPS.length]!;
-            speech.say(victimSprite.id, quip, { owner: 'pelican', ttl: 3500 });
+            speech.say(sp.id, quip, { owner: 'pelican', ttl: 3500 });
           }
 
-          if (!ctx.config.reducedEffects) {
-            worldScene.shake(160, 2.0);
-          }
-
-          // Giãn khoảng cách giữa 2 lần phun liên tiếp (stagger interval 600ms)
-          if (k < victimCount - 1) {
-            await new Promise((r) => setTimeout(r, Math.round((600 * dramaFactor) / timeScale)));
-          }
-
-          // CÔNG BỐ KẾT QUẢ: giữ nhịp choáng váng với vòng 3 ngôi sao và bong bóng tên phóng to đủ lâu (800ms)
-          if (k === victimCount - 1) {
-            await new Promise((r) => setTimeout(r, Math.round((800 * dramaFactor) / timeScale)));
-            await camera.reset({ duration: 0.25 }).catch(() => {});
-          }
+          globalEventBus.emit('mode:progress', { mode: 'pelican', phase: `landed_${k}` } as any);
         }
+
+        // CÔNG BỐ KẾT QUẢ: giữ nhịp choáng váng với vòng 3 ngôi sao và bong bóng tên phóng to đủ lâu (800ms)
+        await new Promise((r) => setTimeout(r, Math.round((800 * dramaFactor) / timeScale)));
+        await camera.reset({ duration: 0.25 }).catch(() => {});
 
         // ==============================================================
         // BƯỚC 5: BỒ NÔNG BAY THOÁT KHỎI KHUNG NHÌN VÀ CÔNG BỐ KẾT QUẢ
@@ -865,6 +883,9 @@ export const pelicanMode: PickMode = {
             })
         );
 
+        globalEventBus.emit('mode:progress', { mode: 'pelican', phase: 'outro_done' } as any);
+        await choreo.step('outro_done', { maxMs: 100 }, async () => {});
+
         // CÔNG BỐ NGAY KẾT QUẢ
         ctx.reportProgress?.('hoan_tat', 1.0);
         resolve();
@@ -918,4 +939,25 @@ export const pelicanMode: PickMode = {
     });
   });
 },
+  expectedDurationMs,
 };
+
+/**
+ * Ước tính thời lượng cần thiết của Bồ Nông theo số lượng N người (4D-1 & 4D-7)
+ */
+export function expectedDurationMs(n: number, config?: any): number {
+  const dramaFactor = config?.dramaLevel === 'thap' ? 0.75 : config?.dramaLevel === 'cao' ? 1.25 : 1.0;
+  const introSec = 1.2;
+  const swoopPerVictimSec = n === 1 ? 1.2 : Math.max(0.65, 1.2 / Math.pow(n, 0.25));
+  const swoopTotalSec = n * swoopPerVictimSec;
+  const centerSec = 0.9;
+  const spitBreathSec = 0.45;
+  const flightSec = n === 1 ? 1.05 : Math.max(0.75, 1.05 / Math.pow(n, 0.25));
+  const celebrateSec = 0.8;
+  const exitSec = 0.85;
+  return Math.round(
+    (introSec + swoopTotalSec + centerSec + spitBreathSec + flightSec + celebrateSec + exitSec) *
+      1000 *
+      dramaFactor
+  );
+}

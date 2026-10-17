@@ -184,6 +184,30 @@ async function bootstrap(): Promise<void> {
             console.info('[Bus] Đã kích hoạt chế độ ?bus=driving (chạy ngang).');
           }
         }
+
+        // M3: Hỗ trợ query parameter ?dog=still và ?pelican=still phục vụ kiểm định & bằng chứng Mốc 3 (4D-6, 4D-7)
+        if (urlParams.get('dog') === 'still') {
+          const { AuraDogActor, DEFAULT_HEADWEAR_TYPE } = await import('./modes/aura-dog/aura-dog-actor');
+          const { LotusPedestalEffect } = await import('./modes/aura-dog/index');
+          (window as unknown as any).__DOG_STILL__ = {
+            AuraDogActor,
+            DEFAULT_HEADWEAR_TYPE,
+            LotusPedestalEffect,
+          };
+          console.info('[Aura Dog] Đã kích hoạt chế độ ?dog=still.');
+        }
+
+        if (urlParams.get('pelican') === 'still') {
+          const { PelicanActor } = await import('./modes/pelican/pelican-actor');
+          const { DizzyStarsEffect, SpitParticlesEffect, CartoonStarPuffEffect } = await import('./modes/pelican/index');
+          (window as unknown as any).__PELICAN_STILL__ = {
+            PelicanActor,
+            DizzyStarsEffect,
+            SpitParticlesEffect,
+            CartoonStarPuffEffect,
+          };
+          console.info('[Pelican] Đã kích hoạt chế độ ?pelican=still.');
+        }
       }
     } catch (e) {
       console.error('Lỗi khi khởi tạo PixiJS Scene:', e);

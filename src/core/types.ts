@@ -80,6 +80,7 @@ export interface PickMode {
   weight: number; // Trọng số mặc định
   run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
   abort?(reason?: string): void;
+  expectedDurationMs?(n: number, config?: any): number;
 }
 
 export interface EngineMetrics {

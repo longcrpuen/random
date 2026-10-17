@@ -4,7 +4,6 @@ import type { Person, ClawSpeedSetting } from '../../core/types';
 import { actors } from '../../world/actors';
 import { speech } from '../../world/speech';
 import { backdrop } from '../../world/scene';
-import { camera } from '../../world/camera';
 import { stage, type ActorScaleSetting } from '../../world/stage';
 import { store } from '../../core/store';
 import type { ClawActor } from './claw-actor';
@@ -455,9 +454,6 @@ export function buildClawBatchTimeline(opts: BuildBatchTimelineOptions): ChoreoT
         onProgress?.('action', 0.65);
         victim.isControlled = true;
         victim.setLookUp?.(true);
-        if (opts.cameraFocus !== false) {
-          camera.focus([victim], { zoom: 1.25, duration: Math.min(1.0, 0.8 * timeScale) });
-        }
         actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
         actors.applyEffectToKind('npc', 'panic', { intensity: 0.85 });
         actors.applyEffectToKind('prop', 'shake', { intensity: 0.3 });

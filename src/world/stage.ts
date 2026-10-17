@@ -771,6 +771,39 @@ export class StageManager {
       canvas.style.height = '100%';
     }
   }
+
+  /**
+   * 4E-07: Hiển thị Bảng Tên Ưu Tiên Tuyệt Đối trên topmostWinnerNameHUD
+   */
+  public showWinnerNamePill(sprite: any): void {
+    _worldSceneRef?.showWinnerNamePill(sprite);
+  }
+
+  /**
+   * 4E-07: Ẩn bảng tên của 1 nhân vật (UFO khi chui vào cửa hoặc Tsunami khi rơi khỏi màn hình)
+   */
+  public hideWinnerNamePill(personId: string): void {
+    _worldSceneRef?.hideWinnerNamePill(personId);
+  }
+
+  /**
+   * 4E-07: Đồng bộ vị trí bảng tên theo đỉnh đầu nhân vật
+   */
+  public syncWinnerNamePillPosition(sprite: any): void {
+    _worldSceneRef?.syncWinnerNamePillPosition(sprite);
+  }
+
+  /**
+   * 4E-07: Dọn toàn bộ bảng tên khi kết thúc lượt bốc
+   */
+  public clearAllWinnerNamePills(): void {
+    _worldSceneRef?.clearAllWinnerNamePills();
+  }
+}
+
+let _worldSceneRef: any = null;
+export function setStageWorldSceneRef(ws: any): void {
+  _worldSceneRef = ws;
 }
 
 // Singleton duy nhất cho toàn bộ hệ thống

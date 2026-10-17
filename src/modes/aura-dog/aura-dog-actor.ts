@@ -8,6 +8,124 @@ import { OogwayPeachVortex } from './oogway-vortex';
 export { OogwayPeachVortex } from './oogway-vortex';
 
 /**
+ * 4E-05: Vẽ Bệ Nâng Ấn Chú & Dải Lụa Hồng Huyền Ảo (Mystic Pink Kon Seal & Silk Pedestal)
+ */
+export function drawMysticPinkPedestal(
+  gfx: Graphics,
+  x: number,
+  footY: number,
+  elapsed: number,
+  idx: number = 0
+): void {
+  const pulse = 1 + Math.sin(elapsed * 5 + idx) * 0.08;
+  const rot = elapsed * 2.2 + idx;
+
+  // Lớp 1: Hào quang elip hồng sương mai mờ ảo lan tỏa dưới chân
+  gfx.ellipse(x, footY + 4, 42 * pulse, 15 * pulse)
+    .fill({ color: 0xFFE5EC, alpha: 0.38 });
+  gfx.ellipse(x, footY + 4, 34 * pulse, 12 * pulse)
+    .fill({ color: 0xFFB3C6, alpha: 0.45 })
+    .stroke({ color: 0xFF8FAB, width: 2.5, alpha: 0.85 });
+
+  // Lớp 2: Vòng Ấn Chú Kép (Chainsaw Man Kon Seal Ring) xoay quanh chân
+  gfx.ellipse(x, footY + 4, 26 * pulse, 9 * pulse)
+    .stroke({ color: 0xF72585, width: 2.2, alpha: 0.9 });
+
+  // 8 điểm linh quang hồng xoay tròn trên vành ấn chú
+  for (let k = 0; k < 8; k++) {
+    const a = rot + (k * Math.PI) / 4;
+    const px = x + Math.cos(a) * 32 * pulse;
+    const py = footY + 4 + Math.sin(a) * 11 * pulse;
+    gfx.circle(px, py, k % 2 === 0 ? 3.2 : 2.0)
+      .fill({ color: k % 2 === 0 ? 0xF72585 : 0xFFE5EC, alpha: 0.85 });
+  }
+
+  // Lớp 3: Hai dải lụa tiên màu hồng đào (#FF8FAB) & hồng phấn (#FFC2D1) uốn lượn bay vút lên quanh thân
+  for (const side of [-1, 1]) {
+    const ribbonStartX = x + side * 24;
+    const ctrl1X = x + side * (34 + Math.sin(elapsed * 6 + idx) * 8);
+    const ctrl2X = x - side * (20 + Math.cos(elapsed * 6 + idx) * 8);
+    const topX = x + side * 14;
+    gfx.moveTo(ribbonStartX, footY + 2)
+      .bezierCurveTo(ctrl1X, footY - 28, ctrl2X, footY - 58, topX, footY - 86)
+      .stroke({
+        color: side === -1 ? 0xFF8FAB : 0xFFC2D1,
+        width: 3.5,
+        alpha: 0.55,
+        cap: 'round',
+      });
+  }
+}
+
+/**
+ * 4E-05: Vẽ Đám Mây Cuộn Phù Thế (Ornate Ukiyo-e Swirling Cloud) dưới chân Cụ Chó
+ */
+export function drawOrnateSwirlingCloud(gfx: Graphics, elapsed: number, baseY: number = 38): void {
+  const breath = Math.sin(elapsed * 4) * 2.5;
+
+  // Lớp bóng đáy mây màu hồng đào nhạt (#FFC2D1)
+  gfx.ellipse(0, baseY + 10 + breath * 0.3, 62, 18)
+    .fill({ color: 0xFFC2D1, alpha: 0.85 })
+    .stroke({ color: 0x6B3A5B, width: 2.5 });
+
+  // Thân mây chính nhiều múi phồng uốn lượn (#FFF7F2)
+  gfx.circle(-38, baseY + 2 + breath * 0.4, 20)
+    .circle(-16, baseY - 6 + breath * 0.5, 25)
+    .circle(14, baseY - 5 + breath * 0.5, 24)
+    .circle(38, baseY + 3 + breath * 0.4, 19)
+    .ellipse(0, baseY + 6 + breath * 0.3, 52, 16)
+    .fill({ color: 0xFFF7F2 })
+    .stroke({ color: 0x6B3A5B, width: 3, join: 'round' });
+
+  // 3 Đường vân xoắn ốc hoa mỹ (Ukiyo-e Cloud Spirals) bên trong thân mây
+  for (const [sx, sy, r] of [[-26, 2, 9], [0, -2, 11], [26, 2, 9]] as const) {
+    gfx.arc(sx, baseY + sy + breath * 0.4, r, 0, Math.PI * 1.45)
+      .stroke({ color: 0xFF8FAB, width: 2.5, cap: 'round' });
+    gfx.arc(sx, baseY + sy + breath * 0.4, r * 0.55, Math.PI * 0.4, Math.PI * 1.85)
+      .stroke({ color: 0x6B3A5B, width: 2.2, cap: 'round' });
+  }
+}
+
+/**
+ * 4E-05: Vẽ Tráp Phong Ấn & Bầu Hồ Lô Thợ Săn Quỷ (Chainsaw Man Sealed Scroll-Gourd Case)
+ */
+export function drawDemonHunterBackPack(gfx: Graphics, elapsed: number, scaleFactor: number = 1.0): void {
+  const w = 30 * scaleFactor;
+  const h = 58 * scaleFactor;
+  gfx.roundRect(-w / 2, -h / 2, w, h, 10 * scaleFactor)
+    .fill({ color: 0x562B46 })
+    .stroke({ color: 0x6B3A5B, width: 3 * scaleFactor });
+
+  // Nắp miệng tráp mạ vàng (#FFE082) phát quang
+  gfx.roundRect(-(w + 4 * scaleFactor) / 2, -h / 2 - 6 * scaleFactor, w + 4 * scaleFactor, 10 * scaleFactor, 4 * scaleFactor)
+    .fill({ color: 0xFFE082 })
+    .stroke({ color: 0x6B3A5B, width: 2.8 * scaleFactor });
+
+  // Dây thừng phong ấn đỏ hồng (#F72585) đan chéo chữ X quanh thân bao đựng
+  const leftX = -13 * scaleFactor;
+  const rightX = 13 * scaleFactor;
+  gfx.moveTo(leftX, -16 * scaleFactor).lineTo(rightX, 0)
+    .moveTo(rightX, -16 * scaleFactor).lineTo(leftX, 0)
+    .moveTo(leftX, 2 * scaleFactor).lineTo(rightX, 18 * scaleFactor)
+    .moveTo(rightX, 2 * scaleFactor).lineTo(leftX, 18 * scaleFactor)
+    .stroke({ color: 0xF72585, width: 3.2 * scaleFactor, cap: 'round' });
+
+  // Lá bùa chú (Ofuda Talisman) màu kem (#FFF7F2) bay phấp phới bên hông tráp
+  const flap = Math.sin(elapsed * 9) * 4 * scaleFactor;
+  gfx.moveTo(rightX, -12 * scaleFactor)
+    .quadraticCurveTo(rightX + 10 * scaleFactor, -8 * scaleFactor + flap * 0.5, rightX + 14 * scaleFactor, 2 * scaleFactor + flap)
+    .lineTo(rightX + 7 * scaleFactor, 8 * scaleFactor + flap)
+    .quadraticCurveTo(rightX + 4 * scaleFactor, -2 * scaleFactor + flap * 0.5, rightX - 2 * scaleFactor, -6 * scaleFactor)
+    .closePath()
+    .fill({ color: 0xFFF7F2 })
+    .stroke({ color: 0x6B3A5B, width: 2 * scaleFactor });
+
+  // Chữ bùa chu sa đỏ hồng trên lá bùa
+  gfx.moveTo(rightX + 3 * scaleFactor, -6 * scaleFactor).lineTo(rightX + 9 * scaleFactor, 4 * scaleFactor + flap * 0.7)
+    .stroke({ color: 0xF72585, width: 2 * scaleFactor });
+}
+
+/**
  * Tính toán tọa độ thực tế của điểm cổ áo (collar point) của nhân vật theo từng frame.
  * Tuyệt đối không tween rời rạc, luôn bám theo chuyển động của nhân vật.
  */
@@ -468,132 +586,40 @@ export class AuraDogActor extends Container {
    * Giỏ tre đan nan mộc mạc phong cách Việt Nam, bám sát sau lưng, không bao giờ che mặt/thân kể cả khi Cụ quay ngang.
    * Đồng bộ từng frame: Độ co miệng giỏ, nắp đậy và độ dài dây rút cùng phụ thuộc vào cinchRatio.
    */
-  public renderSack(): void {
-    const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
-    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
+  /**
+   * 4E-05: Vẽ Tráp Phong Ấn & Bầu Hồ Lô Thợ Săn Quỷ (Chainsaw Man Sealed Scroll-Gourd Case) SAU LƯNG
+   * Mang vibe Chainsaw Man (Aki Hayakawa + Hồ Lô Tiên) quấn dây thừng hồng #F72585 và bùa chú Ofuda bay phấp phới.
+   */
+  public renderSack(elapsed: number = 0): void {
     this.sackG.clear();
     this.sackMouthG.clear();
     this.sackDrawstringG.clear();
 
-    // Hệ số co giãn theo actorScale (chuẩn 1.35)
     const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
+    const t = elapsed || this.lastAuraTime || 0;
 
-    // Giỏ tre phồng to dần theo số người đã hút + độ rung nảy đàn hồi
-    const expansion = Math.min(46 * scaleFactor, (this.absorbedCount * 6 + this.sackBulge * 12) * scaleFactor);
-    const jiggleX = Math.sin(this.sackBulge * Math.PI * 4) * (this.sackBulge * 4) * scaleFactor;
-    const jiggleY = Math.cos(this.sackBulge * Math.PI * 4) * (this.sackBulge * 3) * scaleFactor;
+    // Vị trí gắn bám chặt vào SAU LƯNG Cụ Chó
+    const sx = -24 * scaleFactor;
+    const sy = -6 * scaleFactor;
+    this.sackContainer.position.set(sx, sy);
+    this.sackContainer.rotation = -0.28;
 
-    const sackRadiusX = (24 + expansion * 0.72) * scaleFactor;
-    const sackRadiusY = (28 + expansion) * scaleFactor;
+    drawDemonHunterBackPack(this.sackG, t, scaleFactor);
 
-    // Vị trí gắn bám chặt vào SAU LƯNG (bên trái trục x khi cụ nhìn sang phải)
-    const sx = (-36 + jiggleX) * scaleFactor;
-    const sy = (10 + jiggleY) * scaleFactor;
-
-    // Thân giỏ tre đan mộc mạc màu vàng nứa ấm áp
-    const bambooColor = 0xe2c48d; // Màu tre nứa vàng nhạt
-    this.sackG
-      .ellipse(sx, sy, sackRadiusX, sackRadiusY)
-      .fill(bambooColor)
-      .stroke(strokeThick);
-
-    // Các vành cạp tre ngang tạo họa tiết đan lát truyền thống
-    for (let i = 1; i <= 3; i++) {
-      const ringY = sy - sackRadiusY + (sackRadiusY * 2 * i) / 4;
-      const normalizedDist = Math.max(0, 1 - Math.pow((ringY - sy) / sackRadiusY, 2));
-      const ringW = Math.sqrt(normalizedDist) * sackRadiusX;
-      this.sackG
-        .moveTo(sx - ringW + 2, ringY)
-        .quadraticCurveTo(sx, ringY + 4, sx + ringW - 2, ringY)
-        .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, { alpha: 0.42 }));
-    }
-
-    // Các nan tre đan dọc uốn cong theo bầu giỏ
-    [-sackRadiusX * 0.45, 0, sackRadiusX * 0.45].forEach((offX) => {
-      this.sackG
-        .moveTo(sx + offX, sy - sackRadiusY + 8)
-        .quadraticCurveTo(sx + offX * 1.1, sy, sx + offX * 0.75, sy + sackRadiusY - 5)
-        .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, { alpha: 0.35 }));
-    });
-
-    // Miếng vá hoạt hình có đường chỉ khâu ngộ nghĩnh giữ nét đáng yêu
-    this.sackG
-      .roundRect(sx - 12 * scaleFactor, sy, 16 * scaleFactor, 14 * scaleFactor, 3)
-      .fill(WORLD_COLORS.accentPink)
-      .stroke(strokeInner);
-
-    // Đường chỉ khâu chữ X
-    this.sackG
-      .moveTo(sx - 8 * scaleFactor, sy + 3).lineTo(sx - 2 * scaleFactor, sy + 9).stroke(strokeInner);
-    this.sackG
-      .moveTo(sx - 2 * scaleFactor, sy + 3).lineTo(sx - 8 * scaleFactor, sy + 9).stroke(strokeInner);
-
-    // Tọa độ cổ và miệng giỏ tre (nơi người chui vào hoặc được rút dây/đậy nắp)
-    const neckX = sx + 8 * scaleFactor;
-    const neckY = sy - sackRadiusY + 6 * scaleFactor;
-
-    // ==============================================================
-    // ĐỒNG BỘ MIỆNG GIỎ & DÂY RÚT/NẮP ĐẬY TỪNG FRAME THEO cinchRatio (0 -> 1)
-    // ==============================================================
-    const openWidth = Math.max(4, 21 * (1 - this.cinchRatio * 0.85)) * scaleFactor;
-    const openHeight = Math.max(2, 9.5 * (1 - this.cinchRatio * 0.85)) * scaleFactor;
-
-    // Cạp miệng giỏ tre dày dặn bo tròn
-    this.sackMouthG
-      .ellipse(neckX, neckY, openWidth + 2.5 * scaleFactor, openHeight + 1.8 * scaleFactor)
-      .fill(0xd4a056)
-      .stroke(strokeThick);
+    // Miệng tráp phong ấn khi mở / đóng
+    const neckX = 0;
+    const neckY = -36 * scaleFactor;
 
     if (this.cinchRatio < 0.85) {
-      // Khi miệng giỏ còn mở: Vùng tối bên trong nơi nuốt người vào giỏ
       this.sackMouthG
-        .ellipse(neckX, neckY, openWidth * 0.75, openHeight * 0.65)
-        .fill(WORLD_COLORS.textBody);
+        .ellipse(neckX, neckY, 14 * scaleFactor * (1 - this.cinchRatio * 0.5), 6 * scaleFactor * (1 - this.cinchRatio * 0.5))
+        .fill({ color: 0xF72585, alpha: 0.85 });
     } else {
-      // Khi đã thắt chặt/đậy nắp: Nắp đan tre kín miệng khớp hoàn hảo với miệng giỏ
       this.sackMouthG
-        .ellipse(neckX, neckY, openWidth + 1, openHeight + 0.8)
-        .fill(WORLD_COLORS.butter)
-        .stroke(strokeInner);
-      this.sackMouthG
-        .moveTo(neckX - 6 * scaleFactor, neckY).lineTo(neckX + 6 * scaleFactor, neckY).stroke(strokeInner);
-      this.sackMouthG
-        .moveTo(neckX, neckY - 3).lineTo(neckX, neckY + 3).stroke(strokeInner);
+        .ellipse(neckX, neckY, 10 * scaleFactor, 5 * scaleFactor)
+        .fill({ color: 0xFFE082 })
+        .stroke({ color: 0x6B3A5B, width: 2 * scaleFactor });
     }
-
-    // Dây rút vàng bơ: Đầu dây gắn từ cổ bao neckX, neckY kéo dài đến tay Cụ Chó
-    const cordPullEndX = neckX + (16 + this.cinchRatio * 22) * scaleFactor;
-    const cordPullEndY = neckY + (12 + this.cinchRatio * 18) * scaleFactor;
-
-    this.sackDrawstringG
-      .moveTo(neckX, neckY)
-      .quadraticCurveTo(
-        (neckX + cordPullEndX) / 2 + 4,
-        Math.min(neckY, cordPullEndY) - 6,
-        cordPullEndX,
-        cordPullEndY
-      )
-      .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, { width: 3.2 * scaleFactor, color: WORLD_COLORS.butter }));
-
-    this.sackDrawstringG
-      .moveTo(neckX, neckY)
-      .quadraticCurveTo(
-        (neckX + cordPullEndX) / 2 + 4,
-        Math.min(neckY, cordPullEndY) - 6,
-        cordPullEndX,
-        cordPullEndY
-      )
-      .stroke(strokeInner);
-
-    // Hạt cườm gỗ/tua rua ở đầu dây rút
-    this.sackDrawstringG
-      .circle(cordPullEndX, cordPullEndY, 4.2 * scaleFactor)
-      .fill(WORLD_COLORS.butter)
-      .stroke(strokeInner);
-    this.sackDrawstringG
-      .circle(cordPullEndX + 5 * scaleFactor, cordPullEndY + 6 * scaleFactor, 3.2 * scaleFactor)
-      .fill(WORLD_COLORS.accentPink)
-      .stroke(strokeInner);
   }
 
   /**
@@ -605,20 +631,15 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Lấy tọa độ toàn cục của miệng giỏ tre sau lưng
+   * Lấy tọa độ toàn cục của miệng tráp phong ấn sau lưng
    */
   public getSackMouthPosition(): { x: number; y: number } {
     const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
-    const expansion = Math.min(46 * scaleFactor, (this.absorbedCount * 6 + this.sackBulge * 12) * scaleFactor);
-    const sackRadiusY = (28 + expansion) * scaleFactor;
-    const localX = (-36 + 8) * scaleFactor * this.dogBodyContainer.scale.x;
-    const localY = this.hoverOffset + (10 * scaleFactor - sackRadiusY + 6 * scaleFactor);
-
     if (this.parent) {
       try {
         const p = this.sackContainer.toGlobal({
-          x: (-36 + 8) * scaleFactor,
-          y: 10 * scaleFactor - sackRadiusY + 6 * scaleFactor,
+          x: 0,
+          y: -36 * scaleFactor,
         });
         return { x: p.x, y: p.y };
       } catch {
@@ -626,9 +647,10 @@ export class AuraDogActor extends Container {
       }
     }
 
+    const dir = this.dogBodyContainer.scale.x;
     return {
-      x: this.x + localX * this.scale.x,
-      y: this.y + localY * this.scale.y,
+      x: this.x - 24 * scaleFactor * dir * this.scale.x,
+      y: this.y + (this.hoverOffset - 25 * scaleFactor) * this.scale.y,
     };
   }
 
@@ -925,16 +947,8 @@ export class AuraDogActor extends Container {
       .ellipse(0, 52, 44 * shadowScale, 11 * shadowScale)
       .fill({ color: STROKE_COLOR, alpha: 0.28 * shadowScale });
 
-    // Đám mây xoắn ốc trắng kem #FFF7F2 Cụ Chó cưỡi (4C-11)
-    const cloudY = 38 + Math.sin(timeSec * 2.8) * 4;
-    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
-    this.groundShadowG
-      .circle(-22, cloudY + 2, 13)
-      .circle(-8, cloudY - 5, 17)
-      .circle(10, cloudY - 3, 16)
-      .circle(24, cloudY + 3, 12)
-      .fill({ color: 0xFFF7F2, alpha: 0.92 })
-      .stroke(strokeInner);
+    // 4E-05: Mây Cuộn Phù Thế (Ornate Ukiyo-e Swirling Cloud) nhiều tầng xoắn ốc hoa mỹ
+    drawOrnateSwirlingCloud(this.groundShadowG, timeSec, 38);
 
     // Cập nhật gật đầu
     this.headContainer.rotation = this.nodAngle;
@@ -945,8 +959,10 @@ export class AuraDogActor extends Container {
     // Giảm dần độ rung nảy của bao tải nếu có
     if (this.sackBulge > 0) {
       this.sackBulge = Math.max(0, this.sackBulge - 0.035);
-      this.renderSack();
     }
+
+    // 4E-05: Cập nhật tráp phong ấn bùa chú bay phấp phới
+    this.renderSack(timeSec);
   }
 
   /**

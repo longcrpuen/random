@@ -87,29 +87,30 @@ export class PoseGalleryModal {
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <div style="display: flex; gap: 4px; background: #FFE6DD; padding: 3px; border-radius: 999px; border: 1.5px solid #6B3A5B;">
-            <button class="pg-filter-btn active" data-gender="all">Tất cả</button>
-            <button class="pg-filter-btn" data-gender="nam">Nam ♂</button>
-            <button class="pg-filter-btn" data-gender="nu">Nữ ♀</button>
-            <button class="pg-filter-btn" data-gender="khac">Khác ⚧</button>
-            <button class="pg-filter-btn" data-gender="creature">Thú 7 Loài</button>
+            <button class="pg-filter-btn cartoon-control active" data-gender="all">Tất cả</button>
+            <button class="pg-filter-btn cartoon-control" data-gender="nam">Nam ♂</button>
+            <button class="pg-filter-btn cartoon-control" data-gender="nu">Nữ ♀</button>
+            <button class="pg-filter-btn cartoon-control" data-gender="khac">Khác ⚧</button>
+            <button class="pg-filter-btn cartoon-control" data-gender="creature">Thú 7 Loài</button>
           </div>
 
-          <select class="pg-pose-select" style="background: #FFF7F2; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 13px; color: #562B46; cursor: pointer;">
+          <select class="pg-pose-select cartoon-control" style="background: #FFF7F2; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 13px; color: #562B46; cursor: pointer;">
             <option value="all">Tất cả tư thế (All Poses)</option>
             <option value="walk">walk (Đi bộ 2 chân lệch nhau)</option>
             <option value="holdSkirt">holdSkirt (Nữ ghì váy trước/sau)</option>
             <option value="coverBoxers">coverBoxers (Nam che sịp chấm bi)</option>
+            <option value="swim">swim (Bơi lội / Sóng thần)</option>
             <option value="dangle">dangle (Túm cổ áo/gáy lơ lửng)</option>
             <option value="armsUp">armsUp (Giơ 2 tay đầu hàng)</option>
             <option value="panicRun">panicRun (Chạy hoảng loạn)</option>
             <option value="flail">flail (Vùng vẫy trên không)</option>
           </select>
 
-          <button class="pg-play-btn" style="background: #FF8FAB; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 13px; color: #562B46; cursor: pointer;">
+          <button class="pg-play-btn cartoon-control" style="background: #FF8FAB; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 13px; color: #562B46; cursor: pointer;">
             ⏸ Tạm dừng
           </button>
 
-          <button class="pg-close-btn" style="background: #E63946; color: #fff; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 12px; font-weight: 800; cursor: pointer;">
+          <button class="pg-close-btn cartoon-control" style="background: #E63946; color: #fff; border: 2px solid #6B3A5B; border-radius: 999px; padding: 4px 12px; font-weight: 800; cursor: pointer;">
             ✕ Đóng
           </button>
         </div>

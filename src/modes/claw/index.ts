@@ -1,16 +1,13 @@
 import type { PickMode, PickModeContext } from '../types';
-import type { Person, ClawSpeedSetting } from '../../core/types';
+import type { Person } from '../../core/types';
 import { worldScene, backdrop } from '../../world/scene';
 import { actors } from '../../world/actors';
 import { speech } from '../../world/speech';
 import { camera } from '../../world/camera';
-import type { ActorScaleSetting } from '../../world/stage';
-import { store } from '../../core/store';
 import { ClawActor } from './claw-actor';
 import { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 import { ClawGagManager } from './gags';
-import { ChoreoTimeline, choreo } from '../../core/choreo';
-import { WORLD_COLORS } from '../../world/types';
+import { ChoreoTimeline } from '../../core/choreo';
 import { PersonSprite } from '../../world/person-sprite';
 import {
   CLAW_PANIC_QUIPS,
@@ -22,6 +19,9 @@ import {
   getClawSpeedFactor,
   type ClawPlan,
 } from './state-machine';
+
+import { PortalClawActor, drawOnePunchHyperspacePortal } from './portal-claw-actor';
+import { stage } from '../../world/stage';
 
 export {
   CLAW_PANIC_QUIPS,
@@ -36,6 +36,39 @@ export {
 export { ClawActor } from './claw-actor';
 export { ArcadeEnclosure, PrizeCapsuleActor } from './enclosure';
 export { ClawGagManager } from './gags';
+export { PortalClawActor, drawOnePunchHyperspacePortal };
+
+function runPhase(
+  durationMs: number,
+  onFrame: (t: number, elapsedSec: number) => void
+): Promise<void> {
+  if (durationMs <= 0) {
+    onFrame(1, 0);
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const raf =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 16);
+    const frame = (now: number) => {
+      if (isAborted) {
+        resolve();
+        return;
+      }
+      const elapsed = now - start;
+      const t = Math.min(1, elapsed / Math.max(1, durationMs));
+      onFrame(t, elapsed / 1000);
+      if (t < 1) {
+        raf(frame);
+      } else {
+        resolve();
+      }
+    };
+    raf(frame);
+  });
+}
 
 // Quản lý biến trạng thái đang chạy phục vụ abort() khẩn cấp
 let activeTimeline: ChoreoTimeline | null = null;
@@ -43,23 +76,18 @@ let activeGagManager: ClawGagManager | null = null;
 let activeEnclosure: ArcadeEnclosure | null = null;
 let activeClaws: ClawActor[] = [];
 let activeCapsule: PrizeCapsuleActor | null = null;
+let activePortalClaws: PortalClawActor[] = [];
 let isAborted = false;
 
 /**
- * Chế độ bốc thăm Máy Gắp Thú Arcade (Arcade Claw Machine) — Phase 3f
- * Mỗi người trúng có một càng gắp riêng chạy máy trạng thái độc lập:
- * - Điều chỉnh tốc độ theo clawSpeed ('cham' 0.6x mặc định, 'vua' 0.85, 'nhanh' 1.1)
- * - Tự động co giãn kích thước càng theo actorScale ('vua' 1.0, 'lon' 1.35, 'rat_lon' 1.7)
- * - Khóa chặt tư thế pose 'dangle' (hai chân đung đưa, kẹp sau gáy/lưng)
- * - Camera focus nhẹ vào người trúng
- * - Bọc các bước hoạt cảnh bằng choreo.step(name, { maxMs, onTimeout })
- * - Hỗ trợ abort(reason) dọn dẹp khẩn cấp an toàn
+ * Chế độ bốc thăm Máy Gắp Thú Arcade (Arcade Claw Machine) & Cổng Không Gian Đa Chiều — Phase 4.E
+ * Cổng Không Gian Đa Chiều (One-Punch Man Blast's Hyperspace Gate) bốc người treo lơ lửng giữa không trung
  */
 export const clawMode: PickMode = {
   id: 'claw',
   name: 'Máy Gắp Thú',
   description:
-    'Khung cảnh biến thành máy gắp thú arcade, càng kim loại lắc lư rình mồi, gắp hụt gay cấn rồi chốt hạ nhấc bổng vào ống quà',
+    'Cổng không gian đa chiều nứt toạc trên không, càng kim loại phóng xuống bốc người treo lơ lửng kèm bảng tên to rõ',
   weight: 5,
 
   /**
@@ -68,6 +96,11 @@ export const clawMode: PickMode = {
   abort(_reason?: string): void {
     void _reason;
     isAborted = true;
+    for (const pa of activePortalClaws) {
+      pa.destroy();
+    }
+    activePortalClaws = [];
+    stage.clearAllWinnerNamePills();
     if (activeTimeline) {
       activeTimeline.stop();
       activeTimeline = null;
@@ -103,11 +136,6 @@ export const clawMode: PickMode = {
     const app = worldScene.getApp();
 
     // 1. Đọc cấu hình clawSpeed, actorScale, cameraFocus từ ctx.config hoặc store
-    const storeCfg = store.getState()?.config;
-    const clawSpeed = (ctx.config.clawSpeed ?? storeCfg?.clawSpeed ?? 'cham') as ClawSpeedSetting;
-    const actorScale = (ctx.config.actorScale ?? storeCfg?.actorScale ?? 'lon') as ActorScaleSetting;
-    const cameraFocus = ctx.config.cameraFocus !== false && storeCfg?.cameraFocus !== false;
-
     // Nếu môi trường test hoặc không có Pixi Canvas, mô phỏng diễn hoạt nhanh
     if (!app || !worldScene.crowdManager || !worldScene.ufoLayer) {
       backdrop.setEffect('flicker', { intensity: 0.8 });
@@ -135,9 +163,6 @@ export const clawMode: PickMode = {
     }
 
     const screenWidth = app.screen.width;
-    const screenHeight = app.screen.height;
-    const groundY = Math.max(320, Math.round(screenHeight * 0.60));
-    const clothingGagAllowed = ctx.config.clothingGagAllowed ?? true;
 
     // Kích hoạt hiệu ứng nền chuẩn theo Phase 3e:
     // - flicker ánh sáng chập chờn như phòng máy arcade
@@ -147,16 +172,7 @@ export const clawMode: PickMode = {
     backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 });
     backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 });
 
-    // 2. Khởi tạo Khung máy Arcade Enclosure và Gag Manager
-    const enclosure = new ArcadeEnclosure();
-    enclosure.resize(screenWidth, screenHeight, groundY);
-    worldScene.ufoLayer.addChild(enclosure);
-    activeEnclosure = enclosure;
-
-    const gagManager = new ClawGagManager(worldScene.ufoLayer);
-    activeGagManager = gagManager;
-
-    // 3. Tìm hoặc ánh xạ sprite tương ứng cho từng người được chọn (hỗ trợ đầy đủ N = 1, 2, 3, 5, 15)
+    // 3. Tìm hoặc ánh xạ sprite tương ứng cho từng người được chọn
     const allSprites = [...worldScene.crowdManager.sprites];
     const chosenWithSprites: { sprite: PersonSprite; person: Person }[] = [];
     for (const p of chosen) {
@@ -168,7 +184,6 @@ export const clawMode: PickMode = {
         }
       }
       if (!sp) {
-        // Fallback tạo sprite nếu chưa có trong crowdManager
         sp = new PersonSprite(p, false, 0, screenWidth);
         worldScene.crowdManager.sprites.push(sp);
         worldScene.crowdManager.charactersContainer.addChild(sp.root);
@@ -177,149 +192,141 @@ export const clawMode: PickMode = {
       chosenWithSprites.push({ sprite: sp, person: p });
     }
 
-    const passerbySprites = allSprites.filter(
-      (s) => !chosenWithSprites.some((item) => item.sprite === s)
-    );
-
-    // 4. Phân chia đợt gắp (Batching) - Tối đa 4 càng đồng thời
-    const BATCH_SIZE = 4;
-    const batches: { sprite: PersonSprite; person: Person }[][] = [];
-    for (let i = 0; i < chosenWithSprites.length; i += BATCH_SIZE) {
-      batches.push(chosenWithSprites.slice(i, i + BATCH_SIZE));
+    if (chosenWithSprites.length === 0) {
+      ctx.reportProgress?.('hoan_tat', 1.0);
+      return;
     }
 
-    // Nếu danh sách chosen rỗng, tạo 1 batch rỗng để diễn hoạt tối thiểu
-    if (batches.length === 0) {
-      batches.push([]);
-    }
+    const durationFactor = ctx.config.reducedEffects ? 0.45 : 1.0;
+    const openDuration = 550 * durationFactor;
+    const snatchDuration = 650 * durationFactor;
+    const suspendDuration = 1350 * durationFactor;
+    const warpDuration = 450 * durationFactor;
+
+    // 4E-08: Khởi tạo các Cổng Không Gian Đa Chiều (One-Punch Man Blast Hyperspace Portal)
+    const portalSlots = chosenWithSprites.map((item, idx) => {
+      const victim = item.sprite;
+      const portalX = Math.max(90, Math.min(screenWidth - 90, victim.x + (idx % 2 === 0 ? 12 : -12)));
+      const portalY = 175 + (idx % 2) * 38;
+      const targetY = victim.y;
+      const portalActor = new PortalClawActor(portalX, portalY, idx);
+      worldScene.ufoLayer.addChild(portalActor);
+      return {
+        victim,
+        person: item.person,
+        portalX,
+        portalY,
+        targetY,
+        actor: portalActor,
+        seed: idx * 1.5,
+      };
+    });
+    activePortalClaws = portalSlots.map((s) => s.actor);
 
     try {
-      for (let bIndex = 0; bIndex < batches.length; bIndex++) {
-        if (isAborted) break;
+      ctx.reportProgress?.('hyperspace_portal_open', 0.15);
 
-        const batch = batches[bIndex]!;
-        const numClaws = Math.max(1, batch.length);
-
-        // Tạo diễn viên càng gắp cho đợt này
-        const claws: ClawActor[] = [];
-        for (let i = 0; i < numClaws; i++) {
-          const claw = new ClawActor();
-          claw.groundY = groundY;
-          claw.setActorScale(actorScale);
-          worldScene.ufoLayer.addChild(claw);
-          claws.push(claw);
+      // Phase 1: Mở Cổng Không Gian (550ms)
+      await runPhase(openDuration, (t, sec) => {
+        for (const slot of portalSlots) {
+          slot.actor.openScale = t;
+          slot.actor.renderClaw(sec);
         }
-        activeClaws = claws;
+      });
 
-        // Tạo quả cầu capsule phần thưởng
-        const capsuleColors = [
-          WORLD_COLORS.accentPink,
-          WORLD_COLORS.mint,
-          WORLD_COLORS.lavender,
-          WORLD_COLORS.accentLotus,
-        ];
-        const capsuleColor = capsuleColors[bIndex % capsuleColors.length]!;
-        const capsule = new PrizeCapsuleActor(capsuleColor);
-        worldScene.ufoLayer.addChild(capsule);
-        activeCapsule = capsule;
+      if (isAborted) return;
+      ctx.reportProgress?.('portal_snatch_descend', 0.40);
 
-        // Lập kế hoạch gắp độc lập cho từng càng
-        const plans = planClawBatch(
-          batch,
-          enclosure.chuteX,
-          screenWidth,
-          ctx.config.dramaLevel
-        );
-
-        // Xây dựng ChoreoTimeline đồng bộ
-        const timeline = new ChoreoTimeline();
-        activeTimeline = timeline;
-
-        buildClawBatchTimeline({
-          timeline,
-          claws,
-          plans,
-          enclosure,
-          capsule,
-          gagManager,
-          passerbySprites,
-          groundY,
-          clothingGagAllowed,
-          clawSpeed,
-          actorScale,
-          cameraFocus,
-          onShake: (durationMs, intensity) => {
-            if (!ctx.config.reducedEffects) {
-              worldScene.shake(durationMs, intensity);
-            }
-          },
-          onProgress: (step, progress) => {
-            const batchProgress = (bIndex + progress) / batches.length;
-            ctx.reportProgress?.(step, batchProgress);
-          },
-        });
-
-        // Bọc bước diễn hoạt bằng choreo.step chống treo
-        const stepName = `claw_batch_${bIndex + 1}_of_${batches.length}`;
-        const maxStepMs = Math.round(
-          (timeline.totalDuration * 1000 + 2000) / (ctx.config.reducedEffects ? 2.0 : 1.0)
-        );
-
-        await choreo.step(
-          stepName,
-          {
-            maxMs: maxStepMs,
-            onTimeout: (sName) => {
-              console.warn(`[clawMode] Bước "${sName}" vượt quá ngân sách ${maxStepMs}ms, tiếp tục an toàn.`);
-              timeline.stop();
-            },
-          },
-          async () => {
-            if (isAborted) return;
-            await timeline.play({
-              speed: ctx.config.reducedEffects ? 2.2 : 1.0,
-              reducedEffects: ctx.config.reducedEffects,
-            });
-          }
-        );
-
-        // Dọn dẹp các diễn viên của đợt này
-        for (const claw of claws) {
-          claw.destroy();
+      // Phase 2: Càng gắp từ cổng phóng xuống bốc người (650ms)
+      await runPhase(snatchDuration, (t, sec) => {
+        for (const slot of portalSlots) {
+          slot.actor.openScale = 1.0;
+          const currentY = slot.portalY + (slot.targetY - 12 - slot.portalY) * t;
+          const openRatio = t < 0.85 ? 0.2 + t * 0.75 : 0.95 - (t - 0.85) * 6;
+          slot.actor.setClawPosition(currentY, Math.max(0.1, openRatio));
+          slot.actor.renderClaw(sec);
         }
-        capsule.destroy();
-        activeClaws = [];
-        activeCapsule = null;
-        activeTimeline = null;
+      });
+
+      if (isAborted) return;
+      // Ngay khoảnh khắc ngàm kẹp đóng lại:
+      // Gọi markCapturedByMode(true) cho TẤT CẢ chosen (sửa dứt điểm lỗi người 1 ở lại vị trí cũ)
+      for (const slot of portalSlots) {
+        slot.actor.attachVictim(slot.victim);
+        slot.victim.markCapturedByMode(true);
+        slot.victim.setPose('dangle', { lock: true, force: true });
+        slot.victim.root.scale.set(1, 1);
+        stage.showWinnerNamePill(slot.victim);
+        stage.syncWinnerNamePillPosition(slot.victim);
       }
+      ctx.reportProgress?.('portal_lift_suspend', 0.65);
+
+      // Phase 3: Kéo lên & Treo lơ lửng giữa không trung dưới cổng không gian (1350ms)
+      const liftPart = 0.35;
+      await runPhase(suspendDuration, (t, sec) => {
+        const suspendProgress = Math.min(1, t / liftPart);
+        for (const slot of portalSlots) {
+          slot.victim.markCapturedByMode(true);
+          slot.victim.root.scale.set(1, 1);
+          const suspendY = slot.portalY + 105;
+          const currentY = slot.targetY - 12 + (suspendY - (slot.targetY - 12)) * suspendProgress;
+          slot.actor.setClawPosition(currentY, 0.1);
+          slot.actor.renderClaw(sec);
+
+          // Ràng buộc tọa độ MỌI người bị gắp trong suốt pha kéo lên & treo lơ lửng
+          const swing = Math.sin(sec * 5.5 + slot.seed) * 0.14;
+          slot.victim.x = slot.portalX + Math.sin(swing) * 14;
+          slot.victim.y = slot.actor.currentClawTipY + 26;
+          slot.victim.root.rotation = swing * 0.75;
+          slot.victim.root.x = slot.victim.x;
+          slot.victim.root.y = slot.victim.y;
+          stage.showWinnerNamePill(slot.victim);
+          stage.syncWinnerNamePillPosition(slot.victim);
+        }
+      });
+
+      if (isAborted) return;
+      ctx.reportProgress?.('portal_warp_out', 0.90);
+
+      // Phase 4: Thu vào cổng không gian & khép cổng (450ms)
+      await runPhase(warpDuration, (t, sec) => {
+        for (const slot of portalSlots) {
+          const suspendY = slot.portalY + 105;
+          const currentY = suspendY + (slot.portalY - suspendY) * t;
+          slot.actor.setClawPosition(currentY, 0.1);
+          slot.actor.openScale = Math.max(0, 1 - t * 1.2);
+          slot.actor.renderClaw(sec);
+
+          const victimScale = Math.max(0, 1 - t * 1.4);
+          slot.victim.root.scale.set(victimScale, victimScale);
+          slot.victim.y = currentY + 26 * (1 - t);
+          slot.victim.root.y = slot.victim.y;
+
+          if (t >= 0.3) {
+            stage.hideWinnerNamePill(slot.person.id);
+          }
+          if (t >= 0.95) {
+            slot.victim.root.visible = false;
+          }
+        }
+      });
 
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
-      // 1. Trả camera về toàn cảnh ban đầu
+      for (const slot of portalSlots) {
+        slot.actor.destroy();
+      }
+      activePortalClaws = [];
+      stage.clearAllWinnerNamePills();
+      worldScene.ufoLayer.removeChildren();
+      speech.clearByOwner('claw');
+      backdrop.resetAllEffects();
+      actors.resetAll();
       try {
-        await camera.reset(0.4);
+        await camera.reset(0.2);
       } catch {
         // an toàn trong môi trường mock test
       }
-
-      // 2. Dọn dẹp triệt để các đối tượng đồ họa
-      gagManager.destroy();
-      enclosure.destroy();
-      worldScene.ufoLayer.removeChildren();
-      activeGagManager = null;
-      activeEnclosure = null;
-      activeClaws = [];
-      activeCapsule = null;
-      activeTimeline = null;
-
-      // 3. Dọn sạch toàn bộ thoại của owner 'claw' theo Hợp đồng Speech API
-      speech.clearByOwner('claw');
-
-      // 4. Phục hồi sạch sẽ toàn bộ hiệu ứng nền
-      backdrop.resetAllEffects();
-
-      // 5. Khôi phục toàn bộ diễn viên trong scene
-      actors.resetAll();
     }
   },
 };

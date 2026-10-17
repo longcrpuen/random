@@ -99,6 +99,10 @@ export class SpeechManager {
     let bubbleTarget: NameBubble | null = null;
 
     if (sprite) {
+      // 4E-09: Khi nhân vật bị bắt, chặn hoàn toàn câu thoại quip/speech!
+      if (sprite.isCaptured || (sprite as any).isSpeechBlocked) {
+        return;
+      }
       // 4a. Nhân vật người (có tên hoặc filler)
       if (!sprite.bubble && sprite.isFiller) {
         sprite.bubble = new NameBubble('');

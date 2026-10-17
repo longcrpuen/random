@@ -1,4 +1,4 @@
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Point, Text } from 'pixi.js';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
 import {
   createLampPost,
@@ -55,7 +55,7 @@ import {
 import { SakuraPetalsSystem } from './scene/sakura-petals';
 import { NEUFaunaController } from './scene/neu-fauna';
 import { getActorFacing, drawDirectionArrow } from './locomotion';
-import { stage } from './stage';
+import { stage, setStageWorldSceneRef } from './stage';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
 export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptions, ActorScaleSetting };
@@ -93,6 +93,127 @@ export class WorldScene {
   public capturedNameOverlayLayer = new Container();
   public get topmostCapturedNameLayer(): Container {
     return this.capturedNameOverlayLayer;
+  }
+
+  // 4E-07 & 4E-10: Layer Tên Ưu Tiên Tuyệt Đối trên toàn bộ các Layer (zIndex = 9999999)
+  public readonly topmostWinnerNameHUD = (() => {
+    const c = new Container();
+    c.label = 'topmost-winner-name-hud';
+    c.zIndex = 9999999; // ƯU TIÊN SỐ 1 TOÀN CỤC — Không một layer nào đè lên được!
+    c.sortableChildren = true;
+    return c;
+  })();
+  public readonly winnerNamePills = new Map<string, Container>();
+
+  public attachTopmostHUDToAppStage(appStage: Container): void {
+    appStage.sortableChildren = true;
+    this.topmostWinnerNameHUD.zIndex = 9999999;
+    this.topmostWinnerNameHUD.sortableChildren = true;
+    appStage.addChild(this.topmostWinnerNameHUD);
+  }
+
+  /**
+   * Hiển thị Bảng Tên Ưu Tiên của người bị bắt (Hỗ trợ nhiều người cùng lúc mà không xóa người trước!)
+   */
+  public showWinnerNamePill(sprite: PersonSprite): void {
+    const id = sprite.person?.id || sprite.id;
+    let pill = this.winnerNamePills.get(id);
+    if (!pill) {
+      pill = this.buildHighContrastWinnerPill(sprite.person?.name || sprite.name || 'Người chơi');
+      this.winnerNamePills.set(id, pill);
+      this.topmostWinnerNameHUD.addChild(pill);
+    }
+    pill.visible = true;
+    pill.alpha = 1;
+    this.syncWinnerNamePillPosition(sprite);
+  }
+
+  /**
+   * Ẩn bảng tên của 1 nhân vật cụ thể (Dùng ngay khi người đó chui vào cửa UFO hoặc rơi khỏi màn hình Tsunami)
+   */
+  public hideWinnerNamePill(personId: string): void {
+    const pill = this.winnerNamePills.get(personId);
+    if (pill) {
+      pill.visible = false;
+      pill.alpha = 0;
+    }
+  }
+
+  /**
+   * Dọn toàn bộ bảng tên khi kết thúc lượt bốc
+   */
+  public clearAllWinnerNamePills(): void {
+    for (const pill of this.winnerNamePills.values()) {
+      pill.destroy({ children: true });
+    }
+    this.winnerNamePills.clear();
+  }
+
+  public syncWinnerNamePillPosition(sprite: PersonSprite): void {
+    const id = sprite.person?.id || sprite.id;
+    const pill = this.winnerNamePills.get(id);
+    if (!pill || !pill.visible) return;
+    try {
+      const headOffset = typeof sprite.getHeadOffsetY === 'function' ? sprite.getHeadOffsetY() : -40;
+      const globalHead = sprite.root ? sprite.root.toGlobal(new Point(0, headOffset - 28)) : new Point(sprite.x, sprite.y - 70);
+      const localPos = this.topmostWinnerNameHUD.toLocal(globalHead);
+      // Kẹp nhẹ trong khung nhìn để tên ở Tsunami/Claw không bao giờ bị tràn khuất khỏi mép trên màn hình:
+      pill.position.set(
+        Math.max(90, Math.min(1830, localPos.x)),
+        Math.max(46, localPos.y)
+      );
+    } catch {
+      pill.position.set(sprite.x, Math.max(46, sprite.y - 70));
+    }
+  }
+
+  public buildHighContrastWinnerPill(name: string): Container {
+    const container = new Container();
+    let txt: Text | null = null;
+    let textW = (name?.length || 8) * 16;
+    let textH = 32;
+
+    if (typeof document !== 'undefined') {
+      try {
+        txt = new Text({
+          text: name,
+          style: {
+            fontFamily: 'Baloo 2, cursive, sans-serif',
+            fontSize: 26,
+            fontWeight: '800',
+            fill: 0x562B46,
+            align: 'center',
+          },
+        });
+        txt.anchor.set(0.5, 0.5);
+        textW = txt.width;
+        textH = txt.height;
+      } catch {
+        // Fallback
+      }
+    }
+
+    const padX = 20;
+    const padY = 10;
+    const w = Math.max(110, textW + padX * 2);
+    const h = textH + padY * 2;
+
+    const bg = new Graphics();
+    // Đổ bóng cứng Cartoon 3D màu mận (#6B3A5B) giúp nổi bật tuyệt đối trên nền nước xanh Tsunami:
+    bg.roundRect(-w / 2 + 3, -h / 2 + 4, w, h, 999)
+      .fill({ color: 0x6B3A5B });
+    // Viền ngoài hồng cánh sen (#F72585) + Nền vàng bơ (#FFE082) độ tương phản cực cao:
+    bg.roundRect(-w / 2, -h / 2, w, h, 999)
+      .fill({ color: 0xFFE082 })
+      .stroke({ color: 0xF72585, width: 4 });
+    bg.roundRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 999)
+      .stroke({ color: 0x6B3A5B, width: 2.5 });
+
+    container.addChild(bg);
+    if (txt) {
+      container.addChild(txt);
+    }
+    return container;
   }
 
   // Mặt trời hoạt hình chuyển động & tia sáng nhấp nhô (Mục 3.2)
@@ -220,6 +341,9 @@ export class WorldScene {
     app.stage.addChild(this.capturedNameOverlayLayer);
     this.crowdManager.capturedNameOverlayLayer = this.capturedNameOverlayLayer;
     PersonSprite.topmostCapturedNameLayer = this.capturedNameOverlayLayer;
+
+    // 4E-07: Gắn topmostWinnerNameHUD trực tiếp trên app.stage với zIndex = 9999999
+    this.attachTopmostHUDToAppStage(app.stage);
 
     // Kết nối speech manager với crowdManager
     this.speech.setCrowdManager(this.crowdManager);
@@ -1111,6 +1235,7 @@ export class WorldScene {
     }
     this.ufoLayer.removeChildren();
     this.capturedNameOverlayLayer.removeChildren();
+    this.clearAllWinnerNamePills();
     if (res.clean) {
       this.clearSceneViolations();
     }
@@ -1372,6 +1497,7 @@ export class WorldScene {
 }
 
 export const worldScene = new WorldScene();
+setStageWorldSceneRef(worldScene);
 
 export const world = {
   actors,

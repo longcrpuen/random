@@ -117,11 +117,6 @@ export const ufoMode: UFOPickMode = {
       ctx.reportProgress?.('bao_hieu', 0.25);
       await new Promise((r) => setTimeout(r, 20));
 
-      if (ctx.config.cameraFocus !== false && chosen.length > 0) {
-        const dummyTargets = chosen.map((_, i) => ({ x: 600 + i * 40, y: 500 }));
-        void camera.focus(dummyTargets, { zoom: 1.25, duration: 0.4 });
-      }
-
       backdrop.setEffect('lightRays', { intensity: 0.9, color: 0xd1c4e9 });
       backdrop.setEffect('shake', { intensity: 0.45, duration: 1.0 });
       actors.applyEffectToAll('lift', { intensity: 1.0, direction: 1 });
@@ -445,9 +440,6 @@ export const ufoMode: UFOPickMode = {
             if (!beamLoopStarted) {
               beamLoopStarted = true;
               audio.loop('ufo_beam_loop');
-              if (ctx.config.cameraFocus !== false && chosenSprites.length > 0) {
-                void camera.focus(chosenSprites, { zoom: 1.25, duration: 0.4 });
-              }
               backdrop.setEffect('dim', { intensity: 0.72 });
               backdrop.setEffect('tint', { intensity: 0.8, color: 0xd8b4e2 });
               backdrop.setEffect('lightRays', { intensity: 0.85, color: 0xd1c4e9 });
@@ -681,25 +673,33 @@ export const ufoMode: UFOPickMode = {
               sprite.root.alpha = 1.0;
               sprite.root.visible = true;
 
-              // 4B-06: Khi nhân vật bay lên gần chạm tâm cửa mở (rawProg từ 0.72 -> 1.00),
-              // cho nhân vật thu bé dần lại (scale từ 0.85 -> 0.0) ngay trên mặt cửa mở
+              // 4E-07 & 4E-09: Nhân vật giữ tỉ lệ chuẩn 1.0x, khi chui vào cửa (rawProg >= 0.78) thu nhỏ dần về 0.0
               const swayRot = Math.sin(rawProg * Math.PI * 2.5) * 0.14;
               let uniformZoom: number;
-              if (rawProg >= 0.72) {
-                const shrinkT = (rawProg - 0.72) / (1.0 - 0.72);
-                uniformZoom = Math.max(0, 0.85 * (1 - shrinkT));
+              if (rawProg >= 0.78) {
+                const shrinkT = (rawProg - 0.78) / (1.0 - 0.78);
+                uniformZoom = Math.max(0, 1.0 * (1 - shrinkT));
               } else {
-                uniformZoom = 1.0 + Math.sin(rawProg * Math.PI) * 0.18;
+                uniformZoom = 1.0;
               }
               sprite.setFloating(0, swayRot, uniformZoom, uniformZoom);
               sprite.root.scale.set(uniformZoom, uniformZoom);
 
-              // 4D-5: Bảng tên bám theo người bên trong suctionContainer (nằm dưới ufo.root và bị mask tại hp.y)
-              // Thu nhỏ dần từ 1.65x về 0.60x theo tiến trình hút, tuyệt đối không chèn lên thân UFO
-              if (sprite.bubble && sprite.bubble.root.visible) {
-                const nameScale = Math.max(0.60, 1.65 - rawProg * (1.65 - 0.60));
-                sprite.bubble.root.scale.set(nameScale, nameScale);
-                sprite.bubble.root.position.set(bezierPos.x, bezierPos.y + sprite.getHeadOffsetY() * uniformZoom - 12);
+              // 4E-07 & 4E-10: Bảng tên ưu tiên trên topmostWinnerNameHUD:
+              // Khi rawProg < 0.78: Hiển thị to rõ
+              // Khi rawProg >= 0.78: Ẩn ngay lập tức để không đè chồng lên nhau và không che mất phi thuyền UFO!
+              if (rawProg < 0.78) {
+                stage.showWinnerNamePill(sprite);
+                stage.syncWinnerNamePillPosition(sprite);
+                if (sprite.bubble && sprite.bubble.root.visible) {
+                  sprite.bubble.root.position.set(bezierPos.x, bezierPos.y + sprite.getHeadOffsetY() * uniformZoom - 12);
+                }
+              } else {
+                stage.hideWinnerNamePill(sprite.person?.id || sprite.id);
+                if (sprite.bubble) {
+                  sprite.bubble.setVisible(false);
+                  sprite.bubble.root.visible = false;
+                }
               }
 
               // Tóc và nếp áo bay ngược lên

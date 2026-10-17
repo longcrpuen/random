@@ -7,58 +7,27 @@ import { worldScene, actors, speech, backdrop } from '../../world/scene';
 import {
   AuraDogActor,
   DEFAULT_HEADWEAR_TYPE,
+  drawMysticPinkPedestal,
 } from './aura-dog-actor';
 export { OogwayPeachVortex } from './oogway-vortex';
 
 /**
- * Đài Sen Hoa Đào Phát Sáng (Lotus Pedestal Effect) — 4C-11
+ * 4E-05: Ấn Chú Hồ Ly & Dải Lụa Hồng Huyền Ảo (Mystic Pink Kon Seal & Silk Pedestal)
  * Nâng bổng các nhân vật chosen lên không trung khi Cụ Chó gõ trượng
  */
 export class LotusPedestalEffect extends Container {
-  public petalGfx = new Graphics();
-  public auraGfx = new Graphics();
+  public pedestalGfx = new Graphics();
 
   constructor() {
     super();
     this.label = 'LotusPedestalEffect';
-    this.addChild(this.auraGfx);
-    this.addChild(this.petalGfx);
-    this.drawLotus();
+    this.addChild(this.pedestalGfx);
+    this.drawPedestal(0, 0);
   }
 
-  private drawLotus(): void {
-    this.auraGfx.clear();
-    // Vầng hào quang dưới chân đài sen
-    this.auraGfx
-      .ellipse(0, 10, 42, 16)
-      .fill({ color: 0xFFE082, alpha: 0.45 });
-    this.auraGfx
-      .ellipse(0, 12, 54, 20)
-      .fill({ color: 0xFF8FAB, alpha: 0.32 });
-
-    this.petalGfx.clear();
-    const stroke = { color: 0x6B3A5B, width: 2.2, join: 'round' as const, cap: 'round' as const };
-
-    // 8 cánh hoa sen hoa đào xòe nở xung quanh đế đài sen
-    const petalCount = 8;
-    for (let i = 0; i < petalCount; i++) {
-      const angle = (i / petalCount) * Math.PI * 2;
-      const rx = Math.cos(angle) * 28;
-      const ry = Math.sin(angle) * 12 + 6;
-      this.petalGfx
-        .ellipse(rx, ry, 12, 7)
-        .fill(0xFFB3C6)
-        .stroke(stroke);
-      this.petalGfx
-        .ellipse(rx, ry, 7, 4)
-        .fill(0xFFE5EC);
-    }
-
-    // Nhụy sen và đài sen ở giữa màu vàng bơ #FFE082 viền mận #6B3A5B
-    this.petalGfx
-      .ellipse(0, 6, 24, 10)
-      .fill(0xFFE082)
-      .stroke(stroke);
+  public drawPedestal(elapsed: number, idx: number = 0): void {
+    this.pedestalGfx.clear();
+    drawMysticPinkPedestal(this.pedestalGfx, 0, 0, elapsed, idx);
   }
 }
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
@@ -296,7 +265,29 @@ export const auraDogMode: AuraDogModePlugin = {
     dogActor.x = startDogPos.x;
     dogActor.y = startDogPos.y;
 
+    // 4E-05: Layer riêng biệt cho người bị bắt (zIndex = 600) nằm trên cả vignetteG (nền tối)
+    const elevatedVictimLayer = new Container();
+    elevatedVictimLayer.label = 'aura-dog-elevated-victims';
+    elevatedVictimLayer.zIndex = 600;
+    worldScene.ufoLayer.addChild(elevatedVictimLayer);
+
+    const originalParents = new Map<string, Container>();
+    chosenSprites.forEach((s) => {
+      if (s.root.parent) {
+        originalParents.set(s.id, s.root.parent);
+        elevatedVictimLayer.addChild(s.root);
+      }
+    });
+
     cleanupFn = () => {
+      chosenSprites.forEach((s) => {
+        const p = originalParents.get(s.id);
+        if (p && s.root.parent !== p) {
+          p.addChild(s.root);
+        }
+      });
+      if (elevatedVictimLayer.parent) elevatedVictimLayer.parent.removeChild(elevatedVictimLayer);
+      elevatedVictimLayer.destroy({ children: false });
       lotusPedestals.forEach((p) => {
         if (p.parent) p.parent.removeChild(p);
         p.destroy({ children: true });
@@ -397,9 +388,6 @@ export const auraDogMode: AuraDogModePlugin = {
         sfx: 'dog_tap',
         visual: () => {
           ctx.reportProgress?.('action', 0.40);
-          if (ctx.config.cameraFocus !== false && chosenSprites.length > 0) {
-            camera.focus(chosenSprites, { zoom: 1.22, duration: dur2 * 0.8 });
-          }
 
           if (captionsEnabled(ctx.config)) {
             chosenSprites.slice(0, 3).forEach((sprite, idx) => {
@@ -450,6 +438,7 @@ export const auraDogMode: AuraDogModePlugin = {
               const lotus = lotusPedestals[idx];
               if (lotus) {
                 lotus.position.set(orig.x, curY + 28 * lassoScale);
+                lotus.drawPedestal(totalTime, idx);
                 lotus.alpha = Math.min(1, waveProgress * 2.2);
               }
             });
@@ -780,6 +769,10 @@ export const auraDogMode: AuraDogModePlugin = {
 
       // 5. Phục hồi nguyên trạng thái và mở khóa pose của nhân vật
       chosenSprites.forEach((s) => {
+        const origParent = originalParents.get(s.id);
+        if (origParent && s.root.parent !== origParent) {
+          origParent.addChild(s.root);
+        }
         const orig = originalPositions.get(s.id);
         if (orig) {
           s.root.position.set(orig.x, orig.y);

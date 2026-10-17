@@ -20,6 +20,7 @@ import {
   getActorScaleFactor,
 } from './character/rig';
 import { updateLocomotion, getActorFacing } from './locomotion';
+import { stage } from './stage';
 
 export type { PoseType, PoseOptions, ActorScaleSetting, RigBoneAngles };
 
@@ -270,9 +271,28 @@ export class PersonSprite implements Actor {
     }
   }
 
+  public isSpeechBlocked = false;
+
+  public clearSpeechBubble(): void {
+    if (this.bubble) {
+      this.bubble.restoreName();
+      this.bubble.setVisible(false);
+    }
+  }
+
   public revealAsCapturedWinner(scale = 1.65): void {
     this.markCapturedByMode(true);
+    // 4E-09: 1. Giữ nguyên kích cỡ nhân vật bình thường 1.0x (không phóng to 1.35x hay 1.7x)
+    this.root.scale.set(1, 1);
+
+    // 4E-09: 2. Xóa và chặn câu thoại (quip/speech), CHỈ hiển thị Tên phóng to
+    this.clearSpeechBubble();
+    this.isSpeechBlocked = true;
+
+    // 4E-07 & 4E-10: 3. Hiển thị bảng tên trên topmostWinnerNameHUD (layer ưu tiên tuyệt đối zIndex = 9999999)
     this.root.zIndex = 9999;
+    stage.showWinnerNamePill(this);
+
     if (this.bubble) {
       this.bubble.setText(this.person?.name || this.name);
       this.bubble.setHighlightedWinnerStyle(true);
@@ -290,6 +310,7 @@ export class PersonSprite implements Actor {
   }
 
   public hideCapturedWinnerName(): void {
+    stage.hideWinnerNamePill(this.person?.id || this.id);
     if (this.bubble) {
       this.bubble.setVisible(false);
       this.bubble.root.visible = false;
@@ -298,6 +319,7 @@ export class PersonSprite implements Actor {
   }
 
   public syncTopmostCapturedNamePosition(): void {
+    stage.syncWinnerNamePillPosition(this);
     if (!this.bubble) return;
     const targetLayer = PersonSprite.topmostCapturedNameLayer;
     if (targetLayer && this.bubble.root.parent === targetLayer) {
@@ -1080,6 +1102,8 @@ export class PersonSprite implements Actor {
     this.built.bottomsContainer.visible = false;
     if (this.built.leftPantLeg) this.built.leftPantLeg.visible = false;
     if (this.built.rightPantLeg) this.built.rightPantLeg.visible = false;
+    if (this.built.leftPantSleeve) this.built.leftPantSleeve.visible = false;
+    if (this.built.rightPantSleeve) this.built.rightPantSleeve.visible = false;
     if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = false;
     this.built.underwearContainer.visible = true;
 
@@ -1279,6 +1303,12 @@ export class PersonSprite implements Actor {
     }
     if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed) {
       this.built.rightPantLeg.visible = true;
+    }
+    if (this.built.leftPantSleeve && !this.built.leftPantSleeve.destroyed) {
+      this.built.leftPantSleeve.visible = true;
+    }
+    if (this.built.rightPantSleeve && !this.built.rightPantSleeve.destroyed) {
+      this.built.rightPantSleeve.visible = true;
     }
     if (this.built.shirtHemContainer && !this.built.shirtHemContainer.destroyed) {
       this.built.shirtHemContainer.visible = true;

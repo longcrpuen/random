@@ -932,6 +932,7 @@ export const pelicanMode: PickMode = {
         backdrop.resetEffect('shake');
         worldScene.actors.resetAll();
         speech.clearByOwner('pelican');
+        stage.clearAllWinnerNamePills();
         camera.reset(0.1).catch(() => {});
       }
     })().finally(() => {

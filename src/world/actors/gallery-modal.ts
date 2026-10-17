@@ -68,28 +68,28 @@ export class ActorGalleryModal {
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <div style="display: flex; gap: 4px; background: #FFE6DD; padding: 3px; border-radius: 999px; border: 1.5px solid #6B3A5B;">
-            <button class="ag-filter-btn active" data-kind="all" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: #6B3A5B; color: #FFF;">Tất cả</button>
-            <button class="ag-filter-btn" data-kind="person" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Người chơi</button>
-            <button class="ag-filter-btn" data-kind="npc" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">NPC</button>
-            <button class="ag-filter-btn" data-kind="creature" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Thú cưng</button>
-            <button class="ag-filter-btn" data-kind="prop" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Props</button>
+            <button class="ag-filter-btn cartoon-control active" data-kind="all" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: #6B3A5B; color: #FFF;">Tất cả</button>
+            <button class="ag-filter-btn cartoon-control" data-kind="person" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Người chơi</button>
+            <button class="ag-filter-btn cartoon-control" data-kind="npc" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">NPC</button>
+            <button class="ag-filter-btn cartoon-control" data-kind="creature" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Thú cưng</button>
+            <button class="ag-filter-btn cartoon-control" data-kind="prop" style="padding: 4px 12px; border-radius: 999px; border: none; font-weight: 700; cursor: pointer; background: transparent; color: #562B46;">Props</button>
           </div>
 
-          <button id="ag-close-btn" style="background: #FF8FAB; border: 2px solid #6B3A5B; border-radius: 999px; width: 32px; height: 32px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #562B46;">✕</button>
+          <button id="ag-close-btn" class="cartoon-control" style="background: #FF8FAB; border: 2px solid #6B3A5B; border-radius: 999px; width: 32px; height: 32px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #562B46;">✕</button>
         </div>
       </div>
 
       <div style="background: #FFF0EA; border-bottom: 2px solid #6B3A5B; padding: 10px 20px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
         <span style="font-weight: 700; font-size: 13px;">Bắn hiệu ứng vào toàn bộ diễn viên:</span>
-        <button class="ag-effect-btn" data-effect="lift" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">🚀 Bay lên (lift)</button>
-        <button class="ag-effect-btn" data-effect="wind" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">💨 Gió lay (wind)</button>
-        <button class="ag-effect-btn" data-effect="float" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">🌊 Trôi nổi (float)</button>
-        <button class="ag-effect-btn" data-effect="panic" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">😱 Hoảng loạn (panic)</button>
-        <button class="ag-effect-btn" data-effect="freeze" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">❄️ Đóng băng (freeze)</button>
-        <button class="ag-effect-btn" data-effect="highlight" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">✨ Hào quang (highlight)</button>
-        <button class="ag-effect-btn" data-effect="shake" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">📳 Rung lắc (shake)</button>
-        <button id="ag-test-all-btn" style="background: #98E4D6; border: 2px solid #6B3A5B; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: 700; color: #562B46;">⭐ Thử lần lượt mọi hiệu ứng</button>
-        <button id="ag-reset-btn" style="background: #FFE082; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: 700; margin-left: auto;">↺ Đặt lại tất cả (reset)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="lift" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">🚀 Bay lên (lift)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="wind" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">💨 Gió lay (wind)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="float" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">🌊 Trôi nổi (float)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="panic" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">😱 Hoảng loạn (panic)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="freeze" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">❄️ Đóng băng (freeze)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="highlight" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">✨ Hào quang (highlight)</button>
+        <button class="ag-effect-btn cartoon-control" data-effect="shake" style="background: #FFF; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600;">📳 Rung lắc (shake)</button>
+        <button id="ag-test-all-btn" class="cartoon-control" style="background: #98E4D6; border: 2px solid #6B3A5B; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: 700; color: #562B46;">⭐ Thử lần lượt mọi hiệu ứng</button>
+        <button id="ag-reset-btn" class="cartoon-control" style="background: #FFE082; border: 1.5px solid #6B3A5B; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: 700; margin-left: auto;">↺ Đặt lại tất cả (reset)</button>
       </div>
 
       <div style="flex: 1; display: flex; overflow: hidden;">

@@ -7,14 +7,17 @@ import {
 import type { BuiltCharacter } from '../world/character-builder';
 import type { CharacterVisualConfig, HairStyle, Gender, BottomType } from '../world/types';
 import { WORLD_COLORS } from '../world/types';
-
+import { solvePoseAngles } from '../world/character/rig';
+import type { PoseType } from '../world/person-sprite';
 
 export type MatrixState =
   | 'walk'
+  | 'walkLeft'
   | 'panicRun'
   | 'armsUp'
   | 'holdSkirt'
   | 'coverBoxers'
+  | 'swim'
   | 'dangle'
   | 'flail'
   | 'boxers';
@@ -84,18 +87,17 @@ export class CharacterMatrixModal {
       <div class="modal-backdrop" id="matrix-modal-backdrop">
         <div class="modal-panel matrix-panel" style="max-width: 980px; max-height: 92vh; display: flex; flex-direction: column;">
           <div class="modal-header">
-            <h2 class="modal-title">🔬 Bảng Debug Nhân Vật & Pose Matrix (Phase 3d)</h2>
-            <button class="modal-close-btn" id="btn-close-matrix-modal">✕</button>
+            <h2 class="modal-title">🔬 Bảng Debug Nhân Vật & Pose Matrix (Phase 4.E)</h2>
+            <button class="modal-close-btn cartoon-control" id="btn-close-matrix-modal">✕</button>
           </div>
 
           <div class="modal-body matrix-body" style="flex: 1; overflow-y: auto; padding: 16px;">
             <div style="background: var(--color-surface-elevated); border: 2px solid var(--color-stroke-plum); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px;">
-              <strong>Quy tắc cứng Phase 3d:</strong>
+              <strong>Quy tắc cứng Phase 4.E:</strong>
               <ul style="margin: 4px 0 0 16px; padding: 0; line-height: 1.5;">
-                <li><strong>NỮ:</strong> 100% mặc váy, luôn có quần bí (bloomers) bên trong. Khi gió thổi váy tốc lên, hai tay ghì váy xuống (<code>holdSkirt</code>), KHÔNG BAO GIỜ bị mất váy để lộ quần đùi chấm bi.</li>
-                <li><strong>NAM:</strong> Quần dài / shorts tách rời. Khi gặp gag quần bay mất, lộ quần đùi boxer chấm bi mỗi người một màu khác nhau, hai tay che trước (<code>coverBoxers</code>).</li>
-                <li><strong>KHÁC:</strong> Trang bị mũ / khăn / hoodie đặc trưng, quần yếm hoặc dài.</li>
-                <li><strong>CUSTOM:</strong> Mascot sticker (bò, mèo, thỏ...), viền die-cut trắng 3px, lắc lư rung chuyển.</li>
+                <li><strong>NỮ:</strong> 100% mặc váy xếp ly A-line đối xứng gương, luôn có bloomers bên trong, tóc 2 lớp ôm má, 2 tay ghì váy (<code>holdSkirt</code>).</li>
+                <li><strong>NAM:</strong> Quần dài / shorts 2 ống đối xứng đầy đủ, vạt áo phủ cạp, sịp chấm bi khi tuột quần (<code>coverBoxers</code>).</li>
+                <li><strong>ĐỘNG HỌC:</strong> Đồng bộ 100% với Bone Rig Engine: walkRight, walkLeft đảo layer tay chân, panic 2 tay giơ chữ V, swim, dangle, flail.</li>
               </ul>
             </div>
 
@@ -104,32 +106,34 @@ export class CharacterMatrixModal {
               <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;">
                 <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                   <span style="font-weight: 700; font-size: 13px;">Giới tính:</span>
-                  <button class="matrix-btn ${this.currentGender === 'all' ? 'active' : ''}" data-gender="all">Tất cả</button>
-                  <button class="matrix-btn ${this.currentGender === 'nu' ? 'active' : ''}" data-gender="nu">Nữ ♀</button>
-                  <button class="matrix-btn ${this.currentGender === 'nam' ? 'active' : ''}" data-gender="nam">Nam ♂</button>
-                  <button class="matrix-btn ${this.currentGender === 'khac' ? 'active' : ''}" data-gender="khac">Khác ⚧</button>
-                  <button class="matrix-btn ${this.currentGender === 'custom' ? 'active' : ''}" data-gender="custom">Custom 🐮</button>
+                  <button class="matrix-btn cartoon-control ${this.currentGender === 'all' ? 'active' : ''}" data-gender="all">Tất cả</button>
+                  <button class="matrix-btn cartoon-control ${this.currentGender === 'nu' ? 'active' : ''}" data-gender="nu">Nữ ♀</button>
+                  <button class="matrix-btn cartoon-control ${this.currentGender === 'nam' ? 'active' : ''}" data-gender="nam">Nam ♂</button>
+                  <button class="matrix-btn cartoon-control ${this.currentGender === 'khac' ? 'active' : ''}" data-gender="khac">Khác ⚧</button>
+                  <button class="matrix-btn cartoon-control ${this.currentGender === 'custom' ? 'active' : ''}" data-gender="custom">Custom 🐮</button>
                 </div>
 
                 <div style="display: flex; gap: 6px; align-items: center;">
                   <span style="font-weight: 700; font-size: 13px;">Soi cận cảnh:</span>
-                  <button class="matrix-btn ${this.zoomLevel === 1.5 ? 'active' : ''}" data-zoom="1.5">1.5x</button>
-                  <button class="matrix-btn ${this.zoomLevel === 2 ? 'active' : ''}" data-zoom="2">2x</button>
-                  <button class="matrix-btn ${this.zoomLevel === 2.5 ? 'active' : ''}" data-zoom="2.5">2.5x</button>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 1.5 ? 'active' : ''}" data-zoom="1.5">1.5x</button>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 2 ? 'active' : ''}" data-zoom="2">2x</button>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 2.5 ? 'active' : ''}" data-zoom="2.5">2.5x</button>
                 </div>
               </div>
 
               <!-- Hàng 2: Lọc tư thế Pose API -->
               <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                 <span style="font-weight: 700; font-size: 13px;">Tư thế Pose:</span>
-                <button class="matrix-btn ${this.currentState === 'walk' ? 'active' : ''}" data-state="walk">Đi bộ (walk)</button>
-                <button class="matrix-btn ${this.currentState === 'panicRun' ? 'active' : ''}" data-state="panicRun">Chạy hoảng (panicRun)</button>
-                <button class="matrix-btn ${this.currentState === 'armsUp' ? 'active' : ''}" data-state="armsUp">Giơ tay (armsUp)</button>
-                <button class="matrix-btn ${this.currentState === 'holdSkirt' ? 'active' : ''}" data-state="holdSkirt">Ghì váy (holdSkirt)</button>
-                <button class="matrix-btn ${this.currentState === 'coverBoxers' ? 'active' : ''}" data-state="coverBoxers">Che quần đùi (coverBoxers)</button>
-                <button class="matrix-btn ${this.currentState === 'dangle' ? 'active' : ''}" data-state="dangle">Túm cổ (dangle)</button>
-                <button class="matrix-btn ${this.currentState === 'flail' ? 'active' : ''}" data-state="flail">Vùng vẫy (flail)</button>
-                <button class="matrix-btn ${this.currentState === 'boxers' ? 'active' : ''}" data-state="boxers">Gag trang phục</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'walk' ? 'active' : ''}" data-state="walk">Đi sang phải (walkRight)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'walkLeft' ? 'active' : ''}" data-state="walkLeft">Đi sang trái (walkLeft)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'panicRun' ? 'active' : ''}" data-state="panicRun">Chạy hoảng (panic)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'armsUp' ? 'active' : ''}" data-state="armsUp">Giơ tay (armsUp)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'holdSkirt' ? 'active' : ''}" data-state="holdSkirt">Ghì váy (holdSkirt)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'coverBoxers' ? 'active' : ''}" data-state="coverBoxers">Che quần đùi (coverBoxers)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'swim' ? 'active' : ''}" data-state="swim">Bơi lội (swim)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'dangle' ? 'active' : ''}" data-state="dangle">Túm cổ (dangle)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'flail' ? 'active' : ''}" data-state="flail">Vùng vẫy (flail)</button>
+                <button class="matrix-btn cartoon-control ${this.currentState === 'boxers' ? 'active' : ''}" data-state="boxers">Gag trang phục</button>
               </div>
             </div>
 
@@ -484,123 +488,69 @@ export class CharacterMatrixModal {
         continue;
       }
 
-      switch (item.state) {
-        case 'walk':
-          // Đi bộ tự nhiên
-          built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 3;
-          built.bodyContainer.rotation = Math.sin(t) * 0.04;
-          built.headContainer.rotation = Math.sin(t * 2) * 0.06;
-          built.leftLeg.rotation = Math.sin(t) * 0.45;
-          built.rightLeg.rotation = -Math.sin(t) * 0.45;
-          built.leftArm.rotation = -Math.sin(t) * 0.45;
-          built.rightArm.rotation = Math.sin(t) * 0.45;
-          break;
-
-        case 'panicRun':
-          // Chạy hoảng loạn: vung 2 tay qua đầu la hét, chân sải rộng
-          built.bodyContainer.y = -Math.abs(Math.sin(t * 3.5)) * 6;
-          built.bodyContainer.rotation = Math.sin(t * 2) * 0.12;
-          built.headContainer.rotation = Math.sin(t * 3.5) * 0.22;
-          built.leftLeg.rotation = Math.sin(t * 2.5) * 1.05;
-          built.rightLeg.rotation = -Math.sin(t * 2.5) * 1.05;
-          built.leftArm.rotation = -2.2 + Math.sin(t * 3) * 0.7;
-          built.rightArm.rotation = -2.2 - Math.sin(t * 3) * 0.7;
-          break;
-
-        case 'armsUp':
-          // 2 tay giơ thẳng lên trời đầu hàng / nhìn lên chùm tia
-          built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2;
-          built.headContainer.rotation = -0.38; // Ngẩng đầu nhìn lên trời
-          built.leftArm.rotation = -2.4 + Math.sin(t * 2) * 0.25;
-          built.rightArm.rotation = -2.4 - Math.sin(t * 2) * 0.25;
-          built.leftLeg.rotation = Math.sin(t) * 0.3;
-          built.rightLeg.rotation = -Math.sin(t) * 0.3;
-          break;
-
-        case 'holdSkirt':
-          // Hai tay đè ghì giữ chặt mép váy tránh gió cuốn, váy phấp phới
-          built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2.5;
-          built.bodyContainer.rotation = 0.08;
-          built.headContainer.rotation = 0.18; // E thẹn
-          built.leftArm.rotation = 0.72 + Math.sin(t * 2) * 0.06;
-          built.rightArm.rotation = -0.72 - Math.sin(t * 2) * 0.06;
-          built.leftLeg.rotation = Math.sin(t) * 0.35;
-          built.rightLeg.rotation = -Math.sin(t) * 0.35;
-          // Váy phấp phới
-          built.bottomsContainer.skew.x = Math.sin(t * 4) * 0.18;
-          built.bottomsContainer.scale.y = 1 + Math.sin(t * 3) * 0.12;
-          break;
-
-        case 'coverBoxers':
-          // Hai tay che phía trước quần đùi, khom người
-          built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2;
-          built.bodyContainer.rotation = 0.22; // Khom người
-          built.headContainer.rotation = -0.12;
-          built.leftArm.rotation = 0.85 + Math.sin(t) * 0.05;
-          built.rightArm.rotation = -0.85 - Math.sin(t) * 0.05;
-          built.leftLeg.rotation = Math.sin(t) * 0.3 + 0.1;
-          built.rightLeg.rotation = -Math.sin(t) * 0.3 - 0.1;
-          break;
-
-        case 'dangle':
-          // Bị túm cổ áo, chân tay đung đưa lơ lửng
-          built.bodyContainer.y = 5;
-          built.bodyContainer.rotation = Math.sin(t * 0.6) * 0.08;
-          built.headContainer.rotation = 0.18;
-          built.leftArm.rotation = 0.15 + Math.sin(t * 0.8) * 0.12;
-          built.rightArm.rotation = -0.15 - Math.sin(t * 0.8) * 0.12;
-          built.leftLeg.rotation = Math.sin(t * 0.8) * 0.28;
-          built.rightLeg.rotation = -Math.sin(t * 0.8) * 0.28;
-          break;
-
-        case 'flail':
-          // Vùng vẫy đạp chân quẫy tay dữ dội
-          built.bodyContainer.y = Math.sin(t * 2) * 4;
-          built.bodyContainer.rotation = Math.sin(t * 1.8) * 0.16;
-          built.headContainer.rotation = Math.sin(t * 2.5) * 0.25;
-          built.leftLeg.rotation = Math.sin(t * 2.8) * 0.92;
-          built.rightLeg.rotation = -Math.sin(t * 2.8) * 0.92;
-          built.leftArm.rotation = -1.7 + Math.sin(t * 2.2) * 0.75;
-          built.rightArm.rotation = 1.7 + Math.sin(t * 2.2 + 1) * 0.75;
-          break;
-
-        case 'boxers':
-        default: {
-          // GAG PHẢN ỨNG CHUẨN XÁC THEO GIỚI TÍNH:
-          if (item.config.gender === 'nu') {
-            // NỮ: Váy tốc lên phấp phới lộ quần bí cute, 2 tay ghì chặt váy
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2.5;
-            built.bodyContainer.rotation = 0.08;
-            built.headContainer.rotation = 0.18;
-            built.leftArm.rotation = 0.72 + Math.sin(t * 2) * 0.06;
-            built.rightArm.rotation = -0.72 - Math.sin(t * 2) * 0.06;
-            built.leftLeg.rotation = Math.sin(t) * 0.35;
-            built.rightLeg.rotation = -Math.sin(t) * 0.35;
-            // Váy phấp phới lật lên theo gió
-            built.bottomsContainer.skew.x = Math.sin(t * 5) * 0.25;
-            built.bottomsContainer.scale.y = 1.25 + Math.sin(t * 4) * 0.15;
-          } else if (item.config.gender === 'nam') {
-            // NAM: Mất quần dài, lộ quần đùi boxer chấm bi độc nhất, 2 tay che trước
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2;
-            built.bodyContainer.rotation = 0.22;
-            built.headContainer.rotation = -0.12;
-            built.leftArm.rotation = 0.85;
-            built.rightArm.rotation = -0.85;
-            built.leftLeg.rotation = Math.sin(t) * 0.28 + 0.1;
-            built.rightLeg.rotation = -Math.sin(t) * 0.28 - 0.1;
-          } else {
-            // KHÁC: Giơ tay giữ mũ / bắt khăn bay
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 2;
-            built.bodyContainer.rotation = 0.05;
-            built.headContainer.rotation = -0.25;
-            built.leftArm.rotation = -2.3 + Math.sin(t * 1.5) * 0.3;
-            built.rightArm.rotation = -2.1 - Math.sin(t * 1.5) * 0.3;
-            built.leftLeg.rotation = Math.sin(t) * 0.35;
-            built.rightLeg.rotation = -Math.sin(t) * 0.35;
-          }
-          break;
+      if (item.state === 'boxers') {
+        if (item.config.gender === 'nam') {
+          built.bottomsContainer.visible = false;
+          if (built.leftPantLeg) built.leftPantLeg.visible = false;
+          if (built.rightPantLeg) built.rightPantLeg.visible = false;
+          if (built.leftPantSleeve) built.leftPantSleeve.visible = false;
+          if (built.rightPantSleeve) built.rightPantSleeve.visible = false;
+          built.underwearContainer.visible = true;
         }
       }
+
+      const poseKey: PoseType =
+        item.state === 'walkLeft' || item.state === 'walk'
+          ? 'walk'
+          : item.state === 'panicRun'
+          ? 'panicRun'
+          : item.state === 'armsUp'
+          ? 'armsUp'
+          : item.state === 'holdSkirt'
+          ? 'holdSkirt'
+          : item.state === 'coverBoxers'
+          ? 'coverBoxers'
+          : item.state === 'swim'
+          ? 'swim'
+          : item.state === 'dangle'
+          ? 'dangle'
+          : item.state === 'flail'
+          ? 'flail'
+          : item.config.gender === 'nu'
+          ? 'holdSkirt'
+          : 'coverBoxers';
+
+      const dir = item.state === 'walkLeft' ? -1 : 1;
+      built.root.scale.x = dir * Math.abs(built.root.scale.x);
+
+      const angles = solvePoseAngles(poseKey, {
+        phase: t * 2.8,
+        armPhase: t * 2.8,
+        legPhase: t * 2.8,
+        direction: dir as 1 | -1,
+      });
+
+      built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
+      built.leftLeg.rotation = angles.leftLegRot;
+      built.rightLeg.rotation = angles.rightLegRot;
+      if (built.leftPantLeg) {
+        built.leftPantLeg.rotation = angles.leftLegRot;
+        built.leftPantLeg.scale.y = angles.leftLegScaleY * angles.pantLegStretch;
+      }
+      if (built.rightPantLeg) {
+        built.rightPantLeg.rotation = angles.rightLegRot;
+        built.rightPantLeg.scale.y = angles.rightLegScaleY * angles.pantLegStretch;
+      }
+      if (built.bottomsContainer.visible) {
+        built.bottomsContainer.rotation = angles.skirtSway;
+        built.bottomsContainer.skew.x = angles.skirtSkew;
+        built.bottomsContainer.scale.y = angles.skirtScaleY;
+      }
+      built.leftArm.rotation = angles.leftArmRot;
+      built.rightArm.rotation = angles.rightArmRot;
+      built.headContainer.rotation = angles.headRot;
+      built.bodyContainer.rotation = angles.bodyRot;
+      built.bodyContainer.y = angles.bodyY;
 
       if (built.backHairContainer) {
         built.backHairContainer.rotation = built.headContainer.rotation * 0.4;

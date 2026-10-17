@@ -1,4 +1,4 @@
-import type { Config, DramaLevel, QualityLevel, ActorScaleSetting, ClawSpeedSetting } from './types';
+import type { Config, DramaLevel, QualityLevel, ActorScaleSetting, ClawSpeedSetting, PickConditionMode } from './types';
 
 function detectPrefersReducedMotion(): boolean {
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -171,6 +171,28 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? raw.showTributeBanner
     : DEFAULT_CONFIG.showTributeBanner;
 
+  const VALID_CONDITION_MODES: readonly PickConditionMode[] = [
+    'none',
+    'pair_mf',
+    'only_female',
+    'only_male',
+    'custom_quota',
+  ];
+
+  const pickConditionMode: PickConditionMode = VALID_CONDITION_MODES.includes(
+    raw.pickConditionMode as PickConditionMode
+  )
+    ? (raw.pickConditionMode as PickConditionMode)
+    : (DEFAULT_CONFIG.pickConditionMode ?? 'none');
+
+  const customMinMale = Number.isInteger(raw.customMinMale)
+    ? Math.max(0, Math.min(20, raw.customMinMale!))
+    : (DEFAULT_CONFIG.customMinMale ?? 1);
+
+  const customMinFemale = Number.isInteger(raw.customMinFemale)
+    ? Math.max(0, Math.min(20, raw.customMinFemale!))
+    : (DEFAULT_CONFIG.customMinFemale ?? 1);
+
   return {
     picksPerRound: picks,
     removeAfterPick: typeof raw.removeAfterPick === 'boolean' ? raw.removeAfterPick : DEFAULT_CONFIG.removeAfterPick,
@@ -191,6 +213,9 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     clawSpeed,
     cameraFocus,
     showTributeBanner,
+    pickConditionMode,
+    customMinMale,
+    customMinFemale,
   };
 }
 

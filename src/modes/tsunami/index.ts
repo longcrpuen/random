@@ -490,11 +490,6 @@ export const tsunamiMode: TsunamiPickMode = {
           nonChosenSprites.forEach((s) => {
             s.root.alpha = 0.72;
           });
-
-          // CAMERA DYNAMIC FOCUS: Zoom vào nhóm bong bóng ở giữa theo hợp đồng
-          if (ctx.config.cameraFocus !== false && bubbleActors.length > 0) {
-            camera.focus(bubbleActors, { zoom: 1.3, duration: 0.8 }).catch(() => {});
-          }
         },
       });
 
@@ -760,39 +755,25 @@ export const tsunamiMode: TsunamiPickMode = {
               }
             }
 
-            // 2B. NGƯỜI BỊ RƠI TỰ DO TỪ TRÊN CAO XUỐNG MẶT NƯỚC / VỈA HÈ THEO TRỌNG LỰC
-            const dropProgress = Math.min(1, p / 0.68);
-            const baseScaleX = orig?.scaleX ?? 1;
-            const baseScaleY = orig?.scaleY ?? 1;
+            // 2B. 4E-06: NGƯỜI BỊ RƠI TỰ DO XUYÊN QUA MẶT NƯỚC RA KHỎI VÙNG ĐẤT (out of bounds)
+            const offscreenDropY = stage.bounds.yMax + 180;
+            const fallT = Math.min(1, p / 0.85);
+            const gravityCurve = fallT * fallT; // Gia tốc trọng lực rơi nhanh dần
+            sp.x = hoverX;
+            sp.y = hoverY + (offscreenDropY - hoverY) * gravityCurve;
+            sp.root.position.set(sp.x, sp.y);
+            sp.root.rotation = Math.sin(p * Math.PI * 6) * 0.35;
+            sp.root.scale.set(1, 1); // Giữ kích cỡ nhân vật bình thường 1.0x!
+            sp.setPose('flail', { lock: true });
 
-            if (dropProgress < 1) {
-              // Gia tốc trọng lực t^2
-              const fallT = dropProgress * dropProgress;
-              sp.x = hoverX + (landingX - hoverX) * fallT;
-              sp.y = hoverY + (landingY - hoverY) * fallT;
-              sp.root.position.set(sp.x, sp.y);
-              // Giữ tỷ lệ chuẩn không méo hình (scale đều)
-              sp.root.scale.set(baseScaleX, baseScaleY);
-              sp.setPose('flail', { lock: true });
+            // Bảng tên to rõ trên topmostWinnerNameHUD đi theo đầu nhân vật cho tới khi chạm mép dưới màn hình:
+            if (sp.y >= stage.bounds.yMax + 40) {
+              sp.root.visible = false;
+              stage.hideWinnerNamePill(sp.person?.id || sp.id);
             } else {
-              // ĐÃ CHẠM MẶT NƯỚC: Bắn cột nước dưới chân + co gối và bật nảy đàn hồi (không méo hình)
-              const bounceU = (p - 0.68) / 0.32; // 0 -> 1
-              sp.x = landingX;
-              sp.y = landingY - Math.sin(bounceU * Math.PI) * 18 * (1 - bounceU);
-              sp.root.position.set(sp.x, sp.y);
-              sp.root.scale.set(baseScaleX, baseScaleY);
-              sp.setPose('armsUp', { lock: true });
-
-              // Vẽ vòng nước bắn tung tóe tại điểm rơi
-              const splashRadius = 28 + 52 * bounceU;
-              bubbleFx.ellipse(landingX, landingY + 6, splashRadius, splashRadius * 0.32).stroke({
-                color: 0xFFF7F2,
-                width: Math.max(1, 4 * (1 - bounceU)),
-                alpha: 1 - bounceU,
-              });
+              stage.showWinnerNamePill(sp);
+              stage.syncWinnerNamePillPosition(sp);
             }
-
-            sp.syncTopmostCapturedNamePosition();
           },
         });
       }
@@ -923,6 +904,7 @@ export const tsunamiMode: TsunamiPickMode = {
       // Dọn sạch hiệu ứng nền, camera và thu hồi câu thoại
       backdrop.resetAllEffects();
       speech.clearByOwner('tsunami');
+      stage.clearAllWinnerNamePills();
       actors.resetAll();
       camera.reset(0.2).catch(() => {});
 

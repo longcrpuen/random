@@ -13,6 +13,11 @@ export class SettingsModal {
 
   constructor(container: HTMLElement) {
     this.container = container;
+    store.subscribe(() => {
+      if (this.isOpen) {
+        this.render();
+      }
+    });
   }
 
   public open(): void {
@@ -251,7 +256,7 @@ export class SettingsModal {
           </div>
         </div>
 
-        <div class="setting-row">
+        <div class="setting-row" style="display: none;">
           <div class="setting-info">
             <span class="setting-label">Zoom vào cảnh quan trọng (Camera Focus)</span>
             <span class="setting-desc">Tự động lia camera và zoom cận cảnh khi bốc người (Mặc định bật)</span>

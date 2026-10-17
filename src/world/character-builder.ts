@@ -8,6 +8,23 @@ import { StyleKit } from './style/stylekit';
 
 export { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
 
+export const PERSON_LAYERS = {
+  SHADOW: 0,
+  BACK_HAIR: 10,
+  FAR_ARM: 20,
+  FAR_PANT_LEG: 28,
+  FAR_LEG: 30,
+  UNDERWEAR: 40,
+  TORSO: 45,
+  PELVIS: 48,
+  SHIRT_HEM: 52,
+  NEAR_PANT_LEG: 58,
+  NEAR_LEG: 60,
+  HEAD: 65,
+  NEAR_ARM: 70,
+  ACCESSORY: 75,
+} as const;
+
 export const CHARACTER_Z_LAYERS = {
   SHADOW: 0,
   BACK_HAIR: 10,
@@ -38,6 +55,7 @@ export interface BuiltCharacter {
   backLeg?: Container;
   leftPantLeg?: Container;
   rightPantLeg?: Container;
+  shirtHemContainer?: Container;
   bottomsContainer: Container;
   underwearContainer: Container;
   isCustomAvatar: boolean;
@@ -602,13 +620,20 @@ export function buildCharacter(
     backHairContainer.addChild(backBob);
   }
 
+  const isFemale = config.gender === 'nu' || config.bottomType === 'skirt';
+
   // --- CHÂN (LEGS) ---
   const leftLeg = new Container();
   const rightLeg = new Container();
   leftLeg.position.set(-6, 18);
   rightLeg.position.set(6, 18);
-  leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
-  rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+  if (isFemale) {
+    leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+    rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+  } else {
+    leftLeg.zIndex = PERSON_LAYERS.NEAR_LEG;
+    rightLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+  }
 
   const drawLeg = (leg: Container) => {
     const g = new Graphics();
@@ -627,20 +652,17 @@ export function buildCharacter(
   // --- ĐỒ BẢO HỘ BÊN TRONG (LUÔN CÓ MẶT — QUẦN BÍ / QUẦN ĐÙI CHẤM BI) ---
   const underwearContainer = new Container();
   underwearContainer.position.set(0, 14);
-  underwearContainer.zIndex = CHARACTER_Z_LAYERS.UNDERWEAR;
+  underwearContainer.zIndex = PERSON_LAYERS.UNDERWEAR;
   const underwearGraphics = new Graphics();
 
-  if (config.gender === 'nu' || config.bottomType === 'skirt') {
-    // Quần bí bo chun (bloomers) phồng tròn viền bèo cute cho nữ (luôn ở trong váy)
+  if (isFemale) {
+    // Quần bí bo chun màu trơn gọn gàng (bloomers), KHÔNG có chấm bi hay vòng tròn nhỏ thừa (4D-9)
     underwearGraphics
-      .roundRect(-12, 0, 24, 15, 7)
+      .roundRect(-10, 0, 20, 14, 5)
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
-    underwearGraphics.circle(-7, 14, 4.5).fill(WORLD_COLORS.bgCream).stroke(strokeThick);
-    underwearGraphics.circle(7, 14, 4.5).fill(WORLD_COLORS.bgCream).stroke(strokeThick);
-    underwearGraphics.circle(0, 3, 2).fill(WORLD_COLORS.accentPink);
-    underwearGraphics.circle(-5, 7, 1.5).fill(WORLD_COLORS.accentPink);
-    underwearGraphics.circle(5, 7, 1.5).fill(WORLD_COLORS.accentPink);
+    // Quần bí luôn ẩn mặc định, chỉ hiện khi váy tốc hoặc bị gió hất
+    underwearContainer.visible = false;
   } else if (config.gender === 'nam') {
     // Quần đùi boxer chấm bi hoạt hình cho nam - MỖI NGƯỜI MỘT MÀU KHÁC NHAU TỪ BẢNG MÀU DESIGN.MD
     const boxerColors = [
@@ -667,14 +689,15 @@ export function buildCharacter(
     underwearGraphics.circle(0, 8, 1.8).fill(dotColor2);
     underwearGraphics.circle(-6, 11, 1.8).fill(dotColor2);
     underwearGraphics.circle(6, 11, 1.8).fill(dotColor1);
+    // Ẩn mặc định, chỉ hiện khi bị tuột quần dài (detachPants)
+    underwearContainer.visible = false;
   } else {
     // Quần bảo hộ trung tính cho giới tính khác
     underwearGraphics
       .roundRect(-11, 0, 22, 14, 5)
       .fill(WORLD_COLORS.bgCream)
       .stroke(strokeThick);
-    underwearGraphics.circle(-4, 6, 1.5).fill(WORLD_COLORS.lavender);
-    underwearGraphics.circle(4, 6, 1.5).fill(WORLD_COLORS.lavender);
+    underwearContainer.visible = false;
   }
   underwearContainer.addChild(underwearGraphics);
   bodyContainer.addChild(underwearContainer);
@@ -682,7 +705,7 @@ export function buildCharacter(
   // --- QUẦN DÀI / VÁY / YẾM (LỚP RIÊNG BIỆT) ---
   const bottomsContainer = new Container();
   bottomsContainer.position.set(0, 14);
-  bottomsContainer.zIndex = CHARACTER_Z_LAYERS.BOTTOMS;
+  bottomsContainer.zIndex = isFemale ? CHARACTER_Z_LAYERS.BOTTOMS : PERSON_LAYERS.PELVIS;
 
   let leftPantLeg: Container | undefined;
   let rightPantLeg: Container | undefined;
@@ -711,20 +734,22 @@ export function buildCharacter(
     overallG.moveTo(0, 1).lineTo(0, 10).stroke(strokeThin);
     bottomsContainer.addChild(overallG);
 
-    // 2 ống quần riêng
+    // 2 ống quần riêng gắn trực tiếp vào bodyContainer để phân lớp độc lập (4D-10)
     leftPantLeg = new Container();
-    leftPantLeg.position.set(-6, 4);
+    leftPantLeg.position.set(-6, 18);
+    leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
     const leftG = new Graphics();
     leftG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
     leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
-    rightPantLeg.position.set(6, 4);
+    rightPantLeg.position.set(6, 18);
+    rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
     const rightG = new Graphics();
     rightG.roundRect(-4.5, 0, 9, 20, 3).fill(config.bottomColor).stroke(strokeThick);
     rightPantLeg.addChild(rightG);
 
-    bottomsContainer.addChild(leftPantLeg, rightPantLeg);
+    bodyContainer.addChild(leftPantLeg, rightPantLeg);
   } else {
     // QUẦN NAM (PANTS / SHORTS):
     // 1. Phần hông và đũng quần (pelvis / waist to crotch) với đường đũng rõ ràng
@@ -735,31 +760,33 @@ export function buildCharacter(
     pelvisG.moveTo(0, 1).lineTo(0, 9).stroke(strokeThin);
     bottomsContainer.addChild(pelvisG);
 
-    // 2. Hai ống quần riêng biệt (trái / phải) để khi đi bộ bước lệch nhau đúng
+    // 2. Hai ống quần riêng biệt gắn trực tiếp vào bodyContainer (4D-10)
     const legLen = isShorts ? 10 : 20;
 
     leftPantLeg = new Container();
-    leftPantLeg.position.set(-6, 4);
+    leftPantLeg.position.set(-6, 18);
+    leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
     const leftG = new Graphics();
     leftG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
     leftG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
     leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
-    rightPantLeg.position.set(6, 4);
+    rightPantLeg.position.set(6, 18);
+    rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
     const rightG = new Graphics();
     rightG.roundRect(-4.5, 0, 9, legLen, 3).fill(config.bottomColor).stroke(strokeThick);
     rightG.moveTo(-4.5, legLen - 2).lineTo(4.5, legLen - 2).stroke(strokeThin);
     rightPantLeg.addChild(rightG);
 
-    bottomsContainer.addChild(leftPantLeg, rightPantLeg);
+    bodyContainer.addChild(leftPantLeg, rightPantLeg);
   }
   bodyContainer.addChild(bottomsContainer);
 
   // --- THÂN MÌNH & ÁO (TORSO & SHIRT) ---
   const torsoContainer = new Container();
   torsoContainer.position.set(0, 0);
-  torsoContainer.zIndex = CHARACTER_Z_LAYERS.TORSO;
+  torsoContainer.zIndex = isFemale ? CHARACTER_Z_LAYERS.TORSO : PERSON_LAYERS.TORSO;
   const torsoGraphics = new Graphics();
 
   // Thân áo bo tròn, đỉnh vai tại y = -4
@@ -775,6 +802,18 @@ export function buildCharacter(
     .stroke(strokeThin);
   torsoContainer.addChild(torsoGraphics);
   bodyContainer.addChild(torsoContainer);
+
+  // --- VẠT ÁO PHỦ CẠP QUẦN (SHIRT HEM - 4D-10) ---
+  const shirtHemContainer = new Container();
+  shirtHemContainer.position.set(0, 0);
+  shirtHemContainer.zIndex = PERSON_LAYERS.SHIRT_HEM;
+  if (!isFemale) {
+    const shirtHemG = new Graphics();
+    shirtHemG.roundRect(-11, 11, 22, 5, 2).fill(config.shirtColor).stroke(strokeThick);
+    shirtHemG.moveTo(-10, 14.5).lineTo(10, 14.5).stroke(strokeThin);
+    shirtHemContainer.addChild(shirtHemG);
+  }
+  bodyContainer.addChild(shirtHemContainer);
 
   // --- HAI TAY (ARMS) — TAY TRƯỚC VÀ TAY SAU THÂN VỚI THỨ TỰ LAYER CHUẨN ---
   const leftArm = new Container();

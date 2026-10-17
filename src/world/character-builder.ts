@@ -14,12 +14,12 @@ export const CHARACTER_Z_LAYERS = {
   BACK_ARM: 20,
   BACK_LEG: 30,
   LEGS: 30,
-  FRONT_LEG: 42,
+  FRONT_LEG: 38,
   UNDERWEAR: 48,
   BOTTOMS: 50,
   TORSO: 60,
   FRONT_ARM: 70,
-  HEAD: 80,
+  HEAD: 85,
   ACCESSORY: 90,
 } as const;
 
@@ -931,11 +931,13 @@ export function buildCharacter(
   const setArmLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
     leftArm.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
     rightArm.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
+    bodyContainer.sortChildren();
   };
 
   const setLegLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
     leftLeg.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
     rightLeg.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
+    bodyContainer.sortChildren();
   };
 
   const built: BuiltCharacter = {

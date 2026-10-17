@@ -4,6 +4,7 @@ import {
   buildCharacter,
   generateRandomVisualConfig,
   type BuiltCharacter,
+  CHARACTER_Z_LAYERS,
 } from './character-builder';
 import { NameBubble } from './name-bubble';
 import { WORLD_COLORS, type Personality, type GroundEntityContainer } from './types';
@@ -65,8 +66,10 @@ export class PersonSprite implements Actor {
   public baseScale: number = 1;
 
   // Thuộc tính diễn hoạt phản trọng lực / bị bắt
+  public static topmostCapturedNameLayer: Container | null = null;
   public isControlled: boolean = false;
   public isCaptured: boolean = false;
+  public isControlledByMode: boolean = false;
   public lookUpState: boolean = false;
   public floatOffsetY: number = 0;
   public floatRotation: number = 0;
@@ -252,15 +255,58 @@ export class PersonSprite implements Actor {
     this.isCaptured = true;
     this.root.zIndex = 9500;
     if (this.bubble) {
+      this.bubble.root.zIndex = 999999;
       this.bubble.triggerCaptureNameZoom(durationMs);
     }
   }
 
-  public revealAsCapturedWinner(): void {
-    this.isCaptured = true;
+  public markCapturedByMode(captured: boolean): void {
+    this.isCaptured = captured;
+    this.isControlledByMode = captured;
+    if (captured) {
+      this.isControlled = true;
+      this.speed = 0;
+    }
+  }
+
+  public revealAsCapturedWinner(scale = 1.65): void {
+    this.markCapturedByMode(true);
     this.root.zIndex = 9999;
     if (this.bubble) {
-      this.bubble.revealAsCapturedWinner();
+      this.bubble.setText(this.person?.name || this.name);
+      this.bubble.setHighlightedWinnerStyle(true);
+      this.bubble.setVisible(true);
+      this.bubble.root.visible = true;
+      this.bubble.root.alpha = 1;
+      this.bubble.root.scale.set(scale);
+      this.bubble.root.zIndex = 9999;
+      const targetLayer = PersonSprite.topmostCapturedNameLayer;
+      if (targetLayer && this.bubble.root.parent !== targetLayer) {
+        targetLayer.addChild(this.bubble.root);
+      }
+      this.syncTopmostCapturedNamePosition();
+    }
+  }
+
+  public hideCapturedWinnerName(): void {
+    if (this.bubble) {
+      this.bubble.setVisible(false);
+      this.bubble.root.visible = false;
+      this.bubble.root.alpha = 0;
+    }
+  }
+
+  public syncTopmostCapturedNamePosition(): void {
+    if (!this.bubble) return;
+    const targetLayer = PersonSprite.topmostCapturedNameLayer;
+    if (targetLayer && this.bubble.root.parent === targetLayer) {
+      try {
+        const headAnchorGlobal = this.root.toGlobal({ x: 0, y: this.getHeadOffsetY() - 10 });
+        const localPos = targetLayer.toLocal(headAnchorGlobal);
+        this.bubble.root.position.set(localPos.x, localPos.y);
+      } catch {
+        this.bubble.root.position.set(this.x, this.y - 60);
+      }
     }
   }
 
@@ -281,8 +327,24 @@ export class PersonSprite implements Actor {
 
     this.currentPose = pose;
     this.poseOptions = opts || {};
+    if (pose !== 'panicRun') {
+      this.isPanicking = false;
+    }
+    if (pose !== 'flail') {
+      this.isStrugglingFloating = false;
+    }
+    if (pose !== 'holdSkirt') {
+      this.femaleHoldingSkirt = false;
+    }
+    if (pose !== 'coverBoxers' && !opts?.keepGag) {
+      this.maleGagPose = null;
+    }
     if (opts?.direction !== undefined) {
       this.direction = opts.direction;
+    }
+
+    if ((this.built.creature || this.built.isCustomAvatar) && (pose === 'holdSkirt' || pose === 'coverBoxers')) {
+      pose = 'flail';
     }
 
     if (this.built.creature) {
@@ -291,7 +353,6 @@ export class PersonSprite implements Actor {
     }
 
     if (pose === 'panicRun') {
-      this.isPanicking = true;
       this.isPaused = false;
       this.lookUpState = false;
       this.built.setArmLayers?.('back', 'front');
@@ -495,6 +556,40 @@ export class PersonSprite implements Actor {
 
     // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
     if (this.built.creature) {
+      if (this.isCaptured || this.isControlledByMode || this.isControlled) {
+        const c = this.built.creature;
+        c.x = 0;
+        c.y = 0;
+        const effectivePose: PoseType =
+          this.currentPose !== 'walk' ? this.currentPose : this.isStrugglingFloating ? 'flail' : 'flail';
+        if (effectivePose === 'flail' || this.isStrugglingFloating) {
+          c.playFlail(delta);
+        } else if (effectivePose === 'dangle') {
+          c.setPose?.('dangle');
+          c.playFlail(delta * 0.35);
+        } else {
+          c.playFlail(delta);
+        }
+
+        const creatureScaleX = (this.direction < 0 ? -1 : 1) * this.baseScale * this.actorScaleMultiplier;
+        if (this.floatOffsetY !== 0 || this.floatRotation !== 0) {
+          this.built.root.y = this.floatOffsetY;
+          this.built.root.rotation = this.floatRotation;
+          this.built.root.scale.x = creatureScaleX * this.floatScaleX;
+          this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier * this.floatScaleY;
+        }
+
+        const isReparented = Boolean(this.root.parent && (this.root.parent as any).label !== 'charactersContainer');
+        if (isReparented) {
+          this.x = this.root.x;
+          this.y = this.root.y;
+        } else {
+          this.root.x = this.x;
+          this.root.y = this.y;
+        }
+        this.syncTopmostCapturedNamePosition();
+      }
+
       if (this.baseY === 0) {
         this.baseY = this.y;
       }
@@ -548,12 +643,7 @@ export class PersonSprite implements Actor {
       const c = this.built.creature;
       c.x = 0;
       c.y = 0;
-      if (effectivePose === 'flail' || this.isStrugglingFloating) {
-        c.playFlail(delta);
-      } else if (effectivePose === 'dangle') {
-        c.setPose?.('dangle');
-        c.playFlail(delta * 0.35);
-      } else if (effectivePose === 'panicRun') {
+      if (effectivePose === 'panicRun') {
         c.playWalk(delta * 2.2);
       } else {
         c.playWalk(delta);
@@ -562,15 +652,8 @@ export class PersonSprite implements Actor {
       const creatureScaleX = loco.scaleXMultiplier * this.baseScale * this.actorScaleMultiplier;
       this.built.root.scale.x = creatureScaleX;
       this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier;
-      if (this.isControlled) {
-        this.built.root.y = this.floatOffsetY;
-        this.built.root.rotation = this.floatRotation;
-        this.built.root.scale.x = creatureScaleX * this.floatScaleX;
-        this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier * this.floatScaleY;
-      } else {
-        this.built.root.y = 0;
-        this.built.root.rotation = 0;
-      }
+      this.built.root.y = 0;
+      this.built.root.rotation = 0;
       this.root.x = this.x;
       this.root.y = this.y;
       return;
@@ -736,7 +819,7 @@ export class PersonSprite implements Actor {
     });
 
     this.built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
-    this.built.setLegLayers?.(dir === -1 ? 'front' : 'back', dir === -1 ? 'back' : 'front');
+    this.built.setLegLayers?.(dir === 1 ? 'front' : 'back', dir === 1 ? 'back' : 'front');
 
     const targetLeftLegRot = angles.leftLegRot;
     const targetRightLegRot = angles.rightLegRot;
@@ -801,19 +884,18 @@ export class PersonSprite implements Actor {
       body.rotation = this.curBodyRot + loco.bodyLean;
       body.y = this.curBodyY;
 
-      // Cân bằng độ cao khớp háng 2 chân theo góc nghiêng thân để giữ háng ngang bằng trong world space
-      const hipOffset = 6 * Math.tan(body.rotation);
+      // Khóa cố định vị trí khớp hông của 2 chân (4B-02: con lắc đơn giản không dịch chuyển khớp)
       this.built.leftLeg.x = -6;
-      this.built.leftLeg.y = 18 + hipOffset;
+      this.built.leftLeg.y = 18;
       this.built.rightLeg.x = 6;
-      this.built.rightLeg.y = 18 - hipOffset;
+      this.built.rightLeg.y = 18;
       if (this.built.leftPantLeg) {
         this.built.leftPantLeg.x = -6;
-        this.built.leftPantLeg.y = 4 + hipOffset;
+        this.built.leftPantLeg.y = 4;
       }
       if (this.built.rightPantLeg) {
         this.built.rightPantLeg.x = 6;
-        this.built.rightPantLeg.y = 4 - hipOffset;
+        this.built.rightPantLeg.y = 4;
       }
 
       if (!this.isControlled) {
@@ -837,13 +919,60 @@ export class PersonSprite implements Actor {
       this.built.backHairContainer.rotation = -0.05 - Math.min(0.2, 0.08 * (Math.abs(vx) || 0.5)) + Math.sin(this.walkPhase * 2) * 0.04;
     }
 
-    if (!this.isControlled && !this.isCaptured) {
+    if (!this.isControlled && !this.isCaptured && !this.isControlledByMode) {
+      this.y = Math.max(296, Math.min(784, this.y));
       this.root.x = this.x;
       this.root.y = this.y;
     } else {
-      this.x = this.root.x;
-      this.y = this.root.y;
+      if (this.root.x !== this.x) {
+        this.x = this.root.x;
+      }
+      if (this.root.y !== this.y) {
+        this.y = this.root.y;
+      }
     }
+    this.updateDirectionLayers();
+    this.syncTopmostCapturedNamePosition();
+  }
+
+  public updateDirectionLayers(): void {
+    if (this.built?.isCustomAvatar || !this.built?.bodyContainer) return;
+    if (this.built.bodyContainer.scale.x < 0) {
+      this.built.bodyContainer.scale.x = Math.abs(this.built.bodyContainer.scale.x);
+    }
+    this.built.bodyContainer.sortableChildren = true;
+
+    if (this.isPanicking) {
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+    } else if (this.currentPose === 'holdSkirt' || this.femaleHoldingSkirt) {
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+    } else if (this.currentPose === 'coverBoxers' || this.maleGagPose) {
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+    } else if (this.currentPose === 'flail' || this.isStrugglingFloating) {
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+    } else if (this.vx < -0.01 || this.direction < 0) {
+      // ĐI SANG TRÁI (vx < 0):
+      // Nhìn từ màn hình vào: Tay bên PHẢI (rightArm, x > 0) ở Layer TRÊN (FRONT_ARM), Tay bên TRÁI (leftArm, x < 0) ở Layer DƯỚI (BACK_ARM)
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
+      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+    } else {
+      // ĐI SANG PHẢI (vx > 0):
+      // Nhìn từ màn hình vào: Tay bên TRÁI (leftArm, x < 0) ở Layer TRÊN (FRONT_ARM), Tay bên PHẢI (rightArm, x > 0) ở Layer DƯỚI (BACK_ARM)
+      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
+      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+    }
+
+    this.built.bodyContainer.sortChildren();
   }
 
   public get vx(): number {

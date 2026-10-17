@@ -8,7 +8,7 @@ import { CharacterMatrixModal } from './character-matrix-modal';
 import { StyleInspectorModal } from './style-inspector-modal';
 import { worldScene } from '../world/scene';
 import type { PickResult } from '../core/types';
-import { replaceSelectWithDropdown } from './custom-dropdown';
+import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
 import { icons } from './icons';
 import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core/engine';
 import { isModeDisabled } from '../core/config';
@@ -354,29 +354,17 @@ export class UIOverlay {
         ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
         : 'Bốc người (Phím Space)';
 
-      const currentMode =
-        state.config.modeSelection === 'surprise'
-          ? 'Bất ngờ'
-          : modeRegistry.get(state.config.modeSelection)?.name || 'UFO';
-
-      const pickBtnLabel = isRunning ? `Đang bốc: ${currentMode}...` : 'BỐC!';
+      // 4C-01: Nút "Bốc!" LUÔN giữ nguyên chữ "BỐC!", tuyệt đối không đổi sang "Đang bốc: ..."
+      const pickBtnLabel = 'BỐC!';
 
       this.container.innerHTML = `
-        <div class="presentation-dock presentation-pick-bar" data-ui>
-          <button id="btn-presentation-pick" class="btn-pick btn-presentation-pick" ${presDisabled ? 'disabled' : ''} title="${presTitle}">
+        <div class="presentation-dock presentation-pick-bar presentation-bar" data-ui>
+          <button id="btn-presentation-pick" class="cartoon-control btn-pick btn-presentation-pick presentation-pick-btn" ${presDisabled ? 'disabled' : ''} title="${presTitle}">
             <span>${pickBtnLabel}</span>
           </button>
-          <select id="select-mode-presentation" class="stepper-select presentation-mode-select" title="Chọn chế độ bốc">
-            <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>🎲 Bất ngờ</option>
-            ${allModes
-              .map((m) => {
-                const isOff = isModeDisabled(m.id, state.config.modeWeights);
-                return `<option value="${m.id}" ${state.config.modeSelection === m.id ? 'selected' : ''} ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (tắt)' : ''}</option>`;
-              })
-              .join('')}
-          </select>
-          <span class="presentation-count-chip">Còn lại: ${eligibleCount}/${totalCount} người</span>
-          <button id="btn-exit-presentation" class="btn-presentation-exit" title="Thoát chế độ trình chiếu (Phím P hoặc Esc)">
+          <div id="presentation-mode-dropdown-mount" class="presentation-dropdown-anchor"></div>
+          <span class="cartoon-control presentation-count-chip presentation-status-chip">Còn lại: ${eligibleCount}/${totalCount} người</span>
+          <button id="btn-exit-presentation" class="cartoon-control btn-presentation-exit" title="Thoát chế độ trình chiếu (Phím P hoặc Esc)">
             ${icons.close} <span>Thoát (P)</span>
           </button>
         </div>
@@ -385,13 +373,31 @@ export class UIOverlay {
       if (presPickBtn) {
         presPickBtn.onclick = () => this.handlePick();
       }
-      const modeSelect = document.getElementById('select-mode-presentation') as HTMLSelectElement | null;
-      if (modeSelect) {
-        modeSelect.onchange = (e) => {
-          const val = (e.target as HTMLSelectElement).value;
-          store.updateConfig({ modeSelection: val as any });
-        };
+
+      const dropdownMount = document.getElementById('presentation-mode-dropdown-mount');
+      if (dropdownMount) {
+        const modeOptions = [
+          { value: 'surprise', label: '🎲 Bất ngờ' },
+          ...allModes.map((m) => {
+            const isOff = isModeDisabled(m.id, state.config.modeWeights);
+            return {
+              value: m.id,
+              label: `${m.name}${isOff ? ' (tắt)' : ''}`,
+              disabled: isOff,
+            };
+          }),
+        ];
+        const modeDropdown = new CustomDropdown({
+          options: modeOptions,
+          selectedValue: state.config.modeSelection,
+          className: 'presentation-dropdown-pill',
+          onChange: (val) => {
+            store.updateConfig({ modeSelection: val as any });
+          },
+        });
+        dropdownMount.appendChild(modeDropdown.root);
       }
+
       const exitBtn = document.getElementById('btn-exit-presentation');
       if (exitBtn) {
         exitBtn.onclick = () => this.togglePresentationMode();
@@ -496,7 +502,7 @@ export class UIOverlay {
             <!-- 1. Nút Bốc Hero Button -->
             <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible || allModesDisabled ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
               <span class="btn-pick-text">${isRunning ? 'Đang bốc...' : 'Bốc!'}</span>
-              <span class="btn-shortcut-hint">Space</span>
+              <span class="visually-hidden">Space</span>
             </button>
 
             <!-- 2. Mỗi lượt: N người ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
@@ -510,6 +516,21 @@ export class UIOverlay {
                 )
                 .join('')}
             </select>
+
+            <!-- 2b. Điều kiện kết hợp khi bốc >= 2 người (4B-09) -->
+            ${
+              state.config.picksPerRound >= 2
+                ? `
+            <select id="select-pick-condition" class="stepper-select cartoon-control" title="Điều kiện kết hợp giới tính">
+              <option value="none" ${state.config.pickConditionMode === 'none' || !state.config.pickConditionMode ? 'selected' : ''}>🎲 Tự do</option>
+              <option value="pair_mf" ${state.config.pickConditionMode === 'pair_mf' ? 'selected' : ''}>👫 1 Nam - 1 Nữ</option>
+              <option value="only_female" ${state.config.pickConditionMode === 'only_female' ? 'selected' : ''}>👩 Chỉ Nữ</option>
+              <option value="only_male" ${state.config.pickConditionMode === 'only_male' ? 'selected' : ''}>👨 Chỉ Nam</option>
+              <option value="custom_quota" ${state.config.pickConditionMode === 'custom_quota' ? 'selected' : ''}>⚙️ Tùy chỉnh</option>
+            </select>
+            `
+                : ''
+            }
 
             <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
             <select id="select-mode-bottom-bar" class="stepper-select">
@@ -832,6 +853,16 @@ export class UIOverlay {
           if (!isNaN(num)) {
             store.updateConfig({ picksPerRound: num });
           }
+        },
+      });
+    }
+
+    const conditionSelect = document.getElementById('select-pick-condition') as HTMLSelectElement | null;
+    if (conditionSelect) {
+      replaceSelectWithDropdown(conditionSelect, {
+        formatTriggerLabel: (opt) => `Ghép: ${opt.label}`,
+        onChange: (val) => {
+          store.updateConfig({ pickConditionMode: val as any });
         },
       });
     }

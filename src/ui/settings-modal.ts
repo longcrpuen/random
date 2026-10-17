@@ -432,6 +432,45 @@ export class SettingsModal {
           </div>
         </div>
 
+        <div class="setting-row setting-row-vertical">
+          <div class="setting-info">
+            <span class="setting-label">Điều kiện kết hợp (khi bốc ≥ 2 người)</span>
+            <span class="setting-desc">Ghép cặp cân bằng Nam - Nữ, chỉ Nữ, chỉ Nam hoặc tùy chỉnh</span>
+          </div>
+          <div class="radio-card-list condition-list" id="setting-condition-radio-list">
+            <div class="radio-card ${config.pickConditionMode === 'none' || !config.pickConditionMode ? 'active' : ''}" data-condition-val="none" role="radio" aria-checked="${config.pickConditionMode === 'none' || !config.pickConditionMode}">
+              <span class="radio-indicator"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">🎲 Tự do (Ngẫu nhiên)</span>
+              </div>
+            </div>
+            <div class="radio-card ${config.pickConditionMode === 'pair_mf' ? 'active' : ''}" data-condition-val="pair_mf" role="radio" aria-checked="${config.pickConditionMode === 'pair_mf'}">
+              <span class="radio-indicator"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">👫 Cân bằng 1 Nam - 1 Nữ</span>
+              </div>
+            </div>
+            <div class="radio-card ${config.pickConditionMode === 'only_female' ? 'active' : ''}" data-condition-val="only_female" role="radio" aria-checked="${config.pickConditionMode === 'only_female'}">
+              <span class="radio-indicator"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">👩 Chỉ Nữ</span>
+              </div>
+            </div>
+            <div class="radio-card ${config.pickConditionMode === 'only_male' ? 'active' : ''}" data-condition-val="only_male" role="radio" aria-checked="${config.pickConditionMode === 'only_male'}">
+              <span class="radio-indicator"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">👨 Chỉ Nam</span>
+              </div>
+            </div>
+            <div class="radio-card ${config.pickConditionMode === 'custom_quota' ? 'active' : ''}" data-condition-val="custom_quota" role="radio" aria-checked="${config.pickConditionMode === 'custom_quota'}">
+              <span class="radio-indicator"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">⚙️ Tùy chỉnh X Nam + Y Nữ</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="setting-row">
           <div class="setting-info">
             <span class="setting-label">Loại người trúng sau lượt</span>
@@ -885,6 +924,22 @@ export class SettingsModal {
         store.updateConfig({ picksPerRound: val });
       };
     }
+
+    const conditionCards = this.container.querySelectorAll('.condition-list .radio-card');
+    conditionCards.forEach((card) => {
+      (card as HTMLElement).onclick = () => {
+        const val = card.getAttribute('data-condition-val') as any;
+        if (val) {
+          conditionCards.forEach((c) => {
+            c.classList.remove('active');
+            c.setAttribute('aria-checked', 'false');
+          });
+          card.classList.add('active');
+          card.setAttribute('aria-checked', 'true');
+          store.updateConfig({ pickConditionMode: val });
+        }
+      };
+    });
 
     const removeCheck = document.getElementById('check-remove-after-pick') as HTMLInputElement | null;
     if (removeCheck) {

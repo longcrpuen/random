@@ -3,6 +3,7 @@ import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { buildCowPilot, type CowPilotActor, type CowPilotMood } from '../../world/character/pilot';
+import { getCreatureKind, buildCreature } from '../../world/character-builder';
 export type { CowPilotMood, CowPilotActor };
 
 /**
@@ -480,7 +481,7 @@ export class UFOActor {
     this.hatchG.clear();
     this.hatchFlashG.clear();
 
-    const hatchY = 46;
+    const hatchY = 58;
     const outerRx = 86;
     const outerRy = 26;
 
@@ -508,8 +509,8 @@ export class UFOActor {
         .lineTo(68, hatchY)
         .stroke({ width: 3, color: STROKE_COLOR, join: 'round', cap: 'round' });
       this.hatchG
-        .moveTo(0, 26)
-        .lineTo(0, 66)
+        .moveTo(0, hatchY - 20)
+        .lineTo(0, hatchY + 20)
         .stroke({ width: 3, color: STROKE_COLOR, join: 'round', cap: 'round' });
       this.hatchG
         .circle(0, hatchY, 9)
@@ -661,7 +662,7 @@ export class UFOActor {
   public hatchPoint(): { x: number; y: number } {
     return {
       x: this.x,
-      y: this.y + 46 * this.bodyContainer.scale.y,
+      y: this.y + 58 * this.bodyContainer.scale.y,
     };
   }
 
@@ -752,6 +753,10 @@ export class UFOActor {
     victims.forEach((v, i) => this.addSwallowedVictim(v, i));
   }
 
+  public addCapturedPassenger(victim: Person, index?: number): void {
+    this.addSwallowedVictim(victim, index);
+  }
+
   public addSwallowedVictim(victim: Person, index?: number): void {
     const idx = index !== undefined ? index : this.victimsContainer.children.length;
     // Xếp các nạn nhân hai bên chú bò phi công bên trong vòm kính
@@ -761,31 +766,39 @@ export class UFOActor {
     const passenger = new Container();
     passenger.label = `UFOVictim_${victim.id}`;
     passenger.position.set(slotX, slotY);
-    passenger.scale.set(0.48);
 
-    const g = new Graphics();
-    const cfg = (victim as any).visualConfig;
-    const skinColor = cfg?.skinColor || 0xffe0bd;
-    const hairColor = cfg?.hairColor || 0x4a3b32;
-    const shirtColor = cfg?.shirtColor || WORLD_COLORS.mint;
+    const creatureKind = getCreatureKind(victim.avatar || (victim as any).avatarUrl);
+    if (creatureKind) {
+      const creature = buildCreature(creatureKind);
+      creature.root.scale.set(0.35);
+      passenger.addChild(creature.root);
+    } else {
+      passenger.scale.set(0.50);
+      const g = new Graphics();
+      const cfg = (victim as any).visualConfig;
+      const skinColor = cfg?.skinColor || 0xffe0bd;
+      const hairColor = cfg?.hairColor || 0x4a3b32;
+      const shirtColor = cfg?.shirtColor || WORLD_COLORS.mint;
 
-    // Thân áo chibi
-    g.roundRect(-10, 4, 20, 16, 5).fill(shirtColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
-    // Đầu chibi
-    g.roundRect(-12, -18, 24, 22, 10).fill(skinColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
-    // Tóc
-    g.roundRect(-13, -22, 26, 10, 4).fill(hairColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
-    // Mắt xoáy @_@ hoạt hình
-    g.arc(-5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
-    g.arc(5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
-    // Má hồng
-    g.circle(-7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
-    g.circle(7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
-    // Hai bàn tay đập vào kính vòm
-    g.circle(-10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
-    g.circle(10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
+      // Thân áo chibi
+      g.roundRect(-10, 4, 20, 16, 5).fill(shirtColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+      // Đầu chibi
+      g.roundRect(-12, -18, 24, 22, 10).fill(skinColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+      // Tóc
+      g.roundRect(-13, -22, 26, 10, 4).fill(hairColor).stroke({ width: 2.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+      // Mắt xoáy @_@ hoạt hình
+      g.arc(-5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+      g.arc(5, -8, 2.5, 0, Math.PI * 1.8).stroke({ width: 1.5, color: STROKE_COLOR, join: 'round', cap: 'round' });
+      // Má hồng
+      g.circle(-7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
+      g.circle(7, -4, 2).fill({ color: WORLD_COLORS.accentPink, alpha: 0.6 });
+      // Hai bàn tay đập vào kính vòm
+      g.circle(-10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
+      g.circle(10, 0, 3).fill(skinColor).stroke({ width: 1.5, color: STROKE_COLOR });
 
-    passenger.addChild(g);
+      passenger.addChild(g);
+    }
+
     this.victimsContainer.addChild(passenger);
   }
 

@@ -8,6 +8,8 @@ export interface FlyingProp {
   vy: number;
   rotSpeed: number;
   snagged?: boolean;
+  targetSprite?: PersonSprite;
+  index?: number;
 }
 
 export class UFOGagManager {
@@ -72,13 +74,17 @@ export class UFOGagManager {
         const detachedPants = sprite.detachPants(colorToken);
         if (detachedPants) {
           sprite.setPose?.('coverBoxers', { keepGag: true, lock: true, force: true });
+          detachedPants.zIndex = 9000;
+          this.flyingPropsContainer.sortableChildren = true;
           this.flyingPropsContainer.addChild(detachedPants);
           this.flyingProps.push({
             container: detachedPants,
-            vx: (Math.random() - 0.5) * 3 + (sprite.direction * 1.5),
-            vy: -4 - Math.random() * 3,
-            rotSpeed: (Math.random() - 0.5) * 0.25,
+            vx: 0,
+            vy: 0,
+            rotSpeed: 0.15,
             snagged: false,
+            targetSprite: sprite,
+            index: maleCount,
           });
         }
       } else if (gender === 'nu') {
@@ -131,10 +137,23 @@ export class UFOGagManager {
       }
     }
 
-    // 2. Cập nhật đồ bay (quần xoay tít, mũ bay)
+    // 2. Cập nhật đồ bay (quần xoay tít bay cao 85px-145px trên đầu nạn nhân, mũ bay)
     for (let i = this.flyingProps.length - 1; i >= 0; i--) {
       const prop = this.flyingProps[i]!;
-      if (!prop.snagged) {
+      if (prop.targetSprite && prop.targetSprite.root && !(prop.targetSprite.root as any).destroyed) {
+        const victim = prop.targetSprite;
+        const idx = prop.index || 0;
+        const floatHeightAboveHead = 95 + Math.sin(time * 4 + idx) * 25;
+        const targetX = victim.root.x + Math.sin(time * 7 + idx) * 14;
+        const targetY = victim.root.y - 75 - floatHeightAboveHead;
+        prop.container.x += (targetX - prop.container.x) * Math.min(1, 0.25 * delta * 60);
+        prop.container.y += (targetY - prop.container.y) * Math.min(1, 0.25 * delta * 60);
+        prop.container.rotation = Math.sin(time * 8 + idx) * 0.55;
+        prop.container.zIndex = 9000;
+        if (!victim.root.visible || victim.isCaptured === false) {
+          prop.targetSprite = undefined;
+        }
+      } else if (!prop.snagged) {
         prop.container.x += prop.vx * delta;
         prop.container.y += prop.vy * delta;
         prop.container.rotation += prop.rotSpeed * delta;

@@ -189,7 +189,7 @@ export class TractorBeam {
       audioMgr.pulseUfoBeam(pulseIntensity);
     }
 
-    const hatchY = ufoY + 46;
+    const hatchY = ufoY + 58;
     const waveNoise = Math.sin(this.phase * 2.5) * 10;
 
     // 1. VẼ VỆT SÁNG VÀ SÓNG TIẾP ĐẤT (Ground Contact Footprint)
@@ -323,6 +323,40 @@ export class TractorBeam {
 
   public setAlpha(a: number): void {
     this.beamAlpha = Math.max(0, Math.min(1, a));
+    this.root.alpha = this.beamAlpha;
+  }
+
+  public fadeOut(durationMs: number = 300): Promise<void> {
+    return new Promise((resolve) => {
+      const startAlpha = this.beamAlpha;
+      const startScaleX = this.root.scale.x;
+      const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+      const step = () => {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / durationMs);
+        const ease = 1 - Math.pow(1 - p, 2);
+        this.beamAlpha = Math.max(0, startAlpha * (1 - ease));
+        this.root.scale.x = Math.max(0, startScaleX * (1 - ease));
+        this.root.alpha = this.beamAlpha;
+
+        if (p < 1) {
+          if (typeof requestAnimationFrame !== 'undefined') {
+            requestAnimationFrame(step);
+          } else {
+            setTimeout(step, 16);
+          }
+        } else {
+          this.beamAlpha = 0;
+          this.root.scale.x = 0;
+          this.root.alpha = 0;
+          this.root.visible = false;
+          resolve();
+        }
+      };
+      step();
+    });
   }
 
   public destroy(): void {

@@ -59,6 +59,11 @@ export const DEFAULT_CONFIG: Config = {
   clawSpeed: 'cham',
   cameraFocus: true,
   showTributeBanner: true,
+
+  // PHASE 4b: ĐIỀU KIỆN KẾT HỢP
+  pickConditionMode: 'none',
+  customMinMale: 1,
+  customMinFemale: 1,
 };
 
 /**

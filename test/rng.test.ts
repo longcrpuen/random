@@ -203,4 +203,77 @@ describe('pickRandomPersons & Weight Zero Constraints', () => {
     expect(countB).toBeGreaterThan(7000);
     expect(countA).toBeLessThan(3000);
   });
+
+  describe('PHASE 4B-09: Điều kiện kết hợp khi bốc >= 2 người', () => {
+    const mixedPool: Person[] = [
+      { id: 'm1', name: 'Nam 1', gender: 'nam', weight: 1, alive: true },
+      { id: 'm2', name: 'Nam 2', gender: 'nam', weight: 1, alive: true },
+      { id: 'm3', name: 'Nam 3', gender: 'nam', weight: 1, alive: true },
+      { id: 'f1', name: 'Nữ 1', gender: 'nu', weight: 1, alive: true },
+      { id: 'f2', name: 'Nữ 2', gender: 'nu', weight: 1, alive: true },
+      { id: 'f3', name: 'Nữ 3', gender: 'nu', weight: 1, alive: true },
+    ];
+
+    it('pair_mf với N=2 luôn chọn đúng chính xác 1 Nam + 1 Nữ', () => {
+      for (let i = 0; i < 50; i++) {
+        const chosen = pickRandomPersons(mixedPool, 2, { conditionMode: 'pair_mf' });
+        expect(chosen).toHaveLength(2);
+        const males = chosen.filter((p) => p.gender === 'nam');
+        const females = chosen.filter((p) => p.gender === 'nu');
+        expect(males).toHaveLength(1);
+        expect(females).toHaveLength(1);
+      }
+    });
+
+    it('pair_mf với N=4 chọn đúng 2 Nam + 2 Nữ', () => {
+      for (let i = 0; i < 50; i++) {
+        const chosen = pickRandomPersons(mixedPool, 4, { conditionMode: 'pair_mf' });
+        expect(chosen).toHaveLength(4);
+        const males = chosen.filter((p) => p.gender === 'nam');
+        const females = chosen.filter((p) => p.gender === 'nu');
+        expect(males).toHaveLength(2);
+        expect(females).toHaveLength(2);
+      }
+    });
+
+    it('pair_mf tự động fallback bù suất khi một giới tính không đủ người', () => {
+      const femaleOnlyPool: Person[] = [
+        { id: 'f1', name: 'Nữ 1', gender: 'nu', weight: 1, alive: true },
+        { id: 'f2', name: 'Nữ 2', gender: 'nu', weight: 1, alive: true },
+        { id: 'f3', name: 'Nữ 3', gender: 'nu', weight: 1, alive: true },
+      ];
+      const chosen = pickRandomPersons(femaleOnlyPool, 2, { conditionMode: 'pair_mf' });
+      expect(chosen).toHaveLength(2);
+      expect(chosen.every((p) => p.gender === 'nu')).toBe(true);
+    });
+
+    it('only_female chỉ bốc nữ khi còn đủ nữ', () => {
+      for (let i = 0; i < 30; i++) {
+        const chosen = pickRandomPersons(mixedPool, 2, { conditionMode: 'only_female' });
+        expect(chosen).toHaveLength(2);
+        expect(chosen.every((p) => p.gender === 'nu')).toBe(true);
+      }
+    });
+
+    it('only_male chỉ bốc nam khi còn đủ nam', () => {
+      for (let i = 0; i < 30; i++) {
+        const chosen = pickRandomPersons(mixedPool, 2, { conditionMode: 'only_male' });
+        expect(chosen).toHaveLength(2);
+        expect(chosen.every((p) => p.gender === 'nam')).toBe(true);
+      }
+    });
+
+    it('custom_quota bốc đúng hạn mức tối thiểu theo cấu hình', () => {
+      const chosen = pickRandomPersons(mixedPool, 3, {
+        conditionMode: 'custom_quota',
+        customMinMale: 2,
+        customMinFemale: 1,
+      });
+      expect(chosen).toHaveLength(3);
+      const males = chosen.filter((p) => p.gender === 'nam');
+      const females = chosen.filter((p) => p.gender === 'nu');
+      expect(males.length).toBeGreaterThanOrEqual(2);
+      expect(females.length).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

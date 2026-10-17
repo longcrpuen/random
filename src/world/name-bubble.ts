@@ -257,6 +257,23 @@ export class NameBubble {
     this.zoomRafId = requestAnimationFrame(dismissLoop);
   }
 
+  public setText(name: string): void {
+    this.originalName = name;
+    if (this.textNode) {
+      this.textNode.text = name;
+      this.recomputeTextWidth();
+    }
+  }
+
+  public setHighlightedWinnerStyle(winner: boolean = true): void {
+    if (winner) {
+      this.isCapturedWinner = true;
+      this.drawWinnerBubble();
+    } else {
+      this.restoreName();
+    }
+  }
+
   public revealAsCapturedWinner(): void {
     this.isCapturedWinner = true;
     this.root.visible = true;

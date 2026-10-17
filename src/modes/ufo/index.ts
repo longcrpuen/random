@@ -216,16 +216,22 @@ export const ufoMode: UFOPickMode = {
     suctionMaskG.label = 'UFOSuctionMask';
     suctionContainer.mask = suctionMaskG;
 
-    // SẮP XẾP THỨ TỰ LỚP HIỂN THỊ (Z-ORDER) THEO YÊU CẦU PHASE 3f & 3h:
-    // 1. beam.root (Tia sáng, khói tia, rings đáy)
-    // 2. highlightManager.root (Spotlight beams & Auras)
-    // 3. suctionContainer (Người bị hút - NẰM TRÊN TIA SÁNG, TRÊN ĐÁM ĐÔNG, NHƯNG DƯỚI THÂN ĐĨA!)
-    // 4. ufo.root (Thân đĩa bay, Bò Phi Công, vòm kính, vành đèn neon)
-    // LƯU Ý C3: suctionMaskG là mask buffer, TUYỆT ĐỐI KHÔNG thêm vào display tree (tránh vẽ hộp trắng)
+    // SẮP XẾP THỨ TỰ LỚP HIỂN THỊ (Z-ORDER) THEO 4B-06:
+    // Layer 1 (zIndex = 10): Thân đĩa bay ufo.root (sau cửa)
+    // Layer 2 (zIndex = 20): Cửa mở bụng đĩa ufo.hatchLayer
+    // Layer 3 (zIndex = 30): Chùm tia sáng TractorBeam beam.root
+    // Layer 4 (zIndex = 40): Các nhân vật bị hút suctionContainer
+    worldScene.ufoLayer.sortableChildren = true;
+    ufo.root.zIndex = 10;
+    ufo.hatchLayer.zIndex = 20;
+    beam.root.zIndex = 30;
+    highlightManager.root.zIndex = 35;
+    suctionContainer.zIndex = 40;
+
+    worldScene.ufoLayer.addChild(ufo.root);
     worldScene.ufoLayer.addChild(beam.root);
     worldScene.ufoLayer.addChild(highlightManager.root);
     worldScene.ufoLayer.addChild(suctionContainer);
-    worldScene.ufoLayer.addChild(ufo.root);
 
     // Thu thập đồ vật đường phố để tác động trọng lực
     const propsStates: PropOriginalState[] = [];
@@ -460,7 +466,7 @@ export const ufoMode: UFOPickMode = {
                 if (sprite.built.isCustomAvatar) {
                   sprite.setPose('flail', { lock: true, force: true });
                 } else if (gender === 'nam') {
-                  sprite.setPose('armsUp', { lock: true, force: true });
+                  sprite.setPose('flail', { lock: true, force: true });
                 } else if (gender === 'nu') {
                   sprite.setPose('holdSkirt', { lock: true, force: true });
                 } else {
@@ -673,10 +679,18 @@ export const ufoMode: UFOPickMode = {
               sprite.root.alpha = 1.0;
               sprite.root.visible = true;
 
-              // C1: CẤM BÓP MÉO NHÂN VẬT — scale X và Y luôn bằng nhau (scale đều)
-              const uniformZoom = 1.0 + Math.sin(rawProg * Math.PI) * 0.18;
+              // 4B-06: Khi nhân vật bay lên gần chạm tâm cửa mở (rawProg từ 0.72 -> 1.00),
+              // cho nhân vật thu bé dần lại (scale từ 0.85 -> 0.0) ngay trên mặt cửa mở
               const swayRot = Math.sin(rawProg * Math.PI * 2.5) * 0.14;
+              let uniformZoom: number;
+              if (rawProg >= 0.72) {
+                const shrinkT = (rawProg - 0.72) / (1.0 - 0.72);
+                uniformZoom = Math.max(0, 0.85 * (1 - shrinkT));
+              } else {
+                uniformZoom = 1.0 + Math.sin(rawProg * Math.PI) * 0.18;
+              }
               sprite.setFloating(0, swayRot, uniformZoom, uniformZoom);
+              sprite.root.scale.set(uniformZoom, uniformZoom);
 
               // Tóc và nếp áo bay ngược lên
               if (sprite.built.backHairContainer) {
@@ -689,13 +703,13 @@ export const ufoMode: UFOPickMode = {
               sprite.poseOptions.legPhase = runningTime * 12 + index * 0.8;
 
               const gender = sprite.person?.gender || sprite.built.config.gender;
-              if (sprite.built.isCustomAvatar) {
+              if (sprite.built.isCustomAvatar || sprite.built.creature) {
                 sprite.setPose('flail', { lock: true, force: true });
               } else if (gender === 'nam') {
                 if (sprite.maleGagPose) {
                   sprite.setPose('coverBoxers', { lock: true, force: true, keepGag: true });
                 } else {
-                  sprite.setPose('armsUp', { lock: true, force: true });
+                  sprite.setPose('flail', { lock: true, force: true });
                 }
               } else if (gender === 'nu') {
                 sprite.setPose('holdSkirt', { lock: true, force: true, keepGag: true });
@@ -714,6 +728,7 @@ export const ufoMode: UFOPickMode = {
                 highlightManager?.onVictimSwallowed(sprite.id);
                 sprite.root.visible = false;
                 if (sprite.bubble) sprite.bubble.setVisible(false);
+                sprite.hideCapturedWinnerName();
 
                 ufo.pilot.setMood('point');
                 ufo.triggerSwallow();
@@ -721,7 +736,13 @@ export const ufoMode: UFOPickMode = {
 
                 const personData = chosen.find((item) => item.id === sprite.id);
                 if (personData) {
-                  ufo.addSwallowedVictim(personData);
+                  ufo.addCapturedPassenger(personData);
+                }
+
+                // 4B-06: Ngay khi người cuối cùng đã lên tàu, tia sáng fade mất ngay (300ms)
+                if (swallowedVictims.size === validVictims.length) {
+                  void beam.fadeOut(300);
+                  ufo.setHatchOpen(0);
                 }
 
                 if (!ctx.config.reducedEffects) {

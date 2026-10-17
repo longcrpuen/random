@@ -40,6 +40,16 @@ export class PelicanActor extends Container {
   public wingPhase: number = 0;
   public pouchLevel: number = 0; // Số người trong túi mỏ (0..N)
   public pouchJiggle: number = 0; // Biên độ rung nảy đàn hồi (1.0 -> 0)
+  public elapsed: number = 0;
+  public showSweatDrop: boolean = false;
+  public isHoldingBreath: boolean = false;
+
+  public get pouchCount(): number {
+    return this.pouchLevel;
+  }
+  public set pouchCount(val: number) {
+    this.pouchLevel = val;
+  }
 
   public swallowedVictims: { sprite: PersonSprite; name: string }[] = [];
 
@@ -70,10 +80,14 @@ export class PelicanActor extends Container {
   private neckG = new Graphics();
   private headG = new Graphics();
   private crestG = new Graphics();
+  private aviatorHatG = new Graphics();
+  private gogglesG = new Graphics();
+  private sweatDropG = new Graphics();
   private blushG = new Graphics();
   private eyeG = new Graphics();
   private pouchG = new Graphics();
   private pouchVictimsContainer = new Container();
+  private pouchOverlayGfx = new Graphics();
   private lowerBeakG = new Graphics();
   private upperBeakG = new Graphics();
 
@@ -104,13 +118,17 @@ export class PelicanActor extends Container {
     this.addChild(this.bodyContainer);
     this.bodyContainer.addChild(this.bodyG);
 
-    // 5. Cụm Cổ - Đầu - Mỏ - Túi mỏ (Thứ tự vẽ: Cổ -> Đầu -> Mào -> Túi da -> Nạn nhân -> Mỏ dưới -> Mỏ trên -> Má hồng -> Mắt)
+    // 5. Cụm Cổ - Đầu - Mỏ - Túi mỏ (Thứ tự: Cổ -> Đầu -> Mào -> Mũ/Kính -> Túi da -> Nạn nhân -> Lồi đạp -> Mỏ dưới/trên -> Má -> Mắt)
     this.addChild(this.neckHeadContainer);
     this.neckHeadContainer.addChild(this.neckG);
     this.neckHeadContainer.addChild(this.headG);
     this.neckHeadContainer.addChild(this.crestG);
+    this.neckHeadContainer.addChild(this.aviatorHatG);
+    this.neckHeadContainer.addChild(this.gogglesG);
+    this.neckHeadContainer.addChild(this.sweatDropG);
     this.neckHeadContainer.addChild(this.pouchG);
     this.neckHeadContainer.addChild(this.pouchVictimsContainer);
+    this.neckHeadContainer.addChild(this.pouchOverlayGfx);
     this.neckHeadContainer.addChild(this.lowerBeakG);
     this.neckHeadContainer.addChild(this.upperBeakG);
     this.neckHeadContainer.addChild(this.blushG);
@@ -128,6 +146,7 @@ export class PelicanActor extends Container {
     this.renderTail();
     this.renderFeet();
     this.renderNeckAndHead();
+    this.renderAviatorAccessories();
     this.renderWings(0);
     this.updateBeakAndPouch();
   }
@@ -317,6 +336,106 @@ export class PelicanActor extends Container {
     this.blushG
       .ellipse(54, -38, 7.5, 5.2)
       .fill({ color: WORLD_COLORS.accentPink, alpha: 0.72 });
+  }
+
+  /**
+   * 4C-10: Phụ kiện mũ ca-lô thủy thủ & kính phi công (Seaplane Aviator Accessories)
+   */
+  private renderAviatorAccessories(): void {
+    // 1. Mũ ca-lô thủy thủ trắng kem #FFF7F2, ruy-băng #98E4D6, viền #6B3A5B dày 3px
+    this.aviatorHatG.clear();
+    this.aviatorHatG
+      .moveTo(26, -71)
+      .bezierCurveTo(28, -91, 58, -91, 60, -73)
+      .bezierCurveTo(48, -69, 38, -69, 26, -71)
+      .closePath()
+      .fill(0xFFF7F2)
+      .stroke({ color: 0x6B3A5B, width: 3 });
+
+    // Dải ruy-băng xanh bạc hà #98E4D6
+    this.aviatorHatG
+      .moveTo(27, -73)
+      .bezierCurveTo(38, -71, 48, -71, 59, -74)
+      .stroke({ color: 0x98E4D6, width: 3.5 });
+
+    // Đuôi ruy băng bay nhẹ phía sau
+    this.aviatorHatG
+      .moveTo(26, -72)
+      .lineTo(16, -67)
+      .lineTo(18, -63)
+      .lineTo(27, -69)
+      .closePath()
+      .fill(0x98E4D6)
+      .stroke({ color: 0x6B3A5B, width: 2 });
+
+    // 2. Kính phi công (Aviator Goggles): dây đeo #562B46, gọng #FFE082, kính #98E4D6, lóa #FFF7F2
+    this.gogglesG.clear();
+    // Dây đeo
+    this.gogglesG
+      .moveTo(22, -62)
+      .lineTo(62, -58)
+      .stroke({ color: 0x562B46, width: 3.5 });
+
+    // Cầu nối kính
+    this.gogglesG
+      .moveTo(43, -60)
+      .lineTo(46, -60)
+      .stroke({ color: 0x562B46, width: 3 });
+
+    // Gọng trái & tròng kính
+    this.gogglesG
+      .circle(36, -61, 8.5)
+      .fill(0x98E4D6)
+      .stroke({ color: 0xFFE082, width: 3 })
+      .stroke({ color: 0x6B3A5B, width: 1.5 });
+    // Vệt lóa kính trái
+    this.gogglesG
+      .moveTo(33, -64)
+      .lineTo(38, -59)
+      .stroke({ color: 0xFFF7F2, width: 2, alpha: 0.9 });
+
+    // Gọng phải & tròng kính
+    this.gogglesG
+      .circle(53, -59, 8.5)
+      .fill(0x98E4D6)
+      .stroke({ color: 0xFFE082, width: 3 })
+      .stroke({ color: 0x6B3A5B, width: 1.5 });
+    // Vệt lóa kính phải
+    this.gogglesG
+      .moveTo(50, -62)
+      .lineTo(55, -57)
+      .stroke({ color: 0xFFF7F2, width: 2, alpha: 0.9 });
+  }
+
+  private cachedBellyX: number = 0;
+  private cachedBellyY: number = 0;
+
+  /**
+   * 4C-10: Vết lồi tròn đung đưa và bóng người vùng vẫy bên trong túi mỏ Bồ Nông
+   */
+  private drawStrugglePouch(bellyX: number, bellyY: number): void {
+    this.pouchOverlayGfx.clear();
+    if (this.pouchLevel <= 0) return;
+
+    const count = Math.min(this.pouchLevel, 4);
+    for (let i = 0; i < count; i++) {
+      const phase = this.elapsed * 11 + i * 1.7;
+      const bumpX = bellyX + Math.cos(phase * 0.8) * 22 + (i - 1.5) * 16;
+      const bumpY = bellyY + Math.sin(phase) * 14 - 10;
+
+      // Bóng hình tròn đầu + 2 tay đang khua bên trong lớp da túi mỏ
+      this.pouchOverlayGfx
+        .circle(bumpX, bumpY, 14)
+        .fill({ color: 0xFF8FAB, alpha: 0.35 })
+        .stroke({ color: 0x6B3A5B, width: 2, alpha: 0.45 });
+
+      this.pouchOverlayGfx
+        .circle(bumpX - 9, bumpY + 4, 4.5)
+        .fill({ color: 0x9C6A8B, alpha: 0.22 });
+      this.pouchOverlayGfx
+        .circle(bumpX + 9, bumpY + 4, 4.5)
+        .fill({ color: 0x9C6A8B, alpha: 0.22 });
+    }
   }
 
   /**
@@ -533,6 +652,35 @@ export class PelicanActor extends Container {
     // 5. HIỂN THỊ HÌNH BÓNG & TÊN NGƯỜI TRONG TÚI MỎ
     // =========================================================================
     this.renderVictimsInPouch(bellyX, bellyY);
+
+    // 4C-10: Vết lồi & bóng người vùng vẫy trong túi mỏ
+    this.cachedBellyX = bellyX;
+    this.cachedBellyY = bellyY;
+    this.drawStrugglePouch(bellyX, bellyY);
+
+    // Má hồng phấn đào (ửng đỏ #FF758F khi nén khí / hít hơi)
+    this.blushG.clear();
+    if (this.isHoldingBreath) {
+      this.blushG
+        .ellipse(54, -38, 10.5, 7.5)
+        .fill({ color: 0xFF758F, alpha: 0.88 });
+    } else {
+      this.blushG
+        .ellipse(54, -38, 7.5, 5.2)
+        .fill({ color: WORLD_COLORS.accentPink, alpha: 0.72 });
+    }
+
+    // Giọt mồ hôi Anime trên thái dương
+    this.sweatDropG.clear();
+    if (this.showSweatDrop) {
+      this.sweatDropG
+        .moveTo(28, -56)
+        .bezierCurveTo(24, -50, 24, -46, 28, -44)
+        .bezierCurveTo(32, -46, 32, -50, 28, -56)
+        .closePath()
+        .fill({ color: 0x98E4D6, alpha: 0.85 })
+        .stroke({ color: 0x6B3A5B, width: 1.5 });
+    }
   }
 
   /**
@@ -639,9 +787,15 @@ export class PelicanActor extends Container {
    * Cập nhật hoạt ảnh bay và vỗ cánh theo dt
    */
   public updateFlight(dt: number): void {
+    this.elapsed += dt;
     this.wingPhase += dt * 0.24;
     const flapAngle = Math.sin(this.wingPhase) * 0.48;
     this.renderWings(flapAngle);
+
+    // Cập nhật vết lồi vùng vẫy liên tục khi đang chứa người
+    if (this.pouchLevel > 0) {
+      this.drawStrugglePouch(this.cachedBellyX, this.cachedBellyY);
+    }
 
     // Giảm dần hiệu ứng rung nảy túi mỏ
     if (this.pouchJiggle > 0) {
@@ -652,6 +806,13 @@ export class PelicanActor extends Container {
     // Thân và đầu nhấp nhô nhịp nhàng theo nhịp cánh
     this.bodyContainer.y = Math.sin(this.wingPhase) * 3.5;
     this.neckHeadContainer.y = -16 + Math.sin(this.wingPhase + 0.4) * 2.5;
+
+    // Ngực phồng căng khi nén khí hít hơi
+    if (this.isHoldingBreath) {
+      this.bodyContainer.scale.set(1.08, 1.05);
+    } else {
+      this.bodyContainer.scale.set(1.0, 1.0);
+    }
   }
 
   /**

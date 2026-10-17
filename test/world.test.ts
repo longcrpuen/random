@@ -662,9 +662,9 @@ describe('Phase 3e Character, Pose & Creatures Verification', () => {
     expect(femaleSprite.femaleHoldingSkirt).toBe(true);
     expect(femaleSprite.built.bottomsContainer.visible).toBe(true);
 
-    // Tay trước (rightArm, z=70) đè trước váy, tay sau (leftArm, z=20) đè sau/hông
+    // Cả 2 tay (rightArm & leftArm, z=70) đè trước váy (4B-03)
     expect(femaleSprite.built.rightArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
-    expect(femaleSprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.BACK_ARM);
+    expect(femaleSprite.built.leftArm.zIndex).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
     expect(femaleSprite.isBlushing).toBe(true);
   });
 
@@ -684,11 +684,17 @@ describe('Phase 3e Character, Pose & Creatures Verification', () => {
 
       const arm1Z = sprite.built.leftArm.zIndex;
       const arm2Z = sprite.built.rightArm.zIndex;
-      // Một tay ở sau thân (z=20), một tay ở trước thân (z=70)
-      const hasBackArm = arm1Z === CHARACTER_Z_LAYERS.BACK_ARM || arm2Z === CHARACTER_Z_LAYERS.BACK_ARM;
-      const hasFrontArm = arm1Z === CHARACTER_Z_LAYERS.FRONT_ARM || arm2Z === CHARACTER_Z_LAYERS.FRONT_ARM;
-      expect(hasBackArm).toBe(true);
-      expect(hasFrontArm).toBe(true);
+      if (pose === 'holdSkirt' || pose === 'flail') {
+        // Theo 4B-03, holdSkirt và flail đưa cả 2 tay lên layer trên trước thân (z=70)
+        expect(arm1Z).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
+        expect(arm2Z).toBe(CHARACTER_Z_LAYERS.FRONT_ARM);
+      } else {
+        // Một tay ở sau thân (z=20), một tay ở trước thân (z=70)
+        const hasBackArm = arm1Z === CHARACTER_Z_LAYERS.BACK_ARM || arm2Z === CHARACTER_Z_LAYERS.BACK_ARM;
+        const hasFrontArm = arm1Z === CHARACTER_Z_LAYERS.FRONT_ARM || arm2Z === CHARACTER_Z_LAYERS.FRONT_ARM;
+        expect(hasBackArm).toBe(true);
+        expect(hasFrontArm).toBe(true);
+      }
     }
 
     // CoverBoxers: Tay trước đè hạ bộ phía trước, tay sau đè hông/sau

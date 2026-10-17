@@ -13,7 +13,7 @@ import { speech } from '../../world/speech';
 import { backdrop } from '../../world/scene/backdrop';
 import { stage } from '../../world/stage';
 import { camera } from '../../world/camera';
-import { Graphics } from 'pixi.js';
+import { Graphics, Container } from 'pixi.js';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { PersonSprite } from '../../world/person-sprite';
 
@@ -44,6 +44,53 @@ export const PELICAN_DIZZY_QUIPS = [
   'Đầu tui quay mòng mòng nè!',
   'Cái mỏ nó như cái nhà lầu!',
 ];
+
+export class CartoonStarPuffEffect extends Container {
+  private stars: { g: Graphics; vx: number; vy: number; rotSpeed: number; alpha: number }[] = [];
+  public isFinished = false;
+
+  constructor(x: number, y: number, dirX: number = 1) {
+    super();
+    this.position.set(x, y);
+    const starColors = [0xFFE082, 0xFF8FAB, 0xFFF7F2];
+    for (let i = 0; i < 6; i++) {
+      const g = new Graphics();
+      const angle = (i * Math.PI) / 3 + (Math.random() - 0.5) * 0.4;
+      const speed = 80 + Math.random() * 80;
+      const vx = (Math.cos(angle) * speed * dirX) / 60;
+      const vy = (Math.sin(angle) * speed - 20) / 60;
+      const r = 5 + Math.random() * 4;
+      const col = starColors[i % starColors.length]!;
+
+      // Ngôi sao 4 cánh cartoon xinh xắn
+      g.moveTo(0, -r)
+        .quadraticCurveTo(0, 0, r, 0)
+        .quadraticCurveTo(0, 0, 0, r)
+        .quadraticCurveTo(0, 0, -r, 0)
+        .quadraticCurveTo(0, 0, 0, -r)
+        .closePath()
+        .fill(col)
+        .stroke({ color: 0x6B3A5B, width: 1.5 });
+
+      this.addChild(g);
+      this.stars.push({ g, vx, vy, rotSpeed: (Math.random() - 0.5) * 0.3, alpha: 1.0 });
+    }
+  }
+
+  public update(dt: number): void {
+    let alive = 0;
+    for (const s of this.stars) {
+      if (s.alpha <= 0) continue;
+      s.g.x += s.vx * dt * 60;
+      s.g.y += s.vy * dt * 60;
+      s.g.rotation += s.rotSpeed * dt * 60;
+      s.alpha = Math.max(0, s.alpha - 0.035 * dt * 60);
+      s.g.alpha = s.alpha;
+      if (s.alpha > 0) alive++;
+    }
+    if (alive === 0) this.isFinished = true;
+  }
+}
 
 /** Bộ điều khiển hủy an toàn cho Pelican Mode */
 let activeAbortController: ((reason?: string) => void) | null = null;
@@ -228,7 +275,7 @@ export const pelicanMode: PickMode = {
       worldScene.crowdManager.charactersContainer.addChild(pelicanShadow);
 
       const dizzyEffects: DizzyStarsEffect[] = [];
-      const spitParticlesList: SpitParticlesEffect[] = [];
+      const spitParticlesList: (SpitParticlesEffect | CartoonStarPuffEffect)[] = [];
 
       // Timeline cập nhật liên tục các hiệu ứng phụ
       const timeline = new ChoreoTimeline();
@@ -437,8 +484,8 @@ export const pelicanMode: PickMode = {
 
           if (isAborted) return;
 
-          // 2.B: Swallow snap & Dramatic Pause
-          await choreo.step(`swallow_snap_${i}`, { maxMs: Math.round(1000 * dramaFactor) }, async () => {
+          // 2.B: Swallow snap & Dramatic Pause (Pha 2: 550ms mỏ ngậm ực + túi núng nính + mồ hôi anime)
+          await choreo.step(`swallow_snap_${i}`, { maxMs: Math.round(1400 * dramaFactor) }, async () => {
             pelican.beakOpenRatio = 0;
             victim.root.visible = false;
             if (victim.bubble) {
@@ -446,13 +493,15 @@ export const pelicanMode: PickMode = {
             }
             pelican.swallowPerson(victim);
             pelican.triggerPouchJiggle();
+            pelican.showSweatDrop = true;
+            pelican.updateBeakAndPouch();
             audio.play('pelican_gulp');
             if (!ctx.config.reducedEffects) {
               worldScene.shake(180, 2.2);
             }
             ctx.reportProgress?.('action', 0.2 + 0.35 * ((i + 1) / victimCount));
-            // Nghỉ tạo điểm nhấn 400ms khi túi mỏ phồng núng nính
-            await new Promise((r) => setTimeout(r, Math.round((400 * dramaFactor) / timeScale)));
+            // Dừng lơ lửng 550ms: túi mỏ núng nính + giọt mồ hôi trên thái dương
+            await new Promise((r) => setTimeout(r, Math.round((550 * dramaFactor) / timeScale)));
           });
 
           if (isAborted) return;
@@ -594,10 +643,18 @@ export const pelicanMode: PickMode = {
           const destX = stage.clampCrowd({ x: rawDestX, y: groundY }, 30).x;
           const victimSprite = chosenSprites[k]!;
 
-          // CUE PHUN RA: Mỏ há to, túi xẹp 1 nấc, sinh hạt nước bọt
+          // Pha 3: Bồ nông hít hơi làm ngực phồng căng, má đỏ ửng #FF758F (450ms)
+          pelican.isHoldingBreath = true;
+          pelican.showSweatDrop = false;
+          pelican.updateFlight(0.016);
+          await new Promise((r) => setTimeout(r, Math.round((450 * dramaFactor) / timeScale)));
+
+          // CUE PHUN RA: Mỏ há to, chúi tới trước bắn pháo cối "BÙM!", túi xẹp 1 nấc
+          pelican.isHoldingBreath = false;
           pelican.beakOpenRatio = 1.0;
-          pelican.neckHeadContainer.rotation = 0.24;
+          pelican.neckHeadContainer.rotation = 0.28;
           soundEffects.playPelicanSpit();
+          audio.play('result_pop');
 
           const released = pelican.spitOnePerson();
           if (released) {
@@ -614,6 +671,7 @@ export const pelicanMode: PickMode = {
             sp.y = spitStartY;
             sp.root.position.set(spitStartX, spitStartY);
 
+            // 1. Giọt nước bọt
             const spitFx = new SpitParticlesEffect(
               spitStartX,
               spitStartY,
@@ -621,6 +679,15 @@ export const pelicanMode: PickMode = {
             );
             worldScene.crowdManager.charactersContainer.addChild(spitFx);
             spitParticlesList.push(spitFx);
+
+            // 2. Chùm khói sao hoạt hình (Cartoon Star Puff) tại miệng mỏ
+            const starPuff = new CartoonStarPuffEffect(
+              spitStartX,
+              spitStartY,
+              destX >= spitStartX ? 1 : -1
+            );
+            worldScene.crowdManager.charactersContainer.addChild(starPuff);
+            spitParticlesList.push(starPuff);
           }
 
           ctx.reportProgress?.('ia_ra', 0.55 + 0.35 * ((k + 1) / victimCount));
@@ -657,7 +724,7 @@ export const pelicanMode: PickMode = {
                   // Khép dần mỏ lại sau cú phun
                   if (t > 0.3) {
                     pelican.beakOpenRatio = Math.max(0, 1.0 - (t - 0.3) * 2.5);
-                    pelican.neckHeadContainer.rotation = Math.max(0, 0.24 - (t - 0.3) * 0.6);
+                    pelican.neckHeadContainer.rotation = Math.max(0, 0.28 - (t - 0.3) * 0.7);
                     pelican.updateBeakAndPouch();
                   }
 
@@ -677,6 +744,8 @@ export const pelicanMode: PickMode = {
                     const landT = (t - 0.75) / 0.25;
                     victimSprite.applyLandingBounce(landT);
                   }
+
+                  victimSprite.syncTopmostCapturedNamePosition();
 
                   if (t >= 1.0) {
                     parabolDone();
@@ -713,6 +782,7 @@ export const pelicanMode: PickMode = {
           dizzyEffects.push(dizzy);
 
           victimSprite.revealAsCapturedWinner();
+          victimSprite.syncTopmostCapturedNamePosition();
           if (victimSprite.bubble) {
             victimSprite.bubble.setVisible(true);
           }

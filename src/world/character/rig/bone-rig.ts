@@ -72,8 +72,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   let leftArmRot = 0;
   let rightArmRot = 0;
-  let armLayerLeft: 'front' | 'back' = dir === -1 ? 'front' : 'back';
-  let armLayerRight: 'front' | 'back' = dir === -1 ? 'back' : 'front';
+  let armLayerLeft: 'front' | 'back' = dir === 1 ? 'front' : 'back';
+  let armLayerRight: 'front' | 'back' = dir === 1 ? 'back' : 'front';
 
   let headRot = 0;
   let bodyRot = 0;
@@ -86,18 +86,11 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   switch (pose) {
     case 'panicRun': {
-      // 1. Chân sải rộng và guồng nhanh gấp đôi (chân trụ bám đất phẳng, chân lăng co gối nhấc cao)
-      rightLegRot = -Math.sin(legPhase * 2.2) * 1.15;
-      leftLegRot = Math.sin(legPhase * 2.2) * 1.15;
-
-      const cosRun = Math.cos(legPhase * 2.2);
-      if (cosRun <= 0) {
-        rightLegScaleY = Math.min(1.25, 1.0 / Math.max(0.4, Math.cos(rightLegRot)));
-        leftLegScaleY = 0.72;
-      } else {
-        leftLegScaleY = Math.min(1.25, 1.0 / Math.max(0.4, Math.cos(leftLegRot)));
-        rightLegScaleY = 0.72;
-      }
+      // 1. Chân đung đưa con lắc sải rộng khi chạy hoảng loạn (không cộng trừ leg.y, 4C-06)
+      leftLegRot = Math.sin(legPhase * 2.2) * 0.55;
+      rightLegRot = -Math.sin(legPhase * 2.2) * 0.55;
+      leftLegScaleY = 1.0;
+      rightLegScaleY = 1.0;
       rightPantLegRot = rightLegRot;
       leftPantLegRot = leftLegRot;
       // Ống quần co giãn rõ rệt ở khớp gối theo sải bước
@@ -108,12 +101,11 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
       skirtSkew = -Math.sin(legPhase * 2.2 - 0.45) * 0.38;
       skirtScaleY = 1.0 + Math.abs(Math.sin(legPhase * 2.2)) * 0.15;
 
-      // 3. Hai tay luôn thấy rõ ở hai bên thân, vung loạn xạ mà không bị thân che
-      // Tay trái vung phía bên trái thân (hướng ra ngoài x <= -11)
-      leftArmRot = -2.25 + Math.sin(armPhase * 3.2) * 0.85;
-      // Tay phải vung phía bên phải thân (hướng ra ngoài x >= 11)
-      rightArmRot = -2.25 - Math.sin(armPhase * 3.2 + 0.6) * 0.85;
-      armLayerLeft = 'back';
+      // 3. (4C-05) Hai tay luôn thấy rõ ở hai bên thân, giơ cao chữ V vẫy mạnh 2 bên đầu, cả 2 tay ở LAYER TRÊN (front / zIndex = 80)
+      const armWave = Math.sin(armPhase * 2.5) * 0.45;
+      leftArmRot = 2.25 + armWave;
+      rightArmRot = -2.25 - armWave;
+      armLayerLeft = 'front';
       armLayerRight = 'front';
 
       // 4. Đầu lắc hoảng loạn và thân nhấp nhô
@@ -161,33 +153,33 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'holdSkirt': {
-      // NỮ: 2 tay ghì váy (1 trước thân z=70, 1 sau thân z=20), váy phấp phới, chân đạp
-      armLayerLeft = 'back';   // Tay sau ghì mép váy sau
-      armLayerRight = 'front'; // Tay trước ghì mép váy trước
-      leftArmRot = 0.88 - Math.sin(armPhase * 2.4) * 0.08;
-      rightArmRot = -0.88 + Math.sin(armPhase * 2.4) * 0.08;
+      // NỮ (4B-03): 2 tay đưa xuống che/ghì váy quần (cả 2 tay đều ở layer trên zIndex = 80 đè trước váy)
+      armLayerLeft = 'front';
+      armLayerRight = 'front';
+      leftArmRot = -0.55 + Math.sin(armPhase * 1.4) * 0.08;
+      rightArmRot = 0.55 - Math.sin(armPhase * 1.4) * 0.08;
 
-      // Chân đạp chân bước cuống quýt
-      leftLegRot = Math.sin(legPhase * 2.6) * 0.55;
-      rightLegRot = -Math.sin(legPhase * 2.6) * 0.55;
+      // Hai chân khép nhẹ nép vào nhau
+      leftLegRot = -0.12 + Math.sin(legPhase * 1.4) * 0.04;
+      rightLegRot = 0.12 - Math.sin(legPhase * 1.4) * 0.04;
       leftPantLegRot = leftLegRot;
       rightPantLegRot = rightLegRot;
-      pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase * 2.6)) * 0.08;
+      pantLegStretch = 1.0;
 
-      // Váy phấp phới cuộn gió
-      skirtSway = Math.sin(armPhase * 4.2) * 0.14;
-      skirtSkew = Math.sin(armPhase * 4.2) * 0.28;
-      skirtScaleY = 1.0 + Math.sin(armPhase * 3.6) * 0.16;
+      // Váy giữ cố định, rung nhẹ
+      skirtSway = Math.sin(armPhase * 1.4) * 0.06;
+      skirtSkew = Math.sin(armPhase * 1.4) * 0.08;
+      skirtScaleY = 1.0;
 
       // Đầu hơi nghiêng e thẹn
-      headRot = 0.18;
-      bodyRot = 0.08;
-      bodyY = -Math.abs(Math.sin(legPhase * 2)) * 3.0;
+      headRot = 0.15;
+      bodyRot = 0.06;
+      bodyY = 1.5;
 
       customRot = 0.06;
       customScaleX = 1.0;
       customScaleY = 1.0;
-      customY = 3.0;
+      customY = 2.0;
       break;
     }
 
@@ -249,30 +241,29 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'flail': {
-      // VÙNG VẪY QUẪY ĐẠP DỮ DỘI TRÊN KHÔNG
-      leftLegRot = Math.sin(legPhase * 3.0) * 0.95;
-      rightLegRot = -Math.sin(legPhase * 3.0) * 0.95;
-      leftPantLegRot = leftLegRot;
-      rightPantLegRot = rightLegRot;
-      pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase * 3.0)) * 0.12;
-
-      skirtSway = Math.sin(armPhase * 3.0) * 0.25;
-      skirtSkew = Math.sin(armPhase * 3.0) * 0.32;
-      skirtScaleY = 1.0 + Math.sin(armPhase * 3.0) * 0.15;
-
+      // VÙNG VẪY QUẪY ĐẠP TRÊN KHÔNG (NAM/KHAC TRONG UFO - 4B-03): Cả 2 tay ở layer trên zIndex = 80
+      armLayerLeft = 'front';
+      armLayerRight = 'front';
       leftArmRot = -1.75 + Math.sin(armPhase * 2.8) * 0.8;
       rightArmRot = 1.75 + Math.sin(armPhase * 2.8 + 1.0) * 0.8;
-      armLayerLeft = 'back';
-      armLayerRight = 'front';
+      leftLegRot = Math.sin(legPhase * 2.0) * 0.65;
+      rightLegRot = -Math.sin(legPhase * 2.0) * 0.65;
+      leftPantLegRot = leftLegRot;
+      rightPantLegRot = rightLegRot;
+      pantLegStretch = 1.0;
 
-      headRot = Math.sin(armPhase * 3.0) * 0.3;
-      bodyRot = Math.sin(legPhase * 2.0) * 0.18;
-      bodyY = Math.sin(legPhase * 2.5) * 5.0;
+      skirtSway = Math.sin(armPhase * 2.0) * 0.15;
+      skirtSkew = Math.sin(armPhase * 2.0) * 0.20;
+      skirtScaleY = 1.0;
 
-      customRot = Math.sin(armPhase * 3.5) * 0.22;
+      headRot = Math.sin(armPhase * 2.0) * 0.18;
+      bodyRot = Math.sin(legPhase * 1.5) * 0.10;
+      bodyY = Math.sin(legPhase * 2.0) * 4.0;
+
+      customRot = Math.sin(armPhase * 2) * 0.18;
       customScaleX = 1.0;
       customScaleY = 1.0;
-      customY = Math.sin(armPhase * 2) * 6.0;
+      customY = Math.sin(armPhase * 2) * 4.0;
       break;
     }
 
@@ -307,34 +298,36 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'swim': {
-      // Động tác bơi / khua nước mượt mà liên tục (C1 smooth sinusoidal motion, không dùng Math.random()):
-      const swimPhase = (ctx.phase !== undefined ? ctx.phase : armPhase) * 1.8;
-      // Thân người nghiêng lượn sóng nhẹ như đang nổi trong nước
-      bodyRot = Math.sin(swimPhase * 0.5) * 0.16;
-      headRot = Math.sin(swimPhase * 0.5 - 0.3) * 0.1;
-      bodyY = Math.sin(swimPhase * 0.5) * 3;
-
-      // Hai tay quạt nước luân phiên nhịp nhàng (vươn lên quạt xuống)
-      rightArmRot = -0.95 + Math.sin(swimPhase) * 0.85;
-      leftArmRot = -0.95 + Math.sin(swimPhase + Math.PI) * 0.85;
-      armLayerLeft = 'back';
+      // 4B-03: Người bị bắt vùng vẫy trong Sóng Thần: CẢ 2 TAY ở Layer Trên (zIndex = 80)
+      // và GIANG RỘNG sang 2 bên sườn (±1.45 rad), vẫy lên xuống không bị thân che!
+      armLayerLeft = 'front';
       armLayerRight = 'front';
+      const swimPhase = (ctx.phase !== undefined ? ctx.phase : armPhase) * 1.8;
 
-      // Hai chân đạp nước so le mềm mại (flutter kick)
-      rightLegRot = Math.sin(swimPhase * 1.35) * 0.5;
-      leftLegRot = Math.sin(swimPhase * 1.35 + Math.PI) * 0.5;
-      rightLegScaleY = 1.0;
+      // Tay trái (x < 0) giang sang bên trái và quạt lên xuống:
+      leftArmRot = 1.45 + Math.sin(swimPhase) * 0.50;
+      // Tay phải (x > 0) giang sang bên phải và quạt lên xuống:
+      rightArmRot = -1.45 - Math.sin(swimPhase) * 0.50;
+
+      // Hai chân đạp nước so le mềm mại:
+      leftLegRot = Math.sin(swimPhase * 1.35) * 0.42;
+      rightLegRot = -Math.sin(swimPhase * 1.35) * 0.42;
       leftLegScaleY = 1.0;
+      rightLegScaleY = 1.0;
       rightPantLegRot = rightLegRot;
       leftPantLegRot = leftLegRot;
-      pantLegStretch = 1.0 + Math.abs(Math.sin(swimPhase * 1.35)) * 0.05;
+      pantLegStretch = 1.0;
+
+      bodyRot = Math.sin(swimPhase * 0.5) * 0.12;
+      headRot = Math.sin(swimPhase * 0.5 - 0.2) * 0.08;
+      bodyY = Math.sin(swimPhase * 0.5) * 2.5;
 
       skirtSway = Math.sin(swimPhase * 0.5) * 0.15;
       skirtSkew = Math.sin(swimPhase * 0.5) * 0.2;
       skirtScaleY = 1.02;
 
       customRot = Math.sin(swimPhase * 0.5) * 0.12;
-      customY = Math.sin(swimPhase * 0.5) * 4;
+      customY = Math.sin(swimPhase * 0.5) * 3;
       customScaleX = 1.0;
       customScaleY = 1.0;
       break;
@@ -362,59 +355,46 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         customScaleY = 1.0;
         customY = 0;
       } else {
-        // Chu kỳ bước đi phi in [0, 2pi): Đối nghịch chân trước / chân sau (maxLegAngle 0.52 rad)
-        const maxLegAngle = 0.52;
-        const legSwing = -Math.sin(legPhase);
-        rightLegRot = legSwing * maxLegAngle;
-        leftLegRot = -legSwing * maxLegAngle;
-
-        const cosP = Math.cos(legPhase);
-        if (cosP <= 0) {
-          // Chân phải là chân trụ (stance), chạm đất phẳng; chân trái là chân lăng (swing, passing phase) co gối nhấc lên
-          rightLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(rightLegRot)));
-          leftLegScaleY = 0.78;
-        } else {
-          // Chân trái là chân trụ (stance), chạm đất phẳng; chân phải là chân lăng (swing, passing phase) co gối nhấc lên
-          leftLegScaleY = Math.min(1.15, 1.0 / Math.max(0.5, Math.cos(leftLegRot)));
-          rightLegScaleY = 0.78;
-        }
+        // Simple Pendulum Swing (4B-02): Đung đưa con lắc nhẹ nhàng quanh khớp hông (±0.20 rad)
+        const swing = Math.sin(legPhase) * 0.20;
+        leftLegRot = swing;
+        rightLegRot = -swing;
+        leftLegScaleY = 1.0;
+        rightLegScaleY = 1.0;
 
         rightPantLegRot = rightLegRot;
         leftPantLegRot = leftLegRot;
-        pantLegStretch = 1.0 + Math.abs(Math.sin(legPhase)) * 0.05;
+        pantLegStretch = 1.0;
 
-        // Váy nữ lắc ngược pha và trễ nhịp bước
-        skirtSway = Math.sin(legPhase - 0.4) * 0.12;
-        skirtSkew = Math.sin(legPhase - 0.4) * 0.15;
-        skirtScaleY = 1.0 + Math.abs(Math.sin(legPhase)) * 0.05;
+        // Váy nữ lắc nhẹ
+        skirtSway = Math.sin(legPhase - 0.4) * 0.10;
+        skirtSkew = Math.sin(legPhase - 0.4) * 0.12;
+        skirtScaleY = 1.0;
 
         if (ctx.isPhoneCalling) {
           rightArmRot = -2.1;
-          leftArmRot = Math.sin(legPhase) * 0.35;
+          leftArmRot = Math.sin(legPhase) * 0.28;
           headRot = 0.12;
         } else {
-          // Nguyên lý Đối nghịch Tay - Chân (Contralateral Arm-Leg Opposition) & Trễ pha (Overlapping Action):
-          // Tay trước ngược pha với chân trước, tay sau ngược pha với chân sau
-          const maxArmAngle = 0.45;
-          const frontArmWave = Math.sin(legPhase - 0.18);
-          const backArmWave = Math.sin(legPhase + Math.PI - 0.18);
-          rightArmRot = frontArmWave * maxArmAngle * (frontArmWave > 0 ? 1.15 : 0.85);
-          leftArmRot = backArmWave * maxArmAngle * (backArmWave > 0 ? 1.15 : 0.85);
+          // Hai tay đung đưa ngược pha với chân cùng phía:
+          const armSwing = Math.sin(legPhase) * 0.28;
+          leftArmRot = -armSwing;
+          rightArmRot = armSwing;
           headRot = 0;
         }
 
-        // Đầy đủ 4 Pha Trọng Lượng: nhấp nhô tần số gấp đôi (2 * phi)
-        const verticalBob = -Math.cos(2 * legPhase) * 3.0; // 2.5px..3.5px
+        // Nhún nhẹ trên bodyY (2 * phi)
+        const verticalBob = -Math.abs(Math.sin(legPhase)) * 1.8;
         bodyY = verticalBob;
-        bodyRot = Math.sin(legPhase) * 0.008;
+        bodyRot = Math.sin(legPhase) * 0.005;
 
-        customRot = Math.sin(legPhase) * 0.12;
-        customY = -Math.abs(Math.sin(legPhase * 2)) * 6.5;
+        customRot = Math.sin(legPhase) * 0.08;
+        customY = -Math.abs(Math.sin(legPhase)) * 2.5;
         customScaleX = 1.0;
         customScaleY = 1.0;
       }
-      armLayerLeft = dir === -1 ? 'front' : 'back';
-      armLayerRight = dir === -1 ? 'back' : 'front';
+      armLayerLeft = dir === 1 ? 'front' : 'back';
+      armLayerRight = dir === 1 ? 'back' : 'front';
       break;
     }
   }

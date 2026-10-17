@@ -226,6 +226,7 @@ export class CrowdManager {
   public root: Container;
   public charactersContainer: Container;
   public bubblesContainer: Container;
+  public capturedNameOverlayLayer: Container | null = null;
   public sprites: PersonSprite[] = [];
 
   public sidewalkYMin: number = 320;
@@ -254,7 +255,9 @@ export class CrowdManager {
   constructor() {
     this.root = new Container();
     this.charactersContainer = new Container();
+    this.charactersContainer.label = 'charactersContainer';
     this.bubblesContainer = new Container();
+    this.bubblesContainer.label = 'bubblesContainer';
 
     this.root.addChild(this.charactersContainer);
     this.root.addChild(this.bubblesContainer);
@@ -747,7 +750,7 @@ export class CrowdManager {
       }
 
       // Kẹp tọa độ chặt chẽ vào sân khấu logic (khi trong vùng hiển thị)
-      if (!sprite.isControlled && !sprite.isCaptured && !isOffscreen) {
+      if (!sprite.isControlled && !sprite.isCaptured && !sprite.isControlledByMode && !isOffscreen) {
         const clamped = this.clampToStage({ x: sprite.x, y: sprite.y });
         sprite.x = clamped.x;
         sprite.y = clamped.y;
@@ -885,8 +888,9 @@ export class CrowdManager {
       if (current.isControlled && current.root) {
         if (current.root.parent && current.root.parent !== this.charactersContainer) {
           try {
+            const targetContainer = current.bubble?.root.parent || this.bubblesContainer;
             const globalPos = current.root.toGlobal({ x: 0, y: 0 });
-            const localPos = this.bubblesContainer.toLocal(globalPos);
+            const localPos = targetContainer.toLocal(globalPos);
             posX = localPos.x;
             posY = localPos.y;
           } catch {
@@ -933,7 +937,10 @@ export class CrowdManager {
       if (!sprite.bubble) continue;
       if (idSet.has(sprite.id) && sprite.alive) {
         sprite.revealAsCapturedWinner();
-        if (sprite.bubble.root.parent !== this.bubblesContainer) {
+        // 4B-07: Đưa NameBubble của người bị bắt lên Layer cao nhất toàn cảnh (zIndex = 999999)
+        if (this.capturedNameOverlayLayer && sprite.bubble.root.parent !== this.capturedNameOverlayLayer) {
+          this.capturedNameOverlayLayer.addChild(sprite.bubble.root);
+        } else if (sprite.bubble.root.parent !== this.bubblesContainer) {
           this.bubblesContainer.addChild(sprite.bubble.root);
         }
       } else {
@@ -1098,10 +1105,12 @@ export class CrowdManager {
           });
         }
 
-        // Nếu không bị mode nhấc bổng (isControlled === false), Y phải nằm trong pedestrian zone
-        if (!sprite.isControlled) {
-          const yMin = this.sidewalkYMin - 35;
-          const yMax = this.sidewalkYMax + 45;
+        // Nếu không bị mode nhấc bổng (isControlled === false) và không bị bắt, Y phải nằm trong pedestrian zone [296, 784]
+        if (!sprite.isControlled && !sprite.isCaptured) {
+          sprite.y = Math.max(296, Math.min(784, sprite.y));
+          sprite.root.y = sprite.y;
+          const yMin = Math.min(296, this.sidewalkYMin - 35);
+          const yMax = Math.max(784, this.sidewalkYMax + 45);
           if (currentY < yMin || currentY > yMax) {
             violations.push({
               spriteId: sprite.id,

@@ -26,6 +26,8 @@ export type ActorScaleSetting = 'vua' | 'lon' | 'rat_lon';
 
 export type ClawSpeedSetting = 'cham' | 'vua' | 'nhanh';
 
+export type PickConditionMode = 'none' | 'pair_mf' | 'only_female' | 'only_male' | 'custom_quota';
+
 export interface Config {
   picksPerRound: number; // 1-20, mặc định 1
   removeAfterPick: boolean; // Loại người trúng sau mỗi lượt
@@ -46,6 +48,11 @@ export interface Config {
   clawSpeed?: ClawSpeedSetting; // 'cham' (0.6, MẶC ĐỊNH) | 'vua' (0.85) | 'nhanh' (1.1)
   cameraFocus?: boolean; // MẶC ĐỊNH true
   showTributeBanner?: boolean; // MẶC ĐỊNH true (Băng rôn tri ân phụ nữ 20/10)
+
+  // PHASE 4b: ĐIỀU KIỆN KẾT HỢP KHI BỐC >= 2 NGƯỜI
+  pickConditionMode?: PickConditionMode;
+  customMinMale?: number;
+  customMinFemale?: number;
   [key: string]: unknown;
 }
 

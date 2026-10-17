@@ -122,9 +122,9 @@ describe('Phase 3f Character & Rig: Đồng bộ nét StyleKit, Chuyển động
       expect(Math.abs(angles.rightArmRot)).toBeGreaterThan(1.2);
     });
 
-    it('holdSkirt và coverBoxers duy trì z-index chuẩn 1 tay trước thân, 1 tay sau thân', () => {
+    it('holdSkirt cả 2 tay trước thân (4B-03) và coverBoxers duy trì 1 tay trước 1 tay sau', () => {
       const skirtAngles = solvePoseAngles('holdSkirt', { phase: 0 });
-      expect(skirtAngles.armLayerLeft).toBe('back');
+      expect(skirtAngles.armLayerLeft).toBe('front');
       expect(skirtAngles.armLayerRight).toBe('front');
 
       const boxerAngles = solvePoseAngles('coverBoxers', { phase: 0 });

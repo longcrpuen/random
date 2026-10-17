@@ -3619,97 +3619,211 @@ body.presentation-mode .debug-menu-container {
 }
 
 /* Khung Bốc Random (Presentation Pick Bar / HUD) */
+/* Khung Bốc Random (Presentation Pick Bar / HUD) */
 body.presentation-mode .presentation-pick-bar,
 .presentation-mode .presentation-pick-bar,
 .presentation-pick-bar,
+.presentation-bar,
 [data-ui] .presentation-dock {
   position: fixed;
-  bottom: 24px;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  display: flex !important;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: inline-flex !important;
+  flex-direction: row;
+  flex-wrap: nowrap !important;
   align-items: center;
-  gap: 14px;
-  padding: 8px 18px;
-  background-color: var(--color-surface-card);
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  background-color: var(--color-bg-cream);
   border: 3px solid var(--color-stroke-plum);
   border-radius: 9999px;
-  box-shadow: 0 4px 0 var(--color-stroke-plum);
-  z-index: 1000;
+  box-shadow: 0 5px 0 var(--color-stroke-plum);
+  z-index: 9500;
   pointer-events: auto;
+}
+
+.presentation-dropdown-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .presentation-count-chip {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--color-stroke-plum);
   background-color: var(--color-butter);
-  border: 2px solid var(--color-stroke-plum);
+  border: 2.5px solid var(--color-stroke-plum);
   border-radius: 9999px;
-  padding: 5px 14px;
+  box-shadow: 0 4px 0 var(--color-stroke-plum);
+  height: 38px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
   white-space: nowrap;
 }
 
-.presentation-mode-select {
+.presentation-mode-select,
+.presentation-dropdown-pill .custom-dropdown-trigger {
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
   color: var(--color-stroke-plum);
-  background-color: var(--color-lavender);
-  border: 2px solid var(--color-stroke-plum);
-  border-radius: 9999px;
-  padding: 5px 12px;
+  background-color: #FFF0EA !important;
+  border: 2.5px solid var(--color-stroke-plum) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 4px 0 var(--color-stroke-plum) !important;
+  height: 38px !important;
+  padding: 0 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
   cursor: pointer;
   outline: none;
+}
+
+.presentation-dropdown-pill .custom-dropdown-menu {
+  border: 2.5px solid var(--color-stroke-plum) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 -4px 0 var(--color-stroke-plum), 0 -8px 24px rgba(107, 58, 91, 0.22) !important;
+  background-color: #FFF0EA !important;
 }
 
 .btn-presentation-pick {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   background-color: var(--color-accent-pink);
   color: #fff;
   border: 2.5px solid var(--color-stroke-plum);
   border-radius: 9999px;
-  padding: 8px 24px;
+  height: 38px;
+  padding: 0 22px;
+  box-sizing: border-box;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--color-stroke-plum);
-  transition: transform 0.1s ease, background-color 0.1s ease;
+  box-shadow: 0 4px 0 var(--color-stroke-plum);
+  transition: transform 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;
 }
 
 .btn-presentation-pick:hover:not(:disabled) {
   background-color: var(--color-coral-hover);
   transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--color-stroke-plum);
+}
+
+.btn-presentation-pick:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--color-stroke-plum);
 }
 
 .btn-presentation-pick:disabled {
-  opacity: 0.55;
+  background-color: var(--color-text-subtle) !important;
+  color: var(--color-bg-cream) !important;
+  opacity: 0.65;
+  box-shadow: 0 2px 0 var(--color-stroke-plum);
+  transform: translateY(2px);
   cursor: not-allowed;
-  box-shadow: none;
+  pointer-events: none;
 }
 
 .btn-presentation-exit {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   background-color: var(--color-surface-elevated);
   color: var(--color-stroke-plum);
-  border: 2px solid var(--color-stroke-plum);
+  border: 2.5px solid var(--color-stroke-plum);
   border-radius: 9999px;
-  padding: 6px 14px;
+  height: 38px;
+  padding: 0 16px;
+  box-sizing: border-box;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap !important;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.1s ease;
+  box-shadow: 0 4px 0 var(--color-stroke-plum);
+  transition: transform 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;
 }
 
 .btn-presentation-exit:hover {
   background-color: var(--color-butter);
   transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--color-stroke-plum);
+}
+
+.btn-presentation-exit:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--color-stroke-plum);
+}
+
+/* ==========================================================================
+   CARTOON CONTROLS UNIFICATION (4B-08)
+   Quy chuẩn đồng bộ viền 2.5px và bóng đổ 0 4px 0 #6B3A5B cho toàn bộ nút & chip
+   ========================================================================== */
+.cartoon-control,
+[data-ui] .slim-bottom-bar .btn-pick-slim,
+[data-ui] .slim-bottom-bar .custom-dropdown-trigger,
+[data-ui] .slim-bottom-bar .btn-secondary-slim,
+[data-ui] .slim-bottom-bar .status-chip-compact,
+[data-ui] .slim-bottom-bar .btn-drawer-pill,
+[data-ui] .slim-bottom-bar .btn-bottom-bar-more,
+[data-ui] .header-bar .btn-header-pill,
+[data-ui] .header-bar .btn-header-icon {
+  border: 2.5px solid var(--color-stroke-plum) !important;
+  box-shadow: 0 4px 0 var(--color-stroke-plum) !important;
+}
+
+[data-ui] .slim-bottom-bar .btn-pick-slim,
+[data-ui] .slim-bottom-bar .custom-dropdown-trigger,
+[data-ui] .slim-bottom-bar .btn-secondary-slim,
+[data-ui] .slim-bottom-bar .status-chip-compact,
+[data-ui] .slim-bottom-bar .btn-drawer-pill,
+[data-ui] .slim-bottom-bar .btn-bottom-bar-more {
+  height: 42px !important;
+}
+
+[data-ui] .header-bar .btn-header-pill,
+[data-ui] .header-bar .btn-header-icon {
+  height: 36px !important;
+}
+
+[data-ui] .slim-bottom-bar .btn-pick-slim:hover:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-secondary-slim:hover:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-drawer-pill:hover:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-bottom-bar-more:hover:not(:disabled),
+[data-ui] .header-bar .btn-header-pill:hover:not(:disabled),
+[data-ui] .header-bar .btn-header-icon:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--color-stroke-plum) !important;
+}
+
+[data-ui] .slim-bottom-bar .btn-pick-slim:active:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-secondary-slim:active:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-drawer-pill:active:not(:disabled),
+[data-ui] .slim-bottom-bar .btn-bottom-bar-more:active:not(:disabled),
+[data-ui] .header-bar .btn-header-pill:active:not(:disabled),
+[data-ui] .header-bar .btn-header-icon:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--color-stroke-plum) !important;
 }
 
 /* Giữ hiển thị Surprise Roulette và Result Modal trong Presentation Mode */

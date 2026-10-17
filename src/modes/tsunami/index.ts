@@ -1,3 +1,4 @@
+import { Graphics } from 'pixi.js';
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { worldScene, backdrop, actors, speech } from '../../world/scene';
@@ -53,7 +54,37 @@ let isAborted: boolean = false;
  *   - Chốt chặn an toàn: choreo.step bảo vệ bước, hỗ trợ tsunamiMode.abort(reason)
  *   - 100% đường nét qua StyleKit (viền mận #6B3A5B, round join/cap)
  */
-export const tsunamiMode: PickMode = {
+export function drawAnimeImpactStar8(
+  g: Graphics,
+  cx: number,
+  cy: number,
+  outerRadius: number,
+  fillColor = 0xFFF7F2,
+  strokeColor = 0xF72585
+): void {
+  const innerRadius = outerRadius * 0.28;
+  const numPoints = 16;
+  for (let k = 0; k < numPoints; k++) {
+    const angle = (k * Math.PI) / 8 - Math.PI / 2;
+    const r = k % 2 === 0 ? outerRadius : innerRadius;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (k === 0) {
+      g.moveTo(px, py);
+    } else {
+      g.lineTo(px, py);
+    }
+  }
+  g.closePath();
+  g.fill({ color: fillColor });
+  g.stroke({ color: strokeColor, width: 3.5 });
+}
+
+export interface TsunamiPickMode extends PickMode {
+  explodeCapturedBubblesAnimeFX(bubbles: AirBubbleActor[]): Promise<void>;
+}
+
+export const tsunamiMode: TsunamiPickMode = {
   id: 'tsunami',
   name: 'Sóng Thần',
   description:
@@ -71,6 +102,14 @@ export const tsunamiMode: PickMode = {
     actors.resetAll();
     speech.clearByOwner('tsunami');
     camera.reset(0.2).catch(() => {});
+  },
+
+  /**
+   * 4B-04: Kích hoạt và chờ đợi hiệu ứng nổ bong bóng Anime 2D FX (950ms)
+   */
+  async explodeCapturedBubblesAnimeFX(bubbles: AirBubbleActor[]): Promise<void> {
+    if (!bubbles || bubbles.length === 0) return;
+    await Promise.all(bubbles.map((b) => b.pop()));
   },
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
@@ -222,6 +261,7 @@ export const tsunamiMode: PickMode = {
     // Danh sách các hiệu ứng tiếp đất (splashes & dizzy stars) cần dọn dẹp
     const splashEffects: TsunamiWaterSplash[] = [];
     const dizzyEffects: { dizzy: TsunamiDizzyStars; sprite: PersonSprite }[] = [];
+    const bubbleFxLayers: Graphics[] = [];
 
     // Phân bổ trước vị trí đích (layout slots) cho N người trúng theo stage.visibleRect và actorScale (D1)
     const N = chosenSprites.length;
@@ -512,26 +552,20 @@ export const tsunamiMode: PickMode = {
 
       // ==============================================================
       // GIAI ĐOẠN D: NƯỚC RÚT, BONG BÓNG VỠ & RƠI THẬT SỰ XUỐNG ĐẤT (~2.8s)
-      // - Khi nước bắt đầu rút xuống:
-      //   + Từng quả bong bóng nổ ('pop_i')
-      //   + Người ở trong được nhả ra, RƠI THẬT SỰ theo trọng lực g = 9.8 ('fall_i')
-      //   + Tiếp đất ('landed_i'): Bắn nước tung tóe (TsunamiWaterSplash),
-      //     co gối squash & bounce, mắt hoa vòng sao quay trên đầu (TsunamiDizzyStars)
-      //   + CÔNG BỐ TÊN NGAY LẬP TỨC khi nhân vật chạm đất (khớp 100% hình, tiếng và sự kiện)
-      //   + N > 1: So le nhịp nhàng
+      // 4C-04: ĐẬP ĐI LÀM LẠI 100% HIỆU ỨNG BONG BÓNG PHÁT NỔ ANIME FX & NGƯỜI RƠI
       // ==============================================================
       const timeDrainStart = timeC + durC;
-      const staggerDelay = Math.max(0.18, 0.42 - N * 0.012) * dramaFactor;
-      const durFall = Math.max(0.38, 0.55 - N * 0.01) * dramaFactor;
-      const durLanding = 0.45 * dramaFactor;
-
+      const staggerDelay = Math.max(0.25, 0.45 - N * 0.012) * dramaFactor;
+      const durSwell = 0.26; // 260ms phình căng rung lắc
+      const durBurst = 0.75; // 750ms nổ tung tóe kiểu Anime + rơi tự do chạm đất và nảy
       const durAllFalls = Math.max(
-        2.2,
-        N * staggerDelay + 0.25 + durFall + durLanding + 0.4
+        2.5,
+        (Math.max(1, N) - 1) * staggerDelay + durSwell + durBurst + 0.4
       ) * dramaFactor;
 
-      timeline.addLabel('phase_drain_start', timeDrainStart);
+      worldScene.ufoLayer.sortableChildren = true;
 
+      timeline.addLabel('phase_drain_start', timeDrainStart);
       timeline.addCue('phase_drain_start', {
         label: 'water_withdraw_start_cue',
         sfx: () => {
@@ -549,151 +583,126 @@ export const tsunamiMode: PickMode = {
         number,
         {
           sprite: PersonSprite;
-          startX: number;
-          startY: number;
-          targetX: number;
-          targetY: number;
-          startScale: number;
-          finalScaleX: number;
-          finalScaleY: number;
+          hoverX: number;
+          hoverY: number;
+          landingX: number;
+          landingY: number;
+          baseR: number;
+          hasLanded: boolean;
         }
       >();
 
       for (let i = 0; i < bubbleActors.length; i++) {
         const bubble = bubbleActors[i]!;
-        const popTime = timeDrainStart + i * staggerDelay;
-        const fallStartTime = popTime + 0.25;
-        const landTime = fallStartTime + durFall;
+        const person = chosen[i];
+        const bubbleStartTime = timeDrainStart + i * staggerDelay;
+        const burstTime = bubbleStartTime + durSwell;
+        const landTime = burstTime + durBurst * 0.68; // Tiếp đất tại 68% của pha rơi (~510ms)
         const popLabel = `pop_${i}`;
         const fallLabel = `fall_${i}`;
         const landedLabel = `landed_${i}`;
-        const person = chosen[i];
 
-        // 1. NHÃN pop_i: Bong bóng nổ, giọt nước + sparkle, sfx bubble_pop, nhả người
-        timeline.addLabel(popLabel, popTime);
+        const hoverX = bubble.targetX;
+        const hoverY = bubble.targetY;
+        const orig = bubble.attachedSprite ? initialPositions.get(bubble.attachedSprite) : null;
+        const landingX = orig ? orig.x : hoverX;
+        const landingY = orig ? orig.y : groundY;
+        const baseR = bubble.bubbleRadius || 56;
+        const bubbleFx = new Graphics();
+        bubbleFx.zIndex = 98000;
+        worldScene.ufoLayer.addChild(bubbleFx);
+        bubbleFxLayers.push(bubbleFx);
+
+        // 1. NHÃN pop_i: Bong bóng bắt đầu phình căng rung lắc báo hiệu sắp nổ (260ms)
+        timeline.addLabel(popLabel, bubbleStartTime);
         timeline.addCue(popLabel, {
           label: popLabel,
+          visual: () => {
+            ctx.reportProgress?.(popLabel, 0.82 + (i / Math.max(1, N)) * 0.04);
+            bubble.setWarningStroke(true);
+          },
+        });
+
+        // Diễn hoạt Bước 1: Bong bóng phình căng & rung lắc (260ms)
+        timeline.addTween({
+          start: bubbleStartTime,
+          duration: durSwell,
+          ease: ChoreoEase.linear,
+          onUpdate: (p) => {
+            const swell = 1 + 0.38 * p;
+            const shakeX = Math.sin(p * Math.PI * 12) * 5 * p;
+            bubble.setShellTransform(hoverX + shakeX, hoverY, swell);
+            bubble.setWarningStroke(true);
+          },
+        });
+
+        // 2. NHÃN fall_i: PHÁT NỔ TUNG TÓE KIỂU ANIME + BẮT ĐẦU RƠI TỰ DO (750ms)
+        timeline.addLabel(fallLabel, burstTime);
+        timeline.addCue(fallLabel, {
+          label: fallLabel,
           sfx: 'bubble_pop',
           visual: () => {
-            const rel = bubble.releasePerson();
-            bubble.pop();
-            ctx.reportProgress?.(popLabel, 0.82 + (i / Math.max(1, N)) * 0.04);
+            ctx.reportProgress?.(fallLabel, 0.86 + (i / Math.max(1, N)) * 0.04);
+            if (!reducedEffects) {
+              worldScene.shake(180, 4.5);
+            }
 
+            // TẮT NGAY LẬP TỨC VỎ BONG BÓNG TRÒN để thấy rõ bóng đã vỡ!
+            bubble.hideBubbleShellImmediately();
+
+            const rel = bubble.releasePerson();
             if (rel && worldScene.crowdManager) {
               const sp = rel.sprite;
               sp.revealAsCapturedWinner();
               worldScene.crowdManager.onTargetCaptured?.([sp.id]);
-              // Reparent về charactersContainer để tự do di chuyển trong không gian thế giới
               worldScene.crowdManager.charactersContainer.addChild(sp.root);
-              sp.x = rel.worldX;
-              sp.y = rel.worldY;
-              sp.root.position.set(rel.worldX, rel.worldY);
+              sp.x = hoverX;
+              sp.y = hoverY;
+              sp.root.position.set(hoverX, hoverY);
               sp.root.visible = true;
               sp.root.alpha = 1;
               sp.isControlled = true;
-
-              // Pose rơi tự do trong không trung (vùng vẫy đạp chân)
               sp.setPose('flail', { lock: true });
-
-              const orig = initialPositions.get(sp);
-              const targetLandX = orig ? orig.x : rel.worldX;
-              const targetLandY = orig ? orig.y : groundY;
 
               releasedSprites.set(i, {
                 sprite: sp,
-                startX: rel.worldX,
-                startY: rel.worldY,
-                targetX: targetLandX,
-                targetY: targetLandY,
-                startScale: rel.personScale,
-                finalScaleX: orig?.scaleX ?? 1,
-                finalScaleY: orig?.scaleY ?? 1,
+                hoverX,
+                hoverY,
+                landingX,
+                landingY,
+                baseR,
+                hasLanded: false,
               });
             }
           },
         });
 
-        // 2. NHÃN fall_i: Bắt đầu rơi tự do theo gia tốc trọng trường g = 9.8
-        timeline.addLabel(fallLabel, fallStartTime);
-        timeline.addCue(fallLabel, {
-          label: fallLabel,
-          visual: () => {
-            ctx.reportProgress?.(fallLabel, 0.86 + (i / Math.max(1, N)) * 0.04);
-            const rel = releasedSprites.get(i);
-            if (rel) {
-              rel.sprite.setPose('flail', { lock: true });
-            }
-          },
-        });
-
-        // Diễn hoạt rơi tự do theo gia tốc trọng trường g = 9.8 từ fallStartTime đến landTime
-        timeline.addTween({
-          start: fallStartTime,
-          duration: durFall,
-          ease: ChoreoEase.linear,
-          onUpdate: (p) => {
-            const rel = releasedSprites.get(i);
-            if (!rel) return;
-
-            // Rơi theo cung gia tốc trọng trường rơi tự do: y = y0 + 1/2 * g * t^2 (p^2)
-            const gravP = p * p;
-            const curY = rel.startY + (rel.targetY - rel.startY) * gravP;
-
-            // Chuyển động ngang lượn nhẹ về vị trí đất ban đầu
-            const smoothX = 3 * p * p - 2 * p * p * p;
-            const curX = rel.startX + (rel.targetX - rel.startX) * smoothX;
-
-            // C1: Cấm bóp méo nhân vật - phục hồi dần tỉ lệ nhân vật từ scale bóng về actorScale chuẩn đều (x=y)
-            const dir = rel.finalScaleX < 0 ? -1 : 1;
-            const targetScale = Math.abs(rel.finalScaleX);
-            const curScale = rel.startScale + (targetScale - rel.startScale) * p;
-
-            rel.sprite.x = curX;
-            rel.sprite.y = curY;
-            rel.sprite.root.position.set(curX, curY);
-            rel.sprite.root.scale.set(dir * curScale, curScale);
-          },
-        });
-
-        // 3. NHÃN landed_i: Tiếp đất, nảy co gối squash & bounce, bắn nước, hoa mắt vòng sao, CÔNG BỐ TÊN NGAY LẬP TỨC
+        // 3. NHÃN landed_i: Chạm mặt nước / đất tại 68% của pha rơi
         timeline.addLabel(landedLabel, landTime);
         timeline.addCue(landedLabel, {
           label: landedLabel,
           sfx: 'wave_crash',
           visual: () => {
-            const rel = releasedSprites.get(i);
             ctx.reportProgress?.(landedLabel, 0.90 + (i / Math.max(1, N)) * 0.04);
+            const state = releasedSprites.get(i);
+            if (state) {
+              state.hasLanded = true;
+              const sp = state.sprite;
 
-            if (rel) {
-              const sp = rel.sprite;
-              sp.x = rel.targetX;
-              sp.y = rel.targetY;
-              sp.root.position.set(rel.targetX, rel.targetY);
-              sp.root.scale.set(rel.finalScaleX, rel.finalScaleY);
-
-              // 1. Hiệu ứng bắn nước tung tóe khi chạm đất
-              if (!reducedEffects) {
-                const splash = new TsunamiWaterSplash(rel.targetX, rel.targetY, 16);
-                worldScene.ufoLayer.addChild(splash);
-                splashEffects.push(splash);
-              }
-
-              // 2. Vòng sao quay trên đầu choáng váng
+              // Vòng sao hoa mắt trên đầu
               const dizzy = new TsunamiDizzyStars(actorScale);
               dizzy.position.set(0, -78 * actorScale);
               sp.root.addChild(dizzy);
               dizzyEffects.push({ dizzy, sprite: sp });
 
-              // 3. Tư thế tiếp đất chiến thắng & choáng ngợp
-              sp.setPose('armsUp', { lock: true });
-
-              // 4. Phóng to và nổi bật NameBubble người trúng
-              sp.revealAsCapturedWinner();
-              if (sp.bubble) {
-                sp.bubble.setVisible(true);
+              // Hiệu ứng hạt nước bắn
+              if (!reducedEffects) {
+                const splash = new TsunamiWaterSplash(state.landingX, state.landingY, 16);
+                worldScene.ufoLayer.addChild(splash);
+                splashEffects.push(splash);
               }
 
-              // 5. CÔNG BỐ TÊN NGAY LẬP TỨC khi nhân vật chạm đất
+              // Câu thoại quip chiến thắng
               if (person) {
                 const winQuip = getQuip() || `Tui sống rồi bà con ơiii!`;
                 speech.say(person.id, `${person.name}: ${winQuip}`, {
@@ -705,16 +714,90 @@ export const tsunamiMode: PickMode = {
           },
         });
 
-        // Diễn hoạt squash & bounce đàn hồi sau khi tiếp đất
+        // Diễn hoạt Bước 2: Hiệu ứng Nổ Anime 2D FX + Rơi tự do & Tiếp đất đàn hồi (750ms)
         timeline.addTween({
-          start: landTime,
-          duration: durLanding,
+          start: burstTime,
+          duration: durBurst,
           ease: ChoreoEase.linear,
           onUpdate: (p) => {
-            const rel = releasedSprites.get(i);
-            if (rel) {
-              rel.sprite.applyLandingBounce(p);
+            bubbleFx.clear();
+            const state = releasedSprites.get(i);
+            if (!state) return;
+            const sp = state.sprite;
+
+            // 2A. Vẽ Hiệu ứng Nổ Anime 2D FX trong 420ms đầu (u từ 0 -> 1)
+            const u = Math.min(1, p / 0.56);
+            const easeOut = 1 - Math.pow(1 - u, 3);
+
+            if (u < 1) {
+              // Chớp Ngôi Sao Nổ 8 Cánh Anime Impact Frame trong 90ms đầu (u < 0.22)
+              if (u < 0.22) {
+                const starScale = 1 + (u / 0.22) * 0.85;
+                drawAnimeImpactStar8(bubbleFx, hoverX, hoverY, baseR * starScale, 0xFFF7F2, 0xF72585);
+              }
+
+              // 2 Vòng Sóng Xung Kích Đồng Tâm (Double Shockwave Rings)
+              const rOuter = baseR * (0.9 + 2.0 * easeOut);
+              const rInner = baseR * (0.6 + 1.5 * easeOut);
+              const ringAlpha = Math.max(0, 1 - u);
+              bubbleFx.circle(hoverX, hoverY, rOuter).stroke({
+                color: 0x98E4D6,
+                width: Math.max(1, 6 * (1 - u)),
+                alpha: ringAlpha,
+              });
+              bubbleFx.circle(hoverX, hoverY, rInner).stroke({
+                color: 0xFF8FAB,
+                width: Math.max(1, 4 * (1 - u)),
+                alpha: ringAlpha * 0.9,
+              });
+
+              // 6 Lưỡi Liềm Nước (Anime Crescent Splash Arcs) + 18 Giọt Nước Bắn 360 Độ
+              for (let k = 0; k < 18; k++) {
+                const angle = (k * Math.PI * 2) / 18 + (i * 0.35);
+                const speedDist = baseR * (0.8 + (k % 3 === 0 ? 2.4 : 1.75) * easeOut);
+                const dropX = hoverX + Math.cos(angle) * speedDist;
+                const dropY = hoverY + Math.sin(angle) * speedDist + 95 * u * u; // Trọng lực uốn cong giọt nước
+                const dropR = Math.max(2, (k % 2 === 0 ? 7.5 : 5) * (1 - u * 0.65));
+                const dropColor = k % 3 === 0 ? 0x98E4D6 : k % 3 === 1 ? 0xFFF7F2 : 0xFFE082;
+
+                bubbleFx.circle(dropX, dropY, dropR)
+                  .fill({ color: dropColor, alpha: ringAlpha })
+                  .stroke({ color: 0x6B3A5B, width: 2, alpha: ringAlpha });
+              }
             }
+
+            // 2B. NGƯỜI BỊ RƠI TỰ DO TỪ TRÊN CAO XUỐNG MẶT NƯỚC / VỈA HÈ THEO TRỌNG LỰC
+            const dropProgress = Math.min(1, p / 0.68);
+            if (dropProgress < 1) {
+              // Gia tốc trọng lực t^2
+              const fallT = dropProgress * dropProgress;
+              sp.x = hoverX + (landingX - hoverX) * fallT;
+              sp.y = hoverY + (landingY - hoverY) * fallT;
+              sp.root.position.set(sp.x, sp.y);
+              // Stretch nhẹ theo chiều dọc khi đang rơi nhanh
+              sp.root.scale.set(0.92 * (orig?.scaleX ?? 1), 1.10 * (orig?.scaleY ?? 1));
+            } else {
+              // ĐÃ CHẠM MẶT NƯỚC: Bắn cột nước dưới chân + Squash & Bounce đàn hồi!
+              const bounceU = (p - 0.68) / 0.32; // 0 -> 1
+              sp.x = landingX;
+              sp.y = landingY - Math.sin(bounceU * Math.PI) * 24 * (1 - bounceU);
+
+              const squashX = (1 + Math.cos(bounceU * Math.PI * 2) * 0.22 * (1 - bounceU)) * (orig?.scaleX ?? 1);
+              const squashY = (1 - Math.cos(bounceU * Math.PI * 2) * 0.22 * (1 - bounceU)) * (orig?.scaleY ?? 1);
+              sp.root.position.set(sp.x, sp.y);
+              sp.root.scale.set(squashX, squashY);
+              sp.setPose('armsUp', { lock: true });
+
+              // Vẽ vòng nước bắn tung tóe tại điểm rơi
+              const splashRadius = 28 + 52 * bounceU;
+              bubbleFx.ellipse(landingX, landingY + 6, splashRadius, splashRadius * 0.32).stroke({
+                color: 0xFFF7F2,
+                width: Math.max(1, 4 * (1 - bounceU)),
+                alpha: 1 - bounceU,
+              });
+            }
+
+            sp.syncTopmostCapturedNamePosition();
           },
         });
       }
@@ -841,6 +924,13 @@ export const tsunamiMode: PickMode = {
           worldScene.crowdManager.charactersContainer.addChild(bubble.attachedSprite.root);
         }
         bubble.destroy({ children: true });
+      }
+
+      for (const fx of bubbleFxLayers) {
+        if (fx.parent) {
+          fx.parent.removeChild(fx);
+        }
+        fx.destroy({ children: true });
       }
 
       window.removeEventListener('resize', onStageResize);

@@ -1,5 +1,4 @@
 import { Container, Graphics } from 'pixi.js';
-import { WORLD_COLORS } from '../../world/types';
 
 /**
  * Dữ liệu của một cánh hoa đào trong cơn lốc Oogway
@@ -12,16 +11,18 @@ export interface PeachPetalItem {
   climbSpeed: number;
   heightOffset: number;
   color: number;
+  baseAlpha: number;
 }
 
 /**
- * Màu sắc cánh hoa đào Oogway chuẩn StyleKit & DESIGN.md
+ * Bảng màu 100% Tông Hồng Đa Sắc Độ (5 Shades of Pink — 4B-05)
  */
-const PEACH_COLORS = [
-  WORLD_COLORS.accentPink, // #FF8FAB (Hồng đào)
-  WORLD_COLORS.bgCream,    // #FFF0EA (Hồng phấn / kem ấm)
-  WORLD_COLORS.accentLotus,// #F72585 (Hồng cánh sen rực rỡ)
-  WORLD_COLORS.butter,     // #FFE082 (Ánh vàng nội công Oogway)
+export const PEACH_COLORS = [
+  0xFFE5EC, // Sắc độ 1 (Hồng sương mai)
+  0xFFC2D1, // Sắc độ 2 (Hồng phấn nhạt)
+  0xFFB3C6, // Sắc độ 3 (Hồng anh đào)
+  0xFF8FAB, // Sắc độ 4 (Hồng đào tươi)
+  0xF72585, // Sắc độ 5 (Hồng cánh sen điểm nhấn)
 ];
 
 /**
@@ -52,14 +53,16 @@ export class OogwayPeachVortex {
 
   private initPetals(): void {
     const strokeOptions = {
-      width: 1.2,
-      color: 0x6b3a5b, // Viền mận StyleKit chuẩn #6B3A5B
+      width: 1.0,
+      color: 0x9c6a8b, // Hồng mận nhạt 0x9C6A8B (strokeAlpha = 0.35 cho cánh hoa huyền ảo - 4B-05)
+      alpha: 0.35,
       join: 'round' as const,
       cap: 'round' as const,
     };
 
     for (let i = 0; i < this.petalCount; i++) {
       const color = PEACH_COLORS[i % PEACH_COLORS.length]!;
+      const baseAlpha = 0.32 + Math.random() * 0.30; // 0.32 .. 0.62
       const g = new Graphics();
 
       // Vẽ hình cánh hoa đào bầu dục có khía chữ V nhỏ ở đầu cánh (notched sakura petal)
@@ -92,6 +95,7 @@ export class OogwayPeachVortex {
         climbSpeed,
         heightOffset,
         color,
+        baseAlpha,
       };
 
       this.petals.push(petal);
@@ -139,12 +143,14 @@ export class OogwayPeachVortex {
       petal.sprite.scale.set(depthScale * Math.cos(elapsed * 5 + i), depthScale);
       petal.sprite.rotation = petal.angle * 0.5 + Math.sin(elapsed * 4 + i) * 0.4;
 
-      // 6. Đổi layer trước / sau Cụ Chó tùy theo depthZ
+      // 6. Đổi layer trước / sau Cụ Chó và điều chỉnh opacity trong suốt huyền ảo (4B-05)
       if (depthZ < 0) {
+        petal.sprite.alpha = 0.28 + 0.14 * petal.baseAlpha;
         if (petal.sprite.parent !== this.backContainer) {
           this.backContainer.addChild(petal.sprite);
         }
       } else {
+        petal.sprite.alpha = 0.45 + 0.18 * petal.baseAlpha;
         if (petal.sprite.parent !== this.frontContainer) {
           this.frontContainer.addChild(petal.sprite);
         }

@@ -90,6 +90,10 @@ export class WorldScene {
   public crowdManager = new CrowdManager();
   public ufoLayer = new Container();
   public debugLayer = new Graphics();
+  public capturedNameOverlayLayer = new Container();
+  public get topmostCapturedNameLayer(): Container {
+    return this.capturedNameOverlayLayer;
+  }
 
   // Mặt trời hoạt hình chuyển động & tia sáng nhấp nhô (Mục 3.2)
   public sunBundle: AnimatedSunBundle | null = null;
@@ -210,6 +214,12 @@ export class WorldScene {
     app.stage.addChild(this.ufoLayer);
     // 7. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
+    // 8. Lớp Bảng Tên Người Bị Bắt (Topmost Layer toàn cảnh zIndex = 999999 theo 4B-07)
+    this.capturedNameOverlayLayer.label = 'capturedNameOverlayLayer';
+    this.capturedNameOverlayLayer.zIndex = 999999;
+    app.stage.addChild(this.capturedNameOverlayLayer);
+    this.crowdManager.capturedNameOverlayLayer = this.capturedNameOverlayLayer;
+    PersonSprite.topmostCapturedNameLayer = this.capturedNameOverlayLayer;
 
     // Kết nối speech manager với crowdManager
     this.speech.setCrowdManager(this.crowdManager);
@@ -983,7 +993,8 @@ export class WorldScene {
    * Vẽ lớp debug hiển thị đường chân, thứ tự Z (F2) và viền cảnh báo Bất thường
    */
   private updateDebugOverlay(): void {
-    if (!this.showDebugZOrder && this.currentViolations.length === 0) {
+    // 4B-02: Ẩn hoàn toàn khung cảnh báo đỏ debug khi không bật F2
+    if (!this.showDebugZOrder) {
       if (!this.isDebugLayerClean) {
         this.debugLayer.clear();
         this.isDebugLayerClean = true;
@@ -1099,6 +1110,7 @@ export class WorldScene {
       this.app.stage.position.set(0, 0);
     }
     this.ufoLayer.removeChildren();
+    this.capturedNameOverlayLayer.removeChildren();
     if (res.clean) {
       this.clearSceneViolations();
     }
@@ -1131,6 +1143,7 @@ export class WorldScene {
       this.foregroundLayer,
       this.ufoLayer,
       this.debugLayer,
+      this.capturedNameOverlayLayer,
     ];
 
     for (const layer of requiredLayers) {
@@ -1215,6 +1228,7 @@ export class WorldScene {
       { name: 'foregroundLayer', container: this.foregroundLayer },
       ...(this.colorGradeLayer?.parent ? [{ name: 'colorGradeLayer', container: this.colorGradeLayer }] : []),
       { name: 'ufoLayer', container: this.ufoLayer },
+      ...(this.capturedNameOverlayLayer?.parent ? [{ name: 'capturedNameOverlayLayer', container: this.capturedNameOverlayLayer }] : []),
     ];
 
     for (const { name, container } of requiredLayers) {

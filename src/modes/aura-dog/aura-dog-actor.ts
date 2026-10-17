@@ -242,8 +242,8 @@ export class AuraDogActor extends Container {
   private renderBaseGraphics(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
     const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
-    const dogFurColor = 0xe09f5a; // Lông vàng nâu ấm áp của Cụ Chó
-    const dogMuzzleColor = 0xffeedb; // Mõm và ức màu kem trắng
+    const dogFurColor = 0xFFE082; // Chó Shiba màu vàng bơ #FFE082
+    const dogMuzzleColor = 0xFFF7F2; // Mõm và ức màu kem trắng #FFF7F2
 
     // 1. Đuôi vẫy nhẹ phía sau
     this.tailG.clear();
@@ -273,30 +273,33 @@ export class AuraDogActor extends Container {
       .stroke(strokeThick);
     this.feetG.circle(11.5, 40, 5.5).fill(dogMuzzleColor).stroke(strokeInner);
 
-    // 3. Áo thiền / áo chẽn lãng khách
+    // 3. Đạo bào lụa cổ chéo màu kem #FFF7F2 Đại Sư Cẩu Tông
     this.bodyG.clear();
-    // Thân áo màu ngọc bích thanh tịnh
+    // Thân áo màu kem #FFF7F2
     this.bodyG
       .moveTo(-24, -10)
       .lineTo(24, -10)
       .lineTo(28, 26)
       .bezierCurveTo(0, 34, -16, 32, -28, 26)
       .closePath()
-      .fill(WORLD_COLORS.mint)
+      .fill(0xFFF7F2)
       .stroke(strokeThick);
 
-    // Thắt lưng vải đỏ mận
+    // Đai lưng lụa hồng đào #FF8FAB
     this.bodyG
       .roundRect(-26, 6, 52, 9, 3)
-      .fill(WORLD_COLORS.accentPink)
+      .fill(0xFF8FAB)
       .stroke(strokeInner);
 
-    // Cổ áo chữ V tao nhã
+    // Cổ áo cổ chéo viền xanh bạc hà #98E4D6
     this.bodyG
-      .moveTo(-13, -10)
-      .lineTo(0, 5)
-      .lineTo(13, -10)
-      .stroke(strokeInner);
+      .moveTo(-16, -10)
+      .lineTo(4, 7)
+      .stroke({ color: 0x98E4D6, width: 3.5 });
+    this.bodyG
+      .moveTo(16, -10)
+      .lineTo(-2, 7)
+      .stroke({ color: 0x98E4D6, width: 3.5 });
 
     // Quai đeo bao tải màu da cam vắt chéo qua vai
     this.strapG.clear();
@@ -356,31 +359,7 @@ export class AuraDogActor extends Container {
     this.headG.circle(16, 7, 5.5).fill({ color: WORLD_COLORS.accentPink, alpha: 0.75 });
 
     // 6. Râu ria tiên ông bạc trắng
-    this.beardG.clear();
-    // Lông mày dài bay bổng
-    const browStroke = {
-      width: StyleKit.strokeFor(this.baseDogHeight, false),
-      color: 0xffffff,
-      join: 'round' as const,
-      cap: 'round' as const,
-    };
-    this.beardG
-      .moveTo(-16, -11)
-      .quadraticCurveTo(-25, -20, -30, -13)
-      .stroke(browStroke);
-    this.beardG
-      .moveTo(16, -11)
-      .quadraticCurveTo(25, -20, 30, -13)
-      .stroke(browStroke);
-
-    // Chòm râu cằm dài trắng muốt mềm mại
-    this.beardG
-      .moveTo(-11, 14)
-      .bezierCurveTo(-15, 34, -5, 44, 0, 48)
-      .bezierCurveTo(5, 44, 15, 34, 11, 14)
-      .closePath()
-      .fill(0xffffff)
-      .stroke(strokeInner);
+    this.renderBeard(0);
 
     // 7. Nón lá / Nón truyền thống
     this.renderHeadwear();
@@ -390,6 +369,38 @@ export class AuraDogActor extends Container {
 
     // 9. Cánh tay vươn túm
     this.renderHookArm();
+  }
+
+  /**
+   * 4C-11: Râu ria và lông mày bay bổng theo sóng sin
+   */
+  public renderBeard(wave: number = 0): void {
+    this.beardG.clear();
+    const browStroke = {
+      width: StyleKit.strokeFor(this.baseDogHeight, false),
+      color: 0xffffff,
+      join: 'round' as const,
+      cap: 'round' as const,
+    };
+    const browWave = wave * 4;
+    this.beardG
+      .moveTo(-16, -11)
+      .quadraticCurveTo(-25, -20 + browWave, -30, -13 + browWave)
+      .stroke(browStroke);
+    this.beardG
+      .moveTo(16, -11)
+      .quadraticCurveTo(25, -20 - browWave, 30, -13 - browWave)
+      .stroke(browStroke);
+
+    // Chòm râu cằm dài trắng muốt mềm mại phấp phới
+    const beardTipX = Math.sin(wave * Math.PI) * 8;
+    this.beardG
+      .moveTo(-11, 14)
+      .bezierCurveTo(-15, 34, -5 + beardTipX, 44, beardTipX, 48)
+      .bezierCurveTo(5 + beardTipX, 44, 15, 34, 11, 14)
+      .closePath()
+      .fill(0xffffff)
+      .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight));
   }
 
   /**
@@ -646,8 +657,15 @@ export class AuraDogActor extends Container {
     };
   }
 
+  public isGourdOpen: boolean = false;
+
+  public setGourdOpen(open: boolean): void {
+    this.isGourdOpen = open;
+    this.renderStaff();
+  }
+
   /**
-   * Vẽ gậy trúc tiên ông và quả hồ lô ngọc phát sáng qua StyleKit viền mận #6B3A5B
+   * 4C-11: Trượng gỗ đào Oogway uốn khúc, 2 nhánh hoa đào nở và Bầu Hồ Lô Tiên hình số 8
    */
   private renderStaff(): void {
     const strokeThick = StyleKit.getOuterStrokeOptions(this.baseDogHeight);
@@ -655,41 +673,96 @@ export class AuraDogActor extends Container {
     const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
     this.staffG.clear();
 
-    // Thân gậy trúc uốn lượn phong trần
+    // Thân trượng gỗ đào Oogway uốn khúc tự nhiên màu gỗ đào ấm
     this.staffG
       .moveTo(0, -28)
-      .lineTo(5, 58)
+      .bezierCurveTo(4, -5, -3, 20, 5, 58)
       .stroke(StyleKit.getOuterStrokeOptions(this.baseDogHeight, {
-        width: 5.2 * scaleFactor,
-        color: WORLD_COLORS.butter,
+        width: 5.5 * scaleFactor,
+        color: 0xb5734c, // Gỗ đào
       }));
 
-    // Các đốt trúc
-    [-12, 10, 32].forEach((y) => {
+    // 2 Nhánh hoa đào hồng #FF8FAB nở trên đầu gậy
+    // Nhánh 1 (bên phải)
+    this.staffG
+      .moveTo(2, -42)
+      .quadraticCurveTo(8, -45, 14, -42)
+      .stroke({ color: 0x6B3A5B, width: 2 });
+    // Bông hoa đào 1
+    const fx1 = 14;
+    const fy1 = -42;
+    for (let p = 0; p < 5; p++) {
+      const a = (p * Math.PI * 2) / 5;
+      this.staffG.circle(fx1 + Math.cos(a) * 4, fy1 + Math.sin(a) * 4, 3.2).fill(0xFF8FAB);
+    }
+    this.staffG.circle(fx1, fy1, 2).fill(WORLD_COLORS.butter);
+
+    // Nhánh 2 (bên trái)
+    this.staffG
+      .moveTo(-1, -30)
+      .quadraticCurveTo(-7, -32, -12, -28)
+      .stroke({ color: 0x6B3A5B, width: 2 });
+    // Bông hoa đào 2
+    const fx2 = -12;
+    const fy2 = -28;
+    for (let p = 0; p < 5; p++) {
+      const a = (p * Math.PI * 2) / 5;
+      this.staffG.circle(fx2 + Math.cos(a) * 4, fy2 + Math.sin(a) * 4, 3.2).fill(0xFF8FAB);
+    }
+    this.staffG.circle(fx2, fy2, 2).fill(WORLD_COLORS.butter);
+
+    // Đầu gậy gắn BẦU HỒ LÔ TIÊN hình số 8 màu vàng bơ #FFE082
+    // Bầu dưới (lớn hơn)
+    this.staffG
+      .circle(0, -35, 9.5 * scaleFactor)
+      .fill(WORLD_COLORS.butter)
+      .stroke(strokeThick);
+    // Bầu trên (nhỏ hơn)
+    this.staffG
+      .circle(0, -48, 6.5 * scaleFactor)
+      .fill(WORLD_COLORS.butter)
+      .stroke(strokeThick);
+
+    // Dây thắt eo tua rua hồng cánh sen #F72585
+    this.staffG
+      .ellipse(0, -41.5, 4.5 * scaleFactor, 2.5 * scaleFactor)
+      .fill(0xF72585)
+      .stroke(strokeInner);
+    this.staffG
+      .moveTo(0, -41.5)
+      .quadraticCurveTo(6 * scaleFactor, -37, 8 * scaleFactor, -30)
+      .stroke({ color: 0xF72585, width: 2 * scaleFactor });
+    this.staffG
+      .moveTo(0, -41.5)
+      .quadraticCurveTo(-4 * scaleFactor, -38, -6 * scaleFactor, -32)
+      .stroke({ color: 0xF72585, width: 2 * scaleFactor });
+
+    // Nút gỗ đỏ (gourdCork) đóng / mở
+    if (this.isGourdOpen) {
+      // Nút gỗ nảy bật lên trên
       this.staffG
-        .roundRect(-1.5, y, 8 * scaleFactor, 3.5, 1)
-        .fill(STROKE_COLOR);
-    });
-
-    // Đầu gậy gắn hồ lô tiên phong (Double Gourd)
-    // Bầu dưới
-    this.staffG
-      .circle(0, -35, 9 * scaleFactor)
-      .fill(WORLD_COLORS.butter)
-      .stroke(strokeThick);
-    // Bầu trên
-    this.staffG
-      .circle(0, -48, 6.2 * scaleFactor)
-      .fill(WORLD_COLORS.butter)
-      .stroke(strokeThick);
-    // Nút hồ lô ngọc bích
-    this.staffG.circle(0, -55, 3.5 * scaleFactor).fill(WORLD_COLORS.mint).stroke(strokeInner);
-
-    // Vòng phát sáng tại đỉnh gậy
-    this.staffAuraG.clear();
-    this.staffAuraG
-      .circle(0, -42, 18 * scaleFactor)
-      .fill({ color: WORLD_COLORS.butter, alpha: 0.38 });
+        .circle(3 * scaleFactor, -68 * scaleFactor, 3.5 * scaleFactor)
+        .fill(0xD90429)
+        .stroke(strokeInner);
+      // Hào quang tỏa sáng rực rỡ từ miệng hồ lô
+      this.staffAuraG.clear();
+      this.staffAuraG
+        .circle(0, -55, 26 * scaleFactor)
+        .fill({ color: 0xFF8FAB, alpha: 0.45 });
+      this.staffAuraG
+        .circle(0, -55, 16 * scaleFactor)
+        .fill({ color: WORLD_COLORS.butter, alpha: 0.65 });
+    } else {
+      // Nút gỗ đóng chặt miệng hồ lô
+      this.staffG
+        .circle(0, -56 * scaleFactor, 3.5 * scaleFactor)
+        .fill(0xD90429)
+        .stroke(strokeInner);
+      this.staffAuraG.clear();
+      this.staffAuraG
+        .circle(0, -42, 18 * scaleFactor)
+        .fill({ color: WORLD_COLORS.butter, alpha: 0.38 });
+    }
   }
 
   /**
@@ -839,6 +912,9 @@ export class AuraDogActor extends Container {
     this.hoverOffset = Math.sin(timeSec * 2.8) * 8 - 25; // Cao hơn mặt đất ~25px
     this.dogBodyContainer.position.y = this.hoverOffset;
 
+    // Râu ria và lông mày bay bổng theo sóng sin (4C-11)
+    this.renderBeard(Math.sin(timeSec * 4.5) * 0.16);
+
     // Đuôi vẫy thong dong
     this.tailG.rotation = Math.sin(timeSec * 2) * 0.16;
 
@@ -848,6 +924,17 @@ export class AuraDogActor extends Container {
     this.groundShadowG
       .ellipse(0, 52, 44 * shadowScale, 11 * shadowScale)
       .fill({ color: STROKE_COLOR, alpha: 0.28 * shadowScale });
+
+    // Đám mây xoắn ốc trắng kem #FFF7F2 Cụ Chó cưỡi (4C-11)
+    const cloudY = 38 + Math.sin(timeSec * 2.8) * 4;
+    const strokeInner = StyleKit.getInnerStrokeOptions(this.baseDogHeight);
+    this.groundShadowG
+      .circle(-22, cloudY + 2, 13)
+      .circle(-8, cloudY - 5, 17)
+      .circle(10, cloudY - 3, 16)
+      .circle(24, cloudY + 3, 12)
+      .fill({ color: 0xFFF7F2, alpha: 0.92 })
+      .stroke(strokeInner);
 
     // Cập nhật gật đầu
     this.headContainer.rotation = this.nodAngle;
@@ -863,7 +950,7 @@ export class AuraDogActor extends Container {
   }
 
   /**
-   * Kích hoạt động tác gõ gậy (Staff Tap Animation)
+   * Kích hoạt động tác gõ gậy (Staff Tap Animation — 3 Zen Ripple Rings ánh hồng-vàng)
    */
   public triggerStaffTapWave(progress: number): void {
     this.staffRippleG.clear();
@@ -873,17 +960,25 @@ export class AuraDogActor extends Container {
     const r = progress * maxRadius;
     const alpha = (1 - progress) * 0.85;
 
-    // Sóng chấn động hình elip trên mặt đất
+    // 1. Sóng chấn động vàng bơ #FFE082
     this.staffRippleG
       .ellipse(26, 50, r, r * 0.35)
       .stroke({ width: 3.8 * (1 - progress), color: WORLD_COLORS.butter, alpha, join: 'round', cap: 'round' });
 
-    // Vòng thứ 2 màu ngọc bích
-    if (progress > 0.15) {
-      const r2 = (progress - 0.15) * maxRadius;
+    // 2. Vòng thứ 2 màu hồng đào #FF8FAB
+    if (progress > 0.12) {
+      const r2 = (progress - 0.12) * maxRadius;
       this.staffRippleG
         .ellipse(26, 50, r2, r2 * 0.35)
-        .stroke({ width: 2.2 * (1 - progress), color: WORLD_COLORS.mint, alpha: alpha * 0.7, join: 'round', cap: 'round' });
+        .stroke({ width: 2.8 * (1 - progress), color: 0xFF8FAB, alpha: alpha * 0.8, join: 'round', cap: 'round' });
+    }
+
+    // 3. Vòng thứ 3 màu ngọc bích #98E4D6
+    if (progress > 0.24) {
+      const r3 = (progress - 0.24) * maxRadius;
+      this.staffRippleG
+        .ellipse(26, 50, r3, r3 * 0.35)
+        .stroke({ width: 2.0 * (1 - progress), color: WORLD_COLORS.mint, alpha: alpha * 0.65, join: 'round', cap: 'round' });
     }
   }
 

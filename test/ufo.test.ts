@@ -276,8 +276,8 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
       expect(typeof hp.x).toBe('number');
       expect(typeof hp.y).toBe('number');
       expect(hp.x).toBeCloseTo(600, 1);
-      // Tâm cửa ở đáy đĩa: local y = 46 -> 200 + 46 = 246
-      expect(hp.y).toBeCloseTo(246, 1);
+      // Tâm cửa ở đáy đĩa: local y = 58 -> 200 + 58 = 258
+      expect(hp.y).toBeCloseTo(258, 1);
       ufo.destroy();
     });
 

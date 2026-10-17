@@ -227,7 +227,7 @@ export class StyleInspectorModal {
               <h3 class="section-title">Thành Phần Giao Diện Mẫu Chuẩn StyleKit</h3>
               <div class="component-samples-row">
                 <button class="btn-pick" style="height: 42px; font-size: 16px; padding: 0 20px;">
-                  <span>Bốc!</span> <span class="btn-shortcut-hint">Space</span>
+                  <span>Bốc!</span> <span class="visually-hidden">Space</span>
                 </button>
                 <div class="custom-dropdown-root">
                   <div class="custom-dropdown-trigger">

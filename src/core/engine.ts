@@ -434,7 +434,13 @@ export class Engine {
     }
 
     const countToPick = Math.min(Math.floor(requestedCount), eligible.length);
-    const chosen = pickRandomPersons(eligible, countToPick);
+    const state = store.getState();
+    const conditionOptions = {
+      conditionMode: state?.config?.pickConditionMode,
+      customMinMale: state?.config?.customMinMale,
+      customMinFemale: state?.config?.customMinFemale,
+    };
+    const chosen = pickRandomPersons(eligible, countToPick, conditionOptions);
 
     if (chosen.length === 0) {
       return { status: NO_ELIGIBLE, chosen: Object.freeze([]) as unknown as [] };
@@ -513,7 +519,12 @@ export class Engine {
 
     // 5. Chốt danh sách chosen
     const countToPick = Math.min(Math.floor(state.config.picksPerRound), eligiblePool.length);
-    const chosen = pickRandomPersons(eligiblePool, countToPick);
+    const conditionOptions = {
+      conditionMode: state.config.pickConditionMode,
+      customMinMale: state.config.customMinMale,
+      customMinFemale: state.config.customMinFemale,
+    };
+    const chosen = pickRandomPersons(eligiblePool, countToPick, conditionOptions);
     if (chosen.length === 0) {
       globalEventBus.emit('round:error', {
         code: NO_ELIGIBLE,

@@ -57,8 +57,8 @@ describe('PHASE 3h — MỐC H5: CỬA BỤNG CÓ ĐỘ MỞ & ĐỒNG BỘ CHOR
       ufo.y = 200;
       const pt = ufo.hatchPoint();
       expect(pt.x).toBeCloseTo(400, 1);
-      // y = 200 + 46 (hatchY) = 246
-      expect(pt.y).toBeCloseTo(246, 1);
+      // y = 200 + hatchY (58 theo Phase 4B-06 hạ 12px) = 258
+      expect(pt.y).toBeCloseTo(258, 1);
     });
   });
 

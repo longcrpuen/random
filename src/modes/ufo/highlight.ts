@@ -78,11 +78,16 @@ export class VictimHighlightManager {
       if (!sprite || !sprite.id || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
       this.activeVictimIds.add(sprite.id);
 
-      // 1. Áp dụng highlight effect lên PersonSprite (Actor Registry)
-      sprite.applyEffect?.('highlight', { color: VictimHighlightManager.COLOR_GOLD });
+      // 1. Highlight tint cho người trúng (COLOR_GOLD)
+      if (sprite.built?.bodyContainer) {
+        sprite.built.bodyContainer.tint = VictimHighlightManager.COLOR_GOLD;
+      }
 
-      // 2. Tạo viền sáng / aura graphics (halo tĩnh nằm SAU người)
+      // 2. Tạo viền sáng / aura graphics (halo tĩnh nằm SAU người, zIndex < 0)
       const auraG = new Graphics();
+      auraG.zIndex = -2;
+      this.aurasContainer.sortableChildren = true;
+      this.aurasContainer.zIndex = -2;
       this.aurasContainer.addChild(auraG);
       this.victimAuras.set(sprite.id, auraG);
 
@@ -146,18 +151,25 @@ export class VictimHighlightManager {
       }
     }
 
-    // 2. Halo tĩnh NẰM SAU người (không nhân bản sprite, không dao động alpha mạnh theo I2)
+    // 2. (4C-08) Hào quang viền sau lưng + Đĩa sáng dưới chân NẰM SAU LƯNG (zIndex < 0)
     if (auraG) {
       auraG.clear();
-      // Quầng sáng mềm vàng ấm NẰM SAU người (alpha ổn định 0.45, không nhấp nháy)
-      auraG
-        .ellipse(x, y - 6, 38, 52)
-        .fill({ color: VictimHighlightManager.COLOR_GOLD, alpha: 0.45 });
+      // Đĩa sáng Spotlight dưới bàn chân khi người đang ở gần mặt đất:
+      if (progress < 0.65) {
+        const groundAlpha = Math.max(0, (1 - progress / 0.65) * 0.78);
+        auraG.ellipse(x, y + 4, 30, 11)
+          .fill({ color: 0xFFE082, alpha: groundAlpha })
+          .stroke({ color: 0x6B3A5B, width: 2.5, alpha: groundAlpha });
+      }
 
-      // Viền rim neon mềm mại ôm nhẹ lấy thân thể (alpha ổn định 0.60)
-      auraG
-        .ellipse(x, y - 6, 32, 44)
-        .stroke({ width: 3, color: VictimHighlightManager.COLOR_PINK, alpha: 0.60, join: 'round', cap: 'round' });
+      // Vòng hào quang Rim-Light ôm phía sau lưng (không đè lên mặt hay quần áo nhân vật):
+      const pulse = 1 + Math.sin(this.time * 10) * 0.06;
+      const centerY = y - 30;
+      auraG.ellipse(x, centerY, 26 * pulse, 42 * pulse)
+        .fill({ color: 0xFFF7F2, alpha: 0.35 })
+        .stroke({ color: 0xFFE082, width: 5, alpha: 0.9 });
+      auraG.ellipse(x, centerY, 29 * pulse, 45 * pulse)
+        .stroke({ color: 0xF72585, width: 2.5, alpha: 0.85 });
     }
 
     // 3. Vệt sao lấp lánh (Trailing sparkles) theo sau người khi bay lên

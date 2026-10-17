@@ -1,20 +1,22 @@
-# Trạng Thái Khôi Phục & Bàn Giao Dự Án (Phase 3g — Hoàn Tất Toàn Bộ Mốc 1 - 5)
+# TRẠNG THÁI HIỆN TẠI VÀ BÀN GIAO (STATUS_RESUME.md) — PHASE 4D
 
-## 1. Trạng Thái Hiện Tại
-- **Nhánh:** `implement_phase_3g`
-- **Tình trạng:** **HOÀN TẤT 100% CẢ 5 MỐC CỦA PHASE 3G**:
-  - **Mốc 1 (Ổn định):** Hợp đồng vòng đời intro/action/outro/result; chốt chặn watchdog 8s + trần cứng x3; xử lý contextlost/restored & kiểm tra sức khỏe cảnh; cơ chế locomotion hysteresis khử đi lùi; sửa buồng lái UFO và thêm Bò phi công (`buildCowPilot`).
-  - **Mốc 2 (Lỗi hình ảnh):** Chuẩn hóa nét nhân vật StyleKit `[1.5, 3.0]`; sửa khối trụ Tòa A2 khử triệt để đường chéo; Stanford Phố Vọng xuống vỉa hè cùng cao độ với người đi bộ; xe buýt chạy đúng tầng lòng đường theo manifest 5 tầng; chữ mờ được khắc phục bằng DPR x scale.
-  - **Mốc 3 (Tính năng & Nền):** Vòng quay slot machine chọn kiểu bốc cho chế độ "Bất ngờ" (1.5-2.5s, âm thanh tick-tick); nền tone hồng đào-phấn ấm áp 20/10 với mặt trời hoạt hình chuyển động; nhiều cây anh đào tán hồng vỉa hè/tiền cảnh và hạt sakura rơi lay theo gió; chim bồ câu mổ đất/bay lượn và đàn gà đặc trưng NEU.
-  - **Mốc 4 (UI Kết Quả):** Bố cục liền lạc ở giữa sân khấu, phân cấp chữ rõ ràng (chip -> chân dung tròn viền hồng -> TÊN cực lớn font hiển thị mận đậm -> quip vừa cỡ -> nút Bốc tiếp rực rỡ); lưới thẻ N>1 tự chia cột đều nhau; họa tiết cute cánh hoa/trái tim/confetti tri ân 20/10; bảo toàn 100% tên với 3-tier guardrails.
-  - **Mốc 5 (Hiệu năng 120 FPS):** Module `detectDisplayRefreshRate` đo tần số quét rAF và chuẩn hóa phần cứng; giải thích nguyên lý V-Sync trong báo cáo; bỏ trần FPS tự đặt (`maxFPS = 0`); tách logic 120Hz cố định khỏi render với bộ tích lũy thời gian; cài đặt Chất lượng đồ họa 5 mức (Tự động / Tối đa / Cao / Vừa / Thấp); ngủ actor ngoài màn hình (`sleep offscreen actors`); cache texture chữ bubble; typed arrays Float32Array cho hạt sakura; RenderGroup cho các lớp nền tĩnh; 100 lượt bốc liên tiếp zero-leak; tài liệu `docs/handoff/perf.md` hoàn chỉnh.
+## 1. Trạng thái hiện tại
+- **Nhánh git:** `feature/phase-4b-polish-and-features` (làm việc trực tiếp tại thư mục chính `random`, không worktree, không merge).
+- **Trạng thái Codebase:**
+  - Đã hoàn tất Phase 4A, 4B, 4C. Toàn bộ 871/871 tests xanh, build production xanh, typecheck xanh.
+  - Tag checkpoint: `before-4d` đã tồn tại.
+- **Tiến trình hiện tại:** Đang bắt đầu thực hiện **PHASE 4D** (`docs/phases/phase_4d_spec_and_prompt.md`).
+- **Giao thoa và kế thừa từ Phase 4B/4C:**
+  - Sóng Thần (Tsunami): Chuyển tiếp từ 4C-04 sang 4D-1 và 4D-2 (sửa watchdog cắt xén, nổ tuần tự thấy rõ, người rơi tự do $t^2$, landed rồi mới hiện kết quả).
+  - UFO: Kế thừa 4C-03..4C-08; thực hiện 4D-3 (khống chế elip trắng cửa bụng), 4D-4 (loại bỏ triệt để tint/halo vàng), 4D-5 (bảng tên thu nhỏ dần dưới đĩa bay).
+  - Cụ Chó (Aura Dog): Kế thừa tạo hình 4C-11; thực hiện 4D-6 (bốc tuần tự từng người một: chỉ gậy -> thòng lọng -> kéo -> giỏ nhún -> người kế).
+  - Bồ Nông (Pelican): Kế thừa tạo hình 4C-10; thực hiện 4D-7 (nhả một lần toàn bộ N người hình quạt parabol).
+  - Nhân vật: Thực hiện 4D-8 (đối xứng gương đi trái/phải), 4D-9 (xóa 2 chấm tròn lạ ở hông nữ), 4D-10 (manifest `PERSON_LAYERS` cho nam).
+  - Thứ tự ưu tiên khi mâu thuẫn: **4D > 4C > 4B > 4A > 3i**.
 
-## 2. Việc Tiếp Theo
-- Chạy toàn bộ các bước nghiệm thu cuối cùng (Step 54 trong `docs/phases/3g.md`):
-  1. Type-check: `npx tsc --noEmit`
-  2. Lint: `npm run lint`
-  3. Test suite toàn diện: `npm test`
-  4. Production build: `npm run build`
-  5. Script verify toàn diện cuối cùng: `node scripts/verify-session.mjs`
-  6. Tạo tài liệu `docs/handoff/FINAL_3G.md`
-  7. Báo cáo kết thúc Phase 3g tối đa 10 dòng.
+## 2. Kế hoạch hành động Phase 4D
+- MỐC 1: KẾT THÚC LƯỢT (4D-1, 4D-2) — Nhật ký lượt round trace, sửa watchdog engine theo đồng hồ animation + expectedDurationMs, Sóng Thần nổ & rơi tuần tự.
+- MỐC 2: UFO VÀ TÊN NỔI BẬT (4D-3, 4D-4, 4D-5) — Khống chế elip cửa bụng, xóa quầng vàng, ưu tiên tuyệt đối bảng tên.
+- MỐC 3: CƠ CHẾ CỤ CHÓ VÀ BỒ NÔNG (4D-6, 4D-7) — Cụ Chó bốc từng người một, Bồ Nông nhả toàn bộ 1 lần.
+- MỐC 4: NHÂN VẬT (4D-8, 4D-9, 4D-10) — Đi trái đối xứng gương, xóa chấm tròn hông nữ, manifest layer quần nam.
+- KẾT THÚC: Verify tests, throttle 4x, chụp ảnh bằng chứng MỞ XEM, tạo FINAL_PHASE_4D.md và tag `after-4d`.

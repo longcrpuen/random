@@ -82,6 +82,10 @@ export class NameBubble {
     return this.textNode ? this.textNode.text : '';
   }
 
+  public get captionText(): string {
+    return this.speechTextNode ? this.speechTextNode.text : '';
+  }
+
   private recomputeTextWidth(): void {
     const currentText = this.textNode ? this.textNode.text : '';
     if (typeof document !== 'undefined' && this.textNode) {
@@ -274,14 +278,14 @@ export class NameBubble {
     }
   }
 
-  public revealAsCapturedWinner(): void {
+  public revealAsCapturedWinner(targetScale: number = 1.65): void {
+    this.restoreName();
     this.isCapturedWinner = true;
     this.root.visible = true;
     this.root.alpha = 1.0;
     this.root.zIndex = 9999;
-    this.restoreName();
     this.drawWinnerBubble();
-    this.root.scale.set(1.65, 1.65);
+    this.root.scale.set(targetScale, targetScale);
   }
 
   private drawWinnerBubble(): void {
@@ -328,13 +332,94 @@ export class NameBubble {
     this.drawBubble(highlight);
   }
 
+  private speechContainer: Container | null = null;
+  private speechBg: Graphics | null = null;
+  private speechTextNode: Text | null = null;
+
+  /**
+   * Hiển thị câu thoại phụ nằm DƯỚI bảng tên, kích thước <= 60% cỡ chữ bảng tên (4D-5)
+   * Tuyệt đối không thay thế hay che khuất bảng tên của người được chọn
+   */
+  public showCaptionText(text: string, isPanic: boolean = true): void {
+    if (!text || text.trim() === '' || !isCaptionsEnabled()) {
+      this.hideCaptionText();
+      return;
+    }
+    if (!this.speechContainer) {
+      this.speechContainer = new Container();
+      this.speechContainer.label = 'SpeechCaptionContainer';
+      this.speechBg = new Graphics();
+      this.speechTextNode = new Text({
+        text: '',
+        style: new TextStyle({
+          fontFamily: 'Baloo 2, cursive, sans-serif',
+          fontSize: 8.0,
+          fontWeight: '700',
+          fill: WORLD_COLORS.strokePlum,
+          align: 'center',
+        }),
+        resolution: 2,
+      });
+      this.speechTextNode.anchor.set(0.5, 0.5);
+      this.speechContainer.addChild(this.speechBg);
+      this.speechContainer.addChild(this.speechTextNode);
+      this.root.addChild(this.speechContainer);
+    }
+
+    if (!this.speechTextNode || !this.speechBg || !this.speechContainer) {
+      return;
+    }
+
+    this.speechTextNode.text = text;
+    // Cỡ chữ <= 60% cỡ chữ bảng tên theo 4D-5
+    const nameFontSize = this.originalFontSize || 13;
+    const captionFontSize = Math.min(8.0, Math.floor(nameFontSize * 0.60));
+    this.speechTextNode.style.fontSize = captionFontSize;
+
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
+    this.speechTextNode.resolution = Math.max(2, Math.min(3, dpr * 1.5));
+
+    let textW = 32;
+    try {
+      textW = this.speechTextNode.width;
+    } catch {
+      textW = text.length * 5.5;
+    }
+    const captionW = Math.max(30, textW + 12);
+    const captionH = 16;
+    const halfW = captionW / 2;
+
+    this.speechBg.clear();
+    this.speechBg
+      .roundRect(-halfW, -captionH / 2, captionW, captionH, 6)
+      .fill({ color: 0xFFF7F2, alpha: 0.95 })
+      .stroke({ width: 1.5, color: isPanic ? WORLD_COLORS.accentLotus : WORLD_COLORS.strokePlum });
+
+    // Đặt DƯỚI bảng tên, không che bảng tên và không che mặt
+    this.speechContainer.position.set(0, 14);
+    this.speechContainer.visible = true;
+  }
+
+  public hideCaptionText(): void {
+    if (this.speechContainer) {
+      this.speechContainer.visible = false;
+    }
+  }
+
   public setPanicText(text?: string | null, isPanic: boolean = true): void {
     if (!text || text.trim() === '' || !isCaptionsEnabled()) {
       this.setVisible(false);
       return;
     }
+    // Nếu là người được chọn (winner), giữ nguyên tên và hiện thoại phụ bên dưới (4D-5)
+    if (this.isCapturedWinner) {
+      this.showCaptionText(text, isPanic);
+      this.setVisible(true);
+      return;
+    }
     this.textNode.text = text;
-    this.textNode.style.fontSize = isPanic ? 13.5 : this.originalFontSize;
+    // Cỡ chữ thoại người ngoài <= 10px để không lấn át bảng tên người trúng (4D-5)
+    this.textNode.style.fontSize = isPanic ? Math.min(10, this.originalFontSize) : this.originalFontSize;
     this.recomputeTextWidth();
     this.drawBubble(isPanic);
     this.setVisible(true);
@@ -342,6 +427,7 @@ export class NameBubble {
 
   public restoreName(): void {
     this.isCapturedWinner = false;
+    this.hideCaptionText();
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.textNode.text = displayName;
     this.textNode.style.fontSize = fontSize;
@@ -379,6 +465,7 @@ export class NameBubble {
       clearTimeout(this.zoomTimeoutId);
       this.zoomTimeoutId = null;
     }
+    this.hideCaptionText();
     this.root.destroy({ children: true });
   }
 }

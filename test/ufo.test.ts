@@ -472,8 +472,8 @@ describe('PHASE 3 — Mode UFO (Đĩa Bay UFO)', () => {
       // Chỉ đăng ký s1 (người trúng)
       highlightMgr.registerVictims([s1]);
 
-      // Kiểm tra s1 được apply highlight tint và bubble phóng lớn 1.6-2 lần
-      expect(s1.built.bodyContainer.tint).toBe(VictimHighlightManager.COLOR_GOLD);
+      // Kiểm tra s1 được apply highlight hào quang phía sau và giữ màu tự nhiên 0xffffff (4D-4), bubble phóng lớn 1.6-2 lần
+      expect(s1.built.bodyContainer.tint).toBe(0xffffff);
       expect(s1.bubble?.root.scale.x).toBeGreaterThanOrEqual(1.6);
       expect(s1.bubble?.root.scale.x).toBeLessThanOrEqual(2.0);
 

@@ -43,9 +43,9 @@ export class SpeechManager {
   }
 
   private extraBubbles = new Map<string, NameBubble>();
-  private externalSpeakers = new Map<string, { id: string; root: Container; name?: string; headOffset?: number }>();
+  private externalSpeakers = new Map<string, { id: string; root: Container; name?: string; headOffset?: number; offsetX?: number }>();
 
-  public registerExternalSpeaker(speaker: { id: string; root: Container; name?: string; headOffset?: number }): void {
+  public registerExternalSpeaker(speaker: { id: string; root: Container; name?: string; headOffset?: number; offsetX?: number }): void {
     this.externalSpeakers.set(speaker.id, speaker);
   }
 
@@ -127,9 +127,11 @@ export class SpeechManager {
         }
         const targetRoot = extSpeaker ? extSpeaker.root : actor!.root;
         const headOffset = extSpeaker ? (extSpeaker.headOffset ?? -40) : (actor?.kind === 'creature' ? -38 : -52);
-        const scale = (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
+        const offsetX = extSpeaker?.offsetX ?? 0;
+        const scale = extSpeaker ? 0.85 : (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
         const pos = targetRoot.getGlobalPosition ? targetRoot.getGlobalPosition() : { x: targetRoot.x, y: targetRoot.y };
-        b.updatePosition(pos.x, pos.y, -15, scale, headOffset);
+        b.root.scale.set(scale, scale);
+        b.updatePosition(pos.x + offsetX, pos.y, -15, scale, headOffset);
         bubbleTarget = b;
       }
     }
@@ -142,7 +144,13 @@ export class SpeechManager {
       return;
     }
 
-    bubbleTarget.setPanicText(text, true);
+    // 4D-5: Đối với người được chọn, bảng tên là ưu tiên số 1, tuyệt đối không che hay thay thế bảng tên!
+    const isChosen = (bubbles.hasFocus() && bubbles.isFocused(personId)) || bubbleTarget.isCapturedWinner;
+    if (isChosen) {
+      bubbleTarget.showCaptionText(text, true);
+    } else {
+      bubbleTarget.setPanicText(text, true);
+    }
     bubbleTarget.setVisible(true);
 
     // Cấp token phát ngôn cho crowdManager để Scene Invariants không bắt nhầm
@@ -187,15 +195,20 @@ export class SpeechManager {
         }
       } else {
         if (sprite.bubble) {
-          sprite.bubble.restoreName();
           if (bubbles.hasFocus() && bubbles.isFocused(personId)) {
-            sprite.bubble.setHighlighted(true);
-            sprite.bubble.root.scale.set(1.65, 1.65);
+            sprite.bubble.hideCaptionText();
+            if (!sprite.bubble.isCapturedWinner) {
+              sprite.bubble.restoreName();
+              sprite.bubble.setHighlighted(true);
+              sprite.bubble.root.scale.set(1.65, 1.65);
+            }
             sprite.bubble.setVisible(true);
           } else if (bubbles.hasFocus() && !bubbles.isFocused(personId)) {
+            sprite.bubble.restoreName();
             sprite.bubble.setVisible(false);
             sprite.bubble.root.visible = false;
           } else {
+            sprite.bubble.restoreName();
             sprite.bubble.setHighlighted(false);
             sprite.bubble.root.scale.set(1.0, 1.0);
             sprite.bubble.setVisible(sprite.alive);

@@ -51,6 +51,11 @@ export const UFO_NEON_LIGHTS = [
   { x: 205, y: 12, color: 0xd8b4e2 },  // Tím lavender
 ] as const;
 
+// Kích thước chuẩn vành cửa bụng đĩa (dùng chung toàn hệ thống theo 4D-3)
+export const HATCH_RX = 86;
+export const HATCH_RY = 26;
+export const HATCH_Y = 58;
+
 export class UFOActor {
   public root: Container;
   public container: Container;
@@ -280,6 +285,9 @@ export class UFOActor {
    */
   public setHatchOpen(val: number): void {
     this.hatchOpen = Math.min(1, Math.max(0, val));
+    if (this.hatchOpen <= 0.02) {
+      this.hatchFlashAlpha = 0;
+    }
     this.drawHatch();
   }
 
@@ -481,9 +489,9 @@ export class UFOActor {
     this.hatchG.clear();
     this.hatchFlashG.clear();
 
-    const hatchY = 58;
-    const outerRx = 86;
-    const outerRy = 26;
+    const hatchY = HATCH_Y;
+    const outerRx = HATCH_RX;
+    const outerRy = HATCH_RY;
 
     // 1. Vành khung vàng bơ của cửa hút dưới bụng đĩa
     this.hatchG
@@ -533,11 +541,14 @@ export class UFOActor {
         .fill(0xffffff);
     }
 
-    // Đèn chớp flash khi nuốt người
-    if (this.hatchFlashAlpha > 0.01) {
+    // 4D-3: Đèn chớp flash khi nuốt người: hộp bao BẮT BUỘC nằm trong vành cửa (không vượt quá 2%)
+    // Và tuyệt đối không vẽ đè lên khi cửa đã đóng (ratio <= 0.02)
+    if (this.hatchFlashAlpha > 0.01 && ratio > 0.02) {
+      const flashRx = Math.min(outerRx * 0.98, 72 * ratio);
+      const flashRy = Math.min(outerRy * 0.98, 20 * ratio);
       this.hatchFlashG
-        .ellipse(0, hatchY, outerRx * 1.35, outerRy * 1.6)
-        .fill({ color: 0xffffff, alpha: this.hatchFlashAlpha });
+        .ellipse(0, hatchY, flashRx, flashRy)
+        .fill({ color: 0xffffff, alpha: this.hatchFlashAlpha * 0.85 });
     }
   }
 

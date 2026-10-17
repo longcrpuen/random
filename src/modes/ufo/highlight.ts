@@ -37,12 +37,13 @@ export class VictimHighlightManager {
   private victimAuras = new Map<string, Graphics>();
   private victimSpotlights = new Map<string, Graphics>();
   private victimGroundShadows = new Map<string, Graphics>();
+  private victimSprites = new Map<string, PersonSprite>();
   private activeVictimIds = new Set<string>();
 
-  // Bảng màu highlight chuẩn Phase 3e & 3i
-  public static readonly COLOR_GOLD = 0xffe082; // Vàng rực ấm
-  public static readonly COLOR_PINK = 0xff8fab; // Hồng sen neon
+  // Bảng màu highlight chuẩn Phase 3e & 3i (4D-4: loại bỏ màu vàng đè lên người)
+  public static readonly COLOR_GOLD = 0xffe082;
   public static readonly COLOR_WHITE = 0xffffff;
+  public static readonly COLOR_PINK = 0xff8fab; // Hồng sen neon
   public static readonly COLOR_MINT = 0x5eead4;
   public static readonly COLOR_SHADOW = 0x6b3a5b; // Màu mận chuẩn StyleKit
 
@@ -77,10 +78,11 @@ export class VictimHighlightManager {
     sprites.forEach((sprite, index) => {
       if (!sprite || !sprite.id || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
       this.activeVictimIds.add(sprite.id);
+      this.victimSprites.set(sprite.id, sprite);
 
-      // 1. Highlight tint cho người trúng (COLOR_GOLD)
+      // 1. (4D-4) Tuyệt đối KHÔNG dùng tint vàng, giữ nguyên 100% màu tự nhiên của nhân vật
       if (sprite.built?.bodyContainer) {
-        sprite.built.bodyContainer.tint = VictimHighlightManager.COLOR_GOLD;
+        sprite.built.bodyContainer.tint = 0xffffff;
       }
 
       // 2. Tạo viền sáng / aura graphics (halo tĩnh nằm SAU người, zIndex < 0)
@@ -106,10 +108,9 @@ export class VictimHighlightManager {
       this.groundShadowsContainer.addChild(shadowG);
       this.victimGroundShadows.set(sprite.id, shadowG);
 
-      // 4. Bubble tên phóng lớn (1.8x) nảy lên & viền sáng rực rỡ (C2)
+      // 4. Bảng tên được làm nổi bật 1.65x (C2 / 4D-5)
       if (sprite.bubble) {
-        sprite.bubble.setHighlighted?.(true);
-        sprite.bubble.root.scale.set(1.8, 1.8);
+        sprite.bubble.revealAsCapturedWinner?.(1.65);
       }
     });
   }
@@ -151,25 +152,22 @@ export class VictimHighlightManager {
       }
     }
 
-    // 2. (4C-08) Hào quang viền sau lưng + Đĩa sáng dưới chân NẰM SAU LƯNG (zIndex < 0)
+    // 2. (4D-4) Hào quang viền sau lưng: trắng/hồng nhạt rất nhẹ, TĨNH, nằm SAU người, không dao động alpha, KHÔNG vàng
     if (auraG) {
       auraG.clear();
-      // Đĩa sáng Spotlight dưới bàn chân khi người đang ở gần mặt đất:
+      // Đĩa sáng dưới chân nhẹ nhàng (không dùng màu vàng)
       if (progress < 0.65) {
-        const groundAlpha = Math.max(0, (1 - progress / 0.65) * 0.78);
-        auraG.ellipse(x, y + 4, 30, 11)
-          .fill({ color: 0xFFE082, alpha: groundAlpha })
-          .stroke({ color: 0x6B3A5B, width: 2.5, alpha: groundAlpha });
+        const groundAlpha = Math.max(0, (1 - progress / 0.65) * 0.42);
+        auraG.ellipse(x, y + 4, 28, 10)
+          .fill({ color: 0xFFF7F2, alpha: groundAlpha })
+          .stroke({ color: 0x6B3A5B, width: 1.5, alpha: groundAlpha });
       }
 
-      // Vòng hào quang Rim-Light ôm phía sau lưng (không đè lên mặt hay quần áo nhân vật):
-      const pulse = 1 + Math.sin(this.time * 10) * 0.06;
+      // Quầng sáng tĩnh trắng / hồng nhạt rất nhẹ phía sau người (không dùng màu vàng, không nhấp nháy pulse)
       const centerY = y - 30;
-      auraG.ellipse(x, centerY, 26 * pulse, 42 * pulse)
-        .fill({ color: 0xFFF7F2, alpha: 0.35 })
-        .stroke({ color: 0xFFE082, width: 5, alpha: 0.9 });
-      auraG.ellipse(x, centerY, 29 * pulse, 45 * pulse)
-        .stroke({ color: 0xF72585, width: 2.5, alpha: 0.85 });
+      auraG.ellipse(x, centerY, 28, 44)
+        .fill({ color: 0xFFFFFF, alpha: 0.22 })
+        .stroke({ color: 0xFF8FAB, width: 2.0, alpha: 0.35 });
     }
 
     // 3. Vệt sao lấp lánh (Trailing sparkles) theo sau người khi bay lên
@@ -193,11 +191,10 @@ export class VictimHighlightManager {
       sprite.setFloating(0, rot, enterZoom, enterZoom);
     }
 
-    // 5. Bubble tên phóng lớn (1.8x) nảy lên
-    if (sprite.bubble) {
-      const bounce = Math.sin(this.time * 12) * 3.5;
-      sprite.bubble.root.y += bounce;
-      sprite.bubble.root.scale.set(1.8, 1.8);
+    // 5. (4D-5) Bảng tên bám theo và thu nhỏ dần từ 1.65x về 0.60x theo tiến trình
+    if (sprite.bubble && sprite.bubble.root.visible) {
+      const nameScale = Math.max(0.60, 1.65 - progress * (1.65 - 0.60));
+      sprite.bubble.root.scale.set(nameScale, nameScale);
     }
   }
 
@@ -278,6 +275,12 @@ export class VictimHighlightManager {
   public onVictimSwallowed(spriteId: string): void {
     this.activeVictimIds.delete(spriteId);
 
+    const sp = this.victimSprites.get(spriteId);
+    if (sp?.built?.bodyContainer) {
+      sp.built.bodyContainer.tint = 0xffffff;
+    }
+    this.victimSprites.delete(spriteId);
+
     const auraG = this.victimAuras.get(spriteId);
     if (auraG) {
       auraG.clear();
@@ -311,6 +314,13 @@ export class VictimHighlightManager {
       p.g.destroy();
     }
     this.particles = [];
+
+    this.victimSprites.forEach((sp) => {
+      if (sp?.built?.bodyContainer) {
+        sp.built.bodyContainer.tint = 0xffffff;
+      }
+    });
+    this.victimSprites.clear();
 
     this.victimAuras.forEach((auraG) => {
       auraG.destroy();

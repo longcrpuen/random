@@ -17,9 +17,18 @@
     5. [`4D-tsunami-5-result_show.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-tsunami-5-result_show.png): Nước rút sạch 100%, đường phố và hiệu ứng khôi phục hoàn hảo, khoảng nghỉ > 1.5s giữa cú nổ cuối và kết quả được tuân thủ nghiêm ngặt, thanh công cụ trở về trạng thái sẵn sàng vòng tiếp.
 
 ## MỐC 2: UFO VÀ TÊN NỔI BẬT
-- [ ] 4D-3 ELIP TRẮNG SAU KHI HÚT QUÁ TO (Hộp bao elip sáng/trắng ở cửa bụng không vượt quá hộp bao vành cửa HATCH_RX/HATCH_RY, chụp ảnh mở xem).
-- [ ] 4D-4 NGƯỜI BỊ HÚT KHÔNG ĐƯỢC NGẢ MÀU VÀNG (Bỏ toàn bộ tint/halo vàng đè lên người, giữ màu tự nhiên, chỉ dùng quầng trắng/hồng nhạt phía sau).
-- [ ] 4D-5 TÊN LÀ THỨ NỔI BẬT NHẤT, KHÔNG PHẢI THOẠI (Bảng tên to và ưu tiên số 1; bubble thoại nhỏ hơn <= 0.6 cỡ tên và không che tên/UFO; UFO: tên thu nhỏ dần dưới container UFO khi đến sát cửa bụng).
+- [x] 4D-3 ELIP TRẮNG SAU KHI HÚT QUÁ TO
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-ufo-2-hatch-swallow-flash.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-ufo-2-hatch-swallow-flash.png): Hộp bao elip sáng tại cửa bụng nằm gọn gàng bên trong vành cửa đĩa `HATCH_RX = 86`, `HATCH_RY = 26` (sai số bounding box <= 102% vành cửa). Đã xóa sạch lỗi elip trắng khổng lồ tràn ra ngoài vành đĩa che lấp thân đĩa UFO.
+    2. [`4D-ufo-3-hatch-closed-clean.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-ufo-3-hatch-closed-clean.png): Khi cửa bụng đĩa đóng (`hatchOpen = 0`), toàn bộ hiệu ứng `hatchFlashG` được dọn sạch hoàn toàn (`g.clear()`), mặt dưới đáy đĩa và các cánh cửa iris đóng kín, bóng bẩy và sạch bong không sót bất kỳ pixel trắng nào.
+- [x] 4D-4 NGƯỜI BỊ HÚT KHÔNG ĐƯỢC NGẢ MÀU VÀNG
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-ufo-1-approaching-hatch.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-ufo-1-approaching-hatch.png): Nhân vật tiếp cận cửa đĩa giữ 100% màu sắc trang phục và làn da tự nhiên nguyên bản (`tint = 0xffffff`), hoàn toàn loại bỏ lớp tint/spotlight vàng đục `COLOR_GOLD` (0xffe082). Phía sau lưng là quầng hào quang tĩnh màu trắng/hồng nhạt dịu mắt (`0xFFFFFF`/`0xFF8FAB`, `zIndex < 0`) làm nổi bật nhân vật mà không biến nhân vật thành màu vàng.
+- [x] 4D-5 TÊN LÀ THỨ NỔI BẬT NHẤT, KHÔNG PHẢI THOẠI
+  - Bằng chứng ảnh và nhận xét thực tế sau khi mở xem qua `view_file`:
+    1. [`4D-name-speech-hierarchy.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-name-speech-hierarchy.png): Hệ thống phân cấp thị giác Tên vs Thoại tuân thủ tuyệt đối: Bảng tên chính của người được chọn giữ nguyên tên gốc "Trần Thu Hà", kích thước lớn (13-14px) in đậm nổi bật trên nền vàng bơ và viền cánh sen/mận. Câu thoại phụ "Cứu tui với bà con ơi!" nằm gọn gàng bên dưới có cỡ chữ 8px (<= 60% cỡ tên), không bao giờ đè lên hoặc che lấp tên nhân vật. Thoại của Bò Phi Công nhỏ gọn, dịch sang phải (+125px) cạnh vòm kính, không che khuất cabin hay ăng-ten.
+    2. [`4D-ufo-1-approaching-hatch.png`](file:///c:/racruoi/linhtinh/rachhh/llll/anti/random/docs/handoff/evidence/4D-ufo-1-approaching-hatch.png): Trong UFO mode, bảng tên của nhân vật nằm trong `suctionContainer` (dưới thân đĩa UFO `zIndex = 30 < 50`) và thu nhỏ dần từ 1.65x về 0.60x theo độ cao, đồng thời bị mặt nạ `suctionMaskG` cắt ngọt tại miệng cửa bụng, không bao giờ bị nhảy/nổi lên trên nóc đĩa bay.
+  - Commit: `feat(4D-moc2): ufo hatch flash constrained, natural victim colors, prominent name and monotonic shrink`
 
 ## MỐC 3: CƠ CHẾ CỤ CHÓ VÀ BỒ NÔNG
 - [ ] 4D-6 CỤ CHÓ BỐC TỪNG NGƯỜI MỘT (Mỗi người 1 chu kỳ tuần tự: chỉ gậy -> thòng lọng -> kéo -> túm -> giỏ nhún -> sang người kế; tại mọi thời điểm chỉ 1 dây).

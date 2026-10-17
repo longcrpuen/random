@@ -175,15 +175,18 @@ export const ufoMode: UFOPickMode = {
     const beam = new TractorBeam();
     const gagManager = new UFOGagManager(worldScene.ufoLayer);
     let highlightManager: VictimHighlightManager | null = null;
+    let suctionContainer: Container | null = null;
+    let suctionMaskG: Graphics | null = null;
     activeUfoActor = ufo;
 
     // Đăng ký Bò Phi Công vào SpeechManager (externalSpeaker) để nhận câu thoại Speech API
-    // TUYỆT ĐỐI KHÔNG đăng ký vào world.actors theo H1 (tránh bị applyEffect và actorScale can thiệp)
+    // 4D-5: Thoại bò phi công nhỏ, đặt cạnh mái kính (+125px), không che thân UFO, mái kính hay ăng-ten
     speech.registerExternalSpeaker({
       id: ufo.pilot.id,
       root: ufo.pilot.root,
       name: 'Bò Phi Công',
-      headOffset: -125,
+      headOffset: -30,
+      offsetX: 125,
     });
 
     ufo.x = ufoTargetX;
@@ -209,29 +212,25 @@ export const ufoMode: UFOPickMode = {
     highlightManager = new VictimHighlightManager(worldScene.ufoLayer);
 
     // Container hút người bị hút và Mask cắt tại mép cửa bụng đĩa
-    const suctionContainer = new Container();
+    suctionContainer = new Container();
     suctionContainer.label = 'UFOSuctionContainer';
 
-    const suctionMaskG = new Graphics();
+    suctionMaskG = new Graphics();
     suctionMaskG.label = 'UFOSuctionMask';
     suctionContainer.mask = suctionMaskG;
 
-    // SẮP XẾP THỨ TỰ LỚP HIỂN THỊ (Z-ORDER) THEO 4B-06:
-    // Layer 1 (zIndex = 10): Thân đĩa bay ufo.root (sau cửa)
-    // Layer 2 (zIndex = 20): Cửa mở bụng đĩa ufo.hatchLayer
-    // Layer 3 (zIndex = 30): Chùm tia sáng TractorBeam beam.root
-    // Layer 4 (zIndex = 40): Các nhân vật bị hút suctionContainer
+    // SẮP XẾP THỨ TỰ LỚP HIỂN THỊ (Z-ORDER) THEO 4D-5:
+    // suctionContainer (zIndex = 30) nằm DƯỚI thân đĩa ufo.root (zIndex = 50)
     worldScene.ufoLayer.sortableChildren = true;
-    ufo.root.zIndex = 10;
-    ufo.hatchLayer.zIndex = 20;
-    beam.root.zIndex = 30;
-    highlightManager.root.zIndex = 35;
-    suctionContainer.zIndex = 40;
+    beam.root.zIndex = 20;
+    highlightManager.root.zIndex = 25;
+    suctionContainer.zIndex = 30;
+    ufo.root.zIndex = 50;
 
-    worldScene.ufoLayer.addChild(ufo.root);
     worldScene.ufoLayer.addChild(beam.root);
     worldScene.ufoLayer.addChild(highlightManager.root);
     worldScene.ufoLayer.addChild(suctionContainer);
+    worldScene.ufoLayer.addChild(ufo.root);
 
     // Thu thập đồ vật đường phố để tác động trọng lực
     const propsStates: PropOriginalState[] = [];
@@ -605,6 +604,9 @@ export const ufoMode: UFOPickMode = {
               victimStartCoords.push({ x: 0, y: 0 });
             }
             suctionContainer.addChild(s.root);
+            if (s.bubble) {
+              suctionContainer.addChild(s.bubble.root);
+            }
           });
 
           // YÊU CẦU C2 & I2: Đăng ký danh sách nạn nhân, tạo bóng đất thu nhỏ dần và halo tĩnh
@@ -692,6 +694,14 @@ export const ufoMode: UFOPickMode = {
               sprite.setFloating(0, swayRot, uniformZoom, uniformZoom);
               sprite.root.scale.set(uniformZoom, uniformZoom);
 
+              // 4D-5: Bảng tên bám theo người bên trong suctionContainer (nằm dưới ufo.root và bị mask tại hp.y)
+              // Thu nhỏ dần từ 1.65x về 0.60x theo tiến trình hút, tuyệt đối không chèn lên thân UFO
+              if (sprite.bubble && sprite.bubble.root.visible) {
+                const nameScale = Math.max(0.60, 1.65 - rawProg * (1.65 - 0.60));
+                sprite.bubble.root.scale.set(nameScale, nameScale);
+                sprite.bubble.root.position.set(bezierPos.x, bezierPos.y + sprite.getHeadOffsetY() * uniformZoom - 12);
+              }
+
               // Tóc và nếp áo bay ngược lên
               if (sprite.built.backHairContainer) {
                 sprite.built.backHairContainer.rotation = -0.28 + Math.sin(runningTime * 10) * 0.18;
@@ -727,7 +737,10 @@ export const ufoMode: UFOPickMode = {
 
                 highlightManager?.onVictimSwallowed(sprite.id);
                 sprite.root.visible = false;
-                if (sprite.bubble) sprite.bubble.setVisible(false);
+                if (sprite.bubble) {
+                  sprite.bubble.setVisible(false);
+                  sprite.bubble.root.visible = false;
+                }
                 sprite.hideCapturedWinnerName();
 
                 ufo.pilot.setMood('point');
@@ -905,6 +918,12 @@ export const ufoMode: UFOPickMode = {
         highlightManager.destroy();
         highlightManager = null;
       }
+
+      chosenSprites.forEach((s) => {
+        if (s && s.bubble && worldScene.crowdManager) {
+          worldScene.crowdManager.bubblesContainer.addChild(s.bubble.root);
+        }
+      });
 
       if (suctionContainer) {
         suctionContainer.mask = null;

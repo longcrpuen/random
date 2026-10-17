@@ -122,10 +122,10 @@ describe('PHASE 3i — MỐC I3: BẢNG TÊN TẬP TRUNG (ÁP DỤNG MỌI CHẾ
       const p2 = crowd.sprites.find((s) => s.id === 'p2');
       expect(p2?.bubble?.text).not.toBe('Chào bạn!');
 
-      // p1 trúng -> được phép nói chuyện
+      // p1 trúng -> được phép nói chuyện (ở caption phụ theo 4D-5 để giữ tên chính)
       speech.say('p1', 'Cứu tôi với!', { owner: 'ufo' });
       const p1 = crowd.sprites.find((s) => s.id === 'p1');
-      expect(p1?.bubble?.text).toBe('Cứu tôi với!');
+      expect(p1?.bubble?.captionText).toBe('Cứu tôi với!');
     });
 
     it('khi bắt đầu focus, thoại cũ của người không trúng bị dọn sạch', () => {

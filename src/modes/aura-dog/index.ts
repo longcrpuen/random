@@ -13,6 +13,31 @@ export { OogwayPeachVortex } from './oogway-vortex';
 export { drawCutePinkAngelCloudMount };
 
 /**
+ * 4G-08: Tối ưu tốc độ bỏ vào giỏ khi bốc nhiều người (Aura Dog Mode)
+ * - singleCollectFlightMs = 480ms (nhanh, gọn, dứt khoát)
+ * - collectStaggerMs co giãn theo N, tổng lệch pha <= 850ms
+ * - Tổng pha thu vào giỏ luôn < 1.4s dù N = 20
+ */
+export function computeAuraDogCollectTiming(
+  count: number,
+  dramaFactor = 1.0
+): {
+  singleCollectFlightMs: number;
+  collectStaggerMs: number;
+  totalCollectPhaseMs: number;
+} {
+  const singleCollectFlightMs = Math.round(480 * dramaFactor);
+  const collectStaggerMs =
+    count <= 1 ? 0 : Math.round(Math.min(150, Math.round(850 / (count - 1))) * dramaFactor);
+  const totalCollectPhaseMs = singleCollectFlightMs + (count - 1) * collectStaggerMs;
+  return {
+    singleCollectFlightMs,
+    collectStaggerMs,
+    totalCollectPhaseMs,
+  };
+}
+
+/**
  * 4F-10: Đệm Mây Kẹo Bông Hồng Có Cánh Thiên Thần Cute & Sao Băng
  * Nâng bổng các nhân vật chosen lên không trung khi Cụ Chó gõ trượng
  */
@@ -33,8 +58,6 @@ export class LotusPedestalEffect extends Container {
 }
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
 import { globalEventBus } from '../../core/event-bus';
-import { WORLD_COLORS } from '../../world/types';
-import { StyleKit } from '../../world/style/stylekit';
 import { stage } from '../../world/stage';
 import { camera } from '../../world/camera';
 import { unlockPose, type PersonSprite } from '../../world/person-sprite';
@@ -97,9 +120,6 @@ let cleanupFn: (() => void) | null = null;
  *   + Gọi camera.focus nhẹ vào người được Cụ chỉ gậy (theo config.cameraFocus); gọi camera.reset khi hoàn tất.
  *   + Chú cún nhỏ đi theo phát ngôn câu thoại hài hước qua speech.say('creature-dog', ...).
  */
-function getPersonCollarPosition(sp: PersonSprite): { x: number; y: number } {
-  return { x: sp.x, y: sp.y - 36 * (sp.root.scale.y || 1) };
-}
 
 export const auraDogMode: AuraDogModePlugin = {
   id: 'aura-dog',
@@ -461,222 +481,119 @@ export const auraDogMode: AuraDogModePlugin = {
       if (isAborted) return;
 
       // ========================================================
-      // GIAI ĐOẠN 3: MỞ NÚT HỒ LÔ TIÊN & DẢI LỤA ÁNH SÁNG CUỐN XOẮN ỐC (1600ms) — 4C-11
-      // Bọc an toàn qua choreo.step('gourd_suction', { maxMs, onTimeout })
+      // GIAI ĐOẠN 3: THU NGƯỜI TỪ ĐỆM MÂY HỒNG VÀO GIỎ / HỒ LÔ SAU LƯNG CỤ CHÓ (4G-08)
+      // 1. singleCollectFlightMs = 480ms (nhanh, gọn, dứt khoát).
+      // 2. collectStaggerMs co giãn theo N, khóa trần tổng thời gian lệch pha <= 850ms!
       // ========================================================
-      // ========================================================
-      // GIAI ĐOẠN 3: CỤ CHÓ BỐC TỪNG NGƯỜI MỘT TUẦN TỰ (4D-6)
-      // Mỗi người một chu kỳ:
-      // target_i -> lasso_i -> pull_i -> grab_i -> basket_i
-      // Tại mọi thời điểm CHỈ DUY NHẤT 1 người bị thòng lọng/kéo!
-      // ========================================================
-      const durPerVictim = (victimCount === 1 ? 2.8 : Math.max(1.7, 2.8 - (victimCount - 1) * 0.08)) * dramaFactor;
+      const { singleCollectFlightMs, collectStaggerMs, totalCollectPhaseMs } =
+        computeAuraDogCollectTiming(victimCount, dramaFactor);
+      const totalCollectSec = totalCollectPhaseMs / 1000;
 
-      for (let idx = 0; idx < victimCount; idx++) {
-        if (isAborted) return;
-        const victimSprite = chosenSprites[idx]!;
-        const orig = originalPositions.get(victimSprite.id) || {
-          x: victimSprite.root.position.x,
-          y: victimSprite.root.position.y,
-        };
-        const lotus = lotusPedestals[idx];
-        const startY = Math.min(orig.y - 75 * lassoScale, 320);
+      const timelineCollect = new ChoreoTimeline();
+      timelineCollect.addLabel('collect_start', 0);
 
-        const timelineVictim = new ChoreoTimeline();
-        timelineVictim.addLabel(`target_${idx}`, 0);
-        timelineVictim.addLabel(`lasso_${idx}`, 0.15 * durPerVictim);
-        timelineVictim.addLabel(`pull_${idx}`, 0.40 * durPerVictim);
-        timelineVictim.addLabel(`grab_${idx}`, 0.70 * durPerVictim);
-        timelineVictim.addLabel(`basket_${idx}`, 0.85 * durPerVictim);
+      timelineCollect.addCue('collect_start', {
+        label: 'cue_collect_start',
+        sfx: 'sack_pull',
+        visual: () => {
+          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'collect_stream' } as any);
+          dogActor.setGourdOpen(true);
+          dogActor.setHookPose(1.0);
+          ctx.reportProgress?.('action', 0.65);
+        },
+      });
 
-        timelineVictim.addCue(`target_${idx}`, {
-          label: `cue_target_${idx}`,
-          sfx: 'dog_tap',
-          visual: () => {
-            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `target_${idx}` } as any);
-            dogActor.staffAngle = -0.25;
-            // 4D-5: Bảng tên người đang bốc phóng to nổi bật nhất 1.65x
-            victimSprite.revealAsCapturedWinner(1.65);
-            // Các nạn nhân còn lại giữ cỡ vừa bình thường, chưa bị kéo
-            chosenSprites.forEach((other, j) => {
-              if (j !== idx && !dogActor.capturedPersonIds.includes(other.id)) {
-                other.bubble?.restoreName();
-                other.bubble?.setVisible(true);
-                other.bubble?.root.scale.set(1.0, 1.0);
-              }
-            });
-            if (captionsEnabled(ctx.config)) {
-              const line =
-                getPanicLine('dog', ctx.config) ||
-                AURA_DOG_VICTIM_QUIPS[(idx + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
-              speech.say(victimSprite.id, line, { owner: 'aura-dog', ttl: Math.round(durPerVictim * 1000) });
-            }
-            ctx.reportProgress?.('action', 0.45 + 0.40 * ((idx + 0.2) / victimCount));
-          },
-        });
+      timelineCollect.addTween({
+        start: 'collect_start',
+        duration: totalCollectSec,
+        ease: ChoreoEase.linear,
+        onUpdate: (t, _eased, dt) => {
+          totalTime += dt * 0.016;
+          dogActor.updateAura(totalTime);
+          dogActor.updateHover(totalTime);
 
-        timelineVictim.addCue(`lasso_${idx}`, {
-          label: `cue_lasso_${idx}`,
-          sfx: 'sack_pull',
-          visual: () => {
-            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `lasso_${idx}` } as any);
-            dogActor.setGourdOpen(true);
-            victimSprite.setPose('flail', { lock: true });
-          },
-        });
+          const sackMouth = dogActor.getSackMouthPosition();
+          const currentElapsedMs = t * totalCollectPhaseMs;
 
-        timelineVictim.addCue(`pull_${idx}`, {
-          label: `cue_pull_${idx}`,
-          sfx: 'dog_aura',
-          visual: () => {
-            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `pull_${idx}` } as any);
-            ctx.reportProgress?.('action', 0.45 + 0.40 * ((idx + 0.6) / victimCount));
-          },
-        });
+          for (let i = 0; i < victimCount; i++) {
+            const victimSprite = chosenSprites[i]!;
+            const orig = originalPositions.get(victimSprite.id) || {
+              x: victimSprite.root.position.x,
+              y: victimSprite.root.position.y,
+            };
+            const startY = Math.min(orig.y - 75 * lassoScale, 320);
+            const slotStartMs = i * collectStaggerMs;
+            const slotElapsedMs = currentElapsedMs - slotStartMs;
+            const lotus = lotusPedestals[i];
 
-        timelineVictim.addCue(`grab_${idx}`, {
-          label: `cue_grab_${idx}`,
-          sfx: 'dog_tap',
-          visual: () => {
-            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `grab_${idx}` } as any);
-            dogActor.setHookPose(1.0);
-            victimSprite.setPose('dangle', { lock: true });
-          },
-        });
-
-        timelineVictim.addCue(`basket_${idx}`, {
-          label: `cue_basket_${idx}`,
-          sfx: 'result_pop',
-          visual: () => {
-            globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: `basket_${idx}` } as any);
-            dogActor.absorbVictim(victimSprite);
-            dogActor.sackBulge = 1.0;
-            dogActor.setDrawstringCinch(1.0);
-            dogActor.setHookPose(0.0);
-            dogActor.staffAngle = 0;
-            lassoG.clear();
-            victimSprite.hideCapturedWinnerName();
-            victimSprite.bubble?.setVisible(false);
-            if (lotus) lotus.visible = false;
-          },
-        });
-
-        timelineVictim.addTween({
-          start: `target_${idx}`,
-          duration: durPerVictim,
-          ease: ChoreoEase.linear,
-          onUpdate: (t, _eased, dt) => {
-            totalTime += dt * 0.016;
-            dogActor.updateAura(totalTime);
-            dogActor.updateHover(totalTime);
-
-            const tip = dogActor.getStaffTipPosition();
-            const sackMouth = dogActor.getSackMouthPosition();
-            lassoG.clear();
-
-            if (t < 0.15) {
-              // 1. Target: Cụ Chó nhắm trượng, người đứng chờ
+            if (slotElapsedMs < 0) {
+              // Chưa bay: vẫn ở trên đài sen hoa đào
               victimSprite.root.position.set(orig.x, startY);
               victimSprite.x = orig.x;
               victimSprite.y = startY;
               victimSprite.syncTopmostCapturedNamePosition();
-            } else if (t < 0.40) {
-              // 2. Lasso: Dây thòng lọng duy nhất phóng từ đầu trượng tới cổ áo mục tiêu
-              const lassoProg = (t - 0.15) / 0.25;
-              const collar = getPersonCollarPosition(victimSprite);
-              const curEndX = tip.x + (collar.x - tip.x) * lassoProg;
-              const curEndY = tip.y + (collar.y - tip.y) * lassoProg;
-              const midX = (tip.x + curEndX) / 2;
-              const midY = (tip.y + curEndY) / 2 - 15 * lassoScale;
+            } else if (slotElapsedMs < singleCollectFlightMs) {
+              // Đang bay lượn vào giỏ (480ms):
+              const flightProg = slotElapsedMs / singleCollectFlightMs;
+              const flightEased = ChoreoEase.easeInOutQuad(flightProg);
 
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curEndX, curEndY)
-                .stroke(StyleKit.getOuterStrokeOptions(targetDogHeight, { width: 3.6 * lassoScale }));
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curEndX, curEndY)
-                .stroke({ width: 2.6 * lassoScale, color: 0xFF8FAB, join: 'round', cap: 'round' });
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curEndX, curEndY)
-                .stroke({ width: 1.5 * lassoScale, color: WORLD_COLORS.butter, join: 'round', cap: 'round' });
-
-              victimSprite.root.position.set(orig.x, startY);
-              victimSprite.x = orig.x;
-              victimSprite.y = startY;
-              victimSprite.syncTopmostCapturedNamePosition();
-            } else if (t < 0.70) {
-              // 3. Pull: Dây kéo mục tiêu về phía Cụ Chó
-              const pullProg = (t - 0.40) / 0.30;
-              const pullEased = ChoreoEase.easeInOutQuad(pullProg);
-              const curX = orig.x + (tip.x - orig.x) * pullEased;
-              const curY = startY + (tip.y - startY) * pullEased;
+              const curX = orig.x + (sackMouth.x - orig.x) * flightEased;
+              const arcY = -40 * Math.sin(flightProg * Math.PI) * lassoScale;
+              const curY = startY + (sackMouth.y - startY) * flightEased + arcY;
 
               victimSprite.root.position.set(curX, curY);
               victimSprite.x = curX;
               victimSprite.y = curY;
 
-              const midX = (tip.x + curX) / 2;
-              const midY = (tip.y + curY) / 2 - 20 * (1 - pullProg) * lassoScale;
-
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curX, curY)
-                .stroke(StyleKit.getOuterStrokeOptions(targetDogHeight, { width: 3.6 * lassoScale }));
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curX, curY)
-                .stroke({ width: 2.6 * lassoScale, color: 0xFF8FAB, join: 'round', cap: 'round' });
-              lassoG
-                .moveTo(tip.x, tip.y)
-                .quadraticCurveTo(midX, midY, curX, curY)
-                .stroke({ width: 1.5 * lassoScale, color: WORLD_COLORS.butter, join: 'round', cap: 'round' });
+              // Thu nhỏ dần khi chui vào giỏ
+              const shrink = Math.max(0.01, 1 - flightProg * 0.95);
+              victimSprite.root.scale.set(shrink, shrink);
 
               if (lotus) {
-                lotus.alpha = Math.max(0, 1 - pullProg * 2.5);
+                lotus.alpha = Math.max(0, 1 - flightProg * 2.5);
               }
-              victimSprite.syncTopmostCapturedNamePosition();
-            } else if (t < 0.85) {
-              // 4. Grab: Cụ túm cổ áo, vung về phía miệng giỏ tre
-              const grabProg = (t - 0.70) / 0.15;
-              const grabEased = ChoreoEase.easeInOutQuad(grabProg);
-              const curX = tip.x + (sackMouth.x - tip.x) * grabEased;
-              const curY = tip.y + (sackMouth.y - tip.y) * grabEased;
-
-              victimSprite.root.position.set(curX, curY);
-              victimSprite.x = curX;
-              victimSprite.y = curY;
-              victimSprite.syncTopmostCapturedNamePosition();
+              if (flightProg < 0.7) {
+                victimSprite.syncTopmostCapturedNamePosition();
+              } else {
+                victimSprite.hideCapturedWinnerName();
+                if (victimSprite.bubble) victimSprite.bubble.setVisible(false);
+              }
+              dogActor.sackBulge = Math.sin(flightProg * Math.PI) * 1.0;
             } else {
-              // 5. Basket: Thu nhỏ vào giỏ tre, giỏ nhún
-              const basketProg = (t - 0.85) / 0.15;
-              const shrink = Math.max(0.01, 1 - basketProg);
-              victimSprite.root.scale.set(shrink, shrink);
-              victimSprite.root.position.set(sackMouth.x, sackMouth.y + basketProg * 20);
-              dogActor.sackBulge = Math.sin(basketProg * Math.PI) * 1.0;
+              // Đã vào trong giỏ hoàn tất
+              if (!dogActor.capturedPersonIds.includes(victimSprite.id)) {
+                dogActor.absorbVictim(victimSprite);
+              }
+              victimSprite.hideCapturedWinnerName();
+              if (victimSprite.bubble) victimSprite.bubble.setVisible(false);
+              if (lotus) lotus.visible = false;
             }
-          },
-        });
+          }
+        },
+      });
 
-        await choreo.step(`victim_cycle_${idx}`, {
-          maxMs: Math.round(durPerVictim * 1000) + 1200,
-          onTimeout: () => {
-            timelineVictim.cancel();
-          },
-        }, async () => {
-          if (isAborted) return;
-          activeTimeline = timelineVictim;
-          await timelineVictim.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
-        });
-      }
+      await choreo.step('collect_phase', {
+        maxMs: Math.round(totalCollectPhaseMs) + 1200,
+        onTimeout: () => {
+          timelineCollect.cancel();
+        },
+      }, async () => {
+        if (isAborted) return;
+        activeTimeline = timelineCollect;
+        await timelineCollect.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
+      });
 
       // Đảm bảo toàn bộ chosen được ghi nhận vào dogActor
       chosenSprites.forEach((s) => {
         if (!dogActor.capturedPersonIds.includes(s.id)) {
           dogActor.absorbVictim(s);
         }
+        s.hideCapturedWinnerName();
+        if (s.bubble) s.bubble.setVisible(false);
       });
+      dogActor.setDrawstringCinch(1.0);
+      dogActor.setHookPose(0.0);
+      dogActor.staffAngle = 0;
       lassoG.clear();
 
       if (isAborted) return;

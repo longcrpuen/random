@@ -799,6 +799,13 @@ export class StageManager {
   public clearAllWinnerNamePills(): void {
     _worldSceneRef?.clearAllWinnerNamePills();
   }
+
+  /**
+   * 4G-09 & 4G-10: Giải va chạm bảng tên người thắng trên topmostWinnerNameHUD
+   */
+  public resolveWinnerPillCollisions(): void {
+    _worldSceneRef?.resolveWinnerPillCollisions();
+  }
 }
 
 let _worldSceneRef: any = null;

@@ -1228,7 +1228,7 @@ export class CrowdManager {
         sprite.built.bottomsContainer.visible = true;
         sprite.built.bottomsContainer.scale.set(1, 1);
         sprite.built.bottomsContainer.rotation = 0;
-        sprite.built.bottomsContainer.position.set(0, 14);
+        sprite.built.bottomsContainer.position.set(0, 0);
       }
       sprite.setBlushVisible(false);
 

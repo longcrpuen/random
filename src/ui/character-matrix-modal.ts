@@ -451,7 +451,7 @@ export class CharacterMatrixModal {
         item.built.bottomsContainer.scale.set(1, 1);
         item.built.bottomsContainer.rotation = 0;
         item.built.bottomsContainer.skew.set(0, 0);
-        item.built.bottomsContainer.position.set(0, 14);
+        item.built.bottomsContainer.position.set(0, 0);
       }
     }
   }

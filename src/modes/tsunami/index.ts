@@ -18,6 +18,50 @@ import { captionsEnabled, getPanicLine, getQuip } from '../../core/quips';
 export { computeBubbleLayout, type BubbleSlot };
 export { TsunamiWaterSplash, TsunamiDizzyStars } from './landing-effect';
 
+/**
+ * 4G-09: Thuật toán Dàn Lưới Bong Bóng Toàn Màn Hình Cho Mode Sóng Thần
+ * - Chiều ngang an toàn từ xMin = 185 đến xMax = 1735 (rộng 1550px)
+ * - Tối đa 5 bong bóng/hàng (khoảng cách >= 310px cho bảng tên)
+ * - So le tổ ong giữa hàng chẵn và lẻ, rowGapY = 152px
+ */
+export function computeTsunamiBubbleSlot(
+  index: number,
+  total: number,
+  stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
+): { hoverX: number; hoverY: number; bubbleScale: number } {
+  const safeLeft = stageBounds.xMin + 185;
+  const safeRight = stageBounds.xMax - 185;
+  const usableWidth = safeRight - safeLeft; // 1550px
+
+  // Tối đa 5 bong bóng trên 1 hàng ngang để mỗi bong bóng có >= 310px không gian ngang cho bảng tên!
+  const maxCols = total <= 5 ? total : 5;
+  const totalRows = Math.ceil(total / maxCols);
+  const row = Math.floor(index / maxCols);
+  const colInRow = index % maxCols;
+  const itemsInThisRow = Math.min(maxCols, total - row * maxCols);
+
+  // Khoảng cách ngang rộng rãi giữa các cột trong hàng:
+  const colSpacing =
+    itemsInThisRow <= 1 ? 0 : Math.min(340, usableWidth / (itemsInThisRow - 1));
+  const rowTotalW = colSpacing * (itemsInThisRow - 1);
+  let rowStartX = (stageBounds.xMin + stageBounds.xMax) * 0.5 - rowTotalW * 0.5;
+
+  // Dịch so le tổ ong (Honeycomb Offset) giữa hàng chẵn và hàng lẻ khi có >= 2 hàng:
+  if (totalRows >= 2 && itemsInThisRow === maxCols) {
+    rowStartX += row % 2 === 0 ? -28 : 28;
+  }
+
+  const hoverX = rowStartX + colInRow * colSpacing;
+
+  // Phân bố chiều dọc từ y = 155px xuống, cách nhau 152px mỗi hàng:
+  const topBaseY = totalRows <= 1 ? 260 : totalRows === 2 ? 205 : totalRows === 3 ? 165 : 140;
+  const rowGapY = totalRows <= 2 ? 170 : totalRows === 3 ? 152 : 132;
+  const hoverY = topBaseY + row * rowGapY;
+
+  const bubbleScale = total <= 6 ? 1.0 : total <= 12 ? 0.9 : 0.82;
+  return { hoverX, hoverY, bubbleScale };
+}
+
 let activeTimeline: ChoreoTimeline | null = null;
 let isAborted: boolean = false;
 
@@ -265,37 +309,25 @@ export const tsunamiMode: TsunamiPickMode = {
     const dizzyEffects: { dizzy: TsunamiDizzyStars; sprite: PersonSprite }[] = [];
     const bubbleFxLayers: Graphics[] = [];
 
-    // Phân bổ trước vị trí đích (layout slots) cho N người trúng theo stage.visibleRect và actorScale (D1)
+    // 4G-09: Tạo sẵn bubbleActors cho N người trúng theo lưới dàn rộng computeTsunamiBubbleSlot
     const N = chosenSprites.length;
-    const slots = computeBubbleLayout(
-      N,
-      screenWidth,
-      screenHeight,
-      groundY,
-      actorScale,
-      stageBounds,
-      visibleRect
-    );
-
-    // Tạo sẵn bubbleActors cho N người trúng ngay từ đầu để timeline ghi nhận đầy đủ các nhãn pop_i, fall_i, landed_i (4D-2)
     for (let i = 0; i < N; i++) {
       const sprite = chosenSprites[i]!;
-      const slot = slots[i] ?? {
-        targetX: sprite.x,
-        targetY: 240,
-        radius: 66,
-      };
+      const tsunamiSlot = computeTsunamiBubbleSlot(i, N, stageBounds);
+      const targetX = tsunamiSlot.hoverX;
+      const targetY = tsunamiSlot.hoverY;
+      const radius = 66 * tsunamiSlot.bubbleScale;
 
       const bubble = new AirBubbleActor(
         sprite.person?.name || sprite.name || 'Người Trúng',
-        slot.radius,
-        actorScale
+        radius,
+        actorScale * tsunamiSlot.bubbleScale
       );
       bubble.reducedEffects = reducedEffects;
       bubble.startX = sprite.x;
       bubble.startY = sprite.y;
-      bubble.targetX = slot.targetX;
-      bubble.targetY = slot.targetY;
+      bubble.targetX = targetX;
+      bubble.targetY = targetY;
       bubble.x = sprite.x;
       bubble.y = sprite.y;
       bubble.scale.set(0, 0);
@@ -516,11 +548,12 @@ export const tsunamiMode: TsunamiPickMode = {
             bubble.updatePhysics(dt);
           });
 
-          // 4F-11: Giữ bảng tên to rõ WinnerNamePill rực rỡ xuyên suốt phase_c
+          // 4F-11 & 4G-09: Giữ bảng tên to rõ WinnerNamePill rực rỡ và giải va chạm chống đè chữ
           chosenSprites.forEach((sprite) => {
             stage.showWinnerNamePill(sprite);
             stage.syncWinnerNamePillPosition(sprite);
           });
+          stage.resolveWinnerPillCollisions();
         },
       });
 
@@ -629,6 +662,7 @@ export const tsunamiMode: TsunamiPickMode = {
             if (chosenSprite) {
               stage.showWinnerNamePill(chosenSprite);
               stage.syncWinnerNamePillPosition(chosenSprite);
+              stage.resolveWinnerPillCollisions();
             }
           },
         });

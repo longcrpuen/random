@@ -302,13 +302,15 @@ export const ufoMode: UFOPickMode = {
           actors.applyEffectToKind('prop', 'wind', { intensity: 0.8, direction: 1 });
           actors.applyEffectToKind('creature', 'panic', { intensity: 1.0 });
 
-          // 3. Toàn cảnh hoảng loạn, chạy tán loạn
+          // 3. Toàn cảnh hoảng loạn, chạy tán loạn (Giai đoạn 1: mặc nguyên đồ, chạy panicRun)
           allSprites.forEach((sprite, idx) => {
+            sprite.unlockPose();
             sprite.restoreOuterBottomsAfterRound();
             sprite.setLevitationOffset(0);
             sprite.setLookUp(false);
             const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
             sprite.setPanic(true, dir);
+            sprite.setPose('panicRun', { force: true });
 
             const panicLine = getPanicLine('ufo', ctx.config) || 'Á á á cái gì đang tới vậy?!';
             speech.say(sprite.id, panicLine, { owner: 'ufo', ttl: 2200 });
@@ -338,6 +340,7 @@ export const ufoMode: UFOPickMode = {
       // Đĩa bay từ trên hạ xuống vị trí lơ lửng (có đung đưa nhẹ),
       // Bò phi công trong mái kính chăm chú quan sát (mood: 'focused'),
       // Âm thanh bò kêu 'cow_moo' và thoại Bò qua Speech API.
+      // (Vẫn thuộc Phase 1: Mọi người chạy hoảng loạn panicRun, mặc nguyên đồ!)
       // =========================================================================
       const durDescent = 1.4 * dramaFactor;
       timeline.addLabel('phase_descent', durIntro);
@@ -358,6 +361,16 @@ export const ufoMode: UFOPickMode = {
           backdrop.setEffect('dim', { intensity: 0.68 });
           backdrop.setEffect('tint', { intensity: 0.75, color: 0xd8b4e2 });
           backdrop.setEffect('shake', { intensity: 0.45, duration: durDescent });
+
+          // 4G-06: Đảm bảo toàn bộ sprites vẫn đang ở Phase 1: mặc nguyên đồ, chạy hoảng loạn
+          allSprites.forEach((sprite, idx) => {
+            if (!sprite.alive) return;
+            sprite.restoreOuterBottomsAfterRound();
+            sprite.setLevitationOffset(0);
+            const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
+            sprite.setPanic(true, dir);
+            sprite.setPose('panicRun', { force: true });
+          });
         },
       });
 
@@ -391,7 +404,7 @@ export const ufoMode: UFOPickMode = {
       // H5: Đồng bộ qua choreo.ts với nhãn:
       // - lever_pull (bò KÉO CẦN GẠT: móng nắm cần, cần nghiêng về phía trước khoảng 30 độ, vai và đầu bò hơi ngả theo, mặt chăm chú)
       // - rồi hatch_open (mở trong khoảng 0.8 đến 1.2 giây)
-      // - rồi tia hút bắt đầu hiện khi cửa mở khoảng 60%.
+      // - rồi tia hút bắt đầu hiện khi cửa mở khoảng 60% (t >= 0.6).
       // =========================================================================
       const durLeverPull = 0.35 * dramaFactor;
       const durHatchOpen = 1.0 * dramaFactor; // mở trong khoảng 0.8 đến 1.2 giây
@@ -413,6 +426,16 @@ export const ufoMode: UFOPickMode = {
           ufo.pilot.setMood('pull');
           audio.play('cow_moo');
           speech.say(ufo.pilot.id, 'Kéo cần gạt! Bật máy hút!', { owner: 'ufo', ttl: 2000, priority: 2 });
+
+          // 4G-06: Đảm bảo quần áo vẫn nguyên vẹn trước khi bật tia hút
+          allSprites.forEach((sprite, idx) => {
+            if (!sprite.alive) return;
+            sprite.restoreOuterBottomsAfterRound();
+            sprite.setLevitationOffset(0);
+            const dir = (idx % 2 === 0 ? 1 : -1) * (idx % 3 === 0 ? -1 : 1);
+            sprite.setPanic(true, dir);
+            sprite.setPose('panicRun', { force: true });
+          });
         },
       });
 
@@ -456,7 +479,9 @@ export const ufoMode: UFOPickMode = {
               actors.applyEffectToKind('npc', 'panic', { intensity: 0.8 });
               actors.applyEffectToKind('creature', 'float', { phase: 0 });
 
-              // 4F-07: Chuyển sang MỨC ĐỘ 2 - UFO Bật Tia Hút: Quần/váy bay lên, mọi người lơ lửng, cử động liên tục
+              // 4G-06: Chuyển sang GIAI ĐOẠN 2 - UFO Bật Tia Hút (t >= 0.6):
+              // Quần dài Nam tuột mất lộ quần đùi chấm bi, váy ngoài Nữ bay mất lộ quần đùi mặc trong,
+              // Nam múa may khua chân tay ufoMaleFlail, Nữ che quần đùi trong ufoFemaleCover, mọi người lơ lửng
               allSprites.forEach((sprite) => {
                 if (!sprite.alive) return;
                 const gender = sprite.person?.gender || sprite.built.config.gender;

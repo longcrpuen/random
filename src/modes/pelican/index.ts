@@ -22,6 +22,32 @@ export { PelicanActor } from './pelican-actor';
 export { DizzyStarsEffect } from './dizzy-stars';
 export { SpitParticlesEffect } from './spit-particles';
 
+/**
+ * 4G-10: Thuật toán Trải Rộng Điểm Rơi Hình Quạt Cho Mode Bồ Nông
+ * Trải đều từ x = 190 đến x = 1730 (usableWidth = 1540px),
+ * tối đa 5 người/hàng (cách nhau >= 310px), nếu N > 5 thì chia hàng so le sâu dần trên phố.
+ */
+export function computePelicanLandingSlot(
+  index: number,
+  total: number,
+  stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
+): { landX: number; landY: number } {
+  const usableWidth = stageBounds.xMax - stageBounds.xMin - 380; // 1540px (từ x=190 đến x=1730)
+  const maxCols = 5; // Tối đa 5 người trên 1 hàng ngang -> cách nhau >= 310px!
+  const row = Math.floor(index / maxCols);
+  const col = index % maxCols;
+  const countInRow = Math.min(maxCols, total - row * maxCols);
+
+  const spacingX = countInRow <= 1 ? 0 : Math.min(330, usableWidth / (countInRow - 1));
+  const rowWidth = spacingX * (countInRow - 1);
+  const startX =
+    (stageBounds.xMin + stageBounds.xMax) * 0.5 - rowWidth * 0.5 + (row % 2 === 1 ? 30 : 0);
+
+  const landX = startX + col * spacingX;
+  const landY = 435 + row * 120 + (col % 2) * 26; // So le nhẹ độ cao y giữa người chẵn và lẻ!
+  return { landX, landY };
+}
+
 export const PELICAN_PANIC_QUIPS = [
   'Bồ nông ăn thịt người kìa!',
   'Chạy đii nó nuốt kìa!',
@@ -676,28 +702,10 @@ export const pelicanMode: PickMode = {
         }
         ctx.reportProgress?.('ia_ra', 0.70);
 
-        // Tính toán các điểm tiếp đất destX độc lập, không đè nhau, cách nhau >= 45 * actorScale trong stage.bounds
-        const destXList: number[] = [];
-        const minPersonSpacing = Math.max(48 * actorScale, 45);
-        if (victimCount === 1) {
-          destXList.push(stage.clampCrowd({ x: centerTarget.x + 60 * pelican.scale.x, y: groundY }, 30).x);
-        } else {
-          const totalSpan = (victimCount - 1) * minPersonSpacing;
-          const maxAvailSpan = bounds.width - 80;
-          if (totalSpan <= maxAvailSpan) {
-            let startX = centerTarget.x - totalSpan / 2;
-            if (startX < bounds.xMin + 40) startX = bounds.xMin + 40;
-            if (startX + totalSpan > bounds.xMax - 40) startX = bounds.xMax - 40 - totalSpan;
-            for (let k = 0; k < victimCount; k++) {
-              destXList.push(startX + k * minPersonSpacing);
-            }
-          } else {
-            const step = maxAvailSpan / (victimCount - 1);
-            for (let k = 0; k < victimCount; k++) {
-              destXList.push(bounds.xMin + 40 + k * step);
-            }
-          }
-        }
+        // 4G-10: Tính toán các điểm tiếp đất hình rẻ quạt rộng rãi khắp phố x ∈ [190, 1730]
+        const landingSlots = chosenSprites.map((_, k) =>
+          computePelicanLandingSlot(k, victimCount, stage.bounds)
+        );
 
         const flightDur =
           (victimCount === 1 ? 1.05 : Math.max(0.75, 1.05 / Math.pow(victimCount, 0.25))) *
@@ -712,10 +720,10 @@ export const pelicanMode: PickMode = {
             onTimeout: () => {
               for (let k = 0; k < victimCount; k++) {
                 const sp = chosenSprites[k]!;
-                const destX = destXList[k]!;
-                sp.x = destX;
-                sp.y = groundY;
-                sp.root.position.set(destX, groundY);
+                const slot = landingSlots[k]!;
+                sp.x = slot.landX;
+                sp.y = slot.landY;
+                sp.root.position.set(slot.landX, slot.landY);
                 sp.root.rotation = 0;
                 sp.resetPose();
               }
@@ -745,12 +753,14 @@ export const pelicanMode: PickMode = {
                 // Cập nhật vị trí từng người theo quỹ đạo parabol tỏa hình quạt
                 for (let k = 0; k < victimCount; k++) {
                   const sp = chosenSprites[k]!;
-                  const destX = destXList[k]!;
+                  const slot = landingSlots[k]!;
+                  const destX = slot.landX;
+                  const destY = slot.landY;
                   const fanFactor = 1.0 + 0.35 * Math.sin(((k + 0.5) / victimCount) * Math.PI);
                   const arcHeight = (victimCount > 5 ? 70 : 100) * actorScale * fanFactor;
 
                   sp.x = spitStartX + (destX - spitStartX) * t;
-                  sp.y = spitStartY + (groundY - spitStartY) * t - Math.sin(t * Math.PI) * arcHeight;
+                  sp.y = spitStartY + (destY - spitStartY) * t - Math.sin(t * Math.PI) * arcHeight;
                   sp.root.position.set(sp.x, sp.y);
 
                   // Xoay tít trên không
@@ -765,6 +775,7 @@ export const pelicanMode: PickMode = {
 
                   sp.syncTopmostCapturedNamePosition();
                 }
+                stage.resolveWinnerPillCollisions();
 
                 if (t >= 1.0) {
                   parabolDone();
@@ -792,11 +803,13 @@ export const pelicanMode: PickMode = {
 
         for (let k = 0; k < victimCount; k++) {
           const sp = chosenSprites[k]!;
-          const destX = destXList[k]!;
+          const slot = landingSlots[k]!;
+          const destX = slot.landX;
+          const destY = slot.landY;
 
-          sp.y = groundY;
+          sp.y = destY;
           sp.x = destX;
-          sp.root.position.set(destX, groundY);
+          sp.root.position.set(destX, destY);
           sp.root.rotation = 0;
           sp.root.scale.set(actorScale, actorScale);
           sp.resetPose();
@@ -821,6 +834,7 @@ export const pelicanMode: PickMode = {
 
           globalEventBus.emit('mode:progress', { mode: 'pelican', phase: `landed_${k}` } as any);
         }
+        stage.resolveWinnerPillCollisions();
 
         // CÔNG BỐ KẾT QUẢ: giữ nhịp choáng váng với vòng 3 ngôi sao và bong bóng tên phóng to đủ lâu (800ms)
         await new Promise((r) => setTimeout(r, Math.round((800 * dramaFactor) / timeScale)));

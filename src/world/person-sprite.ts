@@ -3,6 +3,7 @@ import type { Person } from '../core/types';
 import {
   buildCharacter,
   generateRandomVisualConfig,
+  drawMultiColorPolkaDotBoxerShorts,
   type BuiltCharacter,
   CHARACTER_Z_LAYERS,
   PERSON_LAYERS,
@@ -277,6 +278,9 @@ export class PersonSprite implements Actor {
         if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = false;
         if (this.built.underwearContainer) this.built.underwearContainer.visible = true;
       } else if (this.built.config.gender === 'nu') {
+        // 4G-04: VÁY NGOÀI BỊ HÚT BAY LÊN KHÔNG TRUNG (skirt.visible = false)!
+        // Tuyệt đối không để váy thành layer phía sau 2 chân!
+        if (this.built.bottomsContainer) this.built.bottomsContainer.visible = false;
         if (this.built.underwearContainer) this.built.underwearContainer.visible = true;
       }
     } else {
@@ -484,7 +488,7 @@ export class PersonSprite implements Actor {
         bottoms.scale.set(1, 1);
         bottoms.rotation = 0;
         bottoms.skew.set(0, 0);
-        bottoms.position.set(0, 14);
+        bottoms.position.set(0, 0);
       }
     } else if (pose === 'holdSkirt') {
       this.femaleHoldingSkirt = true;
@@ -1236,20 +1240,7 @@ export class PersonSprite implements Actor {
     // Vẽ lại quần đùi chấm bi với màu token được chỉ định
     const underwearGraphics = this.built.underwearContainer.children[0] as Graphics | undefined;
     if (underwearGraphics) {
-      const strokeThick = StyleKit.getOuterStrokeOptions(120);
-      const strokeThin = StyleKit.getInnerStrokeOptions(120);
-      underwearGraphics.clear();
-      underwearGraphics
-        .roundRect(-11, 0, 22, 14, 5)
-        .fill(WORLD_COLORS.bgCream)
-        .stroke(strokeThick);
-      underwearGraphics.moveTo(0, 3).lineTo(0, 14).stroke(strokeThin);
-      // Chấm bi màu token độc nhất cho nhân vật này trong lượt
-      underwearGraphics.circle(-5, 4, 1.8).fill(chosenColor);
-      underwearGraphics.circle(5, 4, 1.8).fill(chosenColor);
-      underwearGraphics.circle(0, 8, 1.8).fill(chosenColor);
-      underwearGraphics.circle(-6, 11, 1.8).fill(chosenColor);
-      underwearGraphics.circle(6, 11, 1.8).fill(chosenColor);
+      drawMultiColorPolkaDotBoxerShorts(underwearGraphics, -5.5);
     }
 
     // Tạo chiếc quần bay tách rời có 2 ống quần và cạp đũng rõ ràng chuẩn StyleKit
@@ -1398,7 +1389,7 @@ export class PersonSprite implements Actor {
         bottoms.scale.set(1, 1);
         bottoms.rotation = 0;
         bottoms.skew.set(0, 0);
-        bottoms.position.set(0, 14);
+        bottoms.position.set(0, 0);
       }
       if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed) {
         this.built.leftPantLeg.visible = true;

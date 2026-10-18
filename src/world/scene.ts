@@ -167,6 +167,65 @@ export class WorldScene {
     }
   }
 
+  /**
+   * 4G-09 & 4G-10: Bộ Giải Va Chạm Bảng Tên Toàn Cục Trên topmostWinnerNameHUD
+   * Chống đè nhãn 2 chiều bằng Iterative Separation Solver 4 vòng lặp siêu nhẹ,
+   * tự động co giãn scale khi đông người (N > 5) và kẹp an toàn mép màn hình.
+   */
+  public resolveWinnerPillCollisions(): void {
+    const visiblePills = Array.from(this.winnerNamePills.values()).filter((p) => p.visible && p.alpha > 0.05);
+    const n = visiblePills.length;
+    if (n <= 1) return;
+
+    // 1. Tự động điều chỉnh tỷ lệ thu phóng nhẹ của các bảng tên khi hiển thị đông người (N > 5):
+    const autoScale = n <= 5 ? 1.0 : n <= 10 ? 0.88 : 0.78;
+    for (const pill of visiblePills) {
+      pill.scale.set(autoScale);
+    }
+
+    // 2. Giải va chạm AABB (Iterative Separation Solver - 4 vòng lặp siêu nhẹ):
+    const padX = 10;
+    const padY = 6;
+    for (let iter = 0; iter < 4; iter++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const a = visiblePills[i]!;
+          const b = visiblePills[j]!;
+          const halfWa = (a.width * 0.5) + padX;
+          const halfWb = (b.width * 0.5) + padX;
+          const halfHa = (a.height * 0.5) + padY;
+          const halfHb = (b.height * 0.5) + padY;
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const overlapX = (halfWa + halfWb) - Math.abs(dx);
+          const overlapY = (halfHa + halfHb) - Math.abs(dy);
+
+          if (overlapX > 0 && overlapY > 0) {
+            // Nếu 2 bảng tên đang đè lên nhau: ưu tiên tách theo phương có độ chồng lấp nhỏ hơn (hoặc so le dọc + đẩy ngang)
+            if (overlapX < overlapY * 1.8) {
+              const pushX = (overlapX * 0.52) * (dx >= 0 ? 1 : -1);
+              a.x -= pushX;
+              b.x += pushX;
+            } else {
+              const pushY = (overlapY * 0.52) * (dy >= 0 ? 1 : -1);
+              a.y -= pushY;
+              b.y += pushY;
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Kẹp an toàn trong khung màn hình 1920x1080 sau khi tách va chạm:
+    for (const pill of visiblePills) {
+      const hw = pill.width * 0.5 + 12;
+      const hh = pill.height * 0.5 + 10;
+      pill.x = Math.max(hw, Math.min(1920 - hw, pill.x));
+      pill.y = Math.max(hh, Math.min(1040 - hh, pill.y));
+    }
+  }
+
   public buildHighContrastWinnerPill(name: string): Container {
     const container = new Container();
     let txt: Text | null = null;

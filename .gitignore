@@ -9,3 +9,14 @@ dist
 audit_*.png
 phase1_*.png
 phase2_*.png
+
+# Chặn toàn bộ file ảnh chụp màn hình ở thư mục gốc
+*.png
+
+# Chặn các file ghi chép/tiến độ cá nhân (nếu không cần đưa lên GitHub)
+PROGRESS_*.md
+PROJECT_BRIEF.md
+
+# Chặn các thư mục tạm/thử nghiệm (nếu có)
+sandbox/
+.agents/

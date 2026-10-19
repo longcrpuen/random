@@ -1,6 +1,7 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { WORLD_COLORS } from './types';
 import { captionsEnabled } from '../core/quips';
+import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText } from './style/font-sync';
 
 /**
  * Kiểm tra xem tính năng câu thoại hài hước có đang bật không (qua quips.captionsEnabled)
@@ -48,14 +49,14 @@ export class NameBubble {
     this.root = new Container();
     this.root.cullable = true;
     this.root.isRenderGroup = true;
-    this.originalName = fullName;
+    this.originalName = normalizeVietnameseText(fullName);
 
-    const { displayName, fontSize } = getBubbleNameConfig(fullName);
+    const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.originalFontSize = fontSize;
 
-    // Kiểu chữ chuẩn phông Baloo 2 bo tròn tiếng Việt đầy đủ dấu
+    // Kiểu chữ chuẩn phông đồng bộ bo tròn tiếng Việt đầy đủ dấu
     const style = new TextStyle({
-      fontFamily: 'Baloo 2, cursive, sans-serif',
+      fontFamily: SYNCED_APP_FONT_FAMILY,
       fontSize,
       fontWeight: '700',
       fill: WORLD_COLORS.strokePlum,
@@ -99,7 +100,14 @@ export class NameBubble {
     }
   }
 
+  public isCowPilotSpeech: boolean = false;
+
   private drawBubble(isHighlighted: boolean = false): void {
+    if (this.isCowPilotSpeech) {
+      this.drawCowPilotBubble();
+      return;
+    }
+
     const currentText = this.textNode ? this.textNode.text : '';
     if (
       this.lastDrawnState &&
@@ -425,13 +433,81 @@ export class NameBubble {
     this.setVisible(true);
   }
 
+  public setCowPilotSpeech(text: string): void {
+    if (!text || text.trim() === '' || !isCaptionsEnabled()) {
+      this.setVisible(false);
+      return;
+    }
+    this.isCowPilotSpeech = true;
+    const normalized = normalizeVietnameseText(text);
+    this.textNode.text = normalized;
+    this.textNode.style.fontFamily = SYNCED_APP_FONT_FAMILY;
+    this.textNode.style.fontSize = 24;
+    this.textNode.style.fontWeight = '800';
+    this.textNode.style.fill = WORLD_COLORS.strokePlum;
+    this.textNode.style.wordWrap = true;
+    this.textNode.style.wordWrapWidth = 400;
+    this.textNode.style.align = 'center';
+
+    this.drawCowPilotBubble();
+    this.setVisible(true);
+    this.root.zIndex = 985000;
+  }
+
+  public drawCowPilotBubble(): void {
+    let measuredW = 120;
+    let measuredH = 34;
+    try {
+      measuredW = this.textNode.width;
+      measuredH = this.textNode.height;
+    } catch {
+      measuredW = this.textNode.text.length * 13;
+      measuredH = 34;
+    }
+
+    const padX = 22;
+    const padY = 13;
+    const borderRadius = 20;
+    const bgFillColor = 0xFFE082; // Nền vàng bơ nổi bật
+    const borderStrokeColor = 0xF72585; // Viền hồng sen đậm
+    const borderStrokeWidth = 3.4;
+
+    const textW = Math.min(440, Math.max(70, measuredW + padX * 2));
+    const textH = Math.max(48, measuredH + padY * 2);
+    const halfW = textW / 2;
+
+    this.bgGraphics.clear();
+    // 1. Thân hộp thoại bo tròn
+    this.bgGraphics
+      .roundRect(-halfW, -textH, textW, textH, borderRadius)
+      .fill(bgFillColor)
+      .stroke({ width: borderStrokeWidth, color: borderStrokeColor, join: 'round', cap: 'round' });
+
+    // 2. Đuôi tam giác hướng xuống đỉnh đầu Bò
+    this.bgGraphics
+      .poly([-9, 0, 9, 0, 0, 11])
+      .fill(bgFillColor)
+      .stroke({ width: borderStrokeWidth, color: borderStrokeColor, join: 'round', cap: 'round' });
+
+    // 3. Che nét phân cách giữa đuôi và thân hộp thoại
+    this.bgGraphics
+      .moveTo(-7, 0)
+      .lineTo(7, 0)
+      .stroke({ width: borderStrokeWidth + 1.2, color: bgFillColor });
+
+    this.textNode.position.set(0, -textH / 2);
+  }
+
   public restoreName(): void {
     this.isCapturedWinner = false;
+    this.isCowPilotSpeech = false;
     this.hideCaptionText();
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.textNode.text = displayName;
+    this.textNode.style.fontFamily = SYNCED_APP_FONT_FAMILY;
     this.textNode.style.fontSize = fontSize;
     this.textNode.style.fontWeight = '700';
+    this.textNode.style.wordWrap = false;
     this.recomputeTextWidth();
     this.drawBubble(false);
   }

@@ -40,7 +40,7 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
     img.crossOrigin = 'anonymous';
 
     img.onload = () => {
-      const maxDim = 160;
+      const maxDim = 256;
       let w = img.width;
       let h = img.height;
 
@@ -118,33 +118,43 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
         ctx.shadowColor = 'transparent';
         ctx.drawImage(tempCanvas, padding, padding, w, h);
       } else {
-        // 2. Ảnh không trong suốt: Cắt bo tròn squircle và viền trắng sticker
-        const cx = canvasW / 2;
-        const cy = canvasH / 2;
-        const r = Math.min(w, h) / 2;
+        // 2. Ảnh chữ nhật / vuông tự nhiên: Bo góc nhẹ, viền sticker trắng sang trọng, KHÔNG cắt thành hình tròn nhỏ!
+        const cornerR = Math.min(14, Math.max(6, Math.round(Math.min(w, h) * 0.08)));
 
-        ctx.shadowColor = 'rgba(107, 58, 91, 0.25)';
+        ctx.shadowColor = 'rgba(107, 58, 91, 0.22)';
         ctx.shadowBlur = 4;
         ctx.shadowOffsetY = 3;
 
         // Viền trắng ngoài
         ctx.beginPath();
-        ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(padding - 2, padding - 2, w + 4, h + 4, cornerR + 2);
+        } else {
+          ctx.rect(padding - 2, padding - 2, w + 4, h + 4);
+        }
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
 
-        // Cắt hình tròn cho ảnh
+        // Cắt bo góc nhẹ cho ảnh
         ctx.shadowColor = 'transparent';
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(padding, padding, w, h, cornerR);
+        } else {
+          ctx.rect(padding, padding, w, h);
+        }
         ctx.clip();
-        ctx.drawImage(tempCanvas, cx - w / 2, cy - h / 2, w, h);
+        ctx.drawImage(tempCanvas, padding, padding, w, h);
         ctx.restore();
 
-        // Nét viền mận nhẹ ngăn giữa ảnh và viền trắng
+        // Nét viền mận thanh lịch ôm sát mép ảnh
         ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(padding, padding, w, h, cornerR);
+        } else {
+          ctx.rect(padding, padding, w, h);
+        }
         ctx.lineWidth = 1.5;
         ctx.strokeStyle = '#6B3A5B';
         ctx.stroke();
@@ -234,4 +244,11 @@ export async function deleteAvatar(personId: string): Promise<void> {
       console.warn('Lỗi khi xóa avatar từ IndexedDB:', e);
     }
   }
+}
+
+/**
+ * 4K-06: Đọc và xử lý ảnh tải lên thành ảnh Full-Bleed tràn viền
+ */
+export async function processUploadedAvatarToFullBleedDataUrl(fileOrDataUrl: File | string): Promise<string> {
+  return processAvatarImage(fileOrDataUrl);
 }

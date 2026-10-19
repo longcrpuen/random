@@ -3053,19 +3053,96 @@ body {
   text-align: center;
 }
 
-/* Preset Picker Popover */
-.preset-picker-popover {
+/* 4L-14: Xóa tận gốc 100% khung viền bọc ngoài thừa ở Dropdown Danh sách trên cùng & Dropdown Giới tính trong ListModal (Ảnh 5 image_cc4c03.png): */
+.list-modal select,
+.list-modal .cartoon-select {
+  appearance: auto;
+}
+
+/* Mọi thẻ div/label bọc trực tiếp quanh select/dropdown trong ListModal TUYỆT ĐỐI KHÔNG ĐƯỢC CÓ BORDER HAY BOX-SHADOW: */
+.list-modal .list-header-select-wrap,
+.list-modal .list-selector-wrap,
+.list-modal .gender-select-wrap,
+.list-modal .member-gender-cell,
+.list-modal .select-wrapper,
+.list-modal div:has(> select),
+.list-modal div:has(> .custom-select-trigger),
+.list-modal div:has(> .custom-dropdown-root),
+.list-modal .list-select-wrapper,
+.list-modal .list-select-label,
+.list-modal .member-gender-wrapper,
+.list-modal .custom-dropdown-container,
+.list-modal .custom-dropdown-root,
+.list-modal .custom-dropdown-root.member-gender-select,
+.list-modal .custom-dropdown-root.styled-select,
+[data-ui] .custom-dropdown-root.member-gender-select,
+[data-ui] .custom-dropdown-root.styled-select,
+[data-ui] .member-gender-wrapper,
+[data-ui] .list-select-label {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0;
+  outline: none !important;
+}
+
+/* 4I-04: Menu xổ dọc cho Dropdown Danh sách & Giới tính (Chiều dọc 1 cột chuẩn mực): */
+.vertical-dropdown-menu {
   position: absolute;
-  background: #ffffff;
-  border: 2.5px solid var(--color-stroke-plum);
-  border-radius: 14px;
-  box-shadow: 0 6px 0 var(--color-stroke-plum);
-  padding: 8px;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 1050;
-  min-width: 190px;
+  padding: 8px;
+  background: var(--color-bg-cream, #FFF7F2);
+  border: 2.5px solid var(--color-stroke-plum, #6B3A5B);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--color-stroke-plum, #6B3A5B);
+  z-index: 10050;
+}
+
+/* 4I-04: Dropdown Custom Skin (preset-popover & preset-picker-popover): Chiều dọc + Scroll mượt + Không bao giờ tràn khỏi màn hình! */
+.preset-popover,
+.preset-picker-popover {
+  position: fixed !important;
+  width: 220px;
+  max-height: 225px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px;
+  padding: 10px;
+  background: var(--color-bg-cream, #FFF7F2);
+  border: 2.5px solid var(--color-stroke-plum, #6B3A5B);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--color-stroke-plum, #6B3A5B);
+  z-index: 10080;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-pink, #FF8FAB) var(--color-surface-card, #FFF0EB);
+}
+
+.preset-popover::-webkit-scrollbar,
+.preset-picker-popover::-webkit-scrollbar {
+  width: 6px;
+}
+.preset-popover::-webkit-scrollbar-track,
+.preset-picker-popover::-webkit-scrollbar-track {
+  background: var(--color-surface-card, #FFF0EB);
+  border-radius: 999px;
+}
+.preset-popover::-webkit-scrollbar-thumb,
+.preset-picker-popover::-webkit-scrollbar-thumb {
+  background: var(--color-accent-pink, #FF8FAB);
+  border-radius: 999px;
+  border: 1.5px solid var(--color-stroke-plum, #6B3A5B);
 }
 
 .preset-opt-btn {
@@ -3702,21 +3779,28 @@ body.presentation-mode .presentation-pick-bar,
   background-color: #FFF0EA !important;
 }
 
-.btn-presentation-pick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* 4L-15: Sửa nút "Bốc!" ở Chế độ Trình chiếu (Presentation Mode) không bị tràn chữ: */
+.presentation-bar .presentation-pick-btn,
+.btn-presentation-pick,
+.presentation-pick-btn {
+  height: 40px !important;
+  min-width: 114px !important;
+  padding: 0 26px !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
   gap: 8px;
   background-color: var(--color-accent-pink);
   color: #fff;
   border: 2.5px solid var(--color-stroke-plum);
   border-radius: 9999px;
-  height: 38px;
-  padding: 0 22px;
-  box-sizing: border-box;
   font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 0 var(--color-stroke-plum);
   transition: transform 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;

@@ -23,13 +23,17 @@ export class StyleInspectorModal {
     this.runConsistencyAudit();
     this.render();
 
-    window.removeEventListener('keydown', this.handleKeyDown, true);
-    window.addEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+      window.addEventListener('keydown', this.handleKeyDown, true);
+    }
   }
 
   public close(): void {
     this.isOpen = false;
-    window.removeEventListener('keydown', this.handleKeyDown, true);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown, true);
+    }
     this.container.innerHTML = '';
   }
 

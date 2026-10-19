@@ -10,9 +10,30 @@ import { bubbles, BubbleController } from '../bubble-controller';
 
 export { bubbles, BubbleController };
 
+/**
+ * 4P-05: Nhận diện người phát ngôn là Bò phi công lái UFO
+ */
+export function isUfoCowPilotSpeech(
+  actorId: string,
+  opts?: { owner?: string; isCowPilot?: boolean }
+): boolean {
+  const idLower = (actorId ?? '').toLowerCase();
+  return (
+    Boolean(opts?.isCowPilot) ||
+    idLower === 'ufo_pilot' ||
+    idLower === 'cow_pilot' ||
+    idLower === 'ufo' ||
+    idLower.includes('cow') ||
+    idLower.includes('pilot') ||
+    opts?.owner === 'ufo_pilot' ||
+    opts?.owner === 'cow_pilot'
+  );
+}
+
 export class SpeechManager {
   private activeSpeeches = new Map<string, ActiveSpeechItem>();
   private crowdManagerRef: CrowdManager | null = null;
+  private speechLayerRef: Container | null = null;
   private unregisterEvents: (() => void) | null = null;
 
   constructor() {
@@ -21,6 +42,10 @@ export class SpeechManager {
 
   public setCrowdManager(cm: CrowdManager | null): void {
     this.crowdManagerRef = cm;
+  }
+
+  public setSpeechLayer(layer: Container | null): void {
+    this.speechLayerRef = layer;
   }
 
   private setupEventListeners(): void {
@@ -121,7 +146,9 @@ export class SpeechManager {
           const defaultLabel = extSpeaker ? (extSpeaker.name ?? '') : (actor?.kind === 'creature' ? '' : (actor as unknown as { name?: string }).name ?? '');
           b = new NameBubble(defaultLabel);
           this.extraBubbles.set(personId, b);
-          if (this.crowdManagerRef?.bubblesContainer) {
+          if (this.speechLayerRef) {
+            this.speechLayerRef.addChild(b.root);
+          } else if (this.crowdManagerRef?.bubblesContainer) {
             this.crowdManagerRef.bubblesContainer.addChild(b.root);
           } else if (extSpeaker?.root.parent) {
             extSpeaker.root.parent.addChild(b.root);
@@ -133,7 +160,18 @@ export class SpeechManager {
         const headOffset = extSpeaker ? (extSpeaker.headOffset ?? -40) : (actor?.kind === 'creature' ? -38 : -52);
         const offsetX = extSpeaker?.offsetX ?? 0;
         const scale = extSpeaker ? 0.85 : (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
-        const pos = targetRoot.getGlobalPosition ? targetRoot.getGlobalPosition() : { x: targetRoot.x, y: targetRoot.y };
+        let pos = { x: targetRoot.x, y: targetRoot.y };
+        try {
+          if (targetRoot.toGlobal) {
+            const globalPos = targetRoot.toGlobal({ x: 0, y: 0 });
+            pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
+          } else if ((targetRoot as any).getGlobalPosition) {
+            const globalPos = (targetRoot as any).getGlobalPosition();
+            pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
+          }
+        } catch {
+          pos = { x: targetRoot.x, y: targetRoot.y };
+        }
         b.root.scale.set(scale, scale);
         b.updatePosition(pos.x + offsetX, pos.y, -15, scale, headOffset);
         bubbleTarget = b;
@@ -148,12 +186,22 @@ export class SpeechManager {
       return;
     }
 
-    // 4D-5: Đối với người được chọn, bảng tên là ưu tiên số 1, tuyệt đối không che hay thay thế bảng tên!
-    const isChosen = (bubbles.hasFocus() && bubbles.isFocused(personId)) || bubbleTarget.isCapturedWinner;
-    if (isChosen) {
-      bubbleTarget.showCaptionText(text, true);
+    const isCowPilot = isUfoCowPilotSpeech(personId, options);
+    if (isCowPilot) {
+      bubbleTarget.setCowPilotSpeech(text);
+      bubbleTarget.root.zIndex = 985000;
+      if (this.speechLayerRef) {
+        this.speechLayerRef.zIndex = Math.max(this.speechLayerRef.zIndex, 985000);
+        this.speechLayerRef.sortableChildren = true;
+      }
     } else {
-      bubbleTarget.setPanicText(text, true);
+      // 4D-5: Đối với người được chọn, bảng tên là ưu tiên số 1, tuyệt đối không che hay thay thế bảng tên!
+      const isChosen = (bubbles.hasFocus() && bubbles.isFocused(personId)) || bubbleTarget.isCapturedWinner;
+      if (isChosen) {
+        bubbleTarget.showCaptionText(text, true);
+      } else {
+        bubbleTarget.setPanicText(text, true);
+      }
     }
     bubbleTarget.setVisible(true);
 
@@ -237,6 +285,14 @@ export class SpeechManager {
     if (this.crowdManagerRef) {
       this.crowdManagerRef.revokeSpeakingToken(personId);
     }
+  }
+
+  /**
+   * 4O-03: Xóa ngay lập tức thoại đang hiển thị của một diễn viên cụ thể
+   */
+  public clearForActor(actorId: string): void {
+    if (!actorId) return;
+    this.finishSpeech(actorId);
   }
 
   /**
@@ -335,9 +391,21 @@ export class SpeechManager {
       const targetRoot = ext ? ext.root : actor?.root;
       if (targetRoot) {
         const headOffset = ext ? (ext.headOffset ?? -40) : (actor?.kind === 'creature' ? -38 : -52);
-        const scale = (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
-        const pos = targetRoot.getGlobalPosition ? targetRoot.getGlobalPosition() : { x: targetRoot.x, y: targetRoot.y };
-        bubble.updatePosition(pos.x, pos.y, -15, scale, headOffset);
+        const offsetX = ext?.offsetX ?? 0;
+        const scale = ext ? 0.85 : (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
+        let pos = { x: targetRoot.x, y: targetRoot.y };
+        try {
+          if (targetRoot.toGlobal) {
+            const globalPos = targetRoot.toGlobal({ x: 0, y: 0 });
+            pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
+          } else if ((targetRoot as any).getGlobalPosition) {
+            const globalPos = (targetRoot as any).getGlobalPosition();
+            pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
+          }
+        } catch {
+          pos = { x: targetRoot.x, y: targetRoot.y };
+        }
+        bubble.updatePosition(pos.x + offsetX, pos.y, -15, scale, headOffset);
       }
     }
   }

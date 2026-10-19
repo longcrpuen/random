@@ -1,9 +1,10 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { buildCowPilot, type CowPilotActor, type CowPilotMood } from '../../world/character/pilot';
 import { getCreatureKind, buildCreature } from '../../world/character-builder';
+import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText } from '../../world/style/font-sync';
 export type { CowPilotMood, CowPilotActor };
 
 /**
@@ -88,6 +89,7 @@ export class UFOActor {
   public lightsG: Graphics;
   public burstRingsContainer: Container;
   public victimsContainer: Container;
+  public pilotSpeechOverlay: Container;
 
   // Thuộc tính tương thích ngược cho các hệ thống cũ
   public get pilotContainer(): Container {
@@ -234,9 +236,24 @@ export class UFOActor {
 
     // Sắp xếp thứ tự hiển thị: cửa hầm (hatchLayer z=10) nằm TRÊN vòng đèn (lightsLayer z=9)
     // để khi cửa đóng/mở, các bóng đèn không đè lên mặt cửa hầm
+    this.root.sortableChildren = true;
     this.container.sortableChildren = true;
+    this.cockpitInteriorLayer.sortableChildren = true;
+    this.pilotLayer.sortableChildren = true;
+    this.domeLayer.sortableChildren = true;
+    this.domeG.zIndex = 45;
+    this.domeReflectionG.zIndex = 50;
     this.lightsLayer.zIndex = 9;
     this.hatchLayer.zIndex = 10;
+
+    // 4P-05: Layer thoại phi công nổi trên container với zIndex = 999 (vị trí 0, -76 phía trước vòm kính)
+    this.pilotSpeechOverlay = new Container();
+    this.pilotSpeechOverlay.label = 'pilotSpeechOverlay';
+    this.pilotSpeechOverlay.zIndex = 950;
+    this.pilotSpeechOverlay.position.set(0, -76);
+    this.root.sortableChildren = true;
+    this.container.zIndex = 10;
+    this.root.addChild(this.pilotSpeechOverlay);
 
     // Thêm các lớp vào container chính theo đúng 10 tầng của UFO_LAYERS
     this.container.addChild(
@@ -813,7 +830,103 @@ export class UFOActor {
     this.victimsContainer.addChild(passenger);
   }
 
+  private pilotSpeechBubbleGfx: Graphics | null = null;
+  private pilotSpeechTextNode: Text | null = null;
+  private pilotSpeechTimer: any = null;
+
+  /**
+   * 4P-05: Hiển thị bong bóng thoại phóng to 24px của Bò phi công trực tiếp trên UFO
+   */
+  public showPilotSpeech(text: string, durationMs: number = 2500): void {
+    if (!text || text.trim() === '') return;
+    if (!this.pilotSpeechBubbleGfx) {
+      this.pilotSpeechBubbleGfx = new Graphics();
+      this.pilotSpeechOverlay.addChild(this.pilotSpeechBubbleGfx);
+    }
+    if (!this.pilotSpeechTextNode) {
+      this.pilotSpeechTextNode = new Text({
+        text: '',
+        style: new TextStyle({
+          fontFamily: SYNCED_APP_FONT_FAMILY,
+          fontSize: 24,
+          fontWeight: '800',
+          fill: WORLD_COLORS.strokePlum,
+          align: 'center',
+          wordWrap: true,
+          wordWrapWidth: 400,
+        }),
+        resolution: 2,
+      });
+      this.pilotSpeechTextNode.anchor.set(0.5, 0.5);
+      this.pilotSpeechOverlay.addChild(this.pilotSpeechTextNode);
+    }
+
+    if (this.pilotSpeechTimer) {
+      clearTimeout(this.pilotSpeechTimer);
+      this.pilotSpeechTimer = null;
+    }
+
+    const normalized = normalizeVietnameseText(text);
+    this.pilotSpeechTextNode.text = normalized;
+    this.pilotSpeechTextNode.style.fontSize = 24;
+    this.pilotSpeechTextNode.style.fontWeight = '800';
+    this.pilotSpeechTextNode.style.fontFamily = SYNCED_APP_FONT_FAMILY;
+
+    let measuredW = 120;
+    let measuredH = 34;
+    try {
+      if (typeof document !== 'undefined') {
+        measuredW = this.pilotSpeechTextNode.width;
+        measuredH = this.pilotSpeechTextNode.height;
+      } else {
+        measuredW = this.pilotSpeechTextNode.text.length * 13;
+        measuredH = 34;
+      }
+    } catch {
+      measuredW = this.pilotSpeechTextNode.text.length * 13;
+      measuredH = 34;
+    }
+
+    const padX = 22;
+    const padY = 13;
+    const textW = Math.min(440, Math.max(70, measuredW + padX * 2));
+    const textH = Math.max(48, measuredH + padY * 2);
+    const halfW = textW / 2;
+
+    this.pilotSpeechBubbleGfx.clear();
+    this.pilotSpeechBubbleGfx
+      .roundRect(-halfW, -textH, textW, textH, 20)
+      .fill(0xFFE082)
+      .stroke({ width: 3.4, color: 0xF72585, join: 'round', cap: 'round' });
+    this.pilotSpeechBubbleGfx
+      .poly([-9, 0, 9, 0, 0, 11])
+      .fill(0xFFE082)
+      .stroke({ width: 3.4, color: 0xF72585, join: 'round', cap: 'round' });
+    this.pilotSpeechBubbleGfx
+      .moveTo(-7, 0)
+      .lineTo(7, 0)
+      .stroke({ width: 4.6, color: 0xFFE082 });
+
+    this.pilotSpeechOverlay.position.set(0, -76);
+    this.pilotSpeechOverlay.zIndex = 999;
+    this.pilotSpeechTextNode.position.set(0, -textH / 2);
+    this.pilotSpeechOverlay.visible = true;
+
+    this.pilotSpeechTimer = setTimeout(() => {
+      this.hidePilotSpeech();
+    }, durationMs);
+  }
+
+  public hidePilotSpeech(): void {
+    if (this.pilotSpeechTimer) {
+      clearTimeout(this.pilotSpeechTimer);
+      this.pilotSpeechTimer = null;
+    }
+    this.pilotSpeechOverlay.visible = false;
+  }
+
   public destroy(): void {
+    this.hidePilotSpeech();
     this.root.destroy({ children: true });
   }
 }
@@ -849,3 +962,5 @@ export function buildUfo(options?: BuildUfoOptions): UFOActor {
   }
   return ufo;
 }
+
+export { UFOActor as UfoActor };

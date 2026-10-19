@@ -4,13 +4,18 @@ import { worldScene, backdrop, actors, speech, bubbles } from '../../world/scene
 import { UFOActor, buildUfo } from './ufo-actor';
 import { TractorBeam } from './beam';
 import { UFOGagManager } from './gags';
-import { VictimHighlightManager } from './highlight';
+import { VictimHighlightManager, drawRickAndMortyVictimAbductionFX } from './highlight';
+export { drawRickAndMortyVictimAbductionFX } from './highlight';
+import { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
+export { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
 import { audio } from '../../audio/api';
 import { choreo, ChoreoTimeline, ChoreoEase } from '../../core/choreo';
 import { getPanicLine } from '../../core/quips';
+import { getCowPilotDialogue } from '../../custom/cow-dialogue';
 import { assertTargetIsChosen } from '../../core/engine';
 import { stage } from '../../world/stage';
 import { camera } from '../../world/camera';
+import { store } from '../../core/store';
 import { Container, Graphics } from 'pixi.js';
 
 interface PropOriginalState {
@@ -70,6 +75,40 @@ function cubicBezier(
 }
 
 /**
+ * 4P-03: Thiết lập thông số Thời gian Hút Tuần Tự với Delay lớn giữa mỗi lần hút (1250ms)
+ */
+export function computeUfoSequentialAbductionTiming(
+  index: number,
+  total: number,
+  dramaFactor = 1.0
+): {
+  abductStartMs: number;
+  abductEndMs: number;
+  singleAbductFlightMs: number;
+  abductStaggerMs: number;
+  totalAbductPhaseMs: number;
+} {
+  // 4P-03: Tăng thời gian delay giữa các lần hút liên tiếp lên 1250ms (1.25 giây mỗi người):
+  const abductStaggerMs = total <= 1 ? 0 : Math.round(1250 * dramaFactor);
+  // Thời gian 1 người bay từ mặt đất lên chui vào cửa bụng UFO (1650ms):
+  const singleAbductFlightMs = Math.round(1650 * dramaFactor);
+  const holdAfterLastAbductMs = Math.round(550 * dramaFactor);
+
+  const abductStartMs = index * abductStaggerMs;
+  const abductEndMs = abductStartMs + singleAbductFlightMs;
+  const totalAbductPhaseMs =
+    Math.max(0, total - 1) * abductStaggerMs + singleAbductFlightMs + holdAfterLastAbductMs;
+
+  return {
+    abductStartMs,
+    abductEndMs,
+    singleAbductFlightMs,
+    abductStaggerMs,
+    totalAbductPhaseMs,
+  };
+}
+
+/**
  * Chế độ bốc thăm Đĩa Bay UFO — Flagship Pick Mode (Phase 3f)
  * - Tái tạo UFO cao cấp với Bò Phi Công (CowPilotActor) buồng lái kính, biểu cảm theo giai đoạn:
  *   * 'focused' (báo hiệu), 'pull' (bật tia hút), 'cheer'/'laugh' (hút trúng người), 'point' (nuốt người).
@@ -89,6 +128,15 @@ export const ufoMode: UFOPickMode = {
   name: 'Đĩa Bay UFO',
   description: 'UFO xuất hiện phủ bóng, chiếu chùm sáng phản trọng lực hút người lên trời với Bò Phi Công cute và các trò đùa trang phục',
   weight: 5,
+
+  expectedDurationMs(n: number, config?: any): number {
+    let dramaFactor = 1.0;
+    if (config?.dramaLevel === 'thap') dramaFactor = 0.8;
+    if (config?.dramaLevel === 'cao') dramaFactor = 1.25;
+    const count = Math.max(1, n);
+    const { totalAbductPhaseMs } = computeUfoSequentialAbductionTiming(0, count, dramaFactor);
+    return Math.round(3800 * dramaFactor) + totalAbductPhaseMs + 4000;
+  },
 
   hatchPoint(): { x: number; y: number } {
     return activeUfoActor ? activeUfoActor.hatchPoint() : { x: stage.centerX, y: stage.bounds.yMin + 140 };
@@ -174,14 +222,13 @@ export const ufoMode: UFOPickMode = {
     let suctionMaskG: Graphics | null = null;
     activeUfoActor = ufo;
 
-    // Đăng ký Bò Phi Công vào SpeechManager (externalSpeaker) để nhận câu thoại Speech API
-    // 4D-5: Thoại bò phi công nhỏ, đặt cạnh mái kính (+125px), không che thân UFO, mái kính hay ăng-ten
+    // 4P-05: Thoại bò phi công đặt ở phía trước kính dome (headOffset: -76) và nổi rõ trên speechLayer zIndex = 985000
     speech.registerExternalSpeaker({
       id: ufo.pilot.id,
       root: ufo.pilot.root,
       name: 'Bò Phi Công',
-      headOffset: -30,
-      offsetX: 125,
+      headOffset: -76,
+      offsetX: 0,
     });
 
     ufo.x = ufoTargetX;
@@ -218,14 +265,18 @@ export const ufoMode: UFOPickMode = {
     // suctionContainer (zIndex = 30) nằm DƯỚI thân đĩa ufo.root (zIndex = 50)
     worldScene.ufoLayer.sortableChildren = true;
     beam.root.zIndex = 20;
-    highlightManager.root.zIndex = 25;
     suctionContainer.zIndex = 30;
+    highlightManager.root.zIndex = 35; // 4L-06: Đưa hiệu ứng ký hiệu Toán và FX lên TRÊN layer người
     ufo.root.zIndex = 50;
 
     worldScene.ufoLayer.addChild(beam.root);
     worldScene.ufoLayer.addChild(highlightManager.root);
     worldScene.ufoLayer.addChild(suctionContainer);
     worldScene.ufoLayer.addChild(ufo.root);
+
+    // 4M-05: Ký Hiệu Toán Học TOKT Nổi Rõ Trên Layer Trước Mặt Người Được Bốc (zIndex = 950000)
+    const toktSakuraOverlay = new VictimToktAndSakuraOverlay();
+    worldScene.ufoLayer.addChild(toktSakuraOverlay.container);
 
     // Thu thập đồ vật đường phố để tác động trọng lực
     const propsStates: PropOriginalState[] = [];
@@ -246,9 +297,11 @@ export const ufoMode: UFOPickMode = {
 
     // Tạo Trục Thời Gian Đồng Bộ (ChoreoTimeline) cho lượt bốc UFO
     const timeline = new ChoreoTimeline();
+    stage.clearAllWinnerNamePills();
     let runningTime = 0;
     const swallowedVictims = new Set<string>();
     let isAborted = false;
+    const isToktMode = Boolean(ctx.config?.toktMode || store.getState()?.config?.toktMode);
 
     // Thiết lập Abort Handler cho engine chốt chặn thời gian
     activeAbortHandler = (reason?: string) => {
@@ -266,11 +319,15 @@ export const ufoMode: UFOPickMode = {
         s.isControlled = false;
         if (s.built?.shadow) s.built.shadow.visible = true;
       });
+      highlightManager?.highlightGfx.clear();
       bubbles.clearFocus();
       backdrop.resetAllEffects();
       actors.resetAll();
       speech.clearByOwner('ufo');
       speech.unregisterExternalSpeaker(ufo.pilot.id);
+      if (worldScene.toktMonument) {
+        worldScene.toktMonument.resetLetterO();
+      }
       console.warn(`[UFOMode] Aborted do: ${reason || 'engine budget timeout'}`);
     };
 
@@ -290,6 +347,9 @@ export const ufoMode: UFOPickMode = {
           ctx.reportProgress?.('intro', 0.15);
           ufo.root.visible = false;
           ufo.setShadowVisible(false);
+
+          // 4K-07: SFX Đĩa bay đến ngay từ t = 0ms khi gió nổi & người chạy loạn
+          audio.play('ufo_arrive');
 
           // 1. Hiệu ứng nền dữ dội trước khi đĩa đến: gió bão, rung chấn, trời tối dần
           backdrop.setEffect('shake', { intensity: 0.75, duration: durIntro });
@@ -356,7 +416,7 @@ export const ufoMode: UFOPickMode = {
           // Bò Phi Công: biểu cảm focused chăm chú nhìn mặt đất
           ufo.pilot.setMood('focused');
           audio.play('cow_moo');
-          speech.say(ufo.pilot.id, 'Ụ bòooo! Khóa mục tiêu!', { owner: 'ufo', ttl: 2000, priority: 2 });
+          speech.say(ufo.pilot.id, getCowPilotDialogue('lockTarget', { isToktMode }), { owner: 'ufo', isCowPilot: true, ttl: 2200, priority: 2 });
 
           backdrop.setEffect('dim', { intensity: 0.68 });
           backdrop.setEffect('tint', { intensity: 0.75, color: 0xd8b4e2 });
@@ -425,7 +485,7 @@ export const ufoMode: UFOPickMode = {
           // Bò Phi Công kéo cần gạt điều khiển (cần nghiêng 30 độ, móng nắm cần, vai & đầu ngả theo, mặt chăm chú)
           ufo.pilot.setMood('pull');
           audio.play('cow_moo');
-          speech.say(ufo.pilot.id, 'Kéo cần gạt! Bật máy hút!', { owner: 'ufo', ttl: 2000, priority: 2 });
+          speech.say(ufo.pilot.id, getCowPilotDialogue('pull', { isToktMode }), { owner: 'ufo', isCowPilot: true, ttl: 2200, priority: 2 });
 
           // 4G-06: Đảm bảo quần áo vẫn nguyên vẹn trước khi bật tia hút
           allSprites.forEach((sprite, idx) => {
@@ -465,6 +525,7 @@ export const ufoMode: UFOPickMode = {
             const beamT = (t - 0.6) / 0.4;
             const beamAlpha = beamT * 0.45;
             beam.setAlpha(beamAlpha);
+            beam.setApertureOpenRatio(beamT);
 
             if (!beamLoopStarted) {
               beamLoopStarted = true;
@@ -501,6 +562,7 @@ export const ufoMode: UFOPickMode = {
             }
           } else {
             beam.setAlpha(0);
+            beam.setApertureOpenRatio(0);
           }
 
           beam.update(dt, ufo.x, ufo.y, groundY, screenWidth);
@@ -508,11 +570,11 @@ export const ufoMode: UFOPickMode = {
         },
       });
 
-      // Gió giật giữa chừng trong phase beam
+      // Gió giật giữa chừng trong phase beam (4H-11: bỏ gọi đúp triggerGagsForSprites)
       timeline.addCue(timeBeam + durFullBeam * 0.45, {
         label: 'beam_mid_wind_cue',
         visual: () => {
-          gagManager.triggerGagsForSprites(allSprites, ctx.config.clothingGagAllowed);
+          // 4H-11 FIX: Không gọi đúp triggerGagsForSprites để tránh bắn phụ kiện 2 lần
         },
       });
 
@@ -525,6 +587,7 @@ export const ufoMode: UFOPickMode = {
 
           // Cửa mở đủ 100%
           ufo.setHatchOpen(1.0);
+          beam.setApertureOpenRatio(1.0);
 
           // Tia hút đạt độ mờ tối đa 0.85, mờ loang lổ nhìn xuyên qua được
           const beamAlpha = 0.45 + 0.4 * Math.min(1, t * 1.5);
@@ -566,6 +629,17 @@ export const ufoMode: UFOPickMode = {
           });
 
           gagManager.update(dt, runningTime, allSprites, ufo.hatchPoint());
+
+          // 4L-09: Khi tia hút bắt đầu bật: Không vẽ hiệu ứng/vòng khóa cho toàn bộ người cùng lúc
+          if (highlightManager) {
+            highlightManager.highlightGfx.clear();
+          }
+
+          // 4K-03: Chế độ TOKT - Chữ O của khối TOKT bắt đầu lay động bị hút nhẹ
+          if (isToktMode && worldScene.toktMonument) {
+            const liftY = (ufoTargetY + 60) * Math.min(1, t * 0.35);
+            worldScene.toktMonument.liftLetterO(liftY, Math.min(1, t * 0.45));
+          }
         },
       });
 
@@ -583,10 +657,9 @@ export const ufoMode: UFOPickMode = {
         (s) => s && s.root && !(s.root as any).destroyed && (s.root as any).position
       );
       const victimCount = validVictims.length;
-      // Cố định tốc độ hút ở mọi lượt bốc (1.75s mỗi người như lượt 1 theo 4A-04)
-      const singleFlightSec = 1.75;
-      const staggerSec = 0.45;
-      const durSuction = (singleFlightSec + Math.max(0, victimCount - 1) * staggerSec) * dramaFactor;
+      // 4P-03: Tính toán thời gian hút tuần tự với delay 1250ms giữa mỗi người
+      const timing0 = computeUfoSequentialAbductionTiming(0, victimCount, dramaFactor);
+      const durSuction = timing0.totalAbductPhaseMs / 1000;
       const timeSuction = timeBeam + durFullBeam;
       timeline.addLabel('phase_suction', timeSuction);
 
@@ -606,23 +679,35 @@ export const ufoMode: UFOPickMode = {
           // Bò Phi Công reo mừng hoặc cười tít mắt
           ufo.pilot.setMood(Math.random() > 0.5 ? 'cheer' : 'laugh');
           audio.play('cow_moo');
-          speech.say(ufo.pilot.id, 'Bắt được rồiii! Lên đây chơi!', { owner: 'ufo', ttl: 2200, priority: 2 });
+          speech.say(ufo.pilot.id, getCowPilotDialogue('catch', { isToktMode }), { owner: 'ufo', isCowPilot: true, ttl: 2200, priority: 2 });
 
           // Nền xung quanh tối nhẹ như đèn pha chiếu rọi
           backdrop.setEffect('dim', { intensity: 0.82 });
           backdrop.setEffect('lightRays', { intensity: 1.0, color: 0xffe082 });
 
-          // YÊU CẦU C2 & I3: BẢNG TÊN TẬP TRUNG
-          bubbles.focus(chosen.map((p) => p.id));
+          // 4L-09 & 4N-02: Hút tuần tự đến ai mới bật Bảng Tên người đó (Zero-Spoiler Rule)
           speech.clearByOwner('ufo');
 
-          worldScene.crowdManager?.onTargetCaptured(validVictims.map((v) => v.id));
+          // 4M-02 & 4N-02: Đảm bảo chưa ai hiện tên khi mới mở tia sáng
+          stage.clearAllWinnerNamePills();
 
           // Chuyển toàn bộ sprite người trúng vào suctionContainer (nằm dưới ufo.root nhưng trên đám đông)
           validVictims.forEach((s) => {
             s.isControlled = true;
             s.isCaptured = true;
-            s.revealAsCapturedWinner();
+            s.markCapturedByMode(true);
+            s.root.scale.set(1, 1);
+            s.root.tint = 0xffffff;
+            if (s.built?.bodyContainer) {
+              s.built.bodyContainer.tint = 0xffffff;
+            }
+            s.clearSpeechBubble();
+            s.isSpeechBlocked = true;
+            if (s.bubble) {
+              s.bubble.setVisible(false);
+              s.bubble.root.visible = false;
+              s.bubble.root.renderable = false;
+            }
             if (s.built?.shadow) {
               s.built.shadow.visible = false;
             }
@@ -642,11 +727,10 @@ export const ufoMode: UFOPickMode = {
         },
       });
 
-      // Nhịp hút ufo_pull phân bổ theo từng nạn nhân kèm thoại
-      const staggerFraction = victimCount > 1 ? (staggerSec * dramaFactor) / durSuction : 0;
-      const flightFraction = (singleFlightSec * dramaFactor) / durSuction;
+      // 4P-03: Nhịp hút ufo_pull phân bổ tuần tự theo abductStartMs của từng nạn nhân kèm thoại
       validVictims.forEach((sprite, idx) => {
-        const pullTime = timeSuction + idx * (staggerSec * dramaFactor);
+        const victimTiming = computeUfoSequentialAbductionTiming(idx, victimCount, dramaFactor);
+        const pullTime = timeSuction + victimTiming.abductStartMs / 1000;
         timeline.addCue(pullTime, {
           label: `ufo_pull_${idx}`,
           sfx: 'ufo_pull',
@@ -668,12 +752,14 @@ export const ufoMode: UFOPickMode = {
           ufo.update(dt, groundY, screenWidth);
 
           const hp = ufo.hatchPoint();
+          const elapsedSuctionMs = t * durSuction * 1000;
 
           // Cập nhật MASK theo tọa độ đáy cửa đĩa bay (không thêm mask vào layer để tránh vệt trắng)
           suctionMaskG.clear();
           suctionMaskG.rect(hp.x - 3000, hp.y, 6000, 4000).fill(0xffffff);
 
           // 1. NGƯỜI TRÚNG ĐƯỢC NHẤC LÊN THẬT THEO ĐƯỜNG CONG BEZIER HỘI TỤ VỀ hatchPoint()
+          const spAbductProgress: number[] = new Array(validVictims.length).fill(0);
           validVictims.forEach((sprite, index) => {
             if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
             let rootX = 0;
@@ -685,58 +771,75 @@ export const ufoMode: UFOPickMode = {
               // Ignore if detached
             }
             const startPt = victimStartCoords[index] || { x: rootX, y: rootY };
-            const startFrac = victimCount > 1 ? index * staggerFraction : 0;
+            const victimTiming = computeUfoSequentialAbductionTiming(index, victimCount, dramaFactor);
 
-            if (t >= startFrac) {
-              const rawProg = Math.min(1.0, (t - startFrac) / flightFraction);
-
-              // Đường cong Bezier bậc 3 hội tụ vào cửa đĩa
-              const driftDir = startPt.x < hp.x ? -1 : 1;
-              const p0 = { x: startPt.x, y: startPt.y };
-              const p1 = {
-                x: startPt.x + driftDir * 32,
-                y: startPt.y - (startPt.y - hp.y) * 0.35,
-              };
-              const p2 = {
-                x: hp.x + (startPt.x - hp.x) * 0.22,
-                y: hp.y + 65,
-              };
-              const p3 = { x: hp.x, y: hp.y - 30 };
-
-              const bezierPos = cubicBezier(p0, p1, p2, p3, rawProg);
-              sprite.root.x = bezierPos.x;
-              sprite.root.y = bezierPos.y;
-              sprite.root.alpha = 1.0;
-              sprite.root.visible = true;
-
-              // 4E-07 & 4E-09: Nhân vật giữ tỉ lệ chuẩn 1.0x, khi chui vào cửa (rawProg >= 0.78) thu nhỏ dần về 0.0
-              const swayRot = Math.sin(rawProg * Math.PI * 2.5) * 0.14;
-              let uniformZoom: number;
-              if (rawProg >= 0.78) {
-                const shrinkT = (rawProg - 0.78) / (1.0 - 0.78);
-                uniformZoom = Math.max(0, 1.0 * (1 - shrinkT));
-              } else {
-                uniformZoom = 1.0;
+            if (elapsedSuctionMs < victimTiming.abductStartMs) {
+              // 4M-02 & 4P-03: Chưa đến lượt hút -> tuyệt đối chưa hiện bảng tên!
+              stage.hideWinnerNamePill(sprite.person?.id || sprite.id);
+              if (sprite.bubble) {
+                sprite.bubble.setVisible(false);
+                sprite.bubble.root.visible = false;
               }
-              sprite.setFloating(0, swayRot, uniformZoom, uniformZoom);
-              sprite.root.scale.set(uniformZoom, uniformZoom);
+              return;
+            }
 
-              // 4E-07 & 4E-10: Bảng tên ưu tiên trên topmostWinnerNameHUD:
-              // Khi rawProg < 0.78: Hiển thị to rõ
-              // Khi rawProg >= 0.78: Ẩn ngay lập tức để không đè chồng lên nhau và không che mất phi thuyền UFO!
-              if (rawProg < 0.78) {
-                stage.showWinnerNamePill(sprite);
-                stage.syncWinnerNamePillPosition(sprite);
-                if (sprite.bubble && sprite.bubble.root.visible) {
-                  sprite.bubble.root.position.set(bezierPos.x, bezierPos.y + sprite.getHeadOffsetY() * uniformZoom - 12);
-                }
-              } else {
-                stage.hideWinnerNamePill(sprite.person?.id || sprite.id);
-                if (sprite.bubble) {
-                  sprite.bubble.setVisible(false);
-                  sprite.bubble.root.visible = false;
-                }
+            const rawProg = Math.min(
+              1.0,
+              (elapsedSuctionMs - victimTiming.abductStartMs) / Math.max(1, victimTiming.singleAbductFlightMs)
+            );
+            spAbductProgress[index] = rawProg;
+
+            // Đường cong Bezier bậc 3 hội tụ vào cửa đĩa
+            const driftDir = startPt.x < hp.x ? -1 : 1;
+            const p0 = { x: startPt.x, y: startPt.y };
+            const p1 = {
+              x: startPt.x + driftDir * 32,
+              y: startPt.y - (startPt.y - hp.y) * 0.35,
+            };
+            const p2 = {
+              x: hp.x + (startPt.x - hp.x) * 0.22,
+              y: hp.y + 65,
+            };
+            const p3 = { x: hp.x, y: hp.y - 30 };
+
+            const bezierPos = cubicBezier(p0, p1, p2, p3, rawProg);
+            sprite.x = bezierPos.x;
+            sprite.y = bezierPos.y;
+            sprite.root.x = bezierPos.x;
+            sprite.root.y = bezierPos.y;
+            sprite.root.alpha = 1.0;
+            sprite.root.visible = true;
+
+            // 4E-07 & 4E-09: Nhân vật giữ tỉ lệ chuẩn 1.0x, khi chui vào cửa (rawProg >= 0.78) thu nhỏ dần về 0.0
+            const swayRot = Math.sin(rawProg * Math.PI * 2.5) * 0.14;
+            let uniformZoom: number;
+            if (rawProg >= 0.78) {
+              const shrinkT = (rawProg - 0.78) / (1.0 - 0.78);
+              uniformZoom = Math.max(0, 1.0 * (1 - shrinkT));
+            } else {
+              uniformZoom = 1.0;
+            }
+            sprite.setFloating(0, swayRot, uniformZoom, uniformZoom);
+            sprite.root.scale.set(uniformZoom, uniformZoom);
+
+            // 4M-02: Bảng tên ưu tiên trên topmostWinnerNameHUD:
+            // Chỉ hiện khi ĐÃ ĐẾN LƯỢT HÚT CỦA NGƯỜI NÀY (t >= startFrac) và rawProg < 0.78:
+            if (rawProg < 0.78) {
+              stage.showWinnerNamePill(sprite);
+              stage.syncWinnerNamePillPosition(sprite);
+              if (sprite.bubble && sprite.bubble.root.visible) {
+                const headTop = typeof sprite.getVisualHeadTopPosition === 'function'
+                  ? sprite.getVisualHeadTopPosition()
+                  : { x: bezierPos.x, y: bezierPos.y - 68 };
+                sprite.bubble.root.position.set(headTop.x, headTop.y - 12);
               }
+            } else {
+              stage.hideWinnerNamePill(sprite.person?.id || sprite.id);
+              if (sprite.bubble) {
+                sprite.bubble.setVisible(false);
+                sprite.bubble.root.visible = false;
+              }
+            }
 
               // Tóc và nếp áo bay ngược lên
               if (sprite.built.backHairContainer) {
@@ -795,10 +898,57 @@ export const ufoMode: UFOPickMode = {
                   worldScene.shake(200, 2.2);
                 }
               }
-            }
           });
+          stage.resolveWinnerPillCollisions();
 
           highlightManager?.updateParticles(dt);
+
+          // 4L-09: Hút tuần tự đến ai thì người đó mới hiện Bảng Tên & Hiệu ứng đi kèm
+          if (highlightManager) {
+            highlightManager.highlightGfx.clear();
+            const activeOverlayVictims: Array<{ x: number; footY: number; progress: number }> = [];
+            for (let i = 0; i < validVictims.length; i++) {
+              const sp = validVictims[i]!;
+              if (!sp || !sp.root || (sp.root as any).destroyed || !sp.root.visible || sp.root.alpha <= 0.05) continue;
+              const victimTiming = computeUfoSequentialAbductionTiming(i, validVictims.length, dramaFactor);
+              if (elapsedSuctionMs < victimTiming.abductStartMs) continue; // Chưa đến lượt hút -> chưa hiện hiệu ứng đi kèm!
+
+              const prog = spAbductProgress[i] ?? 0;
+              if (prog >= 0.90) continue;
+
+              const footPos = sp.getVisualFootPosition?.() ?? { x: sp.root.x, y: sp.root.y + 48 };
+              const vx = footPos.x;
+              const vFootY = footPos.y;
+              drawRickAndMortyVictimAbductionFX(
+                highlightManager.highlightGfx,
+                vx,
+                vFootY,
+                runningTime,
+                i,
+                prog,
+                isToktMode
+              );
+
+              // 4M-05: Ký hiệu Toán học TOKT nổi rõ ở zIndex = 950000
+              if (prog > 0.01 && prog < 0.78) {
+                activeOverlayVictims.push({
+                  x: vx,
+                  footY: vFootY,
+                  progress: Math.min(1, prog * 1.5),
+                });
+              }
+            }
+            if (toktSakuraOverlay) {
+              toktSakuraOverlay.renderForActiveVictims(activeOverlayVictims, runningTime, isToktMode);
+            }
+          }
+          stage.resolveWinnerPillCollisions();
+
+          // 4K-03: Chế độ TOKT - Chữ O bị hút bay vút lên trời theo tiến độ suction
+          if (isToktMode && worldScene.toktMonument) {
+            const ufoHatchY = ufo.hatchPoint().y;
+            worldScene.toktMonument.liftLetterO(ufoHatchY + 20, Math.min(1, 0.45 + t * 0.55));
+          }
 
           // 2. NGƯỜI KHÔNG TRÚNG RƠI TIẾP ĐẤT AN TOÀN (C1: co gối bằng động tác thật)
           const fallT = Math.min(1, t * 1.5);
@@ -854,6 +1004,7 @@ export const ufoMode: UFOPickMode = {
         visual: () => {
           ctx.reportProgress?.('outro', 0.85);
           ufo.showCapturedVictims(chosen);
+          highlightManager?.highlightGfx.clear();
 
           // Reset camera về toàn cảnh ban đầu
           void camera.reset(0.4);
@@ -884,10 +1035,13 @@ export const ufoMode: UFOPickMode = {
           // H5: Tia tắt dần, cửa đóng dần từ 1 -> 0 trong 0.35s đầu
           if (t < 0.35) {
             const closeT = t / 0.35;
-            beam.setAlpha(Math.max(0, 0.85 * (1 - closeT)));
-            ufo.setHatchOpen(Math.max(0, 1 - closeT));
+            const openRatio = Math.max(0, 1 - closeT);
+            beam.setAlpha(Math.max(0, 0.85 * openRatio));
+            beam.setApertureOpenRatio(openRatio);
+            ufo.setHatchOpen(openRatio);
           } else {
             beam.setAlpha(0);
+            beam.setApertureOpenRatio(0);
             ufo.setHatchOpen(0);
             audio.stop('ufo_beam_loop');
 
@@ -895,7 +1049,7 @@ export const ufoMode: UFOPickMode = {
               outroCheerTriggered = true;
               // Bò phi công reo mừng, cần gạt trả về, giơ móng tạm biệt
               ufo.pilot.setMood('cheer');
-              speech.say(ufo.pilot.id, 'Tạm biệt loài người! Ụ bòooo!', { owner: 'ufo', ttl: 2000, priority: 2 });
+              speech.say(ufo.pilot.id, getCowPilotDialogue('farewell', { isToktMode }), { owner: 'ufo', isCowPilot: true, ttl: 2200, priority: 2 });
             }
           }
 
@@ -906,6 +1060,12 @@ export const ufoMode: UFOPickMode = {
             if (!flyAwayTriggered) {
               flyAwayTriggered = true;
               audio.play('result_pop');
+              // 4K-03: Khi UFO bay đi, Chữ O rơi thẳng từ trên trời xuống đập nứt mặt đất và rung chấn màn hình!
+              if (isToktMode && worldScene.toktMonument) {
+                worldScene.toktMonument.triggerGroundImpactCracks();
+                worldScene.shake(500, 5.0);
+                audio.play('result_pop');
+              }
             }
             const blastT = (t - 0.30) / 0.70;
             const blastEase = Math.pow(blastT, 3);
@@ -952,6 +1112,10 @@ export const ufoMode: UFOPickMode = {
       if (highlightManager) {
         highlightManager.destroy();
         highlightManager = null;
+      }
+
+      if (toktSakuraOverlay) {
+        toktSakuraOverlay.destroy();
       }
 
       chosenSprites.forEach((s) => {
@@ -1009,6 +1173,10 @@ export const ufoMode: UFOPickMode = {
           sprite.setLevitationOffset(0);
         }
       });
+
+      if (worldScene.toktMonument) {
+        worldScene.toktMonument.resetLetterO();
+      }
     }
   },
 };

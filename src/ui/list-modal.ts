@@ -9,6 +9,7 @@ export class ListModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
   private activePresetPopover: HTMLElement | null = null;
+  private outsideClickListener: ((e: MouseEvent) => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -26,6 +27,10 @@ export class ListModal {
   }
 
   private closePresetPopover(): void {
+    if (this.outsideClickListener && typeof document !== 'undefined') {
+      document.removeEventListener('click', this.outsideClickListener, true);
+      this.outsideClickListener = null;
+    }
     if (this.activePresetPopover) {
       this.activePresetPopover.remove();
       this.activePresetPopover = null;
@@ -84,7 +89,7 @@ export class ListModal {
           p.name
         )}" placeholder="Tên thành viên" />
 
-            <div class="member-gender-wrapper">
+            <div class="member-gender-wrapper gender-select-wrap member-gender-cell select-wrapper">
               <select class="member-gender-select" data-id="${p.id}">
                 <option value="nu" ${p.gender === 'nu' ? 'selected' : ''}>Nữ</option>
                 <option value="nam" ${p.gender === 'nam' ? 'selected' : ''}>Nam</option>
@@ -113,7 +118,7 @@ export class ListModal {
       .join('');
 
     this.container.innerHTML = `
-      <div class="modal-backdrop" id="list-modal-backdrop">
+      <div class="modal-backdrop list-modal" id="list-modal-backdrop">
         <div class="modal-panel list-manager-panel" role="dialog" aria-modal="true" aria-label="Quản lý danh sách người chơi">
           <div class="modal-header">
             <h2 class="modal-title">${icons.list} <span>Quản Lý Danh Sách</span></h2>
@@ -123,7 +128,7 @@ export class ListModal {
           <div class="modal-body">
             <!-- THANH CHỌN & THAO TÁC DANH SÁCH -->
             <div class="list-selector-row">
-              <label class="list-select-label">
+              <label class="list-select-label list-header-select-wrap list-selector-wrap">
                 <span>Danh sách:</span>
                 <select id="select-active-list" class="styled-select">
                   ${listOptionsHtml}
@@ -496,7 +501,7 @@ export class ListModal {
 
     const presets = listPresets();
     const popover = document.createElement('div');
-    popover.className = 'preset-picker-popover';
+    popover.className = 'preset-picker-popover preset-popover';
 
     presets.forEach((p) => {
       const btn = document.createElement('button');
@@ -516,18 +521,27 @@ export class ListModal {
       (popover as unknown as { style: Record<string, string> }).style = {};
     }
     const rect = anchorEl.getBoundingClientRect();
+    const menuMaxH = 225;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const topPos =
+      spaceBelow >= menuMaxH
+        ? rect.bottom + 6
+        : Math.max(12, rect.top - menuMaxH - 6);
+    const leftPos = Math.min(window.innerWidth - 236, Math.max(12, rect.left));
     popover.style.position = 'fixed';
-    popover.style.top = `${rect.bottom + 6}px`;
-    popover.style.left = `${Math.max(10, rect.left - 40)}px`;
+    popover.style.top = `${topPos}px`;
+    popover.style.left = `${leftPos}px`;
 
     const handleOutside = (e: MouseEvent) => {
       if (!popover.contains(e.target as Node) && e.target !== anchorEl) {
         this.closePresetPopover();
-        document.removeEventListener('click', handleOutside, true);
       }
     };
+    this.outsideClickListener = handleOutside;
     setTimeout(() => {
-      document.addEventListener('click', handleOutside, true);
+      if (this.outsideClickListener === handleOutside && typeof document !== 'undefined') {
+        document.addEventListener('click', handleOutside, true);
+      }
     }, 10);
 
     document.body.appendChild(popover);

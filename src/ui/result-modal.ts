@@ -22,6 +22,7 @@ export class ResultModal {
   private autoCollapseTimeout: ReturnType<typeof setTimeout> | null = null;
   public readonly displayScale: string = 'single';
   private resizeObserver: ResizeObserver | null = null;
+  private resizeDebounce: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeClose?: () => void;
 
   constructor(container: HTMLElement, callbacks: ResultModalCallbacks) {
@@ -95,6 +96,10 @@ export class ResultModal {
     this.clearAutoCollapse();
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.handleKeyDown, true);
+    }
+    if (this.resizeDebounce) {
+      clearTimeout(this.resizeDebounce);
+      this.resizeDebounce = null;
     }
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
@@ -525,12 +530,15 @@ export class ResultModal {
           this.resizeObserver.disconnect();
           this.resizeObserver = null;
         }
-        let resizeDebounce: ReturnType<typeof setTimeout> | null = null;
+        if (this.resizeDebounce) {
+          clearTimeout(this.resizeDebounce);
+          this.resizeDebounce = null;
+        }
         const cardEl = this.container.querySelector('.result-compact-card');
         if (cardEl) {
           this.resizeObserver = new ResizeObserver(() => {
-            if (resizeDebounce) clearTimeout(resizeDebounce);
-            resizeDebounce = setTimeout(() => {
+            if (this.resizeDebounce) clearTimeout(this.resizeDebounce);
+            this.resizeDebounce = setTimeout(() => {
               this.applyFitText();
               this.applyGuardrails();
             }, 120);

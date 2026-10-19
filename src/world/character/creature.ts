@@ -62,6 +62,7 @@ export interface CreatureParts {
   wings?: Container[];
   shadow: Graphics;
   avatarSprite?: Sprite;
+  bodyG?: Graphics;
 }
 
 export interface CreatureActor extends Actor {
@@ -75,13 +76,21 @@ export interface CreatureActor extends Actor {
   legs: Container[];
   tailContainer?: Container;
   wings?: Container[];
+  bodyG?: Graphics;
   currentPose: PoseType;
   isCustomAvatar?: boolean;
   avatarSprite?: Sprite;
   shadow?: Graphics;
 
+  baseHeadX: number;
+  baseHeadY: number;
+  baseBodyX: number;
+  baseBodyY: number;
+
   playWalk(delta: number): void;
+  playPanic(delta: number): void;
   playFlail(delta: number): void;
+  resetPose(): void;
   getFootY(): number;
   setPose(pose: PoseType, opts?: PoseOptions): void;
   applyEffect(effect: ActorEffectName, opts?: ActorEffectOptions): void;
@@ -168,6 +177,7 @@ function buildCreatureParts(
   const legs: Container[] = [];
   let tailContainer: Container | undefined;
   let wings: Container[] | undefined;
+  let bodyG: Graphics | undefined;
 
   const outerStroke = getCharacterOuterStrokeOptions(displayedHeight);
   const innerStroke = getCharacterInnerStrokeOptions(displayedHeight);
@@ -184,7 +194,7 @@ function buildCreatureParts(
     case 'cow': {
       // --- BÒ SỮA SIÊU CUTE ---
       // Thân: Trắng kem, có các đốm mận tím đậm #6B3A5B
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-20, -10, 40, 26, 12).fill(WORLD_COLORS.bgCream).stroke(outerStroke);
       // Đốm bò sữa mận đậm
       bodyG.ellipse(-8, -2, 7, 5).fill(STROKE_COLOR);
@@ -244,7 +254,7 @@ function buildCreatureParts(
     case 'chicken': {
       // --- GÀ MÀO ĐỎ NĂNG ĐỘNG ---
       const bodyColor = variant % 2 === 0 ? WORLD_COLORS.bgCream : WORLD_COLORS.butter;
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-16, -10, 32, 24, 12).fill(bodyColor).stroke(outerStroke);
       // Lông đuôi nhọn vểnh cao
       bodyG.poly([12, -4, 22, -16, 16, 2]).fill(bodyColor).stroke(outerStroke);
@@ -313,7 +323,7 @@ function buildCreatureParts(
 
     case 'duck': {
       // --- VỊT VÀNG NGỐ ---
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-16, -10, 32, 24, 12).fill(WORLD_COLORS.butter).stroke(outerStroke);
       bodyG.poly([12, 0, 22, -6, 16, 6]).fill(WORLD_COLORS.butter).stroke(outerStroke);
       bodyContainer.addChild(bodyG);
@@ -370,7 +380,7 @@ function buildCreatureParts(
     case 'cat': {
       // --- MÈO MƯỚP DỄ THƯƠNG ---
       const catColor = variant % 2 === 0 ? WORLD_COLORS.lavender : 0xb07246;
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-16, -10, 32, 24, 12).fill(catColor).stroke(outerStroke);
       bodyContainer.addChild(bodyG);
 
@@ -427,7 +437,7 @@ function buildCreatureParts(
 
     case 'rabbit': {
       // --- THỎ TRẮNG TAI DÀI ---
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-15, -10, 30, 24, 12).fill(WORLD_COLORS.bgCream).stroke(outerStroke);
       bodyContainer.addChild(bodyG);
 
@@ -476,7 +486,7 @@ function buildCreatureParts(
     case 'bear': {
       // --- GẤU NÂU MŨM MĨM ---
       const bearColor = variant % 2 === 0 ? 0x7c493a : 0xb07246;
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-18, -12, 36, 28, 14).fill(bearColor).stroke(outerStroke);
       bodyContainer.addChild(bodyG);
 
@@ -524,7 +534,7 @@ function buildCreatureParts(
     case 'bird': {
       // --- CHIM NHỎ LON TON (THÚ NỀN & PRESET) ---
       const birdColor = variant % 2 === 0 ? 0x8ecae6 : 0xa8dadc; // Xanh pastel trời/mint
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-15, -10, 30, 22, 11).fill(birdColor).stroke(outerStroke);
       // Bụng màu kem mềm mại
       bodyG.ellipse(-2, 2, 10, 7).fill(WORLD_COLORS.bgCream);
@@ -599,7 +609,7 @@ function buildCreatureParts(
       // Lông xám tro ấm / kem trắng, cổ ánh xanh tím/sen, chân hồng nhỏ, mỏ xinh
       const pigeonColor = variant % 2 === 0 ? 0x9ca3af : WORLD_COLORS.bgCream; // Xám tro hoặc trắng kem
       const neckColor = variant % 2 === 0 ? 0x8b5cf6 : WORLD_COLORS.accentPink; // Cổ ánh tím/hồng
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-16, -10, 32, 22, 11).fill(pigeonColor).stroke(outerStroke);
       // Ngực cổ ánh xanh tím
       bodyG.ellipse(-4, -2, 10, 7).fill({ color: neckColor, alpha: 0.35 }).stroke(innerStroke);
@@ -673,7 +683,7 @@ function buildCreatureParts(
     default: {
       // --- CÚN CON TINH NGHỊCH ---
       const dogColor = variant % 2 === 0 ? WORLD_COLORS.butter : WORLD_COLORS.skinTan;
-      const bodyG = new Graphics();
+      bodyG = new Graphics();
       bodyG.roundRect(-16, -10, 32, 24, 12).fill(dogColor).stroke(outerStroke);
       // Đốm lưng cún
       bodyG.ellipse(2, -4, 6, 4).fill(0xb07246);
@@ -718,6 +728,95 @@ function buildCreatureParts(
     }
   }
 
+  // 4K-09: THỨ TỰ LAYER CHUẨN GIẢI PHẪU CHO TẤT CẢ SINH VẬT
+  // Đảm bảo CUỐNG CHÂN LUÔN NẰM DƯỚI LAYER THÂN (legs.zIndex = 20..25 < bodyG.zIndex = 40)
+  root.sortableChildren = true;
+  bodyContainer.sortableChildren = true;
+
+  shadow.zIndex = 5;
+  bodyContainer.zIndex = 30;
+
+  if (tailContainer) {
+    tailContainer.zIndex = 15;
+  }
+  if (wings && wings[0]) {
+    wings[0].zIndex = 18; // wingBack
+  }
+
+  // TẤT CẢ 4 CHÂN BẮT BUỘC ĐẶT Ở zIndex = 20..25 (NHỎ HƠN body.zIndex = 40)
+  if (legs.length === 4) {
+    // 2 chân sau (bl, br)
+    legs[2]!.zIndex = 20;
+    legs[3]!.zIndex = 20;
+    // 2 chân trước (fl, fr)
+    legs[0]!.zIndex = 25;
+    legs[1]!.zIndex = 25;
+  } else {
+    for (const leg of legs) {
+      leg.zIndex = 25;
+    }
+  }
+
+  // THÂN CON VẬT (bodyG) ĐẶT Ở zIndex = 40 -> ĐÈ LÊN CUỐNG CHÂN
+  if (bodyG) {
+    bodyG.zIndex = 40;
+  }
+
+  if (wings && wings[1]) {
+    wings[1].zIndex = 45; // wingFront
+  }
+  headContainer.zIndex = 60;
+
+  bodyContainer.sortChildren();
+  root.sortChildren();
+
+  // 4K-09: PHỤ KIỆN POP-CULTURE EASTER EGG VUI NHỘN TRÊN ĐẦU THÚ:
+  // 4L-03: ĐÃ XÓA pochitaHandle (quai giật hình chữ U ngược lơ lửng trên đỉnh đầu).
+  // Thay bằng chuông cổ nhỏ xinh gắn ở cổ (y = 7) để đầu chó sạch đẹp không bị chữ U ngược lơ lửng
+  switch (kind) {
+    case 'dog': {
+      const dogAccessory = new Graphics();
+      dogAccessory.circle(0, 7, 2).fill(0xffb703).stroke({ color: 0x6B3A5B, width: 1.2 });
+      headContainer.addChild(dogAccessory);
+      break;
+    }
+    case 'cat': {
+      // Mèo Hư Không (The Void — League of Legends): Ấn ký ngôi sao 4 cánh màu hồng tím (#F72585) trên trán
+      const voidGem = new Graphics();
+      voidGem
+        .moveTo(0, -13)
+        .lineTo(2.8, -10)
+        .lineTo(0, -7)
+        .lineTo(-2.8, -10)
+        .closePath()
+        .fill({ color: 0xF72585 })
+        .stroke({ color: 0x6B3A5B, width: 1.2 });
+      headContainer.addChild(voidGem);
+      break;
+    }
+    case 'chicken': {
+      // Gà Chiến Kung Fu (Kung Fu Panda / One-Punch): Dải băng đô võ sĩ màu đỏ hồng (#F72585) quấn trán
+      const headband = new Graphics();
+      headband
+        .roundRect(-8.5, -11, 17, 3.2, 1.5)
+        .fill({ color: 0xF72585 })
+        .stroke({ color: 0x6B3A5B, width: 1.5 });
+      headContainer.addChild(headband);
+      break;
+    }
+    case 'duck': {
+      // Vịt Khoa Học (Rick Sanchez Goggles): Cặp kính bảo hộ xanh bạc hà (#98E4D6) vắt trên trán
+      const goggles = new Graphics();
+      goggles
+        .circle(-4.2, -11, 3.2)
+        .circle(4.2, -11, 3.2)
+        .fill({ color: 0x98E4D6 })
+        .stroke({ color: 0x6B3A5B, width: 1.6 });
+      headContainer.addChild(goggles);
+      break;
+    }
+  }
+
   return {
     root,
     bodyContainer,
@@ -726,6 +825,7 @@ function buildCreatureParts(
     tailContainer,
     wings,
     shadow,
+    bodyG,
   };
 }
 
@@ -844,6 +944,32 @@ export function buildCreature(
     ? buildCustomMascotParts(kind, 70)
     : buildCreatureParts(effectiveKind, variant, 70);
 
+  const baseHeadX = parts.headContainer.x;
+  const baseHeadY = parts.headContainer.y;
+  const baseBodyX = parts.bodyContainer.x;
+  const baseBodyY = parts.bodyContainer.y;
+
+  const resetCreaturePose = (): void => {
+    parts.bodyContainer.position.set(baseBodyX, baseBodyY);
+    parts.bodyContainer.rotation = 0;
+    parts.bodyContainer.scale.set(1, 1);
+    parts.bodyContainer.skew.set(0, 0);
+    parts.headContainer.position.set(baseHeadX, baseHeadY);
+    parts.headContainer.rotation = 0;
+    parts.headContainer.scale.set(1, 1);
+    if (parts.wings) {
+      parts.wings.forEach((w) => {
+        w.rotation = 0;
+      });
+    }
+    parts.legs.forEach((leg) => {
+      leg.rotation = 0;
+    });
+    if (parts.tailContainer) {
+      parts.tailContainer.rotation = 0;
+    }
+  };
+
   let walkPhase = Math.random() * Math.PI * 2;
   let flailPhase = 0;
   let currentScale = scale;
@@ -858,23 +984,23 @@ export function buildCreature(
 
     switch (pose) {
       case 'walk':
-        parts.bodyContainer.rotation = 0;
-        parts.bodyContainer.x = 0;
-        parts.bodyContainer.y = 0;
-        parts.bodyContainer.skew.x = 0;
-        parts.legs.forEach((l) => (l.rotation = 0));
-        if (parts.tailContainer) parts.tailContainer.rotation = 0;
+        resetCreaturePose();
         break;
 
       case 'dangle':
         // Thõng chân buông xuôi, lơ lửng như bị túm sau gáy
+        parts.bodyContainer.position.set(baseBodyX, baseBodyY);
+        parts.bodyContainer.rotation = 0;
+        parts.headContainer.position.set(baseHeadX, baseHeadY);
+        parts.headContainer.rotation = 0.12;
         parts.legs.forEach((l) => (l.rotation = 0.2));
         if (parts.tailContainer) parts.tailContainer.rotation = 0.15;
-        parts.headContainer.rotation = 0.12;
         break;
 
       case 'armsUp':
         // Giơ chân trước / cánh lên trời
+        parts.bodyContainer.position.set(baseBodyX, baseBodyY);
+        parts.headContainer.position.set(baseHeadX, baseHeadY);
         if (parts.wings) {
           parts.wings.forEach((w) => (w.rotation = -1.2));
         } else if (parts.legs.length >= 4) {
@@ -885,7 +1011,7 @@ export function buildCreature(
 
       case 'flail':
       case 'panicRun':
-        // Sẽ được diễn hoạt liên tục trong playFlail
+        // Sẽ được diễn hoạt liên tục trong playFlail / playPanic
         break;
     }
   };
@@ -901,11 +1027,16 @@ export function buildCreature(
     legs: parts.legs,
     tailContainer: parts.tailContainer,
     wings: parts.wings,
+    bodyG: parts.bodyG,
     isCustomAvatar: isCustom,
     avatarSprite: parts.avatarSprite,
     currentPose: 'walk',
     x: 0,
     y: 0,
+    baseHeadX,
+    baseHeadY,
+    baseBodyX,
+    baseBodyY,
 
     getFootY(): number {
       return this.y + 22 * currentScale;
@@ -917,31 +1048,35 @@ export function buildCreature(
     },
 
     playWalk(delta: number): void {
-      walkPhase += 0.14 * delta;
+      walkPhase += 0.18 * delta;
 
       // 1. Nhún thân hình squash & stretch đáng yêu
-      const bob = Math.abs(Math.sin(walkPhase * 2)) * 2.8;
-      parts.bodyContainer.y = -bob;
+      const bob = Math.abs(Math.sin(walkPhase * 2)) * 2.5;
+      parts.bodyContainer.position.set(baseBodyX, baseBodyY - bob);
       const squash = Math.sin(walkPhase * 2) * 0.05;
       parts.bodyContainer.scale.x = 1 + squash;
       parts.bodyContainer.scale.y = 1 - squash;
+      parts.bodyContainer.rotation = Math.sin(walkPhase * 0.5) * 0.05;
 
       // 2. Bước chân so le nhịp nhàng
       if (parts.legs.length === 4) {
-        const legSwing = Math.sin(walkPhase) * 0.42;
-        parts.legs[0]!.rotation = legSwing;
-        parts.legs[1]!.rotation = -legSwing;
-        parts.legs[2]!.rotation = -legSwing;
-        parts.legs[3]!.rotation = legSwing;
+        const swing = Math.sin(walkPhase) * 0.35;
+        parts.legs[0]!.rotation = swing;
+        parts.legs[1]!.rotation = -swing;
+        parts.legs[2]!.rotation = -swing;
+        parts.legs[3]!.rotation = swing;
       } else if (parts.legs.length === 2) {
-        const legSwing = Math.sin(walkPhase) * 0.52;
-        parts.legs[0]!.rotation = legSwing;
-        parts.legs[1]!.rotation = -legSwing;
+        const swing = Math.sin(walkPhase) * 0.45;
+        parts.legs[0]!.rotation = swing;
+        parts.legs[1]!.rotation = -swing;
       }
 
-      // 3. Đầu lắc lư nhịp nhàng
-      parts.headContainer.rotation = Math.sin(walkPhase * 2) * 0.06;
-      parts.headContainer.y = -8 + Math.sin(walkPhase * 2) * 1.2;
+      // 3. Giữ đúng vị trí đầu giải phẫu (baseHeadX, baseHeadY) + nhịp gật nhẹ:
+      parts.headContainer.position.set(
+        baseHeadX + Math.sin(walkPhase) * 0.8,
+        baseHeadY - bob * 0.85 + Math.cos(walkPhase * 2) * 1.0
+      );
+      parts.headContainer.rotation = Math.sin(walkPhase) * 0.06;
 
       // 4. Đuôi ngoe nguẩy
       if (parts.tailContainer) {
@@ -951,7 +1086,7 @@ export function buildCreature(
       // 5. Cánh vỗ nhẹ
       if (parts.wings) {
         parts.wings.forEach((w, idx) => {
-          w.rotation = Math.sin(walkPhase * 3 + idx * Math.PI) * 0.18;
+          w.rotation = Math.sin(walkPhase * 2 + idx * Math.PI) * 0.15;
         });
       }
 
@@ -959,19 +1094,61 @@ export function buildCreature(
       this.root.y = this.y;
     },
 
-    playFlail(delta: number): void {
-      flailPhase += 0.28 * delta;
+    playPanic(delta: number): void {
+      walkPhase += delta * 0.42; // Tần số chạy hoảng loạn nhanh
+      const hop = Math.abs(Math.sin(walkPhase)) * 5.5;
+      parts.bodyContainer.position.set(baseBodyX, baseBodyY - hop);
+      parts.bodyContainer.rotation = Math.sin(walkPhase) * 0.14;
 
-      // Thân mình nghiêng ngả và vùng vẫy
-      parts.bodyContainer.rotation = Math.sin(flailPhase * 1.8) * 0.22;
-      parts.bodyContainer.y = Math.sin(flailPhase * 2.4) * 4.5;
+      // [4I-01 FIX]: BẮT BUỘC giữ nguyên baseHeadX, baseHeadY để đầu KHÔNG bị kéo tụt về giữa thân (0, 0)!
+      parts.headContainer.position.set(
+        baseHeadX + Math.sin(walkPhase * 1.5) * 1.8,
+        baseHeadY - hop * 0.95 - Math.abs(Math.cos(walkPhase)) * 2.2
+      );
+      parts.headContainer.rotation = Math.sin(walkPhase * 1.5) * 0.18;
+
+      const fastSwing = Math.sin(walkPhase * 1.4) * 0.52;
+      if (parts.legs.length === 4) {
+        parts.legs[0]!.rotation = fastSwing;
+        parts.legs[1]!.rotation = -fastSwing;
+        parts.legs[2]!.rotation = -fastSwing;
+        parts.legs[3]!.rotation = fastSwing;
+      } else if (parts.legs.length === 2) {
+        parts.legs[0]!.rotation = fastSwing;
+        parts.legs[1]!.rotation = -fastSwing;
+      }
+      if (parts.wings) {
+        parts.wings.forEach((w, idx) => {
+          w.rotation = (idx === 0 ? 0.45 : -0.45) + Math.sin(walkPhase * 2.2 + idx * Math.PI) * 0.45;
+        });
+      }
+      if (parts.tailContainer) {
+        parts.tailContainer.rotation = Math.sin(walkPhase * 4) * 0.5;
+      }
+
+      this.root.x = this.x;
+      this.root.y = this.y;
+    },
+
+    playFlail(delta: number): void {
+      flailPhase += delta * 0.48;
+      parts.bodyContainer.position.set(baseBodyX, baseBodyY + Math.sin(flailPhase * 2) * 2.0);
+      parts.bodyContainer.rotation = Math.sin(flailPhase * 1.2) * 0.22;
       const panicStretch = Math.sin(flailPhase * 3) * 0.12;
       parts.bodyContainer.scale.x = 1 - panicStretch;
       parts.bodyContainer.scale.y = 1 + panicStretch;
 
+      // [4I-01 FIX]: Giữ nguyên baseHeadX, baseHeadY khi vùng vẫy trên không:
+      parts.headContainer.position.set(
+        baseHeadX + Math.sin(flailPhase * 2) * 2.0,
+        baseHeadY + Math.cos(flailPhase * 2) * 2.0
+      );
+      parts.headContainer.rotation = Math.sin(flailPhase * 1.8) * 0.25;
+
       // Chân đạp loạn xạ trên không
+      const flailSwing = Math.sin(flailPhase * 2.0) * 0.65;
       parts.legs.forEach((leg, i) => {
-        leg.rotation = Math.sin(flailPhase * 3.5 + i * 1.6) * 0.85;
+        leg.rotation = (i % 2 === 0 ? flailSwing : -flailSwing) + Math.sin(flailPhase * 3.5 + i * 1.6) * 0.25;
       });
 
       // Đuôi giật liên hồi
@@ -979,13 +1156,10 @@ export function buildCreature(
         parts.tailContainer.rotation = Math.sin(flailPhase * 5) * 0.65;
       }
 
-      // Đầu ngơ ngác hốt hoảng
-      parts.headContainer.rotation = Math.sin(flailPhase * 2.8) * 0.3;
-
       // Cánh vỗ lia lịa
       if (parts.wings) {
         parts.wings.forEach((w, idx) => {
-          w.rotation = -1.1 + Math.sin(flailPhase * 4.5 + idx * 0.6) * 0.9;
+          w.rotation = (idx === 0 ? 0.6 : -0.6) + Math.sin(flailPhase * 2.5 + idx * Math.PI) * 0.55;
         });
       }
 
@@ -1027,10 +1201,10 @@ export function buildCreature(
     resetActor(): void {
       setActorPose('walk');
       parts.bodyContainer.tint = 0xffffff;
-      parts.bodyContainer.scale.set(1, 1);
-      parts.bodyContainer.position.set(0, 0);
-      parts.bodyContainer.rotation = 0;
-      parts.bodyContainer.skew.x = 0;
+    },
+
+    resetPose(): void {
+      resetCreaturePose();
     },
     shadow: parts.shadow,
   };

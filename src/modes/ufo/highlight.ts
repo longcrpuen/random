@@ -16,8 +16,129 @@ export interface SparkleParticle {
 }
 
 /**
- * Trình quản lý hiệu ứng NỔI BẬT NGƯỜI BỊ HÚT (Phase 3e):
+ * 4J-05: Vẽ Hiệu Ứng Khóa Mục Tiêu & Cổng Xoáy Phản Trọng Lực kiểu RICK AND MORTY
+ * cho TỪNG NGƯỜI ĐƯỢC CHỌN (`chosenSprites[0..N-1]`) trong chế độ UFO!
+ */
+export function drawRickAndMortyVictimAbductionFX(
+  gfx: Graphics,
+  victimX: number,
+  victimFootY: number,
+  elapsed: number,
+  victimIndex: number,
+  abductProgress = 0, // 0 (đang khóa mục tiêu) -> 1 (bay vào cửa hầm UFO)
+  isToktMode = false
+): void {
+  // Khi nhân vật đã chui vào trong cửa hầm UFO (abductProgress >= 0.92) thì ẩn hiệu ứng của người đó:
+  if (abductProgress >= 0.92) return;
+
+  const fadeOut = abductProgress > 0.75 ? (0.92 - abductProgress) / 0.17 : 1.0;
+  const bodyCenterY = victimFootY - 28;
+  const spin = elapsed * 5.2 + victimIndex * 1.3;
+  const pulse = 1 + Math.sin(elapsed * 7 + victimIndex) * 0.08;
+
+  // 1. XOÁY CỔNG DỊCH CHUYỂN LƯỢNG TỬ DƯỚI CHÂN (Rick's Green/Mint & Butter Portal Swirl):
+  gfx.ellipse(victimX, victimFootY + 4, 34 * pulse, 12 * pulse)
+    .fill({ color: 0x98E4D6, alpha: 0.42 * fadeOut })
+    .stroke({ color: 0x6B3A5B, width: 2.2, alpha: 0.85 * fadeOut });
+
+  const swirlOffX = Math.cos(spin) * 4;
+  const swirlOffY = Math.sin(spin) * 1.5;
+  gfx.ellipse(victimX + swirlOffX, victimFootY + 4 + swirlOffY, 22 * pulse, 7.5 * pulse)
+    .fill({ color: 0xFFE082, alpha: 0.55 * fadeOut })
+    .stroke({ color: 0x2EC4B6, width: 2.0, alpha: 0.9 * fadeOut });
+
+  gfx.ellipse(victimX - swirlOffX * 0.6, victimFootY + 4, 11 * pulse, 4 * pulse)
+    .fill({ color: 0xFFF7F2, alpha: 0.75 * fadeOut });
+
+  // 2. HAI VÒNG NHẪN NĂNG LƯỢNG LƯỢNG TỬ ĐAN CHÉO QUANH NGƯỜI (Gyroscopic Quantum Containment Rings):
+  for (let r = 0; r < 2; r++) {
+    const ringY = bodyCenterY + (r === 0 ? -6 : 8) + Math.sin(spin + r * Math.PI) * 4;
+    const ringRx = (r === 0 ? 27 : 24) * pulse;
+    const ringRy = 8.5 * pulse;
+    const ringColor = r === 0 ? 0x98E4D6 : 0xF72585;
+
+    gfx.ellipse(victimX, ringY, ringRx, ringRy)
+      .stroke({ color: ringColor, width: 2.4, alpha: 0.82 * fadeOut });
+  }
+
+  // 3. 6 HẠT NĂNG LƯỢNG XOAY XOẮN ỐC BÁM SÁT TỪNG NGƯỜI:
+  // - Chế độ thường: 6 quả cầu plasma lượng tử
+  // - Chế độ TOKT: Ký hiệu Toán Kinh Tế (π, ∑, ∞, Δ, ∫, σ)
+  const orbColors = [0x98E4D6, 0xFFE082, 0xF72585, 0x3A86FF];
+  for (let k = 0; k < 6; k++) {
+    const cycle = (elapsed * 1.15 + k / 6 + victimIndex * 0.17) % 1; // 0 (dưới chân) -> 1 (trên đầu)
+    const angle = spin * 1.2 + k * ((Math.PI * 2) / 6);
+    // 4L-06: Mở rộng bán kính rải rác (36..64px) cho ký hiệu Toán và chừa trống vùng bảng tên
+    const baseR = isToktMode
+      ? Math.max(36, Math.min(64, 38 + (k % 4) * 8 + Math.sin(elapsed * 2.5 + k) * 6))
+      : (28 - cycle * 6);
+    const radiusX = baseR * pulse;
+    const ox = victimX + Math.cos(angle) * radiusX;
+    const oy = isToktMode
+      ? (victimFootY - 10 - cycle * 72 + Math.sin(angle * 2) * 4)
+      : (victimFootY + 2 - cycle * 64 + Math.sin(angle) * 4);
+    const color = orbColors[k % orbColors.length]!;
+
+    // 4L-06: Chừa trống vùng bảng tên trên đỉnh đầu (|dx| < 52 && dy < -34)
+    if (isToktMode) {
+      const dx = ox - victimX;
+      const dy = oy - victimFootY;
+      if (Math.abs(dx) < 52 && dy < -34) continue;
+    }
+
+    if (!isToktMode) {
+      const orbR = (2.8 + Math.sin(cycle * Math.PI) * 1.6) * fadeOut;
+      gfx.circle(ox, oy, orbR)
+        .fill({ color, alpha: 0.9 * fadeOut })
+        .stroke({ color: 0x6B3A5B, width: 1.5, alpha: 0.85 * fadeOut });
+    } else {
+      // 4K-03 & 4L-06: Ký hiệu Toán Kinh Tế vẽ vector trực tiếp
+      const mathSymIdx = (k + victimIndex) % 6;
+      const s = 1.15 * fadeOut;
+      const strokeW = 1.4 * fadeOut;
+      const strokeOpts = { color: 0x6B3A5B, width: strokeW, cap: 'round' as const, join: 'round' as const, alpha: 0.95 * fadeOut };
+
+      if (mathSymIdx === 0) {
+        // π (Pi)
+        gfx.moveTo(ox - 3.2 * s, oy - 2 * s).lineTo(ox + 3.2 * s, oy - 2 * s).stroke(strokeOpts);
+        gfx.moveTo(ox - 1.8 * s, oy - 2 * s).lineTo(ox - 1.8 * s, oy + 3.5 * s).stroke(strokeOpts);
+        gfx.moveTo(ox + 1.8 * s, oy - 2 * s).lineTo(ox + 1.8 * s, oy + 3.5 * s).stroke(strokeOpts);
+      } else if (mathSymIdx === 1) {
+        // ∑ (Sigma)
+        gfx.moveTo(ox + 3 * s, oy - 3.5 * s)
+          .lineTo(ox - 2.5 * s, oy - 3.5 * s)
+          .lineTo(ox + 0.5 * s, oy)
+          .lineTo(ox - 2.5 * s, oy + 3.5 * s)
+          .lineTo(ox + 3 * s, oy + 3.5 * s)
+          .stroke(strokeOpts);
+      } else if (mathSymIdx === 2) {
+        // ∞ (Infinity)
+        gfx.ellipse(ox - 2.4 * s, oy, 2.4 * s, 1.8 * s).stroke(strokeOpts);
+        gfx.ellipse(ox + 2.4 * s, oy, 2.4 * s, 1.8 * s).stroke(strokeOpts);
+      } else if (mathSymIdx === 3) {
+        // Δ (Delta)
+        gfx.poly([ox, oy - 3.6 * s, ox + 3.2 * s, oy + 3.2 * s, ox - 3.2 * s, oy + 3.2 * s])
+          .fill({ color, alpha: 0.75 * fadeOut })
+          .stroke(strokeOpts);
+      } else if (mathSymIdx === 4) {
+        // ∫ (Integral)
+        gfx.moveTo(ox + 2 * s, oy - 4 * s)
+          .quadraticCurveTo(ox, oy - 4 * s, ox, oy)
+          .quadraticCurveTo(ox, oy + 4 * s, ox - 2 * s, oy + 4 * s)
+          .stroke(strokeOpts);
+      } else {
+        // σ (Sigma nhỏ)
+        gfx.circle(ox, oy + 0.8 * s, 2.2 * s).stroke(strokeOpts);
+        gfx.moveTo(ox, oy - 1.4 * s).lineTo(ox + 3.2 * s, oy - 1.4 * s).stroke(strokeOpts);
+      }
+    }
+  }
+}
+
+/**
+ * Trình quản lý hiệu ứng NỔI BẬT NGƯỜI BỊ HÚT (Phase 3e & Phase 4.J):
  * - Viền sáng / rim light màu rực (highlight color 0xffe082 / 0xff8fab)
+ * - Cổng Xoáy Lượng Tử & Vòng Khóa Holo Phản Trọng Lực kiểu Rick and Morty (4J-05)
  * - Chùm tia sáng đậm hơn quanh người đó (focused spotlight beam từ đáy đĩa)
  * - Vệt sao lấp lánh (trailing sparkles) theo sau bước chân & thân người
  * - Hơi phóng to nhẹ khi bay lên, thu gọn khi vào cửa đĩa
@@ -30,6 +151,7 @@ export class VictimHighlightManager {
   public spotlightsContainer: Container;
   public aurasContainer: Container;
   public sparklesContainer: Container;
+  public highlightGfx: Graphics;
   private particles: SparkleParticle[] = [];
   private time: number = 0;
 
@@ -63,10 +185,15 @@ export class VictimHighlightManager {
     this.sparklesContainer = new Container();
     this.sparklesContainer.label = 'SparklesLayer';
 
+    this.highlightGfx = new Graphics();
+    this.highlightGfx.label = 'RickAndMortyAbductionFX';
+
     this.root.addChild(this.groundShadowsContainer);
     this.root.addChild(this.spotlightsContainer);
     this.root.addChild(this.aurasContainer);
     this.root.addChild(this.sparklesContainer);
+    this.root.addChild(this.highlightGfx);
+    this.root.zIndex = 35; // 4L-06: Nổi trên layer người (suctionContainer z=30)
 
     parent.addChild(this.root);
   }
@@ -170,14 +297,6 @@ export class VictimHighlightManager {
         .stroke({ color: 0xFF8FAB, width: 2.0, alpha: 0.35 });
     }
 
-    // 3. Vệt sao lấp lánh (Trailing sparkles) theo sau người khi bay lên
-    if (progress > 0.05 && progress < 0.95) {
-      this.spawnSparkle(x, y + 16 + Math.random() * 14);
-      if (Math.random() < 0.5) {
-        this.spawnSparkle(x + (Math.random() - 0.5) * 28, y - 6 + (Math.random() - 0.5) * 24);
-      }
-    }
-
     // 4. Hơi phóng to nhẹ khi bay, thu gọn khi chui vào cửa
     if (progress < 0.82) {
       // Nhẹ nhàng phóng to lên ~1.2x trong hành trình bay lên
@@ -199,73 +318,13 @@ export class VictimHighlightManager {
   }
 
   /**
-   * Sinh một hạt sao lấp lánh trailing
+   * Cập nhật toàn bộ các hạt sao lấp lánh (dọn dẹp hạt tĩnh theo 4K-03)
    */
-  private spawnSparkle(x: number, y: number): void {
-    if (this.particles.length >= 75) return; // Giới hạn số lượng hạt tối ưu FPS
-
-    const g = new Graphics();
-    const colors = [
-      VictimHighlightManager.COLOR_GOLD,
-      VictimHighlightManager.COLOR_PINK,
-      VictimHighlightManager.COLOR_WHITE,
-      VictimHighlightManager.COLOR_MINT,
-    ];
-    const color = colors[Math.floor(Math.random() * colors.length)]!;
-    const type = Math.floor(Math.random() * 3);
-
-    if (type === 0) {
-      // Ngôi sao 4 cánh lấp lánh (Sparkle Star)
-      g.poly([0, -6, 2, -2, 6, 0, 2, 2, 0, 6, -2, 2, -6, 0, -2, -2]).fill(color);
-    } else if (type === 1) {
-      // Kim cương nhỏ
-      g.poly([0, -4, 3, 0, 0, 4, -3, 0]).fill(color);
-    } else {
-      // Chấm sáng tròn
-      g.circle(0, 0, 3).fill(color);
-      g.circle(-0.8, -0.8, 1).fill(0xffffff);
-    }
-
-    this.sparklesContainer.addChild(g);
-    this.particles.push({
-      g,
-      x: x + (Math.random() - 0.5) * 16,
-      y,
-      vx: (Math.random() - 0.5) * 1.8,
-      vy: 1.2 + Math.random() * 2.2, // Trôi dần xuống phía sau nhân vật đang bay lên
-      life: 1.0,
-      maxLife: 1.0,
-      scale: 0.8 + Math.random() * 0.6,
-      rot: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * 0.35,
-      color,
-    });
-  }
-
-  /**
-   * Cập nhật toàn bộ các hạt sao lấp lánh
-   */
-  public updateParticles(delta: number): void {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i]!;
-      p.life -= 0.045 * delta;
-
-      if (p.life <= 0) {
-        this.sparklesContainer.removeChild(p.g);
-        p.g.destroy();
-        this.particles.splice(i, 1);
-        continue;
-      }
-
-      p.x += p.vx * delta;
-      p.y += p.vy * delta;
-      p.rot += p.rotSpeed * delta;
-
-      const currentScale = p.scale * (0.3 + 0.7 * (p.life / p.maxLife));
-      p.g.position.set(p.x, p.y);
-      p.g.scale.set(currentScale, currentScale);
-      p.g.rotation = p.rot;
-      p.g.alpha = Math.min(1.0, p.life * 1.4);
+  public updateParticles(_delta: number): void {
+    void _delta;
+    if (this.particles.length > 0) {
+      this.sparklesContainer.removeChildren();
+      this.particles = [];
     }
   }
 

@@ -49,14 +49,14 @@ export async function showSurpriseRoulette(options: SurpriseRouletteOptions): Pr
 
   const badge = document.createElement('span');
   badge.className = 'surprise-badge';
-  badge.textContent = '🎰 VÒNG QUAY BẤT NGỜ';
+  badge.textContent = 'VÒNG QUAY BẤT NGỜ';
 
   const slotDisplay = document.createElement('div');
   slotDisplay.className = 'surprise-slot-display';
 
   const iconSpan = document.createElement('span');
   iconSpan.className = 'surprise-cycling-icon';
-  iconSpan.textContent = MODE_ICONS[pool[0]!.id] || '✨';
+  iconSpan.textContent = MODE_ICONS[pool[0]!.id] || '';
 
   const titleSpan = document.createElement('span');
   titleSpan.className = 'surprise-mode-title';
@@ -109,7 +109,7 @@ export async function showSurpriseRoulette(options: SurpriseRouletteOptions): Pr
     const currentMode = steps[idx]!;
     const isFinalStep = idx === totalSteps - 1;
 
-    iconSpan.textContent = MODE_ICONS[currentMode.id] || '✨';
+    iconSpan.textContent = MODE_ICONS[currentMode.id] || '';
 
     if (isFinalStep) {
       // Khi dừng lại ở mode đã chọn: Hiện to rõ "Hôm nay là: [Tên mode]!"

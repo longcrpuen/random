@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
 import { StyleKit } from '../../world/style/stylekit';
@@ -102,8 +102,17 @@ export class UnderwaterEnvironment extends Container {
   public stageBounds: UnderwaterStageBounds | null = null;
   public visibleRect: { x: number; y: number; width: number; height: number; centerX?: number; centerY?: number } | null = null;
 
+  // 4M-07: Ký hiệu toán học bơi cùng cá ở chế độ TOKT
+  public swimmingMathSymbols: SwimmingMathItem[] = [];
+
   private causticsTime: number = 0;
   public reducedEffects: boolean = false;
+
+  public enableToktMode(stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }): void {
+    if (this.swimmingMathSymbols.length === 0) {
+      this.swimmingMathSymbols = spawnSwimmingToktMathSymbols(this, stageBounds);
+    }
+  }
 
   constructor() {
     super();
@@ -255,6 +264,11 @@ export class UnderwaterEnvironment extends Container {
 
     // 5. Cập nhật & Vẽ Bong Bóng Khí Dâng
     this.updateAndRenderBubbles(clampedDt, screenWidth, screenHeight);
+
+    // 6. 4M-07: Cập nhật Ký Hiệu Toán Học Bơi Cùng Đàn Cá (ở Chế độ TOKT)
+    if (this.swimmingMathSymbols.length > 0) {
+      updateSwimmingToktMathSymbols(this.swimmingMathSymbols, clampedDt * 0.016, this.causticsTime, 0);
+    }
   }
 
   /**
@@ -861,6 +875,89 @@ export class UnderwaterEnvironment extends Container {
     this.cuteCreaturesG.destroy();
     this.propsG.destroy();
     this.bubblesG.destroy();
+    for (const item of this.swimmingMathSymbols) {
+      item.node.destroy();
+    }
+    this.swimmingMathSymbols.length = 0;
     super.destroy(options);
   }
 }
+
+/**
+ * 4M-07: Khi config.toktMode === true, thêm 12 Ký Hiệu Toán Học Bơi Cùng Đàn Cá dưới làn nước Sóng Thần
+ */
+export interface SwimmingMathItem {
+  node: Text;
+  x: number;
+  baseY: number;
+  vx: number;
+  phase: number;
+}
+
+export function spawnSwimmingToktMathSymbols(
+  underwaterContainer: Container,
+  stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
+): SwimmingMathItem[] {
+  const symbols = ['∫', '∑', 'π', '∞', 'f(x)', 'Δ', '√', '∂', 'λ', 'σ', 'eˣ', 'μ'];
+  const colors = [0xFFE082, 0xFF8FAB, 0x98E4D6, 0xD8B4E2, 0xFFF7F2, 0xFFB3C6];
+  const items: SwimmingMathItem[] = [];
+
+  for (let i = 0; i < symbols.length; i++) {
+    const dir = i % 2 === 0 ? 1 : -1;
+    const startX = stageBounds.xMin + 150 + ((i * 145) % 1600);
+    const baseY = 340 + (i % 5) * 115;
+    const vx = dir * (110 + (i % 4) * 35); // Bơi ngang cùng tốc độ với đàn cá
+
+    try {
+      const txt = new Text({
+        text: symbols[i]!,
+        style: {
+          fontFamily: "'Baloo 2', 'Nunito', sans-serif",
+          fontSize: 26,
+          fontWeight: '900',
+          fill: colors[i % colors.length]!,
+          stroke: { color: 0x6B3A5B, width: 4.2 },
+        },
+      });
+      txt.anchor.set(0.5, 0.5);
+      txt.position.set(startX, baseY);
+      underwaterContainer.addChild(txt);
+      items.push({
+        node: txt,
+        x: startX,
+        baseY,
+        vx,
+        phase: i * 0.75,
+      });
+    } catch {
+      // fallback headless
+    }
+  }
+  return items;
+}
+
+export function updateSwimmingToktMathSymbols(
+  items: SwimmingMathItem[],
+  dtSec: number,
+  elapsedSec: number,
+  waterSurfaceY: number
+): void {
+  for (const item of items) {
+    item.x += item.vx * dtSec;
+    if (item.x > 2020) item.x = -100;
+    if (item.x < -100) item.x = 2020;
+
+    const swimY = item.baseY + Math.sin(elapsedSec * 4.2 + item.phase) * 18;
+    item.node.x = item.x;
+    item.node.y = Math.max(waterSurfaceY + 36, swimY);
+    // Quẫy đuôi lượn sóng như cá bơi trong nước:
+    item.node.rotation = Math.sin(elapsedSec * 6.0 + item.phase) * 0.24;
+    item.node.scale.set(
+      1 + Math.sin(elapsedSec * 5 + item.phase) * 0.08,
+      1 - Math.sin(elapsedSec * 5 + item.phase) * 0.08
+    );
+    // Chỉ hiển thị khi đang nằm dưới mặt nước:
+    item.node.visible = item.node.y > waterSurfaceY + 20 && waterSurfaceY < 980;
+  }
+}
+

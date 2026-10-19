@@ -15,8 +15,8 @@ describe('PHASE 3b — Group A: Sửa Đồ Họa Nền Tảng', () => {
           const cfg = generateRandomVisualConfig(gender, i);
           const built = buildCharacter(cfg);
 
-          // Head Container đặt tại y = -6 (legacy) hoặc y = -27 (Phase 4.G Chibi chuẩn)
-          expect([-6, -27]).toContain(built.headContainer.position.y);
+          // Head Container đặt tại y = -6 (legacy) hoặc y = -27 (Phase 4.G) hoặc y = -26 (Phase 4.H)
+          expect([-6, -27, -26]).toContain(built.headContainer.position.y);
           // Torso Container đặt tại y = 0
           expect(built.bodyContainer.children.length).toBeGreaterThan(0);
 
@@ -35,17 +35,17 @@ describe('PHASE 3b — Group A: Sửa Đồ Họa Nền Tảng', () => {
       const cfg = generateRandomVisualConfig('nam', 1);
       const built = buildCharacter(cfg);
 
-      // Vai tại x = +/- 11, y = -2 (legacy) hoặc x = +/- 9.2, y = -14 (Phase 4.G Chibi chuẩn)
-      expect([-11, -9.2]).toContain(built.leftArm.position.x);
-      expect([-2, -14]).toContain(built.leftArm.position.y);
-      expect([11, 9.2]).toContain(built.rightArm.position.x);
-      expect([-2, -14]).toContain(built.rightArm.position.y);
+      // Vai tại x = +/- 11, y = -2 (legacy) hoặc x = +/- 9.2, y = -14 (Phase 4.G) hoặc x = +/- 10.2, y = -10 (Phase 4.H)
+      expect([-11, -9.2, -10.2]).toContain(built.leftArm.position.x);
+      expect([-2, -14, -10.0]).toContain(built.leftArm.position.y);
+      expect([11, 9.2, 10.2]).toContain(built.rightArm.position.x);
+      expect([-2, -14, -10.0]).toContain(built.rightArm.position.y);
 
-      // Hông tại x = +/- 6, y = 18 (legacy) hoặc x = +/- 4.2, y = -4 (Phase 4.G Chibi chuẩn)
-      expect([-6, -4.2]).toContain(built.leftLeg.position.x);
-      expect([18, -4]).toContain(built.leftLeg.position.y);
-      expect([6, 4.2]).toContain(built.rightLeg.position.x);
-      expect([18, -4]).toContain(built.rightLeg.position.y);
+      // Hông tại x = +/- 6, y = 18 (legacy) hoặc x = +/- 4.2, y = -4 (Phase 4.G) hoặc x = +/- 5.0, y = 16 (Phase 4.H)
+      expect([-6, -4.2, -5.0]).toContain(built.leftLeg.position.x);
+      expect([18, -4, 16.0]).toContain(built.leftLeg.position.y);
+      expect([6, 4.2, 5.0]).toContain(built.rightLeg.position.x);
+      expect([18, -4, 16.0]).toContain(built.rightLeg.position.y);
 
       built.root.destroy({ children: true });
     });

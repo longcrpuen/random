@@ -12,6 +12,7 @@ import {
   createCherryBlossomBranch,
 } from './props';
 import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
+import type { TOKTMonumentController } from './tokt-monument';
 import {
   backdrop,
   BackdropControllerImpl,
@@ -89,6 +90,13 @@ export class WorldScene {
   public colorGradeLayer = new Container();
   public crowdManager = new CrowdManager();
   public ufoLayer = new Container();
+  public speechLayer = (() => {
+    const c = new Container();
+    c.label = 'speechLayer';
+    c.zIndex = 960000;
+    c.sortableChildren = true;
+    return c;
+  })();
   public debugLayer = new Graphics();
   public capturedNameOverlayLayer = new Container();
   public get topmostCapturedNameLayer(): Container {
@@ -154,16 +162,30 @@ export class WorldScene {
     const pill = this.winnerNamePills.get(id);
     if (!pill || !pill.visible) return;
     try {
-      const headOffset = typeof sprite.getHeadOffsetY === 'function' ? sprite.getHeadOffsetY() : -40;
-      const globalHead = sprite.root ? sprite.root.toGlobal(new Point(0, headOffset - 28)) : new Point(sprite.x, sprite.y - 70);
-      const localPos = this.topmostWinnerNameHUD.toLocal(globalHead);
-      // Kẹp nhẹ trong khung nhìn để tên ở Tsunami/Claw không bao giờ bị tràn khuất khỏi mép trên màn hình:
-      pill.position.set(
-        Math.max(90, Math.min(1830, localPos.x)),
-        Math.max(46, localPos.y)
-      );
+      // 4Q-01: Lấy tọa độ đỉnh tóc thực tế của nhân vật:
+      const headTop =
+        typeof sprite.getVisualHeadTopPosition === 'function'
+          ? sprite.getVisualHeadTopPosition()
+          : { x: sprite.root?.x ?? sprite.x, y: (sprite.root?.y ?? sprite.y) - 68 };
+
+      // Quy đổi điểm phía trên đỉnh đầu 36px (đủ chỗ cho nửa chiều cao 23px của WinnerNamePill + 13px khoảng hở thoáng!)
+      // sang hệ tọa độ của topmostWinnerNameHUD:
+      const parentContainer = sprite.root?.parent ?? this.crowdManager?.charactersContainer ?? this.app?.stage;
+      const globalAnchor = parentContainer?.toGlobal
+        ? parentContainer.toGlobal(new Point(headTop.x, headTop.y - 36))
+        : (sprite.root?.toGlobal
+            ? sprite.root.toGlobal(new Point(0, -74))
+            : new Point(headTop.x, headTop.y - 36));
+      const localHudPos = this.topmostWinnerNameHUD.toLocal(globalAnchor);
+
+      const clampedX = Math.max(95, Math.min(1825, localHudPos.x));
+      const clampedY = Math.max(36, Math.min(1020, localHudPos.y));
+
+      pill.position.set(clampedX, clampedY);
+      // 4Q-01: Lưu lại giới hạn Y tối đa (không bao giờ được phép tụt xuống thấp hơn clampedY + 6 làm che đầu nhân vật!):
+      (pill as any).__maxAllowedY = clampedY + 6;
     } catch {
-      pill.position.set(sprite.x, Math.max(46, sprite.y - 70));
+      pill.position.set(sprite.x, Math.max(46, sprite.y - 98));
     }
   }
 
@@ -183,7 +205,7 @@ export class WorldScene {
       pill.scale.set(autoScale);
     }
 
-    // 2. Giải va chạm AABB (Iterative Separation Solver - 4 vòng lặp siêu nhẹ):
+    // 2. Giải va chạm AABB (Iterative Separation Solver - 4 vòng lặp siêu nhẹ, O(1) đọc kích thước):
     const padX = 10;
     const padY = 6;
     for (let iter = 0; iter < 4; iter++) {
@@ -191,10 +213,14 @@ export class WorldScene {
         for (let j = i + 1; j < n; j++) {
           const a = visiblePills[i]!;
           const b = visiblePills[j]!;
-          const halfWa = (a.width * 0.5) + padX;
-          const halfWb = (b.width * 0.5) + padX;
-          const halfHa = (a.height * 0.5) + padY;
-          const halfHb = (b.height * 0.5) + padY;
+          const baseWa = (a as any).__baseWidth ?? a.width;
+          const baseWb = (b as any).__baseWidth ?? b.width;
+          const baseHa = (a as any).__baseHeight ?? a.height;
+          const baseHb = (b as any).__baseHeight ?? b.height;
+          const halfWa = (baseWa * a.scale.x * 0.5) + padX;
+          const halfWb = (baseWb * b.scale.x * 0.5) + padX;
+          const halfHa = (baseHa * a.scale.y * 0.5) + padY;
+          const halfHb = (baseHb * b.scale.y * 0.5) + padY;
 
           const dx = b.x - a.x;
           const dy = b.y - a.y;
@@ -217,12 +243,16 @@ export class WorldScene {
       }
     }
 
-    // 3. Kẹp an toàn trong khung màn hình 1920x1080 sau khi tách va chạm:
+    // 3. Kẹp an toàn trong khung màn hình 1920x1080 sau khi tách va chạm (O(1)):
+    // 4Q-01: BẮT BUỘC giữ pill.y <= maxAllowedY để bảng tên không bao giờ bị đẩy đè xuống đầu người!
     for (const pill of visiblePills) {
-      const hw = pill.width * 0.5 + 12;
-      const hh = pill.height * 0.5 + 10;
+      const baseW = (pill as any).__baseWidth ?? pill.width;
+      const baseH = (pill as any).__baseHeight ?? pill.height;
+      const hw = (baseW * pill.scale.x) * 0.5 + 12;
+      const hh = (baseH * pill.scale.y) * 0.5 + 10;
+      const maxAllowedY = typeof (pill as any).__maxAllowedY === 'number' ? (pill as any).__maxAllowedY : 1040 - hh;
       pill.x = Math.max(hw, Math.min(1920 - hw, pill.x));
-      pill.y = Math.max(hh, Math.min(1040 - hh, pill.y));
+      pill.y = Math.max(hh, Math.min(maxAllowedY, pill.y));
     }
   }
 
@@ -257,6 +287,10 @@ export class WorldScene {
     const w = Math.max(110, textW + padX * 2);
     const h = textH + padY * 2;
 
+    // 4H-12: Lưu kích thước cơ sở để resolveWinnerPillCollisions đọc trong O(1)
+    (container as any).__baseWidth = w;
+    (container as any).__baseHeight = h;
+
     const bg = new Graphics();
     // Đổ bóng cứng Cartoon 3D màu mận (#6B3A5B) giúp nổi bật tuyệt đối trên nền nước xanh Tsunami:
     bg.roundRect(-w / 2 + 3, -h / 2 + 4, w, h, 999)
@@ -283,6 +317,9 @@ export class WorldScene {
 
   // Đàn chim bồ câu & đàn gà đặc trưng khuôn viên NEU (Mục 3.4)
   public faunaController: NEUFaunaController | null = null;
+
+  // 4K-02: Khối biểu tượng chữ ký TOKT NEU ở chính giữa background
+  public toktMonument: TOKTMonumentController | null = null;
 
   // Danh sách các vật thể đường phố (Cây, đèn, xe đạp, chó, thùng rác)
   public propsList: Container[] = [];
@@ -394,6 +431,12 @@ export class WorldScene {
     app.stage.addChild(this.ufoLayer);
     // 7. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
+    // 7b. 4N-03: Lớp Bong Bóng Thoại Toàn Cảnh (Speech Layer zIndex = 960000, nổi trước ufoLayer)
+    this.speechLayer.label = 'speechLayer';
+    this.speechLayer.zIndex = 960000;
+    app.stage.addChild(this.speechLayer);
+    this.speech.setSpeechLayer(this.speechLayer);
+
     // 8. Lớp Bảng Tên Người Bị Bắt (Topmost Layer toàn cảnh zIndex = 999999 theo 4B-07)
     this.capturedNameOverlayLayer.label = 'capturedNameOverlayLayer';
     this.capturedNameOverlayLayer.zIndex = 999999;
@@ -704,6 +747,10 @@ export class WorldScene {
       for (const landmark of neuResult.nearLandmarks) {
         this.nearShopsLayer.addChild(landmark);
       }
+      // 4K-05: Hàng cây anh đào vỉa hè phía gần (propsLayer) nằm TRÊN Layer xe buýt, gắn vào streetLayer
+      if (neuResult.propsLayer) {
+        this.streetLayer.addChild(neuResult.propsLayer);
+      }
       this.propsList = neuResult.props;
       this.neuController = neuResult.controller;
 
@@ -715,7 +762,19 @@ export class WorldScene {
       for (let rx = 10; rx < width + 30; rx += 60) {
         roadG.rect(rx, roadY + roadH * 0.5 - 2, 28, 4).fill({ color: 0xffffff, alpha: 0.7 });
       }
+      // 4L-04: Hàng cây bên kia đường nằm DƯỚI mặt đường nhựa roadG và DƯỚI xe buýt chạy ngang
+      if (neuResult.farSidewalkTreesLayer) {
+        this.roadLayer.addChild(neuResult.farSidewalkTreesLayer);
+      }
       this.roadLayer.addChild(roadG);
+
+      // 4K-02: Khối biểu tượng chữ ký TOKT NEU ở chính giữa background
+      if (neuResult.toktMonument) {
+        this.toktMonument = neuResult.toktMonument;
+        this.roadLayer.addChild(neuResult.toktMonument.root);
+        const isTokt = Boolean(store.getState()?.config?.toktMode);
+        this.toktMonument.root.visible = isTokt;
+      }
 
       if (neuResult.controller.bus) {
         this.roadLayer.addChild(neuResult.controller.bus);
@@ -914,6 +973,7 @@ export class WorldScene {
     }
 
     for (const p of this.propsList) {
+      if (p.parent) continue; // 4J-01: Không reparent các prop thuộc farSidewalkTreesLayer hoặc layer nền
       this.crowdManager.charactersContainer.addChild(p);
     }
 
@@ -930,13 +990,11 @@ export class WorldScene {
     // 5.2 Cành cây anh đào tiền cảnh ở 2 góc ngoài (không che nhân vật trung tâm)
     const baseScale = Math.min(1.0, Math.max(0.75, width / 1150));
     const fgBranchLeft = createCherryBlossomBranch(baseScale * 1.12, false);
-    fgBranchLeft.x = -15;
-    fgBranchLeft.y = -8;
+    fgBranchLeft.position.set(0, 18);
     this.foregroundLayer.addChild(fgBranchLeft);
 
     const fgBranchRight = createCherryBlossomBranch(baseScale * 1.12, true);
-    fgBranchRight.x = width + 15;
-    fgBranchRight.y = -5;
+    fgBranchRight.position.set(width, 18);
     this.foregroundLayer.addChild(fgBranchRight);
 
     // 6. ĐÀN CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU (MỤC 3.4)
@@ -995,6 +1053,18 @@ export class WorldScene {
     // 0. Cập nhật mặt trời nhấp nhô & tia sáng tỏa nắng (phối hợp với backdrop effects)
     if (this.sunBundle) {
       this.sunBundle.update(delta, isReduced, { isDim, dimIntensity, tintColor });
+    }
+
+    // 4L-10: Khi background tối đi (dim/blackout), toàn bộ đạo cụ vỉa hè (propsList) cũng tối đồng bộ 100%
+    if (isDim) {
+      const dimAlpha = Math.max(0.35, 1.0 - dimIntensity * 0.65);
+      for (const p of this.propsList) {
+        p.alpha = dimAlpha;
+      }
+    } else {
+      for (const p of this.propsList) {
+        p.alpha = 1.0;
+      }
     }
 
     // 1. Cập nhật mây trôi (gia tốc nhẹ nhàng khi có gió từ backdrop.setEffect('wind'))
@@ -1105,6 +1175,15 @@ export class WorldScene {
     // 7. Cập nhật hoạt cảnh NEU (xe buýt, gợn sóng hồ A2) nếu đang ở bối cảnh NEU
     if (this.backdropTheme === 'neu' && this.neuController) {
       this.neuController.update(delta, width);
+    }
+
+    // 7b. Cập nhật đài biểu tượng TOKT nếu đang ở chế độ toktMode
+    if (this.toktMonument) {
+      const isTokt = Boolean(store.getState()?.config?.toktMode);
+      this.toktMonument.root.visible = isTokt;
+      if (isTokt) {
+        this.toktMonument.update(delta);
+      }
     }
 
     // 8. Cập nhật vị trí bóng thoại SpeechManager cho mọi diễn viên (người, thú cưng, props)
@@ -1327,6 +1406,7 @@ export class WorldScene {
       this.foregroundLayer,
       this.ufoLayer,
       this.debugLayer,
+      this.speechLayer,
       this.capturedNameOverlayLayer,
     ];
 

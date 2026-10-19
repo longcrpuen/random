@@ -15,6 +15,10 @@ export class WaterSystem {
   private elapsed = 0;
   private phase = 0;
 
+  // 4H-12: Buffer Float32Array tiền phân bổ tái sử dụng cho đỉnh sóng (Zero-Allocation)
+  private wavePolyBuffer = new Float32Array(1024);
+  private wavePointCount = 0;
+
   constructor() {
     this.container.addChild(this.deepWaterGraphics);
     this.container.addChild(this.causticsGraphics);
@@ -81,48 +85,60 @@ export class WaterSystem {
     this.foamGraphics.clear();
     this.causticsGraphics.clear();
 
-    const wavePoints: { x: number; y: number }[] = [];
     const step = isReduced ? 40 : 20;
+    const estimatedPoints = Math.ceil((width + 60) / step) + 4;
+    const requiredFloats = (estimatedPoints + 2) * 2;
+    if (requiredFloats > this.wavePolyBuffer.length) {
+      this.wavePolyBuffer = new Float32Array(Math.max(this.wavePolyBuffer.length * 2, requiredFloats));
+    }
+
+    let ptr = 0;
+    let pointCount = 0;
 
     for (let x = -20; x <= width + 40; x += step) {
       // 2 lớp sóng sin lồng nhau tạo gợn sóng biển tự nhiên
       const wave1 = Math.sin(this.phase * 2.0 + x * 0.015) * 5.0;
       const wave2 = Math.sin(this.phase * 3.5 + x * 0.035) * 2.5;
       const y = surfaceY + wave1 + wave2;
-      wavePoints.push({ x, y });
+      this.wavePolyBuffer[ptr++] = x;
+      this.wavePolyBuffer[ptr++] = y;
+      pointCount++;
     }
+    this.wavePointCount = pointCount;
 
     // 1. Thân khối nước ngập (Deep water quad)
-    const poly: number[] = [];
-    for (const pt of wavePoints) {
-      poly.push(pt.x, pt.y);
-    }
-    poly.push(width + 40, height + 20);
-    poly.push(-20, height + 20);
+    this.wavePolyBuffer[ptr++] = width + 40;
+    this.wavePolyBuffer[ptr++] = height + 20;
+    this.wavePolyBuffer[ptr++] = -20;
+    this.wavePolyBuffer[ptr++] = height + 20;
+
+    const polySlice = this.wavePolyBuffer.subarray(0, ptr);
 
     this.deepWaterGraphics
-      .poly(poly)
+      .poly(polySlice as unknown as number[])
       .fill({ color: 0x0097a7, alpha: 0.55 });
 
     // Lớp nước trong suốt pastel bên trên (Aqua highlight)
     this.deepWaterGraphics
-      .poly(poly)
+      .poly(polySlice as unknown as number[])
       .fill({ color: 0x4dd0e1, alpha: 0.25 });
 
     // 2. Viền bọt sóng màu kem/trắng ở mép nước (Foam crest)
-    for (let i = 0; i < wavePoints.length - 1; i++) {
-      const p1 = wavePoints[i]!;
-      const p2 = wavePoints[i + 1]!;
+    for (let i = 0; i < this.wavePointCount - 1; i++) {
+      const p1x = this.wavePolyBuffer[i * 2]!;
+      const p1y = this.wavePolyBuffer[i * 2 + 1]!;
+      const p2x = this.wavePolyBuffer[(i + 1) * 2]!;
+      const p2y = this.wavePolyBuffer[(i + 1) * 2 + 1]!;
       this.foamGraphics
-        .moveTo(p1.x, p1.y)
-        .lineTo(p2.x, p2.y)
+        .moveTo(p1x, p1y)
+        .lineTo(p2x, p2y)
         .stroke({ width: 3.5, color: 0xffffff, alpha: 0.85 });
 
       // Bong bóng bọt nước liti ở mép
       if (!isReduced && i % 3 === 0) {
-        const bubbleY = p1.y + Math.sin(this.phase * 4 + i) * 3;
+        const bubbleY = p1y + Math.sin(this.phase * 4 + i) * 3;
         this.foamGraphics
-          .circle(p1.x, bubbleY + 2, 2.5)
+          .circle(p1x, bubbleY + 2, 2.5)
           .fill({ color: 0xffffff, alpha: 0.7 });
       }
     }

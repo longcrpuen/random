@@ -2,6 +2,12 @@ import type { Person, Config, PickResult, Gender, NamedList } from './types';
 import { sanitizeConfig, DEFAULT_CONFIG } from './config';
 import { globalEventBus } from './event-bus';
 import { DEFAULT_QUIPS, setCaptionsProvider, setQuipsListProvider } from './quips';
+import {
+  type CowPilotDialogueConfig,
+  DEFAULT_COW_DIALOGUE,
+  setCowDialogueProvider,
+  setIsToktModeProvider,
+} from '../../custom/cow-dialogue';
 import { deleteAvatar, getAvatar, saveAvatar } from './db';
 
 const STORAGE_KEY_LISTS = 'ai_bi_hut_lists_v2';
@@ -9,6 +15,7 @@ const STORAGE_KEY_ACTIVE_LIST_ID = 'ai_bi_hut_active_list_id_v2';
 const STORAGE_KEY_CONFIG = 'ai_bi_hut_config_v1';
 const STORAGE_KEY_HISTORY = 'ai_bi_hut_history_v1';
 const STORAGE_KEY_QUIPS = 'ai_bi_hut_quips_v1';
+const STORAGE_KEY_COW_DIALOGUE = 'ai_bi_hut_cow_dialogue_v1';
 
 /**
  * Chuẩn hóa giá trị giới tính đầu vào không phân biệt hoa thường, dấu, khoảng trắng.
@@ -123,6 +130,7 @@ export interface AppState {
   config: Config;
   history: PickResult[];
   quips: string[];
+  cowDialogue: CowPilotDialogueConfig;
   currentRound: number;
   isRunning: boolean;
 }
@@ -150,6 +158,7 @@ export class AppStore {
       config: this.loadConfig(),
       history: this.loadHistory(),
       quips: this.loadQuips(),
+      cowDialogue: this.loadCowDialogue(),
       currentRound: 1,
       isRunning: false,
     };
@@ -157,6 +166,8 @@ export class AppStore {
     // Đăng ký providers cho quips API để tránh phụ thuộc vòng
     setCaptionsProvider(() => this.state.config.showFunnyCaptions);
     setQuipsListProvider(() => this.state.quips);
+    setCowDialogueProvider(() => this.state.cowDialogue);
+    setIsToktModeProvider(() => Boolean(this.state.config.toktMode));
   }
 
   public getState(): Readonly<AppState> {
@@ -176,6 +187,7 @@ export class AppStore {
     this.saveConfig();
     this.saveHistory();
     this.saveQuips();
+    this.saveCowDialogue();
 
     for (const listener of this.listeners) {
       listener(this.state);
@@ -372,6 +384,55 @@ export class AppStore {
     }
   }
 
+  private loadCowDialogue(): CowPilotDialogueConfig {
+    const fallback: CowPilotDialogueConfig = {
+      lockTarget: [...DEFAULT_COW_DIALOGUE.lockTarget],
+      pull: [...DEFAULT_COW_DIALOGUE.pull],
+      catch: [...DEFAULT_COW_DIALOGUE.catch],
+      farewell: [...DEFAULT_COW_DIALOGUE.farewell],
+      extraQuips: [...(DEFAULT_COW_DIALOGUE.extraQuips || [])],
+    };
+
+    if (typeof localStorage === 'undefined') return fallback;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_COW_DIALOGUE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            lockTarget: Array.isArray(parsed.lockTarget) && parsed.lockTarget.length > 0
+              ? parsed.lockTarget.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+              : fallback.lockTarget,
+            pull: Array.isArray(parsed.pull) && parsed.pull.length > 0
+              ? parsed.pull.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+              : fallback.pull,
+            catch: Array.isArray(parsed.catch) && parsed.catch.length > 0
+              ? parsed.catch.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+              : fallback.catch,
+            farewell: Array.isArray(parsed.farewell) && parsed.farewell.length > 0
+              ? parsed.farewell.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+              : fallback.farewell,
+            extraQuips: Array.isArray(parsed.extraQuips)
+              ? parsed.extraQuips.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+              : fallback.extraQuips,
+          };
+        }
+      }
+    } catch {
+      // Fallback on parse failure
+    }
+    return fallback;
+  }
+
+  private saveCowDialogue(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(STORAGE_KEY_COW_DIALOGUE, JSON.stringify(this.state.cowDialogue));
+    } catch (e) {
+      console.warn('Lỗi lưu cow dialogue vào localStorage:', e);
+    }
+  }
+
   // --- QUẢN LÝ DANH SÁCH (LIST MANAGEMENT) ---
 
   public getActiveList(): NamedList {
@@ -542,18 +603,67 @@ export class AppStore {
   // --- ACTIONS VÒNG BỐC & HOÀN TÁC (UNDO / REROLL) ---
 
   public updateConfig(patch: Partial<Config>): void {
+    const mergedPatch = { ...patch };
+    if (mergedPatch.pickCount !== undefined && mergedPatch.picksPerRound === undefined) {
+      mergedPatch.picksPerRound = mergedPatch.pickCount;
+    } else if (mergedPatch.picksPerRound !== undefined && mergedPatch.pickCount === undefined) {
+      mergedPatch.pickCount = mergedPatch.picksPerRound;
+    }
     this.state = {
       ...this.state,
-      config: sanitizeConfig({ ...this.state.config, ...patch }),
+      config: sanitizeConfig({ ...this.state.config, ...mergedPatch }),
     };
     globalEventBus.emit('config:updated', { config: this.state.config });
     this.notify();
+  }
+
+  /**
+   * 4L-05: Cập nhật số người bốc mỗi lượt, đồng bộ 2 chiều tuyệt đối giữa nút chọn ngoài và Settings
+   */
+  public setPickCount(count: number): void {
+    const num = Math.max(1, Math.min(20, Math.round(count)));
+    this.updateConfig({ picksPerRound: num, pickCount: num });
+  }
+
+  public setConfig(patch: Partial<Config>): void {
+    this.updateConfig(patch);
   }
 
   public updateQuips(newQuips: string[]): void {
     this.state = {
       ...this.state,
       quips: newQuips.filter((q) => q.trim().length > 0),
+    };
+    this.notify();
+  }
+
+  public updateCowDialogue(newDialogue: Partial<CowPilotDialogueConfig>): void {
+    const sanitizeList = (list?: string[]): string[] | undefined =>
+      list ? list.map((s) => s.trim()).filter((s) => s.length > 0) : undefined;
+
+    this.state = {
+      ...this.state,
+      cowDialogue: {
+        lockTarget: sanitizeList(newDialogue.lockTarget) ?? this.state.cowDialogue.lockTarget,
+        pull: sanitizeList(newDialogue.pull) ?? this.state.cowDialogue.pull,
+        catch: sanitizeList(newDialogue.catch) ?? this.state.cowDialogue.catch,
+        farewell: sanitizeList(newDialogue.farewell) ?? this.state.cowDialogue.farewell,
+        extraQuips: sanitizeList(newDialogue.extraQuips) ?? this.state.cowDialogue.extraQuips,
+      },
+    };
+    this.notify();
+  }
+
+  public resetCowDialogue(): void {
+    this.state = {
+      ...this.state,
+      cowDialogue: {
+        lockTarget: [...DEFAULT_COW_DIALOGUE.lockTarget],
+        pull: [...DEFAULT_COW_DIALOGUE.pull],
+        catch: [...DEFAULT_COW_DIALOGUE.catch],
+        farewell: [...DEFAULT_COW_DIALOGUE.farewell],
+        extraQuips: [...(DEFAULT_COW_DIALOGUE.extraQuips || [])],
+      },
     };
     this.notify();
   }
@@ -739,6 +849,7 @@ export class AppStore {
       lists: exportedLists,
       config: this.state.config,
       quips: this.state.quips,
+      cowDialogue: this.state.cowDialogue,
     };
 
     return JSON.stringify(exportData, null, options?.pretty !== false ? 2 : 0);
@@ -786,12 +897,14 @@ export class AppStore {
     let importedActiveListId: string | undefined;
     let importedConfig: unknown;
     let importedQuips: unknown;
+    let importedCowDialogue: unknown;
 
     if ('lists' in parsed && Array.isArray((parsed as { lists: unknown }).lists)) {
       rawLists = (parsed as { lists: unknown[] }).lists;
       importedActiveListId = (parsed as { activeListId?: string }).activeListId;
       importedConfig = (parsed as { config?: unknown }).config;
       importedQuips = (parsed as { quips?: unknown }).quips;
+      importedCowDialogue = (parsed as { cowDialogue?: unknown }).cowDialogue;
     } else if (Array.isArray(parsed)) {
       if (parsed.length > 0 && typeof parsed[0] === 'object' && parsed[0] !== null && 'persons' in parsed[0]) {
         rawLists = parsed;
@@ -913,6 +1026,28 @@ export class AppStore {
         if (filteredQuips.length > 0) nextQuips = filteredQuips;
       }
 
+      let nextCowDialogue = this.state.cowDialogue;
+      if (importedCowDialogue && typeof importedCowDialogue === 'object') {
+        const cd = importedCowDialogue as Partial<CowPilotDialogueConfig>;
+        nextCowDialogue = {
+          lockTarget: Array.isArray(cd.lockTarget) && cd.lockTarget.length > 0
+            ? cd.lockTarget.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            : this.state.cowDialogue.lockTarget,
+          pull: Array.isArray(cd.pull) && cd.pull.length > 0
+            ? cd.pull.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            : this.state.cowDialogue.pull,
+          catch: Array.isArray(cd.catch) && cd.catch.length > 0
+            ? cd.catch.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            : this.state.cowDialogue.catch,
+          farewell: Array.isArray(cd.farewell) && cd.farewell.length > 0
+            ? cd.farewell.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            : this.state.cowDialogue.farewell,
+          extraQuips: Array.isArray(cd.extraQuips)
+            ? cd.extraQuips.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            : this.state.cowDialogue.extraQuips,
+        };
+      }
+
       this.state = {
         ...this.state,
         lists: sanitizedLists,
@@ -920,6 +1055,7 @@ export class AppStore {
         persons: activeList.persons,
         config: nextConfig,
         quips: nextQuips,
+        cowDialogue: nextCowDialogue,
       };
     } else {
       // mode === 'merge'
@@ -1004,6 +1140,7 @@ export interface AppExportData {
   lists: NamedList[];
   config: Config;
   quips?: string[];
+  cowDialogue?: CowPilotDialogueConfig;
 }
 
 export interface ImportResult {

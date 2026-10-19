@@ -958,6 +958,10 @@ export class CrowdManager {
    * Áp dụng khóa tập trung bảng tên theo Mốc I3
    */
   public applyBubbleFocus(chosenIds: Set<string>): void {
+    // 4N-02: Zero-Spoiler Rule: Không đổi khung tên khi lượt bốc đang diễn ra
+    if (store.getState().isRunning) {
+      return;
+    }
     for (const sprite of this.sprites) {
       if (!sprite.bubble) continue;
       if (chosenIds.has(sprite.id) && sprite.alive) {

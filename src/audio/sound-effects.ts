@@ -13,10 +13,16 @@ class SoundEffectsManager {
   private lastSoundTimes: Map<string, number> = new Map();
   private activeBeamLoop: {
     osc: OscillatorNode;
+    osc2?: OscillatorNode;
+    osc3?: OscillatorNode;
     lfo: OscillatorNode;
     filter: BiquadFilterNode;
     gain: GainNode;
+    timer?: any;
   } | null = null;
+  private proxiedCtx: (AudioContext & { destination: AudioNode }) | null = null;
+  private cachedRawCtx: AudioContext | null = null;
+  private boundCtxMethods: Map<string | symbol, (...args: unknown[]) => unknown> = new Map();
 
   /**
    * Cập nhật âm lượng tổng thể trực tiếp
@@ -77,16 +83,30 @@ class SoundEffectsManager {
     const currentVolume = typeof config.soundVolume === 'number' ? config.soundVolume : 0.8;
     this.masterGain.gain.setValueAtTime(Math.max(0, Math.min(1, currentVolume)), this.ctx.currentTime);
 
-    // Proxy ctx.destination để mọi âm thanh tự động đi qua masterGain
-    return new Proxy(this.ctx, {
-      get: (target, prop) => {
-        if (prop === 'destination') {
-          return this.masterGain;
-        }
-        const val = Reflect.get(target, prop);
-        return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val;
-      },
-    }) as AudioContext & { destination: AudioNode };
+    // 4H-11: Proxy ctx.destination và cache proxiedCtx để đạt Zero-Allocation
+    if (!this.proxiedCtx || this.cachedRawCtx !== this.ctx) {
+      this.cachedRawCtx = this.ctx;
+      this.boundCtxMethods.clear();
+      this.proxiedCtx = new Proxy(this.ctx, {
+        get: (target, prop) => {
+          if (prop === 'destination') {
+            return this.masterGain;
+          }
+          const val = Reflect.get(target, prop);
+          if (typeof val === 'function') {
+            let bound = this.boundCtxMethods.get(prop);
+            if (!bound) {
+              bound = (val as (...args: unknown[]) => unknown).bind(target);
+              this.boundCtxMethods.set(prop, bound);
+            }
+            return bound;
+          }
+          return val;
+        },
+      }) as AudioContext & { destination: AudioNode };
+    }
+
+    return this.proxiedCtx;
   }
 
   // ==========================================
@@ -94,92 +114,191 @@ class SoundEffectsManager {
   // ==========================================
 
   /**
-   * Tiếng vo ve UFO rền tần số thấp khi đĩa bay xuất hiện và hạ cánh
+   * 4K-07: Âm thanh Tàu Bay UFO xuất hiện ngay từ lúc bắt đầu (2.0s duration)
+   * - Tiếng Gió Lốc Khí Quyển (Wind Whoosh Bandpass Sweep)
+   * - Tiếng Đĩa Bay Rick and Morty Doppler FM Saucer Warble (480Hz -> 240Hz, vibrato ~8Hz)
+   * - Tiếng Đệm Phản Trọng Lực Trầm Ấm
    */
   public playUfoHum(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
+    const now = ctx.currentTime;
 
     try {
-      const osc = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+      // 1. Tiếng Gió Lốc Khí Quyển (Bandpass Sweep)
+      const bufferSize = Math.floor(ctx.sampleRate * 2.0);
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+      const whiteNoise = ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.setValueAtTime(260, now);
+      windFilter.frequency.exponentialRampToValueAtTime(780, now + 0.8);
+      windFilter.frequency.exponentialRampToValueAtTime(220, now + 2.0);
+      windFilter.Q.setValueAtTime(2.5, now);
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(85, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(110, ctx.currentTime + 1.2);
-      osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 2.0);
+      const windGain = ctx.createGain();
+      windGain.gain.setValueAtTime(0.001, now);
+      windGain.gain.linearRampToValueAtTime(0.045, now + 0.5);
+      windGain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
 
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(6, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(22, ctx.currentTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
+      whiteNoise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(ctx.destination);
+      whiteNoise.start(now);
+      whiteNoise.stop(now + 2.0);
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(320, ctx.currentTime);
-      filter.frequency.linearRampToValueAtTime(480, ctx.currentTime + 1.0);
-      filter.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 2.0);
+      // 2. Rick and Morty Doppler FM Saucer Warble (480Hz -> 240Hz)
+      const cruiserOsc = ctx.createOscillator();
+      const cruiserGain = ctx.createGain();
+      const vibratoLfo = ctx.createOscillator();
+      const vibratoDepth = ctx.createGain();
 
-      gain.gain.setValueAtTime(0.01, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.3);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime + 1.4);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.0);
+      cruiserOsc.type = 'sine';
+      cruiserOsc.frequency.setValueAtTime(480, now);
+      cruiserOsc.frequency.exponentialRampToValueAtTime(320, now + 0.9);
+      cruiserOsc.frequency.exponentialRampToValueAtTime(240, now + 2.0);
 
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
+      vibratoLfo.type = 'sine';
+      vibratoLfo.frequency.setValueAtTime(8.0, now);
+      vibratoDepth.gain.setValueAtTime(36, now);
+      vibratoLfo.connect(vibratoDepth);
+      vibratoDepth.connect(cruiserOsc.frequency);
 
-      lfo.start();
-      osc.start();
-      lfo.stop(ctx.currentTime + 2.0);
-      osc.stop(ctx.currentTime + 2.0);
+      cruiserGain.gain.setValueAtTime(0.001, now);
+      cruiserGain.gain.linearRampToValueAtTime(0.065, now + 0.3);
+      cruiserGain.gain.setValueAtTime(0.055, now + 1.2);
+      cruiserGain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+
+      cruiserOsc.connect(cruiserGain);
+      cruiserGain.connect(ctx.destination);
+
+      cruiserOsc.start(now);
+      vibratoLfo.start(now);
+      cruiserOsc.stop(now + 2.0);
+      vibratoLfo.stop(now + 2.0);
+
+      // 3. Đệm Phản Trọng Lực Trầm Ấm (Triangle 110Hz -> 140Hz)
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = 'triangle';
+      subOsc.frequency.setValueAtTime(110, now);
+      subOsc.frequency.linearRampToValueAtTime(140, now + 1.0);
+      subOsc.frequency.linearRampToValueAtTime(95, now + 2.0);
+
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.linearRampToValueAtTime(0.04, now + 0.4);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+
+      subOsc.connect(subGain);
+      subGain.connect(ctx.destination);
+      subOsc.start(now);
+      subOsc.stop(now + 2.0);
     } catch {
       /* ignore audio context error */
     }
   }
 
   /**
-   * Bắt đầu âm thanh loop tia hút UFO đồng bộ theo nhịp thở của tia
+   * 4K-07: Âm thanh Khi UFO Bật Tia Hút — Cosmic Aurora & Lydian Crystal Choir (Huyền ảo, đẳng cấp)
+   * 4 lớp âm thanh:
+   * 1. Binaural Gravity Pad (Hợp âm 3 nốt Sine/Triangle: 174.6Hz F3 + 261.6Hz C4 + 329.6Hz E4 detune +1.8Hz)
+   * 2. Aurora Filter Sweep (Quét mượt 380Hz - 1450Hz, chu kỳ 0.6Hz)
+   * 3. Celestial Lydian Crystal Arpeggiator (Chuông Pha Lê C5-E5-G5-B5-D6-F#6 mỗi 160ms, gain = 0.045)
    */
   public startUfoBeamLoop(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
-    if (this.activeBeamLoop) return;
+    if (this.activeBeamLoop) {
+      this.stopUfoBeamLoop(0.02);
+    }
 
     try {
-      const osc = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
+      const now = ctx.currentTime;
+      const masterBeamGain = ctx.createGain();
+      masterBeamGain.gain.setValueAtTime(0.001, now);
+      masterBeamGain.gain.linearRampToValueAtTime(0.042, now + 0.35);
+
+      // Lớp 2: Aurora Filter Sweep (380Hz - 1450Hz theo chu kỳ 0.6Hz)
       const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(260, ctx.currentTime);
-
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(2.0, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(35, ctx.currentTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
-
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(520, ctx.currentTime);
-      filter.Q.setValueAtTime(3.0, ctx.currentTime);
+      filter.frequency.setValueAtTime(450, now);
+      filter.Q.setValueAtTime(2.0, now);
 
-      gain.gain.setValueAtTime(0.001, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.3);
+      const filterLfo = ctx.createOscillator();
+      const filterLfoGain = ctx.createGain();
+      filterLfo.type = 'sine';
+      filterLfo.frequency.setValueAtTime(0.6, now); // 0.6Hz chu kỳ cực quang
+      filterLfoGain.gain.setValueAtTime(480, now);
+      filterLfo.connect(filterLfoGain);
+      filterLfoGain.connect(filter.frequency);
 
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
+      // Lớp 1: Binaural Gravity Pad (3 nốt 174.6Hz F3, 261.6Hz C4, 329.6Hz E4)
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const osc3 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc3.type = 'sine';
+      osc1.frequency.setValueAtTime(174.6, now);
+      osc2.frequency.setValueAtTime(261.6, now);
+      osc3.frequency.setValueAtTime(329.6 + 1.8, now); // detune +1.8Hz
 
-      lfo.start();
-      osc.start();
+      osc1.connect(filter);
+      osc2.connect(filter);
+      osc3.connect(filter);
+      filter.connect(masterBeamGain);
+      masterBeamGain.connect(ctx.destination);
 
-      this.activeBeamLoop = { osc, lfo, filter, gain };
+      osc1.start(now);
+      osc2.start(now);
+      osc3.start(now);
+      filterLfo.start(now);
+
+      // Lớp 3: Celestial Lydian Crystal Arpeggiator (C5, E5, G5, B5, D6, F#6)
+      const lydianScale = [523.25, 659.25, 783.99, 987.77, 1174.66, 1479.98];
+      let arpIndex = 0;
+      const arpTimer = setInterval(() => {
+        if (!this.activeBeamLoop) {
+          clearInterval(arpTimer);
+          return;
+        }
+        try {
+          const t0 = ctx.currentTime;
+          const oscArp = ctx.createOscillator();
+          const gainArp = ctx.createGain();
+          oscArp.type = 'sine';
+          const freq = lydianScale[arpIndex % lydianScale.length]!;
+          arpIndex++;
+          oscArp.frequency.setValueAtTime(freq, t0);
+          oscArp.frequency.exponentialRampToValueAtTime(freq * 1.015, t0 + 0.18);
+
+          gainArp.gain.setValueAtTime(0.001, t0);
+          gainArp.gain.linearRampToValueAtTime(0.045, t0 + 0.02);
+          gainArp.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+
+          oscArp.connect(gainArp);
+          gainArp.connect(ctx.destination);
+          oscArp.start(t0);
+          oscArp.stop(t0 + 0.19);
+        } catch {
+          /* ignore */
+        }
+      }, 160);
+
+      this.activeBeamLoop = {
+        osc: osc1,
+        osc2,
+        osc3,
+        lfo: filterLfo,
+        filter,
+        gain: masterBeamGain,
+        timer: arpTimer,
+      };
     } catch {
       /* ignore audio context error */
     }
@@ -192,7 +311,7 @@ class SoundEffectsManager {
     if (!this.ctx || !this.activeBeamLoop) return;
     try {
       const now = this.ctx.currentTime;
-      const targetFreq = 480 + Math.min(1.0, Math.max(0, intensity)) * 520;
+      const targetFreq = 1200 + Math.min(1.0, Math.max(0, intensity)) * 800;
       this.activeBeamLoop.filter.frequency.cancelScheduledValues(now);
       this.activeBeamLoop.filter.frequency.linearRampToValueAtTime(targetFreq, now + 0.1);
     } catch {
@@ -210,6 +329,10 @@ class SoundEffectsManager {
       const loop = this.activeBeamLoop;
       this.activeBeamLoop = null;
 
+      if (loop.timer) {
+        clearInterval(loop.timer);
+      }
+
       loop.gain.gain.cancelScheduledValues(now);
       loop.gain.gain.setValueAtTime(loop.gain.gain.value, now);
       loop.gain.gain.exponentialRampToValueAtTime(0.001, now + fadeSeconds);
@@ -217,8 +340,12 @@ class SoundEffectsManager {
       setTimeout(() => {
         try {
           loop.osc.stop();
+          loop.osc2?.stop();
+          loop.osc3?.stop();
           loop.lfo.stop();
           loop.osc.disconnect();
+          loop.osc2?.disconnect();
+          loop.osc3?.disconnect();
           loop.lfo.disconnect();
         } catch {
           /* ignore */
@@ -230,7 +357,8 @@ class SoundEffectsManager {
   }
 
   /**
-   * Tiếng chùm tia tractor beam rít cao khi phản trọng lực kích hoạt
+   * 4K-07: Tiếng chuông lượng tử nhẹ nhàng khi phản trọng lực kích hoạt (Lydian Crystal Bell Pings)
+   * Chuỗi 4 nốt chuông pha lê thang âm Lydian ngân vang với gain = 0.045
    */
   public playLaserBeam(): void {
     if (!this.canPlay('laser_beam', 100)) return;
@@ -238,34 +366,27 @@ class SoundEffectsManager {
     if (!ctx) return;
 
     try {
-      const osc = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t0 = now + idx * 0.11;
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(420, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(980, ctx.currentTime + 0.6);
-      osc.frequency.linearRampToValueAtTime(740, ctx.currentTime + 2.2);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.02, t0 + 0.12);
 
-      lfo.type = 'triangle';
-      lfo.frequency.setValueAtTime(12, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(45, ctx.currentTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.045, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
 
-      gain.gain.setValueAtTime(0.02, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.25);
-      gain.gain.setValueAtTime(0.16, ctx.currentTime + 1.8);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      lfo.start();
-      osc.start();
-      lfo.stop(ctx.currentTime + 2.3);
-      osc.stop(ctx.currentTime + 2.3);
+        osc.start(t0);
+        osc.stop(t0 + 0.125);
+      });
     } catch {
       /* ignore audio context error */
     }
@@ -327,36 +448,37 @@ class SoundEffectsManager {
     if (!ctx) return;
 
     try {
+      const now = ctx.currentTime;
       const pitchFactor = Math.pow(1.07, step % 8);
-      const baseFreq = 380 * pitchFactor;
+      const baseFreq = 440 * pitchFactor;
 
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.14);
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.4, now + 0.14);
 
-      gain.gain.setValueAtTime(0.22, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.14);
 
       const chime = ctx.createOscillator();
       const chimeGain = ctx.createGain();
       chime.type = 'triangle';
-      chime.frequency.setValueAtTime(1046.5 * pitchFactor, ctx.currentTime + 0.02);
-      chime.frequency.exponentialRampToValueAtTime(1318.5 * pitchFactor, ctx.currentTime + 0.18);
-      chimeGain.gain.setValueAtTime(0.11, ctx.currentTime + 0.02);
-      chimeGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+      chime.frequency.setValueAtTime(1056 * pitchFactor, now + 0.02);
+      chime.frequency.exponentialRampToValueAtTime(1320 * pitchFactor, now + 0.18);
+      chimeGain.gain.setValueAtTime(0.10, now + 0.02);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
 
       chime.connect(chimeGain);
       chimeGain.connect(ctx.destination);
-      chime.start(ctx.currentTime + 0.02);
-      chime.stop(ctx.currentTime + 0.2);
+      chime.start(now + 0.02);
+      chime.stop(now + 0.2);
     } catch {
       /* ignore audio context error */
     }
@@ -399,22 +521,31 @@ class SoundEffectsManager {
     if (!ctx) return;
 
     try {
+      const now = ctx.currentTime;
       const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(240, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1450, ctx.currentTime + 0.55);
+      osc.frequency.setValueAtTime(396, now);
+      osc.frequency.exponentialRampToValueAtTime(1584, now + 0.55);
 
-      gain.gain.setValueAtTime(0.05, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.15);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(594, now);
+      osc2.frequency.exponentialRampToValueAtTime(2112, now + 0.55);
+
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
 
       osc.connect(gain);
+      osc2.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start();
-      osc.stop(ctx.currentTime + 0.55);
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 0.55);
+      osc2.stop(now + 0.55);
     } catch {
       /* ignore audio context error */
     }
@@ -502,43 +633,45 @@ class SoundEffectsManager {
   }
 
   /**
-   * Tiếng kẹp trúng mục tiêu (tiếng va chạm kim loại đanh cạch/keng)
+   * 4N-06: Tiếng kẹp trúng mục tiêu êm ấm (Warm Soft Pluck: G4 392Hz -> C5 523.25Hz qua bộ lọc Lowpass 880Hz, gain 0.06)
    */
-  public playClawGrab(): void {
+  public playClawGrip(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
+    const now = ctx.currentTime;
 
     try {
-      // 1. Tiếng va chạm kim loại đanh
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = 'square';
-      osc1.frequency.setValueAtTime(650, ctx.currentTime);
-      osc1.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.09);
+      const notes = [392.0, 523.25];
+      notes.forEach((freq, idx) => {
+        const t0 = now + idx * 0.055;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
 
-      gain1.gain.setValueAtTime(0.16, ctx.currentTime);
-      gain1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
 
-      osc1.connect(gain1);
-      gain1.connect(ctx.destination);
-      osc1.start();
-      osc1.stop(ctx.currentTime + 0.09);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(880, t0);
+        filter.Q.setValueAtTime(0.7, t0);
 
-      // 2. Âm thanh chuông báo trúng (ding ngắn)
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = 'triangle';
-      osc2.frequency.setValueAtTime(880, ctx.currentTime + 0.02);
-      osc2.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.15);
+        // Gain cực êm (0.06), attack mềm 18ms không bao giờ gây chói tai:
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.06, t0 + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
 
-      gain2.gain.setValueAtTime(0.12, ctx.currentTime + 0.02);
-      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
 
-      osc2.connect(gain2);
-      gain2.connect(ctx.destination);
-      osc2.start(ctx.currentTime + 0.02);
-      osc2.stop(ctx.currentTime + 0.18);
+        osc.start(t0);
+        osc.stop(t0 + 0.26);
+      });
     } catch { /* ignore audio context error */ }
+  }
+
+  public playClawGrab(): void {
+    this.playClawGrip();
   }
 
   /**
@@ -558,7 +691,7 @@ class SoundEffectsManager {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freqs[i] ?? 400, ctx.currentTime + t);
 
-        gain.gain.setValueAtTime(0.12, ctx.currentTime + t);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + t);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.06);
 
         osc.connect(gain);
@@ -570,32 +703,44 @@ class SoundEffectsManager {
   }
 
   /**
-   * Tiếng capsule bung mở chúc mừng (Arcade Fanfare Ting!)
+   * 4N-06: Hợp âm arpeggio ấm áp quãng trung (C4 - E4 - G4 - C5: 261.6Hz -> 523.25Hz, Lowpass 920Hz, gain 0.058)
    */
-  public playCapsuleOpen(): void {
+  public playClawWin(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
+    const now = ctx.currentTime;
 
     try {
-      // Hợp âm 4 nốt vui tươi: Đô (523Hz) -> Mi (659Hz) -> Sol (784Hz) -> Đô cao (1046Hz)
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, i) => {
+      const warmChord = [261.63, 329.63, 392.0, 523.25];
+      warmChord.forEach((freq, idx) => {
+        const t0 = now + idx * 0.07;
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        const startTime = ctx.currentTime + i * 0.07;
 
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, startTime);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
 
-        gain.gain.setValueAtTime(0.15, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(920, t0);
+        filter.Q.setValueAtTime(0.7, t0);
 
-        osc.connect(gain);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.058, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(startTime);
-        osc.stop(startTime + 0.35);
+
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
       });
     } catch { /* ignore audio context error */ }
+  }
+
+  public playCapsuleOpen(): void {
+    this.playClawWin();
   }
 
   /**
@@ -988,24 +1133,31 @@ class SoundEffectsManager {
     if (!ctx) return;
 
     try {
-      // Hợp âm Đô trưởng sáng bừng: Đô - Mi - Sol - Đô cao
-      const chords = [523.25, 659.25, 783.99, 1046.5];
+      // Hợp âm trầm ấm, êm dịu: Sol - La - Đô - Mi
+      const chords = [392.0, 440.0, 523.25, 659.25];
       chords.forEach((freq, i) => {
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
         const t = ctx.currentTime + i * 0.06;
 
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, t);
 
-        gain.gain.setValueAtTime(0.14, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(920, t);
+        filter.Q.setValueAtTime(0.7, t);
 
-        osc.connect(gain);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.065, t + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
 
         osc.start(t);
-        osc.stop(t + 0.45);
+        osc.stop(t + 0.40);
       });
     } catch { /* ignore audio context error */ }
   }
@@ -1043,6 +1195,204 @@ class SoundEffectsManager {
         /* ignore */
       }
     }
+  }
+
+  /**
+   * 4M-01: Hiệu ứng âm thanh Quả Rắm Hoạt Hình Sấm Sét của Bồ Nông (Comical Cartoon Fart Blast)
+   */
+  public playCartoonFartBlast(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(125, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.55);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(22, now);
+      lfoGain.gain.setValueAtTime(28, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      gain.gain.setValueAtTime(0.16, now + 0.38);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.64);
+      lfo.stop(now + 0.64);
+    } catch {
+      /* ignore audio error in headless */
+    }
+  }
+
+  /**
+   * 4Q-04: Hiệu ứng âm thanh Quả Rắm Hồng Hoa Anh Đào & Ký Tự Toán Học (TOKT Mode)
+   * Kết hợp tiếng rắm bựa trầm với tiếng chuông lấp lánh (Magical Sparkle Chime)
+   */
+  public playPelicanToktPinkMathFartSfx(): void {
+    this.playCartoonFartBlast();
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      const chimeFreqs = [1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
+      chimeFreqs.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+        gain.gain.linearRampToValueAtTime(0.045, now + idx * 0.06 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.06 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.06);
+        osc.stop(now + idx * 0.06 + 0.48);
+      });
+    } catch {
+      /* ignore audio error in headless */
+    }
+  }
+
+  /**
+   * 4Q-03: Âm thanh Độc Quyền khi Cụ Chó Đắc Đạo bắt thêm từng người (Kung Fu Panda / Master Oogway Vibe)
+   * - Không dùng chung tiếng claw_grip với các mode khác!
+   * - Mỗi lần bắt thêm người thứ `stepIndex` (0, 1, 2...), nốt nhạc sẽ leo lên 1 bậc trong Thang Âm Ngũ Cung Tiên Cảnh
+   *   (C4 -> D4 -> E4 -> G4 -> A4 -> C5 -> D5 -> E5 -> G5 -> A5), kết hợp 3 lớp âm thanh:
+   *   1. Tiếng Chuông Ngọc Bích / Bát Hát Tây Tạng ngân sâu (Jade Singing Bowl)
+   *   2. Tiếng Gảy Đàn Cổ Tranh / Tỳ Bà (Celestial Guzheng Pluck + Grace Note trượt nhẹ)
+   *   3. Tiếng Sáo Trúc & Gió Linh Khí Hoa Đào (Mystic Bamboo Xiao Shimmer)
+   */
+  public playOogwayMysticPick(stepIndex = 0, _totalSteps = 1): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    try {
+      // Thang âm Ngũ Cung Cung Đình Phương Đông (Major Pentatonic Scale: C - D - E - G - A):
+      const pentatonicScaleHz = [
+        261.63, // C4 (Người thứ 1)
+        293.66, // D4 (Người thứ 2)
+        329.63, // E4 (Người thứ 3)
+        392.00, // G4 (Người thứ 4)
+        440.00, // A4 (Người thứ 5)
+        523.25, // C5 (Người thứ 6)
+        587.33, // D5 (Người thứ 7)
+        659.25, // E5 (Người thứ 8)
+        783.99, // G5 (Người thứ 9)
+        880.00, // A5 (Người thứ 10+)
+      ];
+
+      const idx = Math.max(0, Math.floor(stepIndex)) % pentatonicScaleHz.length;
+      const rootFreq = pentatonicScaleHz[idx]!;
+      const fifthFreq = rootFreq * 1.498; // Quãng 5 hoàn hảo tạo độ mở không gian tiên cảnh
+
+      // --- LỚP 1: TIẾNG GẢY ĐÀN CỔ TRANH (GUZHENG PLUCK CÓ NỐT LƯỚT GRACE NOTE ĐẶC TRƯNG KUNG FU PANDA) ---
+      const pluckOsc = ctx.createOscillator();
+      const pluckFilter = ctx.createBiquadFilter();
+      const pluckGain = ctx.createGain();
+
+      pluckOsc.type = 'triangle';
+      // Kỹ thuật "Véo dây" (Pitch Bend nhẹ từ dưới lên nốt chính trong 35ms đầu của đàn Cổ Tranh):
+      pluckOsc.frequency.setValueAtTime(rootFreq * 0.94, now);
+      pluckOsc.frequency.exponentialRampToValueAtTime(rootFreq, now + 0.035);
+
+      pluckFilter.type = 'lowpass';
+      pluckFilter.frequency.setValueAtTime(1650, now);
+      pluckFilter.frequency.exponentialRampToValueAtTime(520, now + 0.48);
+
+      pluckGain.gain.setValueAtTime(0.001, now);
+      pluckGain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+      pluckGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+      pluckOsc.connect(pluckFilter);
+      pluckFilter.connect(pluckGain);
+      pluckGain.connect(ctx.destination);
+
+      pluckOsc.start(now);
+      pluckOsc.stop(now + 0.58);
+
+      // --- LỚP 2: CHUÔNG NGỌC BÍCH & HỌA ÂM QUÃNG 5 NGÂN VANG (JADE TEMPLE BELL RESONANCE) ---
+      const bellOsc = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bellOsc.type = 'sine';
+      bellOsc.frequency.setValueAtTime(fifthFreq, now + 0.03);
+
+      bellGain.gain.setValueAtTime(0.001, now + 0.03);
+      bellGain.gain.linearRampToValueAtTime(0.052, now + 0.06);
+      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.92);
+
+      bellOsc.connect(bellGain);
+      bellGain.connect(ctx.destination);
+
+      bellOsc.start(now + 0.03);
+      bellOsc.stop(now + 0.95);
+
+      // --- LỚP 3: HƠI SÁO TRÚC & LINH KHÍ HOA ĐÀO HUYỀN ẢO (BAMBOO FLUTE CHI SHIMMER) ---
+      const fluteOsc = ctx.createOscillator();
+      const vibratoLfo = ctx.createOscillator();
+      const vibratoGain = ctx.createGain();
+      const fluteFilter = ctx.createBiquadFilter();
+      const fluteGain = ctx.createGain();
+
+      fluteOsc.type = 'sine';
+      fluteOsc.frequency.setValueAtTime(rootFreq * 2.0, now + 0.05); // Quãng 8 trên trong trẻo
+
+      // Rung hơi sáo trúc 5.5Hz:
+      vibratoLfo.type = 'sine';
+      vibratoLfo.frequency.setValueAtTime(5.5, now + 0.05);
+      vibratoGain.gain.setValueAtTime(6.5, now + 0.05);
+      vibratoLfo.connect(vibratoGain);
+      vibratoGain.connect(fluteOsc.frequency);
+
+      fluteFilter.type = 'lowpass';
+      fluteFilter.frequency.setValueAtTime(1100, now + 0.05);
+
+      fluteGain.gain.setValueAtTime(0.001, now + 0.05);
+      fluteGain.gain.linearRampToValueAtTime(0.036, now + 0.16);
+      fluteGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.78);
+
+      fluteOsc.connect(fluteFilter);
+      fluteFilter.connect(fluteGain);
+      fluteGain.connect(ctx.destination);
+
+      fluteOsc.start(now + 0.05);
+      vibratoLfo.start(now + 0.05);
+      fluteOsc.stop(now + 0.80);
+      vibratoLfo.stop(now + 0.80);
+    } catch {
+      /* ignore audio error in headless */
+    }
+  }
+
+  /**
+   * Âm thanh Đại Hợp Xướng Chuông Ngọc & Cổ Tranh khi cả đội hình cùng Cụ Chó bay vút lên trời ở Pha 4:
+   */
+  public playOogwayAscensionChord(): void {
+    const chordNotes = [261.63, 329.63, 392.00, 440.00, 523.25]; // C4 - E4 - G4 - A4 - C5 (Hợp âm Oogway Ascends!)
+    chordNotes.forEach((_, idx) => {
+      setTimeout(() => {
+        this.playOogwayMysticPick(idx, chordNotes.length);
+      }, idx * 85);
+    });
   }
 }
 

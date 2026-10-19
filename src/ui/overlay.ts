@@ -9,6 +9,7 @@ import { StyleInspectorModal } from './style-inspector-modal';
 import { worldScene } from '../world/scene';
 import type { PickResult } from '../core/types';
 import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
+import { pickStatsModal } from './stats-modal';
 import { icons } from './icons';
 import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core/engine';
 import { isModeDisabled } from '../core/config';
@@ -18,11 +19,35 @@ import { stage } from '../world/stage';
 import { BUILD_INFO } from '../core/build-info';
 import './overflow-audit';
 
+/**
+ * 4O-06: Trả về tên hiển thị chuẩn thuần Việt, sạch bóng icon/emoji AI slop ('🎲', '🎰', '✨')
+ */
+export function getCleanModeDisplayName(modeId: string): string {
+  switch (modeId) {
+    case 'surprise':
+    case 'random':
+      return 'Ngẫu nhiên';
+    case 'ufo':
+      return 'Đĩa Bay UFO';
+    case 'claw':
+      return 'Máy Gắp Hư Không';
+    case 'tsunami':
+      return 'Sóng Thần Bong Bóng';
+    case 'pelican':
+      return 'Bồ Nông Pháo Cối';
+    case 'aura-dog':
+      return 'Cụ Chó Đắc Đạo';
+    default:
+      return modeRegistry.get(modeId)?.name || modeId;
+  }
+}
+
 export class UIOverlay {
   private container: HTMLElement;
   private modalHost: HTMLElement;
   private lastResult: PickResult | null = null;
   private keydownListener: ((e: KeyboardEvent) => void) | null = null;
+  private fullscreenListener: (() => void) | null = null;
 
   // Thuộc tính UI
   public isBottomBarCollapsed: boolean = false;
@@ -187,12 +212,13 @@ export class UIOverlay {
     }
 
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('fullscreenchange', () => {
+      this.fullscreenListener = () => {
         if (!document.fullscreenElement && this.isPresentationMode) {
           this.isPresentationMode = false;
           this.render();
         }
-      });
+      };
+      document.addEventListener('fullscreenchange', this.fullscreenListener);
     }
   }
 
@@ -254,6 +280,10 @@ export class UIOverlay {
     if (this.keydownListener && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownListener);
       this.keydownListener = null;
+    }
+    if (this.fullscreenListener && typeof document !== 'undefined') {
+      document.removeEventListener('fullscreenchange', this.fullscreenListener);
+      this.fullscreenListener = null;
     }
     this.listModal.close();
     this.settingsModal.close();
@@ -377,7 +407,7 @@ export class UIOverlay {
       const dropdownMount = document.getElementById('presentation-mode-dropdown-mount');
       if (dropdownMount) {
         const modeOptions = [
-          { value: 'surprise', label: '🎲 Bất ngờ' },
+          { value: 'surprise', label: 'Bất ngờ' },
           ...allModes.map((m) => {
             const isOff = isModeDisabled(m.id, state.config.modeWeights);
             return {
@@ -469,6 +499,9 @@ export class UIOverlay {
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
               ${perfHUD.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
             </button>
+            <button id="btn-toggle-tokt-mode" class="debug-dropdown-item">
+              ${state.config.toktMode ? '✓ ' : ''}🎓 Chế Độ TOKT (Toán Kinh Tế)
+            </button>
           </div>
         </div>
         <span class="mode-badge" title="Chế độ hiện tại">${currentModeName}</span>
@@ -505,13 +538,13 @@ export class UIOverlay {
               <span class="visually-hidden">Space</span>
             </button>
 
-            <!-- 2. Mỗi lượt: N người ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
+            <!-- 2. Mỗi lượt: N người ▾ (4L-05: Hỗ trợ từ 1 đến 20 người, đồng bộ 2 chiều tuyệt đối với Settings) -->
             <select id="select-picks-per-round" class="stepper-select">
-              ${[1, 2, 3, 4, 5, 10, 15, 20]
+              ${Array.from({ length: 20 }, (_, i) => i + 1)
                 .map(
                   (n) =>
                     `<option value="${n}" ${
-                      state.config.picksPerRound === n ? 'selected' : ''
+                      (state.config.picksPerRound === n || state.config.pickCount === n) ? 'selected' : ''
                     }>${n} người</option>`
                 )
                 .join('')}
@@ -522,7 +555,7 @@ export class UIOverlay {
               state.config.picksPerRound >= 2
                 ? `
             <select id="select-pick-condition" class="stepper-select cartoon-control" title="Điều kiện kết hợp giới tính">
-              <option value="none" ${state.config.pickConditionMode === 'none' || !state.config.pickConditionMode ? 'selected' : ''}>🎲 Tự do</option>
+              <option value="none" ${state.config.pickConditionMode === 'none' || !state.config.pickConditionMode ? 'selected' : ''}>Tự do</option>
               <option value="pair_mf" ${state.config.pickConditionMode === 'pair_mf' ? 'selected' : ''}>👫 1 Nam - 1 Nữ</option>
               <option value="only_female" ${state.config.pickConditionMode === 'only_female' ? 'selected' : ''}>👩 Chỉ Nữ</option>
               <option value="only_male" ${state.config.pickConditionMode === 'only_male' ? 'selected' : ''}>👨 Chỉ Nam</option>
@@ -532,9 +565,9 @@ export class UIOverlay {
                 : ''
             }
 
-            <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển) -->
+            <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển, không gắn icon xúc xắc/emoji) -->
             <select id="select-mode-bottom-bar" class="stepper-select">
-              <option value="surprise" data-icon="${this.escapeHtml(icons.dice)}" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
+              <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
               ${allModes
                 .map((m) => {
                   const isOff = isModeDisabled(m.id, state.config.modeWeights);
@@ -786,6 +819,16 @@ export class UIOverlay {
       };
     }
 
+    const toggleToktBtn = document.getElementById('btn-toggle-tokt-mode');
+    if (toggleToktBtn) {
+      toggleToktBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        const cur = Boolean(store.getState().config.toktMode);
+        store.updateConfig({ toktMode: !cur });
+        this.render();
+      };
+    }
+
     const fpsBadgeEl = document.getElementById('fps-badge');
     if (fpsBadgeEl) {
       fpsBadgeEl.onclick = () => {
@@ -851,7 +894,7 @@ export class UIOverlay {
         onChange: (val) => {
           const num = parseInt(val, 10);
           if (!isNaN(num)) {
-            store.updateConfig({ picksPerRound: num });
+            store.setPickCount(num);
           }
         },
       });
@@ -983,93 +1026,7 @@ export class UIOverlay {
   }
 
   private showPickStatsModal(): void {
-    const data = PickEngine.getSessionPickStats();
-    const existing = document.getElementById('pick-stats-modal');
-    if (existing) {
-      existing.remove();
-    }
-
-    const backdrop = document.createElement('div');
-    backdrop.id = 'pick-stats-modal';
-    backdrop.className = 'modal-backdrop';
-    backdrop.style.zIndex = '99999';
-
-    const rowsHtml = data.stats
-      .map((s) => {
-        const diffColor = Math.abs(s.diffPct) <= 2 ? '#2b9348' : '#e63946';
-        const diffSign = s.diffPct > 0 ? `+${s.diffPct.toFixed(1)}%` : `${s.diffPct.toFixed(1)}%`;
-        return `
-        <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.15);">
-          <td style="padding: 10px; font-weight: bold; color: #4a154b;">${this.escapeHtml(s.name)}</td>
-          <td style="padding: 10px; text-align: center;">${s.weight}</td>
-          <td style="padding: 10px; text-align: center;">${s.expectedPct.toFixed(1)}%</td>
-          <td style="padding: 10px; text-align: center;"><strong>${s.actualCount}</strong> (${s.actualPct.toFixed(1)}%)</td>
-          <td style="padding: 10px; text-align: center; color: ${diffColor}; font-weight: bold;">${diffSign}</td>
-        </tr>
-      `;
-      })
-      .join('');
-
-    backdrop.innerHTML = `
-      <div class="modal" style="max-width: 600px; width: 92vw; padding: 20px; background: #FFF7F2; border: 3px solid #6B3A5B; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-          <h2 style="margin: 0; font-size: 20px; color: #4a154b; display: flex; align-items: center; gap: 8px;">
-            📊 <span>Thống Kê Bốc Thăm (Phiên này)</span>
-          </h2>
-          <button id="btn-close-pick-stats" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6B3A5B;">✕</button>
-        </div>
-        <div style="margin-bottom: 12px; font-size: 14px; color: #666;">
-          Tổng số lượt đã bốc: <strong>${data.totalPicks}</strong> lượt
-        </div>
-        <div style="overflow-x: auto; margin-bottom: 16px;">
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-            <thead>
-              <tr style="background: rgba(107, 58, 91, 0.08); border-bottom: 2px solid #6B3A5B;">
-                <th style="padding: 8px 10px; text-align: left;">Chế độ</th>
-                <th style="padding: 8px 10px; text-align: center;">Hệ số</th>
-                <th style="padding: 8px 10px; text-align: center;">Kỳ vọng</th>
-                <th style="padding: 8px 10px; text-align: center;">Thực tế</th>
-                <th style="padding: 8px 10px; text-align: center;">Lệch</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowsHtml}
-            </tbody>
-          </table>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button id="btn-reset-pick-stats" style="padding: 8px 16px; border: 2px solid #6B3A5B; border-radius: 10px; background: #fff; color: #6B3A5B; font-weight: bold; cursor: pointer;">
-            Đặt lại thống kê
-          </button>
-          <button id="btn-close-pick-stats-ok" style="padding: 8px 20px; border: 2px solid #6B3A5B; border-radius: 10px; background: #FFB7B2; color: #4a154b; font-weight: bold; cursor: pointer;">
-            Đóng
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(backdrop);
-
-    const close = () => {
-      if (backdrop.parentElement) backdrop.parentElement.removeChild(backdrop);
-    };
-
-    backdrop.onclick = (e) => {
-      if (e.target === backdrop) close();
-    };
-    const closeBtn = backdrop.querySelector('#btn-close-pick-stats') as HTMLElement | null;
-    if (closeBtn) closeBtn.onclick = close;
-    const closeOkBtn = backdrop.querySelector('#btn-close-pick-stats-ok') as HTMLElement | null;
-    if (closeOkBtn) closeOkBtn.onclick = close;
-
-    const resetBtn = backdrop.querySelector('#btn-reset-pick-stats') as HTMLElement | null;
-    if (resetBtn) {
-      resetBtn.onclick = () => {
-        PickEngine.resetSessionPickStats();
-        close();
-        this.showPickStatsModal();
-      };
-    }
+    pickStatsModal.show();
   }
 
   private escapeHtml(str: string): string {

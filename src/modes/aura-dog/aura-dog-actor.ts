@@ -71,38 +71,75 @@ export function drawMysticPinkPedestal(
 }
 
 /**
- * 4E-05: Vẽ Đám Mây Cuộn Phù Thế (Ornate Ukiyo-e Swirling Cloud) dưới chân Cụ Chó
+ * 4H-08: Đài Vân Vũ Hoàng Gia (Imperial Celestial Cloud Throne) dưới chân Cụ Chó
+ * - Vẽ bằng 1 đường bao Silhouette liền mạch duy nhất (0 vòng tròn đè chồng lên nhau!)
+ * - Kết hợp Đĩa Pháp Trận Ánh Kim (#FFE082), Đệm Mây Hồng Đào (#FFC2D1) và Ấn Ngọc Hoa Sen ở tâm
  */
 export function drawOrnateSwirlingCloud(gfx: Graphics, elapsed: number, baseY: number = 38): void {
-  const breath = Math.sin(elapsed * 4) * 2.5;
+  const breath = Math.sin(elapsed * 3.2) * 2.5;
+  const cy = baseY + breath * 0.45;
+  const strokeMain = { color: 0x6B3A5B, width: 2.8, join: 'round' as const, cap: 'round' as const };
 
-  // Lớp bóng đáy mây màu hồng đào nhạt (#FFC2D1)
-  gfx.ellipse(0, baseY + 10 + breath * 0.3, 62, 18)
-    .fill({ color: 0xFFC2D1, alpha: 0.85 })
-    .stroke({ color: 0x6B3A5B, width: 2.5 });
+  // 1. Đĩa Pháp Trận Ánh Kim (Golden Celestial Halo Disk) tỏa sáng dưới đáy mây (không chồng nét):
+  const pulse = 1 + Math.sin(elapsed * 4) * 0.04;
+  gfx.ellipse(0, cy + 12, 72 * pulse, 16 * pulse)
+    .fill({ color: 0xFFE082, alpha: 0.26 });
+  gfx.ellipse(0, cy + 11, 64 * pulse, 13 * pulse)
+    .stroke({ color: 0xFFE082, width: 2.0, alpha: 0.85 });
 
-  // Thân mây chính nhiều múi phồng uốn lượn (#FFF7F2)
-  gfx.circle(-38, baseY + 2 + breath * 0.4, 20)
-    .circle(-16, baseY - 6 + breath * 0.5, 25)
-    .circle(14, baseY - 5 + breath * 0.5, 24)
-    .circle(38, baseY + 3 + breath * 0.4, 19)
-    .ellipse(0, baseY + 6 + breath * 0.3, 52, 16)
+  // 2. Lớp đệm mây hồng đào (#FFC2D1) đỡ phía dưới tạo khối dày 3D sang trọng:
+  gfx.moveTo(-52, cy + 7)
+    .bezierCurveTo(-62, cy + 15, -24, cy + 20, 0, cy + 18)
+    .bezierCurveTo(24, cy + 20, 62, cy + 15, 52, cy + 7)
+    .closePath()
+    .fill({ color: 0xFFC2D1 })
+    .stroke({ color: 0x6B3A5B, width: 2.4, join: 'round' });
+
+  // 3. Thân Đài Mây Trắng Kem Chính (#FFF7F2) — 1 ĐƯỜNG BAO SILHOUETTE DUY NHẤT (5 múi mây đối xứng, 0 nét cắt bên trong!):
+  gfx.moveTo(-54, cy + 6)
+    // Múi cánh mây ngoài cùng bên trái:
+    .bezierCurveTo(-68, cy + 4, -66, cy - 12, -46, cy - 11)
+    // Múi mây tả hộ vệ:
+    .bezierCurveTo(-44, cy - 24, -22, cy - 25, -16, cy - 15)
+    // Múi mây trung tâm đỡ chân Cụ Chó:
+    .bezierCurveTo(-10, cy - 28, 10, cy - 28, 16, cy - 15)
+    // Múi mây hữu hộ vệ:
+    .bezierCurveTo(22, cy - 25, 44, cy - 24, 46, cy - 11)
+    // Múi cánh mây ngoài cùng bên phải:
+    .bezierCurveTo(66, cy - 12, 68, cy + 4, 54, cy + 6)
+    // Đáy mây uốn lượn 3 nhịp mềm mại khép kín:
+    .bezierCurveTo(36, cy + 14, 16, cy + 12, 0, cy + 14)
+    .bezierCurveTo(-16, cy + 12, -36, cy + 14, -54, cy + 6)
+    .closePath()
     .fill({ color: 0xFFF7F2 })
-    .stroke({ color: 0x6B3A5B, width: 3, join: 'round' });
+    .stroke(strokeMain);
 
-  // 3 Đường vân xoắn ốc hoa mỹ (Ukiyo-e Cloud Spirals) bên trong thân mây
-  for (const [sx, sy, r] of [[-26, 2, 9], [0, -2, 11], [26, 2, 9]] as const) {
-    gfx.arc(sx, baseY + sy + breath * 0.4, r, 0, Math.PI * 1.45)
-      .stroke({ color: 0xFF8FAB, width: 2.5, cap: 'round' });
-    gfx.arc(sx, baseY + sy + breath * 0.4, r * 0.55, Math.PI * 0.4, Math.PI * 1.85)
-      .stroke({ color: 0x6B3A5B, width: 2.2, cap: 'round' });
-  }
+  // 4. Hai đường vân mây cuốn thư (Imperial Cloud Volutes) đối xứng 2 bên, tách biệt hoàn toàn không đè nhau:
+  gfx.moveTo(-42, cy + 2)
+    .bezierCurveTo(-34, cy + 6, -24, cy + 2, -26, cy - 5)
+    .quadraticCurveTo(-28, cy - 9, -33, cy - 6)
+    .stroke({ color: 0xFF8FAB, width: 2.4, cap: 'round' });
+
+  gfx.moveTo(42, cy + 2)
+    .bezierCurveTo(34, cy + 6, 24, cy + 2, 26, cy - 5)
+    .quadraticCurveTo(28, cy - 9, 33, cy - 6)
+    .stroke({ color: 0xFF8FAB, width: 2.4, cap: 'round' });
+
+  // 5. Ấn Ngọc Hoa Sen Vàng (Golden Lotus Crest Gem) chính giữa mặt trước đài mây tạo điểm nhấn đẳng cấp:
+  gfx.moveTo(0, cy - 9)
+    .lineTo(6.5, cy - 1)
+    .lineTo(0, cy + 7)
+    .lineTo(-6.5, cy - 1)
+    .closePath()
+    .fill({ color: 0xFFE082 })
+    .stroke({ color: 0x6B3A5B, width: 2.2, join: 'round' });
+  gfx.circle(0, cy - 1, 2.2).fill({ color: 0xF72585 });
 }
 
 /**
- * 4E-05: Vẽ Tráp Phong Ấn & Bầu Hồ Lô Thợ Săn Quỷ (Chainsaw Man Sealed Scroll-Gourd Case)
+ * 4E-05 & 4H-10: Vẽ phần tĩnh của Tráp Phong Ấn (thân gỗ, nắp vàng, dây thừng) — chỉ vẽ 1 lần khi scale thay đổi
  */
-export function drawDemonHunterBackPack(gfx: Graphics, elapsed: number, scaleFactor: number = 1.0): void {
+export function drawDemonHunterBackPackStatic(gfx: Graphics, scaleFactor: number = 1.0): void {
   const w = 30 * scaleFactor;
   const h = 58 * scaleFactor;
   gfx.roundRect(-w / 2, -h / 2, w, h, 10 * scaleFactor)
@@ -122,8 +159,13 @@ export function drawDemonHunterBackPack(gfx: Graphics, elapsed: number, scaleFac
     .moveTo(leftX, 2 * scaleFactor).lineTo(rightX, 18 * scaleFactor)
     .moveTo(rightX, 2 * scaleFactor).lineTo(leftX, 18 * scaleFactor)
     .stroke({ color: 0xF72585, width: 3.2 * scaleFactor, cap: 'round' });
+}
 
-  // Lá bùa chú (Ofuda Talisman) màu kem (#FFF7F2) bay phấp phới bên hông tráp
+/**
+ * 4H-10: Vẽ phần động của Tráp Phong Ấn (Lá bùa Ofuda bay phấp phới)
+ */
+export function drawDemonHunterBackPackDynamic(gfx: Graphics, elapsed: number, scaleFactor: number = 1.0): void {
+  const rightX = 13 * scaleFactor;
   const flap = Math.sin(elapsed * 9) * 4 * scaleFactor;
   gfx.moveTo(rightX, -12 * scaleFactor)
     .quadraticCurveTo(rightX + 10 * scaleFactor, -8 * scaleFactor + flap * 0.5, rightX + 14 * scaleFactor, 2 * scaleFactor + flap)
@@ -136,6 +178,14 @@ export function drawDemonHunterBackPack(gfx: Graphics, elapsed: number, scaleFac
   // Chữ bùa chu sa đỏ hồng trên lá bùa
   gfx.moveTo(rightX + 3 * scaleFactor, -6 * scaleFactor).lineTo(rightX + 9 * scaleFactor, 4 * scaleFactor + flap * 0.7)
     .stroke({ color: 0xF72585, width: 2 * scaleFactor });
+}
+
+/**
+ * 4E-05: Vẽ Tráp Phong Ấn & Bầu Hồ Lô Thợ Săn Quỷ (Chainsaw Man Sealed Scroll-Gourd Case)
+ */
+export function drawDemonHunterBackPack(gfx: Graphics, elapsed: number, scaleFactor: number = 1.0): void {
+  drawDemonHunterBackPackStatic(gfx, scaleFactor);
+  drawDemonHunterBackPackDynamic(gfx, elapsed, scaleFactor);
 }
 
 /**
@@ -203,9 +253,12 @@ export class AuraDogActor extends Container {
   // Thứ tự phân lớp trong cụm thân:
   // 1. Bao tải thần (NẰM SAU LƯNG - Layer sau thân)
   public sackContainer = new Container();
+  public sackStaticG = new Graphics();
+  public sackDynamicG = new Graphics();
   private sackG = new Graphics();
   private sackMouthG = new Graphics();
   private sackDrawstringG = new Graphics();
+  private lastRenderedSackScale: number = -1;
 
   // 2. Đuôi vẫy phía sau
   private tailG = new Graphics();
@@ -286,6 +339,8 @@ export class AuraDogActor extends Container {
     // Trong cụm thân (ĐẢM BẢO BAO TẢI Ở LỚP SAU THÂN):
     // Layer 1: Bao tải sau lưng
     this.dogBodyContainer.addChild(this.sackContainer);
+    this.sackContainer.addChild(this.sackStaticG);
+    this.sackContainer.addChild(this.sackDynamicG);
     this.sackContainer.addChild(this.sackG);
     this.sackContainer.addChild(this.sackMouthG);
     this.sackContainer.addChild(this.sackDrawstringG);
@@ -604,10 +659,6 @@ export class AuraDogActor extends Container {
    * Mang vibe Chainsaw Man (Aki Hayakawa + Hồ Lô Tiên) quấn dây thừng hồng #F72585 và bùa chú Ofuda bay phấp phới.
    */
   public renderSack(elapsed: number = 0): void {
-    this.sackG.clear();
-    this.sackMouthG.clear();
-    this.sackDrawstringG.clear();
-
     const scaleFactor = Math.max(0.65, Math.min(1.4, this.actorScale / 1.35));
     const t = elapsed || this.lastAuraTime || 0;
 
@@ -617,7 +668,20 @@ export class AuraDogActor extends Container {
     this.sackContainer.position.set(sx, sy);
     this.sackContainer.rotation = -0.28;
 
-    drawDemonHunterBackPack(this.sackG, t, scaleFactor);
+    // 4H-10: Chỉ vẽ lại phần tĩnh khi scale thay đổi
+    if (Math.abs(scaleFactor - this.lastRenderedSackScale) > 0.001) {
+      this.lastRenderedSackScale = scaleFactor;
+      this.sackStaticG.clear();
+      drawDemonHunterBackPackStatic(this.sackStaticG, scaleFactor);
+    }
+
+    // Phần động lá bùa bay phấp phới
+    this.sackDynamicG.clear();
+    drawDemonHunterBackPackDynamic(this.sackDynamicG, t, scaleFactor);
+
+    this.sackG.clear();
+    this.sackMouthG.clear();
+    this.sackDrawstringG.clear();
 
     // Miệng tráp phong ấn khi mở / đóng
     const neckX = 0;

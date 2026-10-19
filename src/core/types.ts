@@ -30,6 +30,7 @@ export type PickConditionMode = 'none' | 'pair_mf' | 'only_female' | 'only_male'
 
 export interface Config {
   picksPerRound: number; // 1-20, mặc định 1
+  pickCount?: number; // 4L-05: Alias 2 chiều cho picksPerRound (1-20)
   removeAfterPick: boolean; // Loại người trúng sau mỗi lượt
   modeSelection: 'surprise' | string; // 'surprise' hoặc ID mode cụ thể
   modeWeights: Record<string, number>; // Trọng số mode khi ở chế độ 'surprise'
@@ -53,6 +54,13 @@ export interface Config {
   pickConditionMode?: PickConditionMode;
   customMinMale?: number;
   customMinFemale?: number;
+
+  // PHASE 4k: NHẠC NỀN BGM & CHẾ ĐỘ TOKT
+  bgmOn?: boolean; // Bật / tắt nhạc nền (mặc định true)
+  bgmVolume?: number; // Âm lượng nhạc nền 0.0 - 1.0 (mặc định 0.35)
+  bgmTrackId?: string; // ID bài nhạc nền mặc định ('neu-lofi')
+  toktMode?: boolean; // Chế độ Lớp & Ngành Toán Kinh Tế NEU (mặc định false)
+
   [key: string]: unknown;
 }
 
@@ -79,6 +87,7 @@ export interface PickMode {
   description: string;
   weight: number; // Trọng số mặc định
   run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
+  execute?(ctx: PickModeContext, chosen: Person[]): Promise<void>;
   abort?(reason?: string): void;
   expectedDurationMs?(n: number, config?: any): number;
 }
@@ -112,7 +121,7 @@ export type CoreEventMap = {
   'modal:result:visibility': { visible: boolean };
   'mode:selected': { modeId: string; modeName: string };
   'mode:progress': { phase: string; progress: number };
-  'pick:chosen': { chosen: Person[]; round: number; modeId: string };
+  'pick:chosen': { chosen: Person[]; round: number; modeId: string; deferFocus?: boolean };
   'pick:completed': { result: PickResult };
   'person:eliminated': { person: Person };
   'store:updated': void;

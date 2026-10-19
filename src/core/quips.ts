@@ -13,6 +13,11 @@ export const DEFAULT_QUIPS: string[] = [
   'Bị mèo thần bí câu mất khỏi hàng ngũ!',
   'Bấm quẻ trúng ngay vé du hành không gian!',
   'Chưa kịp định hình đã thấy chân lơ lửng!',
+  'Pochita giật dây bay vút lên trời!',
+  'Cụ Chó gậy trúc niệm chú Lạc Trôi!',
+  'Gà Kung Fu tung cước phi thân!',
+  'Vịt khoa học du hành đa vũ trụ Rick & Morty!',
+  'Mèo Hư Không mở cổng không gian The Void!',
 ];
 
 export const PANIC_LINES = {

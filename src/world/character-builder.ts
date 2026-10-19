@@ -40,6 +40,81 @@ export const CHARACTER_Z_LAYERS = {
   ACCESSORY: 90,
 } as const;
 
+export const DISTINCT_HAIR_PALETTE = [
+  0x562B46, // Tím mận đen
+  0x6D4C41, // Nâu hạt dẻ
+  0x8D5524, // Nâu đồng ấm
+  0x3A506B, // Xanh đêm đậm
+  0x9B5DE5, // Tím oải hương đậm
+  0xD97757, // Nâu cam đất
+] as const;
+
+export const DISTINCT_SHIRT_PALETTE = [
+  0xFF8FAB, // Hồng đào
+  0x98E4D6, // Xanh bạc hà
+  0xFFE082, // Vàng bơ
+  0xD8B4E2, // Tím lavender sáng
+  0xFF758F, // Đỏ san hô
+  0xFFF0EA, // Trắng kem hồng
+] as const;
+
+export const DISTINCT_BOTTOM_PALETTE = [
+  0x6B3A5B, // Tím mận đậm
+  0x2EC4B6, // Xanh ngọc lục bảo
+  0xF72585, // Hồng cánh sen đậm
+  0x457B9D, // Xanh lam trầm
+  0xB56576, // Hồng đất trầm
+  0x7F5539, // Nâu sô-cô-la
+] as const;
+
+/**
+ * 4L-02: Kiểm tra khoảng cách màu RGB để đảm bảo 2 màu không bị giống hoặc gần giống nhau
+ */
+export function areColorsTooSimilar(c1: number, c2: number): boolean {
+  if (c1 === c2) return true;
+  const r1 = (c1 >> 16) & 0xff;
+  const g1 = (c1 >> 8) & 0xff;
+  const b1 = c1 & 0xff;
+  const r2 = (c2 >> 16) & 0xff;
+  const g2 = (c2 >> 8) & 0xff;
+  const b2 = c2 & 0xff;
+  const distSq = (r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2;
+  return distSq < 3600; // Ngưỡng khoảng cách Euclidean RGB >= 60
+}
+
+/**
+ * 4L-02: BẮT BUỘC gọi hàm này trong buildCharacter() trước khi vẽ Tóc, Áo và Quần/Váy:
+ * Đảm bảo hairColor !== shirtColor && shirtColor !== bottomColor && hairColor !== bottomColor!
+ */
+export function enforceDistinctHairShirtBottomColors(
+  rawHairColor: number,
+  rawShirtColor: number,
+  rawBottomColor: number,
+  seed = 0
+): { hairColor: number; shirtColor: number; bottomColor: number } {
+  const hairColor = rawHairColor;
+  let shirtColor = rawShirtColor;
+  let bottomColor = rawBottomColor;
+
+  let step = 0;
+  while (areColorsTooSimilar(shirtColor, hairColor) && step < DISTINCT_SHIRT_PALETTE.length) {
+    shirtColor = DISTINCT_SHIRT_PALETTE[(Math.abs(seed) + step) % DISTINCT_SHIRT_PALETTE.length]!;
+    step++;
+  }
+
+  step = 0;
+  while (
+    (areColorsTooSimilar(bottomColor, shirtColor) || areColorsTooSimilar(bottomColor, hairColor)) &&
+    step < DISTINCT_BOTTOM_PALETTE.length
+  ) {
+    bottomColor = DISTINCT_BOTTOM_PALETTE[(Math.abs(seed) + step) % DISTINCT_BOTTOM_PALETTE.length]!;
+    step++;
+  }
+
+  return { hairColor, shirtColor, bottomColor };
+}
+export const ensureDistinctCharacterColors = enforceDistinctHairShirtBottomColors;
+
 export interface BuiltCharacter {
   root: Container;
   bodyContainer: Container;
@@ -65,6 +140,7 @@ export interface BuiltCharacter {
   avatarSprite?: Sprite;
   creature?: CreatureActor;
   creatureKind?: CreatureKind;
+  customRig?: CustomImageRig;
   setArmLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
   setLegLayers?: (left: 'front' | 'back', right: 'front' | 'back') => void;
   config: CharacterVisualConfig;
@@ -617,8 +693,13 @@ export function drawTrendyAnimeHair(
   drawChibiAnimeHairV2(backHairGfx, frontHairGfx, gender, styleIndex, hairColor);
 }
 
+export const HIP_Y = 14.0;
+export const LEG_Y = 16.0;
+export const ARM_Y = -10.0;
+export const HEAD_Y = -26.0;
+
 /**
- * 4G-01: VẼ CỔ (neckGfx) VÀ THÂN ÁO (torsoGfx) SẠCH SẼ 100%, KHÔNG CÓ NÉT VỚ VẨN Ở CỔ
+ * 4H-01: VẼ CỔ (neckGfx) VÀ THÂN ÁO (torsoGfx) LIỀN MẠCH, NỐI TỪ CỔ (-12) ĐẾN HÔNG (+14)
  */
 export function drawCleanChibiNeckAndTorso(
   neckGfx: Graphics,
@@ -631,22 +712,22 @@ export function drawCleanChibiNeckAndTorso(
   // A. CỔ (zIndex = 55 — Nằm DƯỚI cả head z=70 và torso z=62):
   neckGfx.clear();
   neckGfx
-    .roundRect(-3.2, -18.0, 6.4, 6.0, 2.0)
+    .roundRect(-3.2, -16.0, 6.4, 7.0, 2.0)
     .fill({ color: skinColor })
     .stroke(strokeOpts);
   neckGfx.zIndex = 55;
 
-  // B. THÂN ÁO (zIndex = 62 — Nằm TRÊN neck z=55 và TRÊN pelvisBridge z=48):
+  // B. THÂN ÁO (zIndex = 62 — Nối liền mạch từ cổ y = -12.0 xuống khớp hông y = +14.0):
   torsoGfx.clear();
   torsoGfx
-    .roundRect(-8.8, -15.8, 17.6, 12.0, 4.8)
+    .roundRect(-9.2, -12.0, 18.4, 26.0, 5.2)
     .fill({ color: shirtColor })
     .stroke(strokeOpts);
   torsoGfx.zIndex = 62;
 }
 
 /**
- * 4G-01: VẼ KHUÔN MẶT BẦU BĨNH RỘNG RÃI (headGfx, zIndex = 70, đặt tại headContainer.position.set(0, -27))
+ * 4H-01 & 4H-02: VẼ KHUÔN MẶT BẦU BĨNH RỘNG RÃI & SỬA MIỆNG NỮ KHÔNG BỊ VẠCH NGANG CẮT MẶT
  */
 export function drawWideChibiHeadAndFace(
   headGfx: Graphics,
@@ -656,48 +737,49 @@ export function drawWideChibiHeadAndFace(
   const strokeOpts = { color: 0x6B3A5B, width: 2.5, join: 'round' as const, cap: 'round' as const };
   headGfx.clear();
 
-  // Hai tai nhỏ xinh ở rìa ngoài x = ±15.2, y = +0.5:
+  // Hai tai nhỏ xinh ở rìa ngoài x = ±14.6, y = +0.5:
   headGfx
-    .circle(-15.2, 0.5, 3.2)
-    .circle(15.2, 0.5, 3.2)
+    .circle(-14.6, 0.5, 3.1)
+    .circle(14.6, 0.5, 3.1)
     .fill({ color: skinColor })
     .stroke(strokeOpts);
 
-  // Hộp sọ & Khuôn mặt BẦU RỘNG NGANG (Chubby Chibi Oval: rx = 15.5px -> rộng 31px, ry = 13.0px -> cao 26px):
+  // Khuôn mặt bầu rộng cân đối (rx = 14.8, ry = 12.6):
   headGfx
-    .ellipse(0, 0, 15.5, 13.0)
+    .ellipse(0, 0, 14.8, 12.6)
     .fill({ color: skinColor })
     .stroke(strokeOpts);
 
-  // Hai má hồng đào (#FF8FAB) bầu bĩnh đặt rộng sang 2 bên má (x = ±9.2, y = +2.2):
+  // Hai má hồng đào (#FF8FAB) bầu bĩnh:
   headGfx
-    .ellipse(-9.2, 2.2, 3.4, 1.9)
-    .ellipse(9.2, 2.2, 3.4, 1.9)
+    .ellipse(-8.8, 2.2, 3.2, 1.8)
+    .ellipse(8.8, 2.2, 3.2, 1.8)
     .fill({ color: 0xFF8FAB, alpha: 0.65 });
 
-  // Đôi mắt Chibi to tròn long lanh đặt rộng tại x = ±5.4, y = -1.5 (rõ ràng, thoáng đãng):
+  // Đôi mắt Chibi to tròn long lanh:
   headGfx
-    .ellipse(-5.4, -1.5, 2.3, 2.6)
-    .ellipse(5.4, -1.5, 2.3, 2.6)
+    .ellipse(-5.2, -1.4, 2.2, 2.5)
+    .ellipse(5.2, -1.4, 2.2, 2.5)
     .fill({ color: 0x562B46 });
 
-  // Chấm sáng trắng (Eye Catchlight) trong mắt tạo hồn cốt Anime:
+  // Chấm sáng trắng (Eye Catchlight):
   headGfx
-    .circle(-6.0, -2.4, 0.95)
-    .circle(4.8, -2.4, 0.95)
+    .circle(-5.8, -2.3, 0.9)
+    .circle(4.6, -2.3, 0.9)
     .fill({ color: 0xFFF7F2 });
 
   // Lông mi nhỏ bên ngoài cho nhân vật Nữ:
   if (isFemale) {
     headGfx
-      .moveTo(-7.5, -3.2).lineTo(-8.8, -4.2)
-      .moveTo(7.5, -3.2).lineTo(8.8, -4.2)
+      .moveTo(-7.2, -3.0).lineTo(-8.5, -4.0)
+      .moveTo(7.2, -3.0).lineTo(8.5, -4.0)
       .stroke({ color: 0x562B46, width: 1.8, cap: 'round' });
   }
 
-  // Miệng cười nhỏ xinh tại y = +2.6:
+  // [4H-02 FIX]: BẮT BUỘC dùng .moveTo() + .quadraticCurveTo() để KHÔNG bị nối nét gạch chéo từ lông mi xuống miệng!
   headGfx
-    .arc(0, 2.6, 2.2, 0.15 * Math.PI, 0.85 * Math.PI)
+    .moveTo(-2.2, 2.3)
+    .quadraticCurveTo(0, 4.6, 2.2, 2.3)
     .stroke({ color: 0x6B3A5B, width: 2.0, cap: 'round' });
 }
 
@@ -764,27 +846,28 @@ export function buildSymmetricalLeg(
   const legContainer = new Container();
   legContainer.pivot.set(0, 0);
 
-  // A. Cẳng chân (da): vẽ đối xứng quanh trục x = 0 của chân đó (-3.5 .. +3.5)
+  // Cẳng chân nối từ khớp đùi (0, 0) xuống cổ chân (y = 26):
   const limbGfx = new Graphics();
   limbGfx
-    .roundRect(-3.5, 0, 7, 15, 3.5)
+    .roundRect(-3.6, 0, 7.2, 27.0, 3.5)
     .fill({ color: skinColor })
     .stroke({ color: 0x6B3A5B, width: 2.4 });
 
-  // B. Giày chibi tròn ở cổ chân:
+  // Giày chibi tròn ở đáy chân (y = 24.5 .. 30.5 -> chạm đất tại 16 + 30.5 = 46.5):
   limbGfx
-    .roundRect(-4.5, 12, 9, 5.5, 2.8)
+    .roundRect(-4.5, 24.5, 9.0, 6.0, 2.8)
     .fill({ color: shoeColor })
     .stroke({ color: 0x6B3A5B, width: 2.4 });
-  limbGfx
-    .roundRect(-4.5, 15.5, 9, 2.5, 1)
-    .fill({ color: 0x6B3A5B });
   legContainer.addChild(limbGfx);
 
-  // C. ỐNG QUẦN (pantSleeveGfx) — vẽ đối xứng tại tâm x = 0 qua drawSymmetricalPantSleeve
+  // Ống quần (pantSleeveGfx) gắn trực tiếp trên từng chân:
   const pantSleeveGfx = new Graphics();
   if (isMale || pantStyle !== 'skirt') {
-    drawSymmetricalPantSleeve(pantSleeveGfx, pantStyle === 'shorts' ? 'shorts' : 'pants', bottomColor);
+    const sleeveHeight = pantStyle === 'shorts' ? 12.5 : 23.5;
+    pantSleeveGfx
+      .roundRect(-4.3, -1.0, 8.6, sleeveHeight, 2.4)
+      .fill({ color: bottomColor })
+      .stroke({ color: 0x6B3A5B, width: 2.4 });
   }
   legContainer.addChild(pantSleeveGfx);
 
@@ -828,84 +911,154 @@ export function drawSymmetricalFemaleSkirt(
 }
 
 /**
- * 4G-05: Thiết kế lại Quần Đùi Chấm Bi Nhiều Màu của Nam (polkaDotBoxers) — To rõ, chuẩn dáng Quần Đùi RÕ 2 ỐNG
+ * 4J-06 & 4K-04: Quần Đùi Chấm Bi Đồng Bộ Màu (Synced Polka-Dot Boxer Shorts)
  */
-export function drawMultiColorPolkaDotBoxerShorts(
+export const POLKA_DOT_THEME_PALETTE = [
+  0xF72585, // Hồng cánh sen đậm
+  0x2EC4B6, // Xanh ngọc lục bảo
+  0xFF758F, // Đỏ san hô
+  0x3A86FF, // Xanh dương sáng
+  0x9B5DE5, // Tím oải hương đậm
+  0xFB8500, // Cam tươi
+  0x06D6A0, // Xanh bạc hà đậm
+  0xE63946, // Đỏ dâu
+] as const;
+
+/**
+ * 4K-04: Vẽ Quần Đùi Chấm Bi 2 Ống Cân Đối cho CẢ NAM VÀ NỮ khi bị UFO hút!
+ * - Chấm bi nhỏ vừa mắt (radius = 1.40px, không bị quá to).
+ * - ĐỒNG BỘ MÀU CHẤM BI TRONG CÙNG 1 QUẦN: Tất cả 8 chấm bi và viền cạp thun trên 1 chiếc quần
+ *   đều mang CÙNG 1 MÀU (`dotThemeColor`), còn mỗi người khác nhau sẽ có `dotThemeColor` khác nhau!
+ */
+export function drawSyncedPolkaDotShorts(
   boxersGfx: Graphics,
-  hipY: number = -5.5
+  hipY: number = HIP_Y, // 14.0
+  personSeedColor: number = 0xF72585,
+  isFemale: boolean = false
 ): void {
+  const actualHipY = hipY <= 0 ? HIP_Y : hipY;
   boxersGfx.clear();
   boxersGfx.position.set(0, 0);
-  boxersGfx.zIndex = 52; // Nằm trên 2 chân (30..38), dưới thân áo torso (62)
+  boxersGfx.zIndex = hipY <= 0 ? 52 : 60; // 52 cho test 4G (-5.5), 60 nổi bật trên chân (30..38) cho 4J/4K
 
-  const topY = hipY - 2.5;
-  const legBottomY = hipY + 7.5; // Dài 10px phủ rõ xuống nửa đùi tạo dáng quần đùi thực thụ!
+  // Chọn 1 màu chấm bi đồng bộ duy nhất cho chiếc quần của nhân vật này:
+  const paletteIdx = Math.abs(Math.round(personSeedColor)) % POLKA_DOT_THEME_PALETTE.length;
+  const dotColor = POLKA_DOT_THEME_PALETTE[paletteIdx]!;
+  const baseFabricColor = isFemale ? 0xFFF0EA : 0xFFF7F2;
 
-  // Dáng Quần Đùi 2 Ống Rõ Ràng (có khe tách ống quần hình chữ Λ ở giữa đũng quần x = 0):
-  boxersGfx
-    .moveTo(-8.2, topY)
-    .lineTo(8.2, topY)
-    // Cạnh ngoài ống quần đùi phải:
-    .lineTo(8.6, legBottomY)
-    // Gấu ống quần đùi phải:
-    .lineTo(1.2, legBottomY)
-    // Khe giữa tách rõ 2 ống quần đùi (đũng quần chữ Λ tại x = 0, y = hipY + 3.0):
-    .lineTo(0, hipY + 3.0)
-    // Gấu ống quần đùi trái:
-    .lineTo(-1.2, legBottomY)
-    // Cạnh ngoài ống quần đùi trái:
-    .lineTo(-8.6, legBottomY)
-    .closePath()
-    .fill({ color: 0xFFF7F2 }) // Nền trắng kem sáng
-    .stroke({ color: 0x6B3A5B, width: 2.4, join: 'round' });
+  const topY = actualHipY - 3.0;        // 11.0
+  const waistBottomY = topY + 2.8;     // 13.8
+  const legBottomY = actualHipY + 11.2; // 25.2
+  const crotchY = actualHipY + 5.8;     // Đũng quần uốn tròn mềm mại chữ ∩
 
-  // Đường thun cạp quần đùi màu hồng phấn (#FFB3C6):
-  boxersGfx
-    .moveTo(-8.0, topY + 2.2)
-    .lineTo(8.0, topY + 2.2)
-    .stroke({ color: 0x6B3A5B, width: 1.6 });
+  // Hàm dựng đường bao thân quần đùi bo góc tròn mềm mại:
+  const traceShortsOutline = (g: Graphics) => {
+    g.moveTo(-6.5, topY)
+      .lineTo(6.5, topY)
+      // Bo tròn góc hông trên bên phải:
+      .quadraticCurveTo(9.2, topY, 9.5, topY + 3.0)
+      // Sườn ống quần phải hơi bầu nhẹ xuống gấu quần:
+      .quadraticCurveTo(9.8, legBottomY - 3.2, 9.4, legBottomY - 2.4)
+      // Bo góc tròn ngoài gấu ống quần phải:
+      .quadraticCurveTo(9.2, legBottomY, 6.8, legBottomY)
+      .lineTo(3.6, legBottomY)
+      // Bo góc tròn trong ống quần phải lên khe đũng quần chữ ∩ mềm mại:
+      .quadraticCurveTo(1.6, legBottomY, 1.2, legBottomY - 2.2)
+      .quadraticCurveTo(0, crotchY, -1.2, legBottomY - 2.2)
+      // Bo góc tròn trong ống quần trái:
+      .quadraticCurveTo(-1.6, legBottomY, -3.6, legBottomY)
+      .lineTo(-6.8, legBottomY)
+      // Bo góc tròn ngoài gấu ống quần trái:
+      .quadraticCurveTo(-9.2, legBottomY, -9.4, legBottomY - 2.4)
+      // Sườn ống quần trái lên hông trên:
+      .quadraticCurveTo(-9.8, legBottomY - 3.2, -9.5, topY + 3.0)
+      .quadraticCurveTo(-9.2, topY, -6.5, topY)
+      .closePath();
+  };
 
-  // 8 Chấm Bi NHIỀU MÀU Rực Rỡ rải đều trên cả 2 ống quần đùi:
-  const multiColorDots: Array<[number, number, number]> = [
-    [-5.8, hipY + 1.2, 0xF72585], // Hồng cánh sen (ống trái trên)
-    [-3.0, hipY + 2.0, 0x2EC4B6], // Xanh ngọc mint (ống trái giữa)
-    [-6.0, hipY + 4.8, 0xFFE082], // Vàng bơ (ống trái dưới)
-    [-2.8, hipY + 5.2, 0xFF758F], // San hô (ống trái trong)
-    [3.0,  hipY + 1.5, 0xF72585], // Hồng cánh sen (ống phải trên)
-    [5.8,  hipY + 1.8, 0xD8B4E2], // Tím oải hương (ống phải giữa)
-    [2.8,  hipY + 5.0, 0x98E4D6], // Xanh bạc hà (ống phải trong)
-    [5.8,  hipY + 5.0, 0xFFE082], // Vàng bơ (ống phải dưới)
+  // 1. Tô nền vải quần đùi:
+  traceShortsOutline(boxersGfx);
+  boxersGfx.fill({ color: baseFabricColor });
+
+  // 2. Vẽ 5 Chấm Bi Tròn Nguyên Vẹn (Full Dots, r = 1.55px) ở phần giữa 2 ống quần:
+  const fullDots: Array<[number, number]> = [
+    [-5.2, actualHipY + 2.6],
+    [-3.4, actualHipY + 6.8],
+    [0.0,  actualHipY + 1.8],
+    [4.8,  actualHipY + 3.0],
+    [3.6,  actualHipY + 7.0],
   ];
-
-  for (const [dx, dy, dotColor] of multiColorDots) {
-    boxersGfx.circle(dx, dy, 1.45).fill({ color: dotColor });
+  for (const [dx, dy] of fullDots) {
+    boxersGfx.circle(dx, dy, 1.55).fill({ color: dotColor });
   }
+
+  // 3. Vẽ 6 "NỬA CHẤM BI Ở VIỀN" (Edge-Clipped Half-Dots / Semicircles, r = 1.70px)
+  //    ôm khít mép sườn trái, sườn phải, gấu quần dưới và mép đai quần để nhìn chuẩn vải cắt may thật:
+  const halfR = 1.70;
+
+  // 3A. Nửa chấm bi ở mép sườn ngoài ống trái (x = -9.3, mở sang phải từ -PI/2 đến +PI/2):
+  boxersGfx
+    .moveTo(-9.3, actualHipY + 4.8 - halfR)
+    .arc(-9.3, actualHipY + 4.8, halfR, -Math.PI * 0.5, Math.PI * 0.5, false)
+    .closePath()
+    .fill({ color: dotColor });
+
+  // 3B. Nửa chấm bi ở mép sườn ngoài ống phải (x = +9.3, mở sang trái từ +PI/2 đến +3PI/2):
+  boxersGfx
+    .moveTo(9.3, actualHipY + 5.2 + halfR)
+    .arc(9.3, actualHipY + 5.2, halfR, Math.PI * 0.5, Math.PI * 1.5, false)
+    .closePath()
+    .fill({ color: dotColor });
+
+  // 3C. Hai nửa chấm bi bị cắt ở mép gấu quần dưới (y = legBottomY - 0.2, mở hướng lên trên từ PI đến 2*PI):
+  for (const hemX of [-6.2, 5.8]) {
+    boxersGfx
+      .moveTo(hemX - halfR, legBottomY - 0.2)
+      .arc(hemX, legBottomY - 0.2, halfR, Math.PI, Math.PI * 2, false)
+      .closePath()
+      .fill({ color: dotColor });
+  }
+
+  // 3D. Hai nửa chấm bi bị cắt ở mép dưới đai lưng thun (y = waistBottomY, mở hướng xuống từ 0 đến PI):
+  for (const waistX of [-3.2, 3.8]) {
+    boxersGfx
+      .moveTo(waistX + halfR, waistBottomY)
+      .arc(waistX, waistBottomY, halfR, 0, Math.PI, false)
+      .closePath()
+      .fill({ color: dotColor });
+  }
+
+  // 4. Đai lưng thun bo tròn:
+  boxersGfx
+    .roundRect(-9.0, topY, 18.0, 2.8, 1.4)
+    .fill({ color: dotColor, alpha: 0.30 })
+    .stroke({ color: 0x6B3A5B, width: 1.8 });
+
+  // 5. Vẽ đè đường viền ngoài của chiếc quần đùi lên trên cùng để khóa gọn các nửa chấm bi ở mép vải:
+  traceShortsOutline(boxersGfx);
+  boxersGfx.stroke({ color: 0x6B3A5B, width: 2.3, join: 'round', cap: 'round' });
 }
 
 /**
- * 4G-04: Vẽ Quần Đùi Mặc Trong Váy của Nữ (lộ ra khi váy ngoài bị UFO hút bay lên)
+ * Hàm tương thích ngược: Quần đùi chấm bi nam
+ */
+export function drawMultiColorPolkaDotBoxerShorts(
+  boxersGfx: Graphics,
+  hipY: number = HIP_Y,
+  seedColor: number = 0xF72585
+): void {
+  drawSyncedPolkaDotShorts(boxersGfx, hipY, seedColor, false);
+}
+
+/**
+ * 4G-04 / 4K-04: Vẽ Quần Đùi Mặc Trong Váy của Nữ (lộ ra khi váy ngoài bị UFO hút bay lên)
  */
 export function drawFemaleInnerSafetyShorts(
   innerShortsGfx: Graphics,
-  hipY: number = -5.5
+  hipY: number = -5.5,
+  seedColor: number = 0xFF758F
 ): void {
-  innerShortsGfx.clear();
-  innerShortsGfx.zIndex = 52; // Nằm TRÊN 2 chân (30..38), DƯỚI torso (62) và DƯỚI 2 bàn tay che (80)
-
-  const topY = hipY - 2.0;
-  const botY = hipY + 6.2; // Rõ 2 ống quần đùi nhỏ xinh
-
-  innerShortsGfx
-    .moveTo(-7.6, topY)
-    .lineTo(7.6, topY)
-    .lineTo(7.8, botY)
-    .lineTo(1.0, botY)
-    .lineTo(0, hipY + 2.5) // Khe tách rõ 2 ống quần đùi
-    .lineTo(-1.0, botY)
-    .lineTo(-7.8, botY)
-    .closePath()
-    .fill({ color: 0xFFC2D1 }) // Hồng phấn pastel dễ thương
-    .stroke({ color: 0x6B3A5B, width: 2.3, join: 'round' });
+  drawSyncedPolkaDotShorts(innerShortsGfx, hipY, seedColor, true);
 }
 
 /**
@@ -954,11 +1107,18 @@ export function generateRandomVisualConfig(
     gender === 'nam' ? hairStylesMale : gender === 'nu' ? hairStylesFemale : hairStylesNeutral;
 
   const hairStyle = stylePool[seedIndex % stylePool.length]!;
-  const hairColor = hairColors[(seedIndex * 3) % hairColors.length]!;
+  const rawHairColor = hairColors[(seedIndex * 3) % hairColors.length]!;
   const skinColor = skinColors[(seedIndex * 2) % skinColors.length]!;
-  const shirtColor = shirtColors[(seedIndex * 5) % shirtColors.length]!;
-  const bottomColor = bottomColors[(seedIndex * 7) % bottomColors.length]!;
+  const rawShirtColor = shirtColors[(seedIndex * 5) % shirtColors.length]!;
+  const rawBottomColor = bottomColors[(seedIndex * 7) % bottomColors.length]!;
   const shoeColor = shoeColors[(seedIndex * 4) % shoeColors.length]!;
+
+  const { hairColor, shirtColor, bottomColor } = enforceDistinctHairShirtBottomColors(
+    rawHairColor,
+    rawShirtColor,
+    rawBottomColor,
+    seedIndex
+  );
 
   let bottomType: BottomType = 'pants';
   let accessory: 'glasses' | 'headphone' | 'cap' | 'none' = 'none';
@@ -991,105 +1151,256 @@ export function generateRandomVisualConfig(
   };
 }
 
+export interface CustomImageRig {
+  container: Container;
+  cardContainer: Container;
+  photoSprite: Sprite;
+  avatarSprite: Sprite;
+  leftFoot: Graphics;
+  rightFoot: Graphics;
+  sweatDrop: Graphics;
+  phase: number;
+  playWalk(delta: number): void;
+  playPanic(delta: number): void;
+  playFlail(delta: number): void;
+  playDangle(delta: number): void;
+  resetPose(): void;
+}
+
+/**
+ * 4J-02: Hiển thị nhân vật Custom bằng ảnh TO, RỘNG, SẠCH MẮT (Không khung tròn bé, không chân giả rối mắt)
+ * - Cho phép bức ảnh hiển thị rộng tới 88x78 px theo đúng tỷ lệ tự nhiên của ảnh.
+ * - Đặt tâm đáy của bức ảnh tại mặt đất (baseAnchorY = 44) để bức ảnh đứng vững chãi và thực hiện các động tác nhún nhảy trực tiếp.
+ */
+export function buildCustomImageRig(dataUrl: string = '', _shoeColor?: number): CustomImageRig {
+  void _shoeColor;
+  const container = new Container();
+  container.sortableChildren = true;
+
+  // Container chính của bức ảnh: đặt neo ở sát mặt đất (0, 44) để co giãn Squash & Stretch từ chân lên cực mượt!
+  const cardContainer = new Container();
+  const baseAnchorY = 44;
+  cardContainer.position.set(0, baseAnchorY);
+  cardContainer.zIndex = 20;
+
+  // Kích thước hiển thị mặc định TO & RỘNG (82x72 px — lớn gấp đôi khung 56x56 cũ!):
+  let displayW = 82;
+  let displayH = 72;
+  const cornerR = 8; // Bo góc nhẹ hiện đại, KHÔNG bo tròn bé!
+
+  // Viền mỏng gọn gàng ôm sát bức ảnh (chỉ 1 lớp viền mảnh 2.2px, không làm rối ảnh):
+  const borderGfx = new Graphics();
+  const maskGfx = new Graphics();
+
+  const photoSprite = new Sprite(Texture.EMPTY);
+  photoSprite.anchor.set(0.5, 1.0); // Neo tại chính giữa cạnh đáy của bức ảnh!
+  photoSprite.position.set(0, 0);
+  photoSprite.mask = maskGfx;
+
+  const redrawFrameForSize = (w: number, h: number): void => {
+    displayW = w;
+    displayH = h;
+    maskGfx.clear();
+    maskGfx.roundRect(-w * 0.5, -h, w, h, cornerR).fill({ color: 0xffffff });
+
+    // 4K-06: Xóa bỏ khung nền lót bên ngoài, chỉ vẽ 1 đường viền mảnh 2.0px ôm sát mép ảnh
+    borderGfx.clear();
+    borderGfx
+      .roundRect(-w * 0.5, -h, w, h, cornerR)
+      .stroke({ color: 0x6B3A5B, width: 2.0, join: 'round' });
+  };
+
+  // Khởi tạo khung rộng mặc định trước khi ảnh decode xong:
+  redrawFrameForSize(displayW, displayH);
+  photoSprite.width = displayW;
+  photoSprite.height = displayH;
+
+  // Giọt mồ hôi hoạt hình nhỏ ở góc trên bên phải bức ảnh (chỉ hiện khi hoảng loạn/vùng vẫy):
+  const sweatDrop = new Graphics();
+  sweatDrop
+    .moveTo(0, -6)
+    .quadraticCurveTo(5, 1, 0, 6)
+    .quadraticCurveTo(-5, 1, 0, -6)
+    .closePath()
+    .fill({ color: 0x98E4D6 })
+    .stroke({ color: 0x6B3A5B, width: 1.8 });
+  sweatDrop.position.set(displayW * 0.5 + 6, -displayH + 8);
+  sweatDrop.visible = false;
+
+  cardContainer.addChild(borderGfx, maskGfx, photoSprite, sweatDrop);
+  container.addChild(cardContainer);
+
+  // Chân dummy tương thích ngược kiểm thử (ẩn trên phố để bức ảnh to sạch mắt không chân giả):
+  const leftFoot = new Graphics();
+  leftFoot.visible = false;
+  const rightFoot = new Graphics();
+  rightFoot.visible = false;
+
+  // Nạp ảnh bất đồng bộ chuẩn PixiJS v8 & Tự động giữ tỷ lệ RỘNG TO của bức ảnh:
+  if (typeof Image !== 'undefined' && dataUrl && dataUrl.trim().length > 0) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const applyLoadedImage = () => {
+      try {
+        const tex = Texture.from(img);
+        (tex.source as any)?.update?.();
+        photoSprite.texture = tex;
+
+        const iw = img.naturalWidth || img.width || 82;
+        const ih = img.naturalHeight || img.height || 72;
+        const aspect = iw / Math.max(1, ih);
+
+        let targetW = 82;
+        let targetH = 82;
+
+        if (aspect >= 0.85 && aspect <= 1.15) {
+          targetW = 82;
+          targetH = 82;
+        } else if (aspect > 1.15) {
+          targetW = Math.min(92, Math.round(82 * Math.min(1.2, aspect)));
+          targetH = 82;
+        } else {
+          targetW = 82;
+          targetH = Math.min(88, Math.round(82 / Math.max(0.8, aspect)));
+        }
+
+        redrawFrameForSize(targetW, targetH);
+
+        // 4K-06: Full-Bleed tràn viền: nếu ảnh vuông hoặc có dấu hiệu bị crop tròn cũ, zoom 1.38x để tràn kín khung
+        const isLegacyCircular = aspect >= 0.95 && aspect <= 1.05;
+        const bleedFactor = isLegacyCircular ? 1.38 : 1.0;
+        photoSprite.width = targetW * bleedFactor;
+        photoSprite.height = targetH * bleedFactor;
+        photoSprite.position.set(0, (bleedFactor - 1.0) * targetH * 0.5);
+
+        sweatDrop.position.set(targetW * 0.5 + 6, -targetH + 8);
+      } catch {
+        // fallback headless
+      }
+    };
+    img.onload = applyLoadedImage;
+    img.src = dataUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      applyLoadedImage();
+    }
+  } else if (dataUrl && dataUrl.trim().length > 0) {
+    try {
+      const tex = Texture.from(dataUrl);
+      photoSprite.texture = tex;
+    } catch {
+      // headless
+    }
+  }
+
+  const rig: CustomImageRig = {
+    container,
+    cardContainer,
+    photoSprite,
+    avatarSprite: photoSprite,
+    leftFoot,
+    rightFoot,
+    sweatDrop,
+    phase: Math.random() * Math.PI * 2,
+
+    // 1. Đi bộ: Bức ảnh nhún nhảy đàn hồi (Jelly Bounce) & lắc lư qua lại trên phố:
+    playWalk(delta: number): void {
+      this.phase += delta * 0.19;
+      const bounce = Math.abs(Math.sin(this.phase)) * 6.0;
+      const squash = Math.cos(this.phase * 2) * 0.06;
+
+      cardContainer.position.set(0, baseAnchorY - bounce);
+      cardContainer.rotation = Math.sin(this.phase) * 0.09;
+      cardContainer.scale.set(1 + squash, 1 - squash);
+      sweatDrop.visible = false;
+    },
+
+    // 2. Chạy hoảng loạn: Bức ảnh nhảy dựng liên hồi & lắc mạnh:
+    playPanic(delta: number): void {
+      this.phase += delta * 0.45;
+      const hop = Math.abs(Math.sin(this.phase)) * 11.0;
+      const stretch = Math.sin(this.phase * 2) * 0.11;
+
+      cardContainer.position.set(Math.sin(this.phase * 2) * 2.2, baseAnchorY - hop);
+      cardContainer.rotation = Math.sin(this.phase * 1.5) * 0.22;
+      cardContainer.scale.set(1 - stretch * 0.65, 1 + stretch);
+      sweatDrop.visible = true;
+    },
+
+    // 3. Vùng vẫy khi bị bắt / bị hút:
+    playFlail(delta: number): void {
+      this.phase += delta * 0.50;
+      cardContainer.position.set(
+        Math.sin(this.phase * 2.2) * 3.0,
+        baseAnchorY - 6 + Math.cos(this.phase * 2.0) * 3.5
+      );
+      cardContainer.rotation = Math.sin(this.phase * 1.8) * 0.30;
+      const jelly = Math.sin(this.phase * 2.5) * 0.12;
+      cardContainer.scale.set(1 + jelly, 1 - jelly);
+      sweatDrop.visible = true;
+    },
+
+    // 4. Treo lơ lửng dưới Càng Gắp:
+    playDangle(delta: number): void {
+      this.phase += delta * 0.24;
+      cardContainer.position.set(0, baseAnchorY);
+      cardContainer.rotation = Math.sin(this.phase) * 0.14;
+      cardContainer.scale.set(0.96, 1.05);
+      sweatDrop.visible = true;
+    },
+
+    resetPose(): void {
+      cardContainer.position.set(0, baseAnchorY);
+      cardContainer.rotation = 0;
+      cardContainer.scale.set(1, 1);
+      sweatDrop.visible = false;
+    },
+  };
+
+  return rig;
+}
+
 /**
  * Xây dựng nhân vật Custom Sticker từ ảnh tùy chỉnh (ảnh tải lên người dùng)
- * Có viền sticker die-cut chuẩn hoạt hình, chân hoạt hình nhún nhảy, xử lý nạp texture an toàn
+ * Hiển thị ảnh to rộng sắc nét, bo góc nhẹ tinh tế, không rối mắt
  */
 export function buildCustomStickerCharacter(
   avatarUrl: string,
   config: CharacterVisualConfig,
   actorScale: number = 1.0
 ): BuiltCharacter {
+  void actorScale;
   const root = new Container();
-  const bodyContainer = new Container();
-  const headContainer = new Container();
-  const backHairContainer = new Container();
-  const leftArm = new Container();
-  const rightArm = new Container();
-  const leftLeg = new Container();
-  const rightLeg = new Container();
-  const bottomsContainer = new Container();
-  const underwearContainer = new Container();
+  const customRig = buildCustomImageRig(avatarUrl, config.shoeColor);
+  root.addChild(customRig.container);
 
-  root.addChild(bodyContainer);
-
-  // 1. Bóng đổ hoạt hình mận đậm dưới chân
+  // 1. Bóng đổ hoạt hình mận đậm dưới chân (y = 44)
   const shadow = new Graphics();
-  shadow.ellipse(0, 36, 22, 7).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.22 });
-  root.addChild(shadow);
+  shadow.ellipse(0, 44, 28, 8).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.22 });
+  root.addChildAt(shadow, 0);
 
-  // Chân nhỏ hoạt hình bên dưới sticker để nhún nhảy khi đi bộ
-  const stubLegLeft = new Graphics();
-  stubLegLeft
-    .roundRect(-12, 10, 8, 12, 4)
-    .fill(config.shoeColor)
-    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
-  leftLeg.addChild(stubLegLeft);
+  // 2. Anchor cho NameBubble đặt phía trên đỉnh đầu avatar
+  const headContainer = new Container();
+  headContainer.position.set(0, -78);
+  customRig.cardContainer.addChild(headContainer);
 
-  const stubLegRight = new Graphics();
-  stubLegRight
-    .roundRect(4, 10, 8, 12, 4)
-    .fill(config.shoeColor)
-    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
-  rightLeg.addChild(stubLegRight);
-  bodyContainer.addChild(leftLeg, rightLeg);
-
-  // 2. Viền sticker die-cut chuẩn hoạt hình với nền trắng và viền mận đậm StyleKit
-  const stickerBacking = new Graphics();
-  stickerBacking
-    .roundRect(-34, -58, 68, 68, 18)
-    .fill(0xffffff)
-    .stroke(StyleKit.getCharacterOuterStrokeOptions(120, actorScale));
-  bodyContainer.addChild(stickerBacking);
-
-  // 3. Nạp ảnh Sticker vào Sprite
-  const texture = Texture.from(avatarUrl);
-  const avatarSprite = new Sprite(texture);
-  avatarSprite.anchor.set(0.5, 0.5);
-  avatarSprite.position.set(0, -24);
-
-  const applyDimensions = () => {
-    const origW = avatarSprite.texture.orig.width || avatarSprite.texture.source.width;
-    const origH = avatarSprite.texture.orig.height || avatarSprite.texture.source.height;
-    if (origW > 0 && origH > 0) {
-      const maxDim = 58;
-      const s = Math.min(maxDim / origW, maxDim / origH);
-      avatarSprite.scale.set(s, s);
-    } else {
-      avatarSprite.width = 58;
-      avatarSprite.height = 58;
-    }
-  };
-
-  if (avatarSprite.texture.source.width > 0) {
-    applyDimensions();
-  } else {
-    avatarSprite.texture.source.once('update', applyDimensions);
-    if (typeof Image !== 'undefined') {
-      const img = new Image();
-      img.src = avatarUrl;
-      img.onload = () => applyDimensions();
-    }
-  }
-  bodyContainer.addChild(avatarSprite);
-
-  // 4. Anchor cho NameBubble đặt phía trên đỉnh đầu avatar
-  headContainer.position.set(0, -66);
-  bodyContainer.addChild(headContainer);
+  const dummyArm = new Container();
+  const dummyBottoms = new Container();
+  const dummyUnderwear = new Container();
 
   return {
     root,
-    bodyContainer,
+    bodyContainer: customRig.cardContainer,
     headContainer,
-    backHairContainer,
-    leftArm,
-    rightArm,
-    leftLeg,
-    rightLeg,
-    bottomsContainer,
-    underwearContainer,
+    backHairContainer: new Container(),
+    leftArm: dummyArm,
+    rightArm: dummyArm,
+    leftLeg: customRig.leftFoot,
+    rightLeg: customRig.rightFoot,
+    bottomsContainer: dummyBottoms,
+    underwearContainer: dummyUnderwear,
     isCustomAvatar: true,
-    avatarSprite,
+    avatarSprite: customRig.avatarSprite,
+    customRig,
     config,
     shadow,
   };
@@ -1106,6 +1417,15 @@ export function buildCharacter(
   avatarUrl?: string,
   actorScale: number = 1.0
 ): BuiltCharacter {
+  // 4L-02: Bắt buộc Tóc, Áo, Quần/Váy KHÔNG BAO GIỜ cùng màu hoặc quá giống màu nhau!
+  const distinct = enforceDistinctHairShirtBottomColors(config.hairColor, config.shirtColor, config.bottomColor);
+  config = {
+    ...config,
+    hairColor: distinct.hairColor,
+    shirtColor: distinct.shirtColor,
+    bottomColor: distinct.bottomColor,
+  };
+
   const effectiveAvatar = avatarUrl || (config as { avatarUrl?: string }).avatarUrl;
 
   // 1. Kiểm tra nếu là Creature Preset (bò, gà, vịt, mèo, thỏ, gấu, chó) -> xuất xưởng sinh vật vector
@@ -1149,9 +1469,10 @@ export function buildCharacter(
   const strokeThick = StyleKit.getCharacterOuterStrokeOptions(120, actorScale);
   const strokeThin = StyleKit.getCharacterInnerStrokeOptions(120, actorScale);
 
-  // 1. Bóng đổ hoạt hình dưới chân
+  // 1. Bóng đổ hoạt hình dưới chân (chạm gót chân tại y = 47)
   const shadow = new Graphics();
-  shadow.ellipse(0, 48, 18, 6).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.18 });
+  shadow.ellipse(0, 0, 18, 6).fill({ color: StyleKit.STROKE_COLOR, alpha: 0.18 });
+  shadow.position.set(0, 47);
   shadow.zIndex = CHARACTER_Z_LAYERS.SHADOW;
   root.addChild(shadow);
 
@@ -1162,7 +1483,7 @@ export function buildCharacter(
 
   // --- LỚP TÓC SAU GÁY (BACK HAIR) — NẰM SAU THÂN (Z THẤP NHẤT TRONG BODY) ---
   const backHairContainer = new Container();
-  backHairContainer.position.set(0, -27); // 4G-01: Cùng tâm xoay với headContainer
+  backHairContainer.position.set(0, HEAD_Y); // 4H-01: HEAD_Y = -26.0 cùng tâm xoay với headContainer
   backHairContainer.zIndex = CHARACTER_Z_LAYERS.BACK_HAIR;
   bodyContainer.addChild(backHairContainer);
   const backHairGfx = new Graphics();
@@ -1170,13 +1491,13 @@ export function buildCharacter(
 
   const isFemale = config.gender === 'nu' || config.bottomType === 'skirt';
 
-  // --- CHÂN (LEGS) — 4E-03: buildSymmetricalLeg đối xứng tuyệt đối cho cả 2 chân ---
+  // --- CHÂN (LEGS) — 4H-01: buildSymmetricalLeg khớp đùi tại (±5.0, LEG_Y) dài 31px chạm đất tại y = 47 ---
   const leftLegBuild = buildSymmetricalLeg(!isFemale, config.bottomType, config.skinColor, config.bottomColor, config.shoeColor);
   const rightLegBuild = buildSymmetricalLeg(!isFemale, config.bottomType, config.skinColor, config.bottomColor, config.shoeColor);
   const leftLeg = leftLegBuild.legContainer;
   const rightLeg = rightLegBuild.legContainer;
-  leftLeg.position.set(-6, 18);
-  rightLeg.position.set(6, 18);
+  leftLeg.position.set(-5.0, LEG_Y);
+  rightLeg.position.set(5.0, LEG_Y);
   if (isFemale) {
     leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
     rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
@@ -1186,21 +1507,17 @@ export function buildCharacter(
   }
   bodyContainer.addChild(leftLeg, rightLeg);
 
-  // --- ĐỒ BẢO HỘ BÊN TRONG (LUÔN CÓ MẶT — 4G-04 & 4G-05: QUẦN ĐÙI TRONG VÁY / QUẦN ĐÙI CHẤM BI) ---
+  // --- ĐỒ BẢO HỘ BÊN TRONG (LUÔN CÓ MẶT — 4H-01: HIP_Y = 14.0 NỐI KHÍT ĐÁY ÁO) ---
   const underwearContainer = new Container();
   underwearContainer.position.set(0, 0);
   underwearContainer.zIndex = PERSON_LAYERS.UNDERWEAR;
   const underwearGraphics = new Graphics();
 
-  if (isFemale) {
-    // 4G-04: Quần đùi mặc trong váy (hồng phấn #FFC2D1 viền #6B3A5B)
-    drawFemaleInnerSafetyShorts(underwearGraphics, -5.5);
-    underwearContainer.visible = false;
-  } else {
-    // 4G-05: Quần đùi chấm bi hoạt hình nhiều màu cho nam (to rõ, 2 ống quần riêng biệt)
-    drawMultiColorPolkaDotBoxerShorts(underwearGraphics, -5.5);
-    underwearContainer.visible = false;
-  }
+  const seedColor = (typeof config.shirtColor === 'number' ? config.shirtColor : 0) ^
+                    (typeof config.bottomColor === 'number' ? config.bottomColor : 0);
+  // 4K-04: Quần đùi chấm bi đồng bộ màu cho CẢ NAM VÀ NỮ khi bay đồ ngoài
+  drawSyncedPolkaDotShorts(underwearGraphics, HIP_Y, seedColor, isFemale);
+  underwearContainer.visible = false;
   underwearContainer.addChild(underwearGraphics);
   bodyContainer.addChild(underwearContainer);
 
@@ -1213,63 +1530,50 @@ export function buildCharacter(
   let rightPantLeg: Container | undefined;
 
   if (config.bottomType === 'skirt') {
-    // 4E-03: Váy Nữ đối xứng gương 100% qua trục x = 0 (A-line Pleated Skirt)
+    // 4E-03 & 4H-01: Váy Nữ đối xứng gương 100% qua trục x = 0 tại HIP_Y = 14.0
     const bottomsGraphics = new Graphics();
-    drawSymmetricalFemaleSkirt(bottomsGraphics, -5.5, config.bottomColor);
+    drawSymmetricalFemaleSkirt(bottomsGraphics, HIP_Y, config.bottomColor);
     bottomsContainer.addChild(bottomsGraphics);
   } else if (config.bottomType === 'overall') {
     // Quần yếm trung tính: Yếm ngực + 2 ống quần riêng
     const overallG = new Graphics();
-    overallG.roundRect(-8.8, -10, 17.6, 12, 4).fill(config.bottomColor).stroke(strokeThick);
-    overallG.moveTo(-5, -10).lineTo(-5, -14).stroke({ width: 3.5, color: config.bottomColor });
-    overallG.moveTo(5, -10).lineTo(5, -14).stroke({ width: 3.5, color: config.bottomColor });
-    overallG.circle(-5, -9, 1.8).fill(WORLD_COLORS.butter).stroke(strokeThin);
-    overallG.circle(5, -9, 1.8).fill(WORLD_COLORS.butter).stroke(strokeThin);
+    overallG.roundRect(-8.8, HIP_Y - 24, 17.6, 26, 4).fill(config.bottomColor).stroke(strokeThick);
+    overallG.moveTo(-5, HIP_Y - 24).lineTo(-5, HIP_Y - 28).stroke({ width: 3.5, color: config.bottomColor });
+    overallG.moveTo(5, HIP_Y - 24).lineTo(5, HIP_Y - 28).stroke({ width: 3.5, color: config.bottomColor });
+    overallG.circle(-5, HIP_Y - 23, 1.8).fill(WORLD_COLORS.butter).stroke(strokeThin);
+    overallG.circle(5, HIP_Y - 23, 1.8).fill(WORLD_COLORS.butter).stroke(strokeThin);
     const pelvisG = new Graphics();
-    pelvisG.roundRect(-6.5, -6.5, 13.0, 5.5, 2.0).fill(config.bottomColor).stroke({ color: 0x6B3A5B, width: 2.4 });
+    pelvisG.roundRect(-6.8, HIP_Y - 3.0, 13.6, 6.5, 2.0).fill(config.bottomColor).stroke({ color: 0x6B3A5B, width: 2.4 });
     bottomsContainer.addChild(overallG, pelvisG);
 
-    // 2 ống quần riêng gắn trực tiếp vào bodyContainer (4D-10)
+    // 2 ống quần riêng gắn trực tiếp vào bodyContainer để phân lớp độc lập (4D-10)
     leftPantLeg = new Container();
-    leftPantLeg.position.set(-6, 18);
+    leftPantLeg.position.set(-5.0, LEG_Y);
     leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
-    const leftG = new Graphics();
-    drawSymmetricalPantSleeve(leftG, 'pants', config.bottomColor);
-    leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
-    rightPantLeg.position.set(6, 18);
+    rightPantLeg.position.set(5.0, LEG_Y);
     rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
-    const rightG = new Graphics();
-    drawSymmetricalPantSleeve(rightG, 'pants', config.bottomColor);
-    rightPantLeg.addChild(rightG);
 
     bodyContainer.addChild(leftPantLeg, rightPantLeg);
   } else {
-    // 4G-03: QUẦN NAM (PANTS / SHORTS):
-    // 1. Dải nối đũng quần nhỏ gọn căn giữa hoàn hảo tại x ∈ [-6.5, +6.5] (width = 13.0px, height = 5.5px)
-    // 2. Nằm lọt thỏm hoàn toàn bên trong 2 ống quần và dưới torso, TUYỆT ĐỐI KHÔNG LÒI BLOCK RA HÔNG!
+    // 4H-01: QUẦN NAM (PANTS / SHORTS):
+    // 1. Dải nối đũng quần nhỏ gọn căn giữa hoàn hảo tại HIP_Y = 14.0 nối kín với đáy torso (y = 14.0)
     const pelvisBridge = new Graphics();
     pelvisBridge
-      .roundRect(-6.5, -6.5, 13.0, 5.5, 2.0)
+      .roundRect(-6.8, HIP_Y - 3.0, 13.6, 6.5, 2.0)
       .fill({ color: config.bottomColor })
       .stroke({ color: 0x6B3A5B, width: 2.4 });
     bottomsContainer.addChild(pelvisBridge);
 
-    // 2. Hai ống quần riêng gắn trực tiếp vào bodyContainer (4D-10)
+    // 2. Container ống quần riêng gắn trực tiếp vào bodyContainer (4D-10, không vẽ đúp vì pantSleeveGfx đã vẽ trên chân)
     leftPantLeg = new Container();
-    leftPantLeg.position.set(-6, 18);
+    leftPantLeg.position.set(-5.0, LEG_Y);
     leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
-    const leftG = new Graphics();
-    drawSymmetricalPantSleeve(leftG, config.bottomType === 'shorts' ? 'shorts' : 'pants', config.bottomColor);
-    leftPantLeg.addChild(leftG);
 
     rightPantLeg = new Container();
-    rightPantLeg.position.set(6, 18);
+    rightPantLeg.position.set(5.0, LEG_Y);
     rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
-    const rightG = new Graphics();
-    drawSymmetricalPantSleeve(rightG, config.bottomType === 'shorts' ? 'shorts' : 'pants', config.bottomColor);
-    rightPantLeg.addChild(rightG);
 
     bodyContainer.addChild(leftPantLeg, rightPantLeg);
   }
@@ -1280,7 +1584,7 @@ export function buildCharacter(
   torsoBaseLayer.zIndex = PERSON_LAYERS.TORSO;
   bodyContainer.addChild(torsoBaseLayer);
 
-  // --- CỔ & THÂN MÌNH & ÁO (4G-01: NECK & TORSO & SHIRT) ---
+  // --- CỔ & THÂN MÌNH & ÁO (4H-01: NECK & TORSO & SHIRT) ---
   const neckGraphics = new Graphics();
   bodyContainer.addChild(neckGraphics);
 
@@ -1300,11 +1604,11 @@ export function buildCharacter(
   shirtHemContainer.zIndex = PERSON_LAYERS.SHIRT_HEM;
   bodyContainer.addChild(shirtHemContainer);
 
-  // --- HAI TAY (ARMS) — TAY TRƯỚC VÀ TAY SAU THÂN VỚI THỨ TỰ LAYER CHUẨN ---
+  // --- HAI TAY (ARMS) — 4H-01: Khớp vai đặt tại (±10.2, ARM_Y = -10.0) sát mép vai torso ---
   const leftArm = new Container();
   const rightArm = new Container();
-  leftArm.position.set(-11, -2);
-  rightArm.position.set(11, -2);
+  leftArm.position.set(-10.2, ARM_Y);
+  rightArm.position.set(10.2, ARM_Y);
   // Mặc định: tay trái nằm sau thân (z=20), tay phải nằm trước thân (z=70)
   leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
   rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
@@ -1326,13 +1630,13 @@ export function buildCharacter(
   drawArm(rightArm, false);
   bodyContainer.addChild(leftArm, rightArm);
 
-  // --- ĐẦU & KHUÔN MẶT (4G-01: HEAD & FACE - TÂM ĐẦU TẠI (0, -27)) ---
+  // --- ĐẦU & KHUÔN MẶT (4H-01: HEAD & FACE - TÂM ĐẦU TẠI (0, HEAD_Y = -26.0)) ---
   const headContainer = new Container();
-  headContainer.position.set(0, -27);
+  headContainer.position.set(0, HEAD_Y);
   headContainer.zIndex = 70;
   bodyContainer.addChild(headContainer);
 
-  // 4G-01: Khuôn mặt Chibi Bầu Bĩnh Rộng Rãi (rx=15.5, ry=13.0, mắt y=-1.5, má hồng x=±9.2)
+  // 4H-01 & 4H-02: Khuôn mặt Chibi Bầu Bĩnh Rộng Rãi & Miệng Cười Không Nối Nét Chéo
   const headGraphics = new Graphics();
   drawWideChibiHeadAndFace(headGraphics, config.skinColor, isFemale);
   headContainer.addChild(headGraphics);

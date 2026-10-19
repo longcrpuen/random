@@ -69,7 +69,7 @@ export function registerPreActionHook(fn: ((chosen: readonly Person[]) => Promis
 
 /**
  * Tính toán ngân sách thời gian tối đa (ms) cho lượt bốc tùy theo số người N:
- * Ngân sách = 4500 + N * 850 (ms), kẹp tối đa 22000ms.
+ * 4P-04: Nâng trần ngân sách lên >= 90.000ms để không bao giờ cắt ngang các mode hoạt cảnh kịch tính
  */
 export function calculateModeBudget(n: number): number {
   const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
@@ -78,19 +78,19 @@ export function calculateModeBudget(n: number): number {
 }
 
 /**
- * Ngưỡng kiểm tra "không tiến triển" (Stall Timeout Threshold) — Phase 3g Mục 1.2
- * Bộ đếm reset mỗi khi có nhãn choreo / sự kiện bus / reportProgress; ngưỡng ~8 giây (8000ms).
+ * Ngưỡng kiểm tra "không tiến triển" (Stall Timeout Threshold) — Phase 3g Mục 1.2 & Phase 4.P
+ * Bộ đếm reset mỗi khi có nhãn choreo / sự kiện bus / reportProgress; ngưỡng 25 giây (25000ms).
  */
-export const NO_PROGRESS_THRESHOLD_MS = 8000;
+export const NO_PROGRESS_THRESHOLD_MS = 25000;
 
 /**
  * Trần cứng thời gian tối đa (ms) = ước lượng x 3.
- * Đảm bảo KHÔNG BAO GIỜ kích hoạt trong lượt bình thường.
+ * 4P-04: Đảm bảo tối thiểu 120.000ms (120s), KHÔNG BAO GIỜ kích hoạt trong lượt bình thường.
  */
 export function calculateHardCeiling(n: number): number {
   const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
-  const estimated = 5000 + count * 1000;
-  return Math.max(18000, estimated * 3);
+  const estimated = 6500 + count * 1000;
+  return Math.max(120000, estimated * 3);
 }
 
 export type CleanupHandler = (reason: string) => void;
@@ -549,12 +549,18 @@ export class Engine {
       chosen,
       round,
       modeId: selectedMode.id,
+      deferFocus: true,
     });
 
     const roundStartTime = Date.now();
     let lastProgressTime = roundStartTime;
     const isCustomBudget = typeof options?.budgetMs === 'number' && options.budgetMs > 0;
-    const hardCeiling = isCustomBudget ? options.budgetMs! : calculateHardCeiling(chosen.length);
+    const rawExpectedMs = typeof (selectedMode as any).expectedDurationMs === 'function'
+      ? (selectedMode as any).expectedDurationMs(chosen.length, state.config)
+      : 25000;
+    // 4P-04: Nâng trần timeout lên tối thiểu 90.000ms (90 giây) để không bao giờ cắt ngang Bồ Nông hay Gắp Thú
+    const modeBudgetMs = Math.max(90000, rawExpectedMs + 30000);
+    const hardCeiling = isCustomBudget ? options.budgetMs! : Math.max(90000, calculateHardCeiling(chosen.length), modeBudgetMs);
 
     // Bắt đầu theo dõi tiến triển toàn cục
     const unsubWildcard = globalEventBus.onAny(() => {

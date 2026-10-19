@@ -41,6 +41,7 @@ export const DEFAULT_MODE_WEIGHTS: Record<string, number> = {
 
 export const DEFAULT_CONFIG: Config = {
   picksPerRound: 1,
+  pickCount: 1,
   removeAfterPick: true,
   modeSelection: 'surprise',
   modeWeights: { ...DEFAULT_MODE_WEIGHTS },
@@ -64,6 +65,12 @@ export const DEFAULT_CONFIG: Config = {
   pickConditionMode: 'none',
   customMinMale: 1,
   customMinFemale: 1,
+
+  // PHASE 4k: NHẠC NỀN BGM & CHẾ ĐỘ TOKT
+  bgmOn: true,
+  bgmVolume: 0.35,
+  bgmTrackId: 'neu-lofi',
+  toktMode: false,
 };
 
 /**
@@ -113,9 +120,10 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     return { ...DEFAULT_CONFIG, modeWeights: { ...DEFAULT_MODE_WEIGHTS } };
   }
 
-  // Giới hạn số người bốc mỗi lượt từ 1 đến 20
-  const picks = Number.isInteger(raw.picksPerRound)
-    ? Math.max(1, Math.min(20, raw.picksPerRound!))
+  // Giới hạn số người bốc mỗi lượt từ 1 đến 20 (4L-05: Đồng bộ 2 chiều pickCount và picksPerRound)
+  const rawPicksVal = raw.pickCount !== undefined ? raw.pickCount : raw.picksPerRound;
+  const picks = Number.isInteger(rawPicksVal)
+    ? Math.max(1, Math.min(20, rawPicksVal!))
     : DEFAULT_CONFIG.picksPerRound;
 
   // Giới hạn người qua đường từ 0 đến 50
@@ -195,6 +203,7 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
 
   return {
     picksPerRound: picks,
+    pickCount: picks,
     removeAfterPick: typeof raw.removeAfterPick === 'boolean' ? raw.removeAfterPick : DEFAULT_CONFIG.removeAfterPick,
     modeSelection: typeof raw.modeSelection === 'string' && raw.modeSelection.trim().length > 0
       ? raw.modeSelection.trim()
@@ -216,6 +225,14 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     pickConditionMode,
     customMinMale,
     customMinFemale,
+    bgmOn: typeof raw.bgmOn === 'boolean' ? raw.bgmOn : (DEFAULT_CONFIG.bgmOn ?? true),
+    bgmVolume: typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
+      ? Math.max(0, Math.min(1, raw.bgmVolume))
+      : (DEFAULT_CONFIG.bgmVolume ?? 0.35),
+    bgmTrackId: typeof raw.bgmTrackId === 'string' && raw.bgmTrackId.trim().length > 0
+      ? raw.bgmTrackId.trim()
+      : (DEFAULT_CONFIG.bgmTrackId ?? 'neu-lofi'),
+    toktMode: typeof raw.toktMode === 'boolean' ? raw.toktMode : (DEFAULT_CONFIG.toktMode ?? false),
   };
 }
 

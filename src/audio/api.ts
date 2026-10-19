@@ -22,8 +22,12 @@ export type SfxName =
   | 'bubble_pop'
   | 'pelican_swoop'
   | 'pelican_gulp'
+  | 'pelican_fart'
+  | 'pelican_tokt_fart'
   | 'dog_aura'
   | 'dog_tap'
+  | 'aura_dog_pick'
+  | 'aura_dog_ascend'
   | 'sack_pull'
   | 'result_pop'
   | 'cow_moo';
@@ -128,11 +132,23 @@ class AudioStubManager implements AudioApi {
       case 'pelican_gulp':
         soundEffects.playPelicanGulp();
         break;
+      case 'pelican_fart':
+        soundEffects.playCartoonFartBlast();
+        break;
+      case 'pelican_tokt_fart':
+        soundEffects.playPelicanToktPinkMathFartSfx();
+        break;
       case 'dog_aura':
         soundEffects.playMysticAura();
         break;
       case 'dog_tap':
         soundEffects.playStaffTap();
+        break;
+      case 'aura_dog_pick':
+        soundEffects.playOogwayMysticPick(0, 1);
+        break;
+      case 'aura_dog_ascend':
+        soundEffects.playOogwayAscensionChord();
         break;
       case 'sack_pull':
         soundEffects.playMagicVortex();
@@ -152,11 +168,17 @@ class AudioStubManager implements AudioApi {
     if (this.activeLoops.has(name)) return;
     this.activeLoops.add(name);
 
+    // 4H-11: Kết nối Continuous ufo_beam_loop với bộ dao động chuyên dụng
+    if (name === 'ufo_beam_loop') {
+      soundEffects.startUfoBeamLoop();
+      return;
+    }
+
     // Kích hoạt phát lần đầu
     this.play(name, { ...opts, loop: true });
 
-    // Đối với các âm thanh looping chu kỳ ngắn (như beam loop hoặc underwater)
-    const intervalMs = name === 'ufo_beam_loop' ? 450 : name === 'underwater_loop' ? 1200 : 1000;
+    // Đối với các âm thanh looping chu kỳ ngắn (như underwater)
+    const intervalMs = name === 'underwater_loop' ? 1200 : 1000;
     const interval = setInterval(() => {
       if (this.activeLoops.has(name)) {
         this.play(name, { ...opts, loop: true });
@@ -168,6 +190,11 @@ class AudioStubManager implements AudioApi {
 
   public stop(name: SfxName): void {
     this.activeLoops.delete(name);
+
+    if (name === 'ufo_beam_loop') {
+      soundEffects.stopUfoBeamLoop(0.25);
+    }
+
     const interval = this.loopIntervals.get(name);
     if (interval) {
       clearInterval(interval);
@@ -176,6 +203,7 @@ class AudioStubManager implements AudioApi {
   }
 
   public stopAll(): void {
+    soundEffects.stopUfoBeamLoop(0.1);
     this.activeLoops.forEach((name) => this.stop(name));
     this.activeLoops.clear();
   }

@@ -3,10 +3,14 @@ import type { Person } from '../core/types';
 import {
   buildCharacter,
   generateRandomVisualConfig,
-  drawMultiColorPolkaDotBoxerShorts,
+  drawSyncedPolkaDotShorts,
   type BuiltCharacter,
   CHARACTER_Z_LAYERS,
   PERSON_LAYERS,
+  HIP_Y,
+  LEG_Y,
+  ARM_Y,
+  HEAD_Y,
 } from './character-builder';
 import { NameBubble } from './name-bubble';
 import { WORLD_COLORS, type Personality, type GroundEntityContainer } from './types';
@@ -32,6 +36,9 @@ export class PersonSprite implements Actor {
   public name: string;
   public isFiller: boolean;
   public bubble: NameBubble | null = null;
+  public get nameBubble(): NameBubble | null {
+    return this.bubble;
+  }
   public built: BuiltCharacter;
   public avatarUrl?: string;
   public person?: Person;
@@ -152,6 +159,57 @@ export class PersonSprite implements Actor {
 
   public getFootY(): number {
     return this.y + 48 * this.getEffectiveScaleY();
+  }
+
+  /**
+   * 4O-01: Trả về tọa độ (x, y) thực tế của bàn chân nhân vật sau khi đã tính cả
+   * tọa độ container gốc (this.root.x, this.root.y) LẪN độ dời bay lơ lửng (this.built.root.y / this.floatOffsetY).
+   * Dùng hàm này cho mọi hiệu ứng bệ đứng, vòng xoáy dưới chân và ký hiệu toán học TOKT!
+   */
+  public getVisualFootPosition(): { x: number; y: number } {
+    const rx = typeof this.root?.x === 'number' ? this.root.x : this.x;
+    const ry = typeof this.root?.y === 'number' ? this.root.y : this.y;
+    const innerOffsetX = typeof this.built?.root?.x === 'number' ? this.built.root.x : 0;
+    const innerOffsetY =
+      typeof this.built?.root?.y === 'number' && this.built.root.y !== 0
+        ? this.built.root.y
+        : (this.floatOffsetY ?? 0);
+
+    return {
+      x: rx + innerOffsetX,
+      y: ry + innerOffsetY + 48 * this.getEffectiveScaleY(),
+    };
+  }
+
+  /**
+   * 4Q-01: Trả về tọa độ (x, y) của ĐỈNH ĐẦU / ĐỈNH TÓC nhân vật trong không gian parent container,
+   * đã tính đầy đủ cả độ lệch bay lơ lửng (built.root.y / floatOffsetY) và hệ số phóng đại (baseScale * actorScaleMultiplier).
+   * Giúp đặt bảng tên WinnerNamePill cao hẳn lên trên đầu, KHÔNG BAO GIỜ che mất đầu hay mặt nhân vật!
+   */
+  public getVisualHeadTopPosition(): { x: number; y: number } {
+    const rx = typeof this.root?.x === 'number' ? this.root.x : this.x;
+    const ry = typeof this.root?.y === 'number' ? this.root.y : this.y;
+    const innerOffsetX = typeof this.built?.root?.x === 'number' ? this.built.root.x : 0;
+    const innerOffsetY =
+      typeof this.built?.root?.y === 'number' && this.built.root.y !== 0
+        ? this.built.root.y
+        : (this.floatOffsetY ?? 0);
+
+    const totalScale = Math.max(1, (this.baseScale ?? 1) * (this.actorScaleMultiplier ?? 1.35));
+    // Nếu là skin ảnh custom (khung 82x82 đặt đáy ở y=44 -> đỉnh ảnh ở y = -38 * totalScale):
+    // Nếu là nhân vật Chibi (HEAD_Y = -26, vòm tóc lên tới y = -44 -> nhân totalScale 1.35x là ~ -60px):
+    const localHeadTopY = (this.built as any)?.customImageRig
+      ? -46 * totalScale
+      : -48 * totalScale;
+
+    return {
+      x: rx + innerOffsetX,
+      y: ry + innerOffsetY + localHeadTopY,
+    };
+  }
+
+  public getFloatingOffsetY(): number {
+    return this.floatOffsetY;
   }
 
   public setActorScale(scale: ActorScaleSetting | number): void {
@@ -353,9 +411,12 @@ export class PersonSprite implements Actor {
   public markCapturedByMode(captured: boolean): void {
     this.isCaptured = captured;
     this.isControlledByMode = captured;
+    this.isControlled = captured;
     if (captured) {
-      this.isControlled = true;
+      this.isPanicking = false;
       this.speed = 0;
+      this.floatOffsetY = 0;
+      this.floatRotation = 0;
       // 4F-09: BẮT BUỘC TẮT NGAY LẬP TỨC Ô TÊN NHỎ GỐC (nameBubble) VÀ BONG BÓNG THOẠI:
       if (this.bubble) {
         this.bubble.setVisible(false);
@@ -388,6 +449,12 @@ export class PersonSprite implements Actor {
     this.markCapturedByMode(true);
     // 4E-09: Giữ nguyên kích cỡ nhân vật bình thường 1.0x (không phóng to 1.35x hay 1.7x)
     this.root.scale.set(1, 1);
+
+    // 4K-10: Đảm bảo nhân vật thắng cuộc giữ màu tự nhiên sáng rõ, không bị ám vàng
+    this.root.tint = 0xffffff;
+    if (this.built?.bodyContainer) {
+      this.built.bodyContainer.tint = 0xffffff;
+    }
 
     // 4E-09: Xóa và chặn câu thoại (quip/speech), CHỈ hiển thị Tên phóng to
     this.clearSpeechBubble();
@@ -467,7 +534,14 @@ export class PersonSprite implements Actor {
 
     if (this.built.creature) {
       this.built.creature.setPose?.(pose, opts);
+      if (pose === 'walk') {
+        this.built.creature.resetPose?.();
+      }
       return;
+    }
+
+    if (this.built.customRig && pose === 'walk') {
+      this.built.customRig.resetPose();
     }
 
     if (pose === 'panicRun') {
@@ -682,42 +756,32 @@ export class PersonSprite implements Actor {
       this.bubble.root.visible = false;
     }
 
-    // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
-    if (this.built.creature) {
-      if (this.isCaptured || this.isControlledByMode || this.isControlled) {
+    // 4N-01: Chốt chặn bất khả xâm phạm ở đầu hàm update:
+    // Ngăn chặn tuyệt đối việc nhân vật bị giật/nháy giữa vị trí trên không (hoverY) và vị trí đi bộ dưới đất (groundY)!
+    if (this.isCaptured || this.isControlledByMode || this.isControlled) {
+      if (this.built.creature) {
         const c = this.built.creature;
         c.x = 0;
         c.y = 0;
         const effectivePose: PoseType =
-          this.currentPose !== 'walk' ? this.currentPose : this.isStrugglingFloating ? 'flail' : 'flail';
-        if (effectivePose === 'flail' || this.isStrugglingFloating) {
-          c.playFlail(delta);
-        } else if (effectivePose === 'dangle') {
+          this.currentPose !== 'walk' ? this.currentPose : 'flail';
+        if (effectivePose === 'dangle') {
           c.setPose?.('dangle');
           c.playFlail(delta * 0.35);
         } else {
           c.playFlail(delta);
         }
-
-        const creatureScaleX = (this.direction < 0 ? -1 : 1) * this.baseScale * this.actorScaleMultiplier;
-        if (this.floatOffsetY !== 0 || this.floatRotation !== 0) {
-          this.built.root.y = this.floatOffsetY;
-          this.built.root.rotation = this.floatRotation;
-          this.built.root.scale.x = creatureScaleX * this.floatScaleX;
-          this.built.root.scale.y = this.baseScale * this.actorScaleMultiplier * this.floatScaleY;
-        }
-
-        const isReparented = Boolean(this.root.parent && (this.root.parent as any).label !== 'charactersContainer');
-        if (isReparented) {
-          this.x = this.root.x;
-          this.y = this.root.y;
-        } else {
-          this.root.x = this.x;
-          this.root.y = this.y;
-        }
-        this.syncTopmostCapturedNamePosition();
+      } else if ((this.built as any).customImageRig) {
+        (this.built as any).customImageRig.playFlail(delta);
+      } else {
+        this.updateDynamicPoseAnimation(delta);
       }
+      this.syncTopmostCapturedNamePosition();
+      return; // BẮT BUỘC RETURN NGAY LẬP TỨC!
+    }
 
+    // Nếu là nhân vật thú Preset (bò, gà, vịt, mèo, thỏ, gấu, chó): điều phối chuyển động thú vector
+    if (this.built.creature) {
       if (this.baseY === 0) {
         this.baseY = this.y;
       }
@@ -771,8 +835,12 @@ export class PersonSprite implements Actor {
       const c = this.built.creature;
       c.x = 0;
       c.y = 0;
-      if (effectivePose === 'panicRun') {
-        c.playWalk(delta * 2.2);
+      if (effectivePose === 'panicRun' || this.isPanicking) {
+        if (c.playPanic) {
+          c.playPanic(delta);
+        } else {
+          c.playWalk(delta * 2.2);
+        }
       } else {
         c.playWalk(delta);
       }
@@ -979,11 +1047,26 @@ export class PersonSprite implements Actor {
     const totalScaleY = this.baseScale * this.actorScaleMultiplier;
 
     if (this.built.isCustomAvatar) {
-      body.y = this.curCustomY;
-      body.rotation = this.curCustomRot;
+      if (this.built.customRig) {
+        const effectivePose = this.currentPose;
+        if (this.isCaptured || this.isStrugglingFloating || this.isControlled) {
+          if (effectivePose === 'dangle') {
+            this.built.customRig.playDangle(delta);
+          } else {
+            this.built.customRig.playFlail(delta);
+          }
+        } else if (this.isPanicking || effectivePose === 'panicRun') {
+          this.built.customRig.playPanic(delta);
+        } else {
+          this.built.customRig.playWalk(delta);
+        }
+      } else {
+        body.y = this.curCustomY;
+        body.rotation = this.curCustomRot;
+      }
       if (!this.isControlled) {
-        this.built.root.scale.x = totalScaleX * this.curCustomScaleX;
-        this.built.root.scale.y = totalScaleY * this.curCustomScaleY;
+        this.built.root.scale.x = totalScaleX * (this.built.customRig ? 1 : this.curCustomScaleX);
+        this.built.root.scale.y = totalScaleY * (this.built.customRig ? 1 : this.curCustomScaleY);
       }
     } else {
       this.built.leftLeg.rotation = this.curLeftLegRot;
@@ -1012,19 +1095,23 @@ export class PersonSprite implements Actor {
       body.rotation = this.curBodyRot + loco.bodyLean;
       body.y = this.curBodyY;
 
-      // Khóa cố định vị trí khớp hông của 2 chân (4B-02: con lắc đơn giản không dịch chuyển khớp)
-      this.built.leftLeg.x = -6;
-      this.built.leftLeg.y = 18;
-      this.built.rightLeg.x = 6;
-      this.built.rightLeg.y = 18;
+      // Khóa cố định vị trí khớp hông của 2 chân & vai (4H-01: LEG_Y = 16.0, ARM_Y = -10.0)
+      this.built.leftLeg.x = -5.0;
+      this.built.leftLeg.y = LEG_Y;
+      this.built.rightLeg.x = 5.0;
+      this.built.rightLeg.y = LEG_Y;
       if (this.built.leftPantLeg) {
-        this.built.leftPantLeg.x = -6;
-        this.built.leftPantLeg.y = 18;
+        this.built.leftPantLeg.x = -5.0;
+        this.built.leftPantLeg.y = LEG_Y;
       }
       if (this.built.rightPantLeg) {
-        this.built.rightPantLeg.x = 6;
-        this.built.rightPantLeg.y = 18;
+        this.built.rightPantLeg.x = 5.0;
+        this.built.rightPantLeg.y = LEG_Y;
       }
+      this.built.leftArm.x = -10.2;
+      this.built.leftArm.y = ARM_Y;
+      this.built.rightArm.x = 10.2;
+      this.built.rightArm.y = ARM_Y;
 
       if (!this.isControlled) {
         this.built.root.scale.x = totalScaleX;
@@ -1223,24 +1310,17 @@ export class PersonSprite implements Actor {
     this.setPose('coverBoxers', { keepGag: true });
     this.setBlushVisible(true);
 
-    // Bảng màu token DESIGN.md cho quần sịp chấm bi
-    const tokenColors = [
-      WORLD_COLORS.accentPink,
-      WORLD_COLORS.mint,
-      WORLD_COLORS.butter,
-      WORLD_COLORS.lavender,
-      WORLD_COLORS.coralHover,
-      WORLD_COLORS.accentLotus,
-      WORLD_COLORS.dangerSoft,
-      WORLD_COLORS.textSubtle,
-    ];
-    const chosenColor = colorToken !== undefined ? colorToken : tokenColors[Math.abs(this.seed) % tokenColors.length]!;
+    const chosenColor = colorToken !== undefined
+      ? colorToken
+      : (typeof this.built?.config?.shirtColor === 'number'
+          ? (this.built.config.shirtColor ^ (typeof this.built?.config?.bottomColor === 'number' ? this.built.config.bottomColor : 0))
+          : Math.abs(this.seed));
     this.boxerDotColor = chosenColor;
 
-    // Vẽ lại quần đùi chấm bi với màu token được chỉ định
+    // 4K-04: Vẽ lại quần đùi chấm bi đồng bộ màu cho CẢ NAM VÀ NỮ
     const underwearGraphics = this.built.underwearContainer.children[0] as Graphics | undefined;
     if (underwearGraphics) {
-      drawMultiColorPolkaDotBoxerShorts(underwearGraphics, -5.5);
+      drawSyncedPolkaDotShorts(underwearGraphics, HIP_Y, chosenColor, false);
     }
 
     // Tạo chiếc quần bay tách rời có 2 ống quần và cạp đũng rõ ràng chuẩn StyleKit
@@ -1350,33 +1430,59 @@ export class PersonSprite implements Actor {
     this.curCustomRot = 0;
     this.curCustomY = 0;
 
+    if (this.built.creature) {
+      this.built.creature.resetPose?.();
+      if (this.built.root && !this.built.root.destroyed && this.built.root.position) {
+        this.built.root.y = 0;
+        this.built.root.rotation = 0;
+      }
+      return;
+    }
+
+    if (this.built.customRig) {
+      this.built.customRig.resetPose();
+      if (this.built.root && !this.built.root.destroyed && this.built.root.position) {
+        this.built.root.y = 0;
+        this.built.root.rotation = 0;
+      }
+      return;
+    }
+
     if (this.built.root && !this.built.root.destroyed && this.built.root.position) {
       this.built.root.y = 0;
       this.built.root.rotation = 0;
     }
     if (this.built.headContainer && !this.built.headContainer.destroyed && this.built.headContainer.position) {
+      this.built.headContainer.position.set(0, HEAD_Y);
       this.built.headContainer.rotation = 0;
     }
     if (this.built.backHairContainer && !this.built.backHairContainer.destroyed && this.built.backHairContainer.position) {
+      this.built.backHairContainer.position.set(0, HEAD_Y);
       this.built.backHairContainer.rotation = 0;
     }
     if (this.built.leftArm && !this.built.leftArm.destroyed && this.built.leftArm.position) {
+      this.built.leftArm.position.set(-10.2, ARM_Y);
       this.built.leftArm.rotation = 0;
     }
     if (this.built.rightArm && !this.built.rightArm.destroyed && this.built.rightArm.position) {
+      this.built.rightArm.position.set(10.2, ARM_Y);
       this.built.rightArm.rotation = 0;
     }
     if (this.built.leftLeg && !this.built.leftLeg.destroyed && this.built.leftLeg.position) {
+      this.built.leftLeg.position.set(-5.0, LEG_Y);
       this.built.leftLeg.rotation = 0;
     }
     if (this.built.rightLeg && !this.built.rightLeg.destroyed && this.built.rightLeg.position) {
+      this.built.rightLeg.position.set(5.0, LEG_Y);
       this.built.rightLeg.rotation = 0;
     }
     if (this.built.leftPantLeg && !this.built.leftPantLeg.destroyed && this.built.leftPantLeg.position) {
+      this.built.leftPantLeg.position.set(-5.0, LEG_Y);
       this.built.leftPantLeg.rotation = 0;
       this.built.leftPantLeg.scale.y = 1;
     }
     if (this.built.rightPantLeg && !this.built.rightPantLeg.destroyed && this.built.rightPantLeg.position) {
+      this.built.rightPantLeg.position.set(5.0, LEG_Y);
       this.built.rightPantLeg.rotation = 0;
       this.built.rightPantLeg.scale.y = 1;
     }

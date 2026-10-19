@@ -51,9 +51,9 @@ export class NEUFaunaController {
     plazaTopY: number
   ): void {
     const pigeonConfigs = [
-      { id: 'creature-pigeon-1', x: width * 0.36, yOffset: 34, scale: 0.72, variant: 0, dir: 1 as const },
-      { id: 'creature-pigeon-2', x: width * 0.40, yOffset: 46, scale: 0.70, variant: 1, dir: -1 as const },
-      { id: 'creature-pigeon-3', x: width * 0.44, yOffset: 38, scale: 0.68, variant: 2, dir: 1 as const },
+      { id: 'creature-pigeon-1', x: width * 0.48, yOffset: 34, scale: 0.72, variant: 0, dir: 1 as const },
+      { id: 'creature-pigeon-2', x: width * 0.51, yOffset: 46, scale: 0.70, variant: 1, dir: -1 as const },
+      { id: 'creature-pigeon-3', x: width * 0.54, yOffset: 38, scale: 0.68, variant: 2, dir: 1 as const },
     ];
 
     for (const cfg of pigeonConfigs) {
@@ -97,8 +97,8 @@ export class NEUFaunaController {
     plazaTopY: number
   ): void {
     const chickenConfigs = [
-      { id: 'creature-chicken-rooster', x: width * 0.68, yOffset: 42, scale: 0.82, variant: 0, dir: 1 as const },
-      { id: 'creature-chicken-hen', x: width * 0.73, yOffset: 52, scale: 0.78, variant: 1, dir: -1 as const },
+      { id: 'creature-chicken-rooster', x: width * 0.16, yOffset: 42, scale: 0.82, variant: 0, dir: 1 as const },
+      { id: 'creature-chicken-hen', x: width * 0.84, yOffset: 52, scale: 0.78, variant: 1, dir: -1 as const },
     ];
 
     for (const cfg of chickenConfigs) {

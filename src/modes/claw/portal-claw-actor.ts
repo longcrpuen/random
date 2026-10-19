@@ -2,6 +2,129 @@ import { Container, Graphics } from 'pixi.js';
 import type { PersonSprite } from '../../world/person-sprite';
 
 /**
+ * 4I-07: Cổng Dịch Chuyển Hư Không — "THE VOID RIFT" (Cảm hứng League of Legends)
+ * - Vết rách không gian đa giác 12 đỉnh răng cưa sống động (Jagged Dimensional Rift)
+ * - Quầng sương mù Hư Không (Void Nebula Distortion) + Xoáy Vực Thẳm (Abyssal Spiral)
+ * - Nhãn Hư Không (Eye of the Void) ở tâm cổng + 10 Mảnh Vỡ Tinh Thể & Ấn Ký Hư Không trôi nổi
+ * - 6 Xúc Tu Sét Hư Không (Void Lightning Tendrils) phóng điện quanh mép vết rách
+ */
+export function drawLeagueOfLegendsVoidPortal(
+  gfx: Graphics,
+  cx: number,
+  cy: number,
+  openProgress: number, // 0 -> 1
+  elapsed: number,
+  seed: number
+): void {
+  if (openProgress <= 0.01) return;
+
+  // Pha đầu (0 -> 0.22): Vết nứt Hư Không rạch toạc không gian (Void Dimensional Slash)
+  if (openProgress < 0.22) {
+    const p = openProgress / 0.22;
+    const len = 88 * p;
+    gfx.moveTo(cx - len, cy - 8)
+      .lineTo(cx - len * 0.45, cy + 9)
+      .lineTo(cx, cy - 7)
+      .lineTo(cx + len * 0.45, cy + 8)
+      .lineTo(cx + len, cy - 4)
+      .stroke({ color: 0xD8B4E2, width: 6 * p, cap: 'round' });
+    gfx.moveTo(cx - len, cy - 8)
+      .lineTo(cx + len, cy - 4)
+      .stroke({ color: 0xF72585, width: 3 * p, cap: 'round' });
+    return;
+  }
+
+  const scale = Math.min(1, (openProgress - 0.18) / 0.68);
+  const rx = 74 * scale;
+  const ry = 27 * scale;
+
+  // 1. Quầng Sương Mù & Sóng Biến Dạng Trọng Lực Hư Không (Void Nebula & Distortion Ripples):
+  const pulse = 1 + Math.sin(elapsed * 5 + seed) * 0.06;
+  gfx.ellipse(cx, cy, rx * 1.38 * pulse, ry * 1.48 * pulse)
+    .fill({ color: 0x562B46, alpha: 0.28 });
+  gfx.ellipse(cx, cy, rx * 1.22 * pulse, ry * 1.30 * pulse)
+    .fill({ color: 0xF72585, alpha: 0.22 })
+    .stroke({ color: 0xD8B4E2, width: 2.0, alpha: 0.65 });
+
+  // 2. Vành Vết Rách Hư Không Đa Giác 12 Đỉnh Góc Cạnh (Jagged Void Rift Carapace Rim):
+  const numSpikes = 12;
+  for (let i = 0; i <= numSpikes; i++) {
+    const a = (i / numSpikes) * Math.PI * 2 + elapsed * 0.8;
+    const spikeWave = i % 2 === 0 ? 1.14 + Math.sin(elapsed * 6 + i) * 0.06 : 0.88;
+    const px = cx + Math.cos(a) * rx * spikeWave;
+    const py = cy + Math.sin(a) * ry * spikeWave;
+    if (i === 0) gfx.moveTo(px, py);
+    else gfx.lineTo(px, py);
+  }
+  gfx.closePath()
+    .fill({ color: 0x562B46 }) // Lõi vực thẳm tím mận đen sâu thẳm
+    .stroke({ color: 0xF72585, width: 3.2, join: 'round' });
+
+  // 3. Vòng Xoáy Vực Thẳm Hư Không Bên Trong (Inner Abyssal Vortex Rings):
+  for (let ring = 1; ring <= 2; ring++) {
+    const factor = ring === 1 ? 0.72 : 0.46;
+    gfx.ellipse(cx, cy, rx * factor, ry * factor)
+      .stroke({
+        color: ring === 1 ? 0xD8B4E2 : 0x98E4D6,
+        width: 2.2,
+        alpha: 0.85,
+      });
+  }
+
+  // 4. Nhãn Hư Không Ở Tâm Cổng (The Eye of the Void Core):
+  const eyePulse = 0.85 + Math.sin(elapsed * 8 + seed) * 0.15;
+  gfx.moveTo(cx - 18 * scale, cy)
+    .quadraticCurveTo(cx, cy - 10 * scale * eyePulse, cx + 18 * scale, cy)
+    .quadraticCurveTo(cx, cy + 10 * scale * eyePulse, cx - 18 * scale, cy)
+    .closePath()
+    .fill({ color: 0xF72585, alpha: 0.9 })
+    .stroke({ color: 0xFFE082, width: 1.8 });
+  gfx.circle(cx, cy, 4.2 * scale)
+    .fill({ color: 0xFFF7F2 });
+
+  // 5. 6 Xúc Tu Sét Năng Lượng Hư Không (Void Arcane Lightning Tendrils) vươn quanh mép cổng:
+  for (let t = 0; t < 6; t++) {
+    const baseAngle = (t * Math.PI) / 3 - elapsed * 2.2 + seed;
+    const x1 = cx + Math.cos(baseAngle) * rx * 0.85;
+    const y1 = cy + Math.sin(baseAngle) * ry * 0.85;
+    const midAngle = baseAngle + Math.sin(elapsed * 10 + t) * 0.28;
+    const x2 = cx + Math.cos(midAngle) * rx * 1.18;
+    const y2 = cy + Math.sin(midAngle) * ry * 1.22;
+    const tipAngle = baseAngle - Math.cos(elapsed * 12 + t) * 0.22;
+    const x3 = cx + Math.cos(tipAngle) * rx * 1.42;
+    const y3 = cy + Math.sin(tipAngle) * ry * 1.48;
+
+    gfx.moveTo(x1, y1)
+      .quadraticCurveTo(x2, y2, x3, y3)
+      .stroke({
+        color: t % 2 === 0 ? 0xF72585 : 0xD8B4E2,
+        width: 2.4,
+        alpha: 0.8,
+        cap: 'round',
+      });
+  }
+
+  // 6. 10 Mảnh Vỡ Tinh Thể Hư Không (Floating Void Crystal Shards) bị hút xoắn ốc vào vết rách:
+  for (let k = 0; k < 10; k++) {
+    const cycle = (elapsed * 1.35 + k / 10 + seed * 0.1) % 1;
+    const dist = 1.55 * (1 - cycle * 0.82);
+    const a = elapsed * 3.8 + k * ((Math.PI * 2) / 10) + (1 - dist) * 2.5;
+    const sx = cx + Math.cos(a) * rx * dist;
+    const sy = cy + Math.sin(a) * ry * dist;
+    const sz = Math.max(2.2, 5.2 * (1 - cycle * 0.5) * scale);
+
+    // Vẽ mảnh tinh thể hình thoi sắc cạnh (Void Diamond Shard):
+    gfx.moveTo(sx, sy - sz)
+      .lineTo(sx + sz * 0.65, sy)
+      .lineTo(sx, sy + sz)
+      .lineTo(sx - sz * 0.65, sy)
+      .closePath()
+      .fill({ color: k % 3 === 0 ? 0xF72585 : k % 3 === 1 ? 0xD8B4E2 : 0x98E4D6, alpha: 0.9 })
+      .stroke({ color: 0x6B3A5B, width: 1.4 });
+  }
+}
+
+/**
  * 4F-08: Hàm vẽ Hố Đen Vũ Trụ Anime (Accretion Disk + 16 hạt sao hút xoắn ốc vào tâm + sóng trọng lực)
  */
 export function drawAnimeSingularityBlackHole(
@@ -126,7 +249,7 @@ export class PortalClawActor extends Container {
     this.clawGfx.clear();
 
     if (this.openScale > 0.01) {
-      drawOnePunchHyperspacePortal(this.portalGfx, this.portalX, this.portalY, this.openScale, elapsed, this.seed);
+      drawLeagueOfLegendsVoidPortal(this.portalGfx, this.portalX, this.portalY, this.openScale, elapsed, this.seed);
     }
 
     if (this.currentClawTipY <= this.portalY + 5) {

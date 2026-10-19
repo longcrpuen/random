@@ -17,6 +17,8 @@ import { detectDisplayRefreshRate, getRefreshRateReport } from './core/display-r
 import { stage } from './world/stage';
 import { BUILD_INFO } from './core/build-info';
 import { bubbles } from './world/bubble-controller';
+import { bgmManager } from './audio/bgm-manager';
+import { setTributeBanner } from './world/neu-backdrop';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -61,6 +63,9 @@ async function bootstrap(): Promise<void> {
       worldScene.populateCrowd(state.persons, state.config.fillerCount || 15);
       console.log(`Đám đông đã sẵn sàng với ${state.persons.length} người chơi + ${state.config.fillerCount} người qua đường.`);
 
+      // Khởi tạo Nhạc Nền BGM tự động Fade-In khi vào web (Phase 4.K)
+      bgmManager.init(state.config);
+
       // 4. Đồng bộ trạng thái loại bỏ / hồi sinh với đám đông
       const syncEliminated = () => {
         const currentPersons = store.getState().persons;
@@ -79,7 +84,23 @@ async function bootstrap(): Promise<void> {
       globalEventBus.on('pool:reset', syncEliminated);
       globalEventBus.on('lists:updated', repopulateCrowd);
       globalEventBus.on('avatar:changed', repopulateCrowd);
-      globalEventBus.on('config:updated', repopulateCrowd);
+      globalEventBus.on('config:updated', (newCfg: any) => {
+        repopulateCrowd();
+        if (newCfg) {
+          if (newCfg.bgmOn !== undefined) bgmManager.setEnabled(Boolean(newCfg.bgmOn));
+          if (newCfg.bgmVolume !== undefined) bgmManager.setVolume(Number(newCfg.bgmVolume));
+          if (newCfg.bgmTrackId !== undefined) bgmManager.setTrack(String(newCfg.bgmTrackId));
+          if (newCfg.showTributeBanner !== undefined || newCfg.tributeBanner !== undefined) {
+            setTributeBanner(Boolean(newCfg.showTributeBanner ?? newCfg.tributeBanner));
+          }
+        }
+      });
+      if (typeof window !== 'undefined') {
+        window.addEventListener('app:toggle-tribute-2010', (ev: any) => {
+          setTributeBanner(Boolean(ev.detail?.enabled));
+        });
+      }
+      setTributeBanner(Boolean(state.config.showTributeBanner ?? true));
       globalEventBus.on('store:updated', () => {
         syncEliminated();
       });

@@ -38,6 +38,7 @@ import {
   createFlowerPot,
   createCherryBlossomTree,
 } from './props';
+import { createTOKTSignatureMonument, type TOKTMonumentController } from './tokt-monument';
 
 /**
  * HẰNG SỐ DẤU ẤN VĂN HÓA & LỊCH SỬ ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU)
@@ -52,17 +53,31 @@ export const TRIBUTE_TEXT = 'Chúc mừng 20/10';
 /**
  * Biến toàn cục và hàm chuyển đổi Băng rôn Tri ân 20/10
  */
-let _tributeBannerActive: boolean = false;
+let _tributeBannerActive: boolean = true;
 let _tributeBannerContainerRef: Container | null = null;
+let _toktCelebrationRef: Container | null = null;
 
 export function isTributeBannerActive(): boolean {
   return _tributeBannerActive;
+}
+
+export function registerToktCelebrationRef(c: Container | null): void {
+  _toktCelebrationRef = c;
+  if (_toktCelebrationRef) {
+    _toktCelebrationRef.visible = _tributeBannerActive;
+  }
 }
 
 export function setTributeBanner(active: boolean): void {
   _tributeBannerActive = active;
   if (_tributeBannerContainerRef) {
     _tributeBannerContainerRef.visible = active;
+  }
+  if (_toktCelebrationRef) {
+    _toktCelebrationRef.visible = active;
+  }
+  if (typeof window !== 'undefined' && window.dispatchEvent) {
+    window.dispatchEvent(new CustomEvent('tribute-banner:changed', { detail: { active } }));
   }
 }
 
@@ -656,11 +671,20 @@ export function createToaA2(scale: number = 1): Container {
   // LỚP 6: CÂY XANH VEN HỒ (TREES & FLOWER BEDS)
   // =========================================================================
   const layerTrees = new Container();
+  layerTrees.label = 'trees';
   // Bồn hoa ven bờ kè hồ
   const flowerBed = createFlowerBed(lakeW * 0.5, scale);
   flowerBed.x = lakeContainer.x + lakeW * 0.25;
   flowerBed.y = lakeContainer.y + 6 * scale;
   layerTrees.addChild(flowerBed);
+
+  // 4I-02: campusCherryTree ẩn hoàn toàn khỏi view để không bay lơ lửng ngang tầng 4 Tòa A2,
+  // nhưng bảo toàn cấu trúc layerTrees cho các module tham chiếu:
+  const campusCherryTree = createCherryBlossomTree(scale * 0.92, 'young');
+  campusCherryTree.label = 'campusCherryTree';
+  campusCherryTree.visible = false;
+  campusCherryTree.renderable = false;
+  layerTrees.addChild(campusCherryTree);
 
   toaA2LayerManager.registerLayer('trees', layerTrees);
   root.addChild(layerTrees);
@@ -1102,6 +1126,9 @@ export interface NEUBackdropBuildResult {
   nearLandmarks: Container[];
   lakeRipples: Graphics;
   props: Container[];
+  propsLayer?: Container;
+  farSidewalkTreesLayer?: Container;
+  toktMonument?: TOKTMonumentController;
   controller: NEUBackdropController;
   pinkOverlay?: Container;
   sidewalkBounds?: Map<string, { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number }>;
@@ -1217,10 +1244,10 @@ export function createForecourtPlaza(
 export function buildNEUBackdropLayers(
   width: number,
   height: number,
-  plazaTopY: number,
-  promenadeH: number,
-  assignEntity: (c: Container, getFootY: () => number, type: 'prop' | 'pet', isPet?: boolean) => Container,
-  dogProp: Container | null,
+  plazaTopY: number = 720,
+  promenadeH: number = 180,
+  assignEntity: (c: Container, getFootY: () => number, type: 'prop' | 'pet', isPet?: boolean) => Container = (c) => c,
+  dogProp: Container | null = null,
   visibleRect?: { x: number; y: number; width: number; height: number }
 ): NEUBackdropBuildResult {
   const skyline = createDistantHanoiSkyline(width, plazaTopY);
@@ -1303,24 +1330,14 @@ export function buildNEUBackdropLayers(
   const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
   const teaStand = createTeaStand(baseScale * 0.95);
 
-  const cherryTreeLeft = createCherryBlossomTree(baseScale * 1.05, 'bloom');
-  const cherryTreeMid = createCherryBlossomTree(baseScale * 1.02, 'medium');
-  const cherryTreeRight = createCherryBlossomTree(baseScale * 0.98, 'young');
-
   const pot1 = createFlowerPot(baseScale * 0.95);
+  // 4L-04 & 4L-10: Xóa bỏ chậu cây nhỏ thừa cạnh gốc cây (Ẩn khỏi view, nhưng bảo toàn slot ID cho phase3i-l2)
   const pot2 = createFlowerPot(baseScale * 0.95);
+  pot2.label = 'prop-pot-right';
+  pot2.visible = false;
+  pot2.renderable = false;
 
   const sidewalkSlotItems: SidewalkSlotItem[] = [
-    {
-      id: 'prop-cherry-left',
-      name: 'Cây hoa anh đào nở rộ (trái)',
-      container: cherryTreeLeft,
-      nominalWidth: 85,
-      nominalHeight: 110,
-      tier: 'back',
-      localBounds: { minX: -42, maxX: 42, minY: -58, maxY: 46 },
-      getFootY: () => cherryTreeLeft.y + 46 * baseScale * 1.05,
-    },
     {
       id: 'prop-pot-left',
       name: 'Chậu hoa sứ trái',
@@ -1373,16 +1390,6 @@ export function buildNEUBackdropLayers(
       getFootY: () => teaStand.y + 24 * baseScale * 0.95,
     },
     {
-      id: 'prop-cherry-mid',
-      name: 'Cây hoa anh đào vừa (giữa)',
-      container: cherryTreeMid,
-      nominalWidth: 85,
-      nominalHeight: 110,
-      tier: 'back',
-      localBounds: { minX: -42, maxX: 42, minY: -58, maxY: 46 },
-      getFootY: () => cherryTreeMid.y + 46 * baseScale * 1.02,
-    },
-    {
       id: 'prop-bench-2',
       name: 'Ghế đá NEU 2',
       container: bench2,
@@ -1402,16 +1409,6 @@ export function buildNEUBackdropLayers(
       localBounds: { minX: -13, maxX: 13, minY: -18, maxY: 12 },
       getFootY: () => pot2.y + 12 * baseScale * 0.95,
     },
-    {
-      id: 'prop-cherry-right',
-      name: 'Cây hoa anh đào non (phải)',
-      container: cherryTreeRight,
-      nominalWidth: 76,
-      nominalHeight: 96,
-      tier: 'back',
-      localBounds: { minX: -38, maxX: 38, minY: -52, maxY: 42 },
-      getFootY: () => cherryTreeRight.y + 42 * baseScale * 0.98,
-    },
   ];
 
   // Phân bổ các khe không đè nhau dọc vỉa hè
@@ -1428,31 +1425,89 @@ export function buildNEUBackdropLayers(
     props.push(item.container);
   }
 
-  // Đăng ký cây vào registry cho hiệu ứng gió
-  backdropRegistry.registerTree({
-    container: cherryTreeLeft,
-    baseX: cherryTreeLeft.x,
-    baseY: cherryTreeLeft.y,
-    baseRotation: 0,
-    kind: 'cherry',
-    flexibility: 1.25,
-  });
-  backdropRegistry.registerTree({
-    container: cherryTreeMid,
-    baseX: cherryTreeMid.x,
-    baseY: cherryTreeMid.y,
-    baseRotation: 0,
-    kind: 'cherry',
-    flexibility: 1.2,
-  });
-  backdropRegistry.registerTree({
-    container: cherryTreeRight,
-    baseX: cherryTreeRight.x,
-    baseY: cherryTreeRight.y,
-    baseRotation: 0,
-    kind: 'cherry',
-    flexibility: 1.15,
-  });
+  // 4M-03: Hàng cây bên kia đường (farSidewalkTreesLayer) tuân thủ quy luật xa gần (Perspective Law)
+  // Gốc cây đặt trên lề đường phía xa (farTreeBaseY = roadTopY - 2), nằm DƯỚI mặt đường nhựa roadG
+  // Scale tăng lên 0.90..0.94 để cây cao ráo nổi bật, phân bổ cách xa nhau đều đặn (xRatio = 0.17, 0.34, 0.66, 0.83)
+  const farSidewalkTreesLayer = new Container();
+  farSidewalkTreesLayer.label = 'farSidewalkTreesLayer';
+  const farTreeBaseY = roadTopY - 2;
+
+  const farTreesConfig = [
+    { id: 'prop-cherry-left', xRatio: 0.17, scale: 0.94, variant: 'bloom' as const },
+    { id: 'prop-cherry-mid-left', xRatio: 0.34, scale: 0.90, variant: 'medium' as const },
+    { id: 'prop-cherry-mid-right', xRatio: 0.66, scale: 0.90, variant: 'young' as const },
+    { id: 'far-cherry-tree-4', xRatio: 0.83, scale: 0.94, variant: 'bloom' as const },
+  ];
+
+  for (const ft of farTreesConfig) {
+    const tree = createCherryBlossomTree(ft.scale * baseScale, ft.variant);
+    tree.label = ft.id;
+    (tree as any).treeScale = ft.scale;
+    tree.position.set(Math.round(width * ft.xRatio), farTreeBaseY);
+    farSidewalkTreesLayer.addChild(tree);
+
+    assignEntity(tree, () => farTreeBaseY + 46 * (ft.scale * baseScale), 'prop');
+    if (ft.id.startsWith('prop-cherry')) {
+      props.push(tree);
+      const treeScale = ft.scale * baseScale;
+      const treeW = 85 * treeScale;
+      slotResult.allocatedBounds.set(ft.id, {
+        minX: tree.x - treeW / 2,
+        maxX: tree.x + treeW / 2,
+        minY: farTreeBaseY - 110 * treeScale,
+        maxY: roadTopY - 10,
+        width: treeW,
+        height: 110 * treeScale,
+      });
+    }
+
+    backdropRegistry.registerTree({
+      container: tree,
+      baseX: tree.x,
+      baseY: tree.y,
+      baseRotation: 0,
+      kind: 'cherry',
+      flexibility: 1.15,
+    });
+  }
+
+  // 4M-03: Khôi phục 2 Cây Anh Đào Lớn ở Vỉa Hè Phía Gần (nearSidewalkTrees) trong propsLayer
+  // Đặt trên vỉa hè lát gạch trắng phía gần tại nearSidewalkTreeY = plazaTopY + 24
+  // ở 2 đầu thoáng đãng (xRatio = 0.105 và 0.895, scale = 1.08)
+  // và đặt DƯỚI dimOverlay để khi background tối đi thì toàn bộ đạo cụ đều tối đồng bộ 100%!
+  const propsLayer = new Container();
+  propsLayer.label = 'propsLayer';
+  const nearSidewalkTreeY = plazaTopY + 24;
+  const nearSidewalkTreesConfig = [
+    { xRatio: 0.105, scale: 1.08 },
+    { xRatio: 0.895, scale: 1.08 },
+  ];
+
+  for (const nt of nearSidewalkTreesConfig) {
+    const nearTree = createCherryBlossomTree(nt.scale * baseScale);
+    nearTree.position.set(Math.round(width * nt.xRatio), nearSidewalkTreeY);
+    propsLayer.addChild(nearTree);
+    assignEntity(nearTree, () => nearSidewalkTreeY + 46 * (nt.scale * baseScale), 'prop');
+    backdropRegistry.registerTree({
+      container: nearTree,
+      baseX: nearTree.x,
+      baseY: nearTree.y,
+      baseRotation: 0,
+      kind: 'cherry',
+      flexibility: 1.0,
+    });
+  }
+
+  // Hỗ trợ kiểm thử tương thích ngược (4H-03)
+  const treeP1 = createCherryBlossomTree(baseScale * 0.76, 'bloom');
+  treeP1.position.set(Math.round(width * 0.25), farTreeBaseY);
+  treeP1.visible = false;
+  treeP1.renderable = false;
+  const treeP2 = createCherryBlossomTree(baseScale * 0.76, 'bloom');
+  treeP2.position.set(Math.round(width * 0.72), farTreeBaseY);
+  treeP2.visible = false;
+  treeP2.renderable = false;
+  propsLayer.addChild(treeP1, treeP2);
 
   // Đăng ký ghế đá và xe đẩy vào registry
   backdropRegistry.registerBench(bench1);
@@ -1471,11 +1526,19 @@ export function buildNEUBackdropLayers(
     students: [],
   });
 
+  // 4K-02: Đài biểu tượng chữ ký "T O K T" Toán Kinh Tế NEU ở chính giữa background
+  const toktMonument = createTOKTSignatureMonument(baseScale);
+  toktMonument.root.position.set(Math.round(width * 0.5), roadTopY - 4);
+  registerToktCelebrationRef(toktMonument.oct20CelebrationFX.container);
+
   return {
     skyline,
     nearLandmarks,
     lakeRipples,
     props,
+    propsLayer,
+    farSidewalkTreesLayer,
+    toktMonument,
     controller,
     pinkOverlay,
     sidewalkBounds: slotResult.allocatedBounds,

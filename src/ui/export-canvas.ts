@@ -113,10 +113,10 @@ export async function exportResultToCanvas(result: PickResult): Promise<void> {
   });
 
   // 3. TIÊU ĐỀ & HUY HIỆU VÒNG BỐC
-  const meta = MODE_META[result.modeId] || { icon: '🎲', label: result.modeName || 'Bốc Thăm' };
+  const meta = MODE_META[result.modeId] || { icon: '', label: result.modeName || 'Bốc Thăm' };
 
   // Pill badge chế độ
-  const pillText = `${meta.icon} ${meta.label} · Vòng ${result.round}`;
+  const pillText = `${meta.icon ? meta.icon + ' ' : ''}${meta.label} · Vòng ${result.round}`;
   ctx.font = 'bold 22px Nunito, sans-serif';
   const pillMetrics = ctx.measureText(pillText);
   const pillW = pillMetrics.width + 48;

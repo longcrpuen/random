@@ -3,18 +3,22 @@ import { modeRegistry } from '../modes/registry';
 import { DEFAULT_QUIPS } from '../core/quips';
 import type { DramaLevel } from '../core/types';
 import { soundEffects } from '../audio/sound-effects';
+import { bgmManager } from '../audio/bgm-manager';
 import { sanitizeModeWeight } from '../core/config';
 import { PickEngine } from '../core/engine';
 import { icons } from './icons';
+import { setTributeBanner } from '../world/neu-backdrop';
 
 export class SettingsModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
+  private isDraggingSlider: boolean = false;
 
   constructor(container: HTMLElement) {
     this.container = container;
     store.subscribe(() => {
-      if (this.isOpen) {
+      // 4L-13: Khi đang giữ chuột kéo slider thì không re-render modal để thanh trượt mượt mà
+      if (this.isOpen && !this.isDraggingSlider) {
         this.render();
       }
     });
@@ -38,6 +42,7 @@ export class SettingsModal {
 
     const config = store.getState().config;
     const quips = store.getState().quips;
+    const cowDialogue = store.getState().cowDialogue;
     const activeList = store.getActiveList();
     const allModes = modeRegistry.getAll();
 
@@ -59,18 +64,18 @@ export class SettingsModal {
         ? (localStorage.getItem('ai_bi_hut_claw_speed') as any) ?? 'cham'
         : 'cham');
 
-    const currentCameraFocus =
-      typeof (config as any).cameraFocus === 'boolean'
-        ? (config as any).cameraFocus
-        : typeof localStorage !== 'undefined'
-        ? localStorage.getItem('ai_bi_hut_camera_focus') !== 'false'
-        : true;
-
     const currentTributeBanner =
       typeof (config as any).showTributeBanner === 'boolean'
         ? (config as any).showTributeBanner
         : typeof localStorage !== 'undefined'
         ? localStorage.getItem('ai_bi_hut_tribute_banner') !== 'false'
+        : true;
+
+    const currentCameraFocus =
+      typeof (config as any).cameraFocus === 'boolean'
+        ? (config as any).cameraFocus
+        : typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ai_bi_hut_camera_focus') !== 'false'
         : true;
 
     // Kiểm tra xem có ít nhất 1 mode đang bật hay không
@@ -92,7 +97,7 @@ export class SettingsModal {
           <div class="radio-card ${config.modeSelection === 'surprise' ? 'active' : ''}" data-mode-val="surprise" role="radio" aria-checked="${config.modeSelection === 'surprise'}">
             <span class="radio-indicator"></span>
             <div class="radio-card-content">
-              <span class="radio-card-title">🎲 Bất ngờ (Ngẫu nhiên có trọng số)</span>
+              <span class="radio-card-title">Bất ngờ (Ngẫu nhiên có trọng số)</span>
               <span class="radio-card-desc">Hệ thống tự chọn ngẫu nhiên dựa trên tỉ lệ trọng số bên dưới</span>
             </div>
           </div>
@@ -245,15 +250,37 @@ export class SettingsModal {
       </div>
     `;
 
-    // 2d. Camera Focus & Băng rôn Tri Ân 20/10 (Phase 3f)
+    // 2d. 4N-04: Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT) (Phase 3f & 4N)
     const cameraAndTributeHtml = `
       <div class="settings-group">
         <div class="settings-group-header">
-          <span class="group-icon">${icons.camera}</span>
+          <span class="group-icon">🌸</span>
           <div class="group-title-box">
-            <h3 class="group-title">Camera Focus & Băng Rôn Tri Ân</h3>
-            <span class="group-desc">Zoom cận cảnh kịch tính và dải băng rôn hoa chúc mừng 20/10</span>
+            <h3 class="group-title">🌸 Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT)</h3>
+            <span class="group-desc">Hiển thị băng rôn, hiệu ứng hoa lơ lửng mừng 20/10 và Đài biểu tượng TOKT</span>
           </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Băng rôn & Hiệu ứng tri ân 20/10 (Tribute Banner)</span>
+            <span class="setting-desc">Hiển thị dải băng rôn chúc mừng 20/10 tại Hội trường A và hoa lơ lửng mừng 20/10 trên Đài TOKT</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-tribute-banner" ${currentTributeBanner ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">🎓 Chế độ TOKT (Toán Kinh Tế NEU)</span>
+            <span class="setting-desc">Đài biểu tượng TOKT giữa phố, đồ thị Cung-Cầu, phân phối Gauss & hiệu ứng Toán học</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-tokt-mode" ${config.toktMode ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
         </div>
 
         <div class="setting-row" style="display: none;">
@@ -263,17 +290,6 @@ export class SettingsModal {
           </div>
           <label class="switch-toggle">
             <input type="checkbox" id="check-camera-focus" ${currentCameraFocus ? 'checked' : ''} />
-            <span class="switch-slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div class="setting-info">
-            <span class="setting-label">Băng rôn tri ân 20/10 (Tribute Banner)</span>
-            <span class="setting-desc">Hiển thị dải băng rôn hoa chúc mừng ngày Phụ Nữ Việt Nam 20/10 dễ thương</span>
-          </div>
-          <label class="switch-toggle">
-            <input type="checkbox" id="check-tribute-banner" ${currentTributeBanner ? 'checked' : ''} />
             <span class="switch-slider"></span>
           </label>
         </div>
@@ -402,6 +418,56 @@ export class SettingsModal {
           </div>
         </div>
 
+        <!-- 4K-01: Nhạc nền BGM -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">Nhạc nền BGM</span>
+            <span class="setting-desc">Bật/tắt nhạc nền êm dịu, thư giãn khi vào web (độc lập với SFX)</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-bgm-on" ${config.bgmOn ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row" id="row-bgm-track" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+          <div class="setting-info">
+            <span class="setting-label">Chọn bài nhạc nền</span>
+            <span class="setting-desc">Đổi bài Lo-Fi, giai điệu Toán Kinh Tế, hoặc nhạc chuông hoa đào</span>
+          </div>
+          <div class="setting-control bgm-track-pills" id="group-bgm-tracks" style="display: flex; flex-wrap: wrap; gap: 6px; width: 100%;">
+            ${bgmManager.getTracks().map((t) => {
+              const isActive = t.id === (config.bgmTrackId || bgmManager.getCurrentTrackId());
+              return `
+              <button type="button" class="btn-track-pill ${isActive ? 'active' : ''}" data-track-id="${t.id}" style="padding: 6px 12px; border-radius: 20px; border: 1.5px solid #6B3A5B; background: ${isActive ? '#F72585' : '#FFF7F2'}; color: ${isActive ? '#FFFFFF' : '#562B46'}; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.15s ease;">
+                ${t.title}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="setting-row" id="row-bgm-volume">
+          <div class="setting-info">
+            <span class="setting-label">Âm lượng nhạc nền</span>
+            <span class="setting-desc">Tùy chỉnh độ lớn nhạc nền (mặc định 35% êm dịu)</span>
+          </div>
+          <div class="setting-control slider-control">
+            <input type="range" min="0" max="100" value="${Math.round((config.bgmVolume ?? 0.35) * 100)}" id="input-bgm-volume" class="styled-slider" />
+            <span class="slider-display" id="display-bgm-volume">${Math.round((config.bgmVolume ?? 0.35) * 100)}%</span>
+          </div>
+        </div>
+
+        <div class="setting-row" id="row-bgm-upload">
+          <div class="setting-info">
+            <span class="setting-label">Thêm nhạc từ máy</span>
+            <span class="setting-desc">Tải file .mp3, .ogg hoặc .wav trực tiếp vào phiên chơi</span>
+          </div>
+          <div class="setting-control">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-bgm" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; background: #FFE082; color: #562B46; border: 1.5px solid #6B3A5B; cursor: pointer;">+ Thêm file nhạc (.mp3/.ogg)</button>
+            <input type="file" id="input-upload-bgm" accept="audio/*" style="display: none;" />
+          </div>
+        </div>
+
         <div class="setting-row">
           <div class="setting-info">
             <span class="setting-label">Giảm hiệu ứng (Trợ năng / Máy yếu)</span>
@@ -446,7 +512,7 @@ export class SettingsModal {
             <div class="radio-card ${config.pickConditionMode === 'none' || !config.pickConditionMode ? 'active' : ''}" data-condition-val="none" role="radio" aria-checked="${config.pickConditionMode === 'none' || !config.pickConditionMode}">
               <span class="radio-indicator"></span>
               <div class="radio-card-content">
-                <span class="radio-card-title">🎲 Tự do (Ngẫu nhiên)</span>
+                <span class="radio-card-title">Tự do (Ngẫu nhiên)</span>
               </div>
             </div>
             <div class="radio-card ${config.pickConditionMode === 'pair_mf' ? 'active' : ''}" data-condition-val="pair_mf" role="radio" aria-checked="${config.pickConditionMode === 'pair_mf'}">
@@ -613,6 +679,34 @@ export class SettingsModal {
             <div class="paste-actions">
               <button id="btn-save-quips" class="btn-pill-action">Lưu câu thoại</button>
               <button id="btn-reset-quips" class="btn-pill-action danger">Khôi phục mặc định</button>
+            </div>
+          </div>
+
+          <div class="advanced-section-header" style="margin-top: 24px;">
+            <span class="advanced-section-title">🐮 Thoại Chú Bò Phi Công UFO (Cow Pilot Dialogue)</span>
+            <span style="font-size: 12px; color: #7F5571; display: block; margin-top: 4px;">Tùy chỉnh lời thoại của chú bò khi lái đĩa bay qua 4 giai đoạn (mỗi câu 1 dòng):</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
+            <div>
+              <label style="font-size: 12px; font-weight: 700; color: #562B46;">1. Khóa mục tiêu (Lock Target):</label>
+              <textarea id="cow-lock-target-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.lockTarget || []).join('\n')}</textarea>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 700; color: #562B46;">2. Kéo cần gạt / Bật máy hút (Pull / Suction):</label>
+              <textarea id="cow-pull-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.pull || []).join('\n')}</textarea>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 700; color: #562B46;">3. Bắt trúng nạn nhân (Catch Winner):</label>
+              <textarea id="cow-catch-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.catch || []).join('\n')}</textarea>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 700; color: #562B46;">4. Tạm biệt / Bay đi (Farewell):</label>
+              <textarea id="cow-farewell-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.farewell || []).join('\n')}</textarea>
+            </div>
+            <div class="paste-actions" style="margin-top: 4px;">
+              <button id="btn-save-cow-dialogue" class="btn-pill-action">Lưu thoại Bò</button>
+              <button id="btn-reset-cow-dialogue" class="btn-pill-action danger">Khôi phục mặc định</button>
             </div>
           </div>
         </div>
@@ -850,24 +944,54 @@ export class SettingsModal {
       });
     });
 
-    // 2d. Camera Focus & Tribute Banner Switches (Phase 3f)
+    // 2d. 4N-04: Tribute Banner Switch
+    const tributeBannerCheck = document.getElementById('check-tribute-banner') as HTMLInputElement | null;
+    if (tributeBannerCheck) {
+      tributeBannerCheck.onchange = () => {
+        const enabled = tributeBannerCheck.checked;
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('ai_bi_hut_tribute_banner', String(enabled));
+          } catch {
+            // Ignore
+          }
+        }
+        store.updateConfig({
+          showTributeBanner: enabled,
+          tributeBanner: enabled,
+          oct20BannerOn: enabled,
+        } as any);
+        setTributeBanner(enabled);
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+          try {
+            window.dispatchEvent(new CustomEvent('app:toggle-tribute-2010', { detail: { enabled } }));
+          } catch {
+            // Ignore
+          }
+        }
+      };
+    }
+
+    // Camera Focus Switch (Phase 3f)
     const cameraFocusCheck = document.getElementById('check-camera-focus') as HTMLInputElement | null;
     if (cameraFocusCheck) {
       cameraFocusCheck.onchange = () => {
         if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ai_bi_hut_camera_focus', String(cameraFocusCheck.checked));
+          try {
+            localStorage.setItem('ai_bi_hut_camera_focus', String(cameraFocusCheck.checked));
+          } catch {
+            // Ignore
+          }
         }
         store.updateConfig({ cameraFocus: cameraFocusCheck.checked } as any);
       };
     }
 
-    const tributeBannerCheck = document.getElementById('check-tribute-banner') as HTMLInputElement | null;
-    if (tributeBannerCheck) {
-      tributeBannerCheck.onchange = () => {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ai_bi_hut_tribute_banner', String(tributeBannerCheck.checked));
-        }
-        store.updateConfig({ showTributeBanner: tributeBannerCheck.checked } as any);
+    // 4K-02: TOKT Mode Switch
+    const toktModeCheck = document.getElementById('check-tokt-mode') as HTMLInputElement | null;
+    if (toktModeCheck) {
+      toktModeCheck.onchange = () => {
+        store.updateConfig({ toktMode: toktModeCheck.checked });
       };
     }
 
@@ -914,6 +1038,60 @@ export class SettingsModal {
       };
     }
 
+    // 4K-01: BGM Controls
+    const bgmCheck = document.getElementById('check-bgm-on') as HTMLInputElement | null;
+    if (bgmCheck) {
+      bgmCheck.onchange = () => {
+        store.updateConfig({ bgmOn: bgmCheck.checked });
+        bgmManager.setEnabled(bgmCheck.checked);
+      };
+    }
+
+    const bgmTrackButtons = this.container.querySelectorAll('#group-bgm-tracks .btn-track-pill');
+    bgmTrackButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const trackId = btn.getAttribute('data-track-id');
+        if (trackId) {
+          store.updateConfig({ bgmTrackId: trackId });
+          bgmManager.setTrack(trackId);
+          bgmTrackButtons.forEach((b) => {
+            b.classList.remove('active');
+            (b as HTMLElement).style.background = '#FFF7F2';
+            (b as HTMLElement).style.color = '#562B46';
+          });
+          btn.classList.add('active');
+          (btn as HTMLElement).style.background = '#F72585';
+          (btn as HTMLElement).style.color = '#FFFFFF';
+        }
+      });
+    });
+
+    const bgmVolumeSlider = document.getElementById('input-bgm-volume') as HTMLInputElement | null;
+    const bgmVolumeDisplay = document.getElementById('display-bgm-volume');
+    if (bgmVolumeSlider && bgmVolumeDisplay) {
+      bgmVolumeSlider.oninput = () => {
+        const val = parseInt(bgmVolumeSlider.value, 10);
+        bgmVolumeDisplay.textContent = `${val}%`;
+        const volFloat = Math.max(0, Math.min(1, val / 100));
+        store.updateConfig({ bgmVolume: volFloat });
+        bgmManager.setVolume(volFloat);
+      };
+    }
+
+    const btnUploadBgm = document.getElementById('btn-upload-bgm') as HTMLButtonElement | null;
+    const inputUploadBgm = document.getElementById('input-upload-bgm') as HTMLInputElement | null;
+    if (btnUploadBgm && inputUploadBgm) {
+      btnUploadBgm.onclick = () => inputUploadBgm.click();
+      inputUploadBgm.onchange = async () => {
+        const file = inputUploadBgm.files?.[0];
+        if (file) {
+          const track = await bgmManager.addCustomTrack(file);
+          store.updateConfig({ bgmTrackId: track.id });
+          this.render();
+        }
+      };
+    }
+
     const reducedEffectsCheck = document.getElementById('check-reduced-effects') as HTMLInputElement | null;
     if (reducedEffectsCheck) {
       reducedEffectsCheck.onchange = () => store.updateConfig({ reducedEffects: reducedEffectsCheck.checked });
@@ -924,9 +1102,13 @@ export class SettingsModal {
     const picksDisplay = document.getElementById('display-picks-per-round');
     if (picksSlider && picksDisplay) {
       picksSlider.oninput = () => {
+        this.isDraggingSlider = true;
         const val = parseInt(picksSlider.value, 10);
         picksDisplay.textContent = `${val} người`;
-        store.updateConfig({ picksPerRound: val });
+        store.setPickCount(val);
+      };
+      picksSlider.onchange = () => {
+        this.isDraggingSlider = false;
       };
     }
 
@@ -1112,6 +1294,53 @@ export class SettingsModal {
         };
       }
     }
+
+    // Cow Pilot Dialogue editing
+    const saveCowBtn = document.getElementById('btn-save-cow-dialogue');
+    const resetCowBtn = document.getElementById('btn-reset-cow-dialogue');
+    const cowLockTextarea = document.getElementById('cow-lock-target-textarea') as HTMLTextAreaElement | null;
+    const cowPullTextarea = document.getElementById('cow-pull-textarea') as HTMLTextAreaElement | null;
+    const cowCatchTextarea = document.getElementById('cow-catch-textarea') as HTMLTextAreaElement | null;
+    const cowFarewellTextarea = document.getElementById('cow-farewell-textarea') as HTMLTextAreaElement | null;
+
+    if (saveCowBtn) {
+      saveCowBtn.onclick = () => {
+        const lockTarget = cowLockTextarea?.value.split('\n').map((l) => l.trim()).filter(Boolean) || [];
+        const pull = cowPullTextarea?.value.split('\n').map((l) => l.trim()).filter(Boolean) || [];
+        const cat = cowCatchTextarea?.value.split('\n').map((l) => l.trim()).filter(Boolean) || [];
+        const farewell = cowFarewellTextarea?.value.split('\n').map((l) => l.trim()).filter(Boolean) || [];
+
+        store.updateCowDialogue({ lockTarget, pull, catch: cat, farewell });
+        saveCowBtn.textContent = 'Đã lưu ✓';
+        setTimeout(() => {
+          saveCowBtn.textContent = 'Lưu thoại Bò';
+        }, 1500);
+      };
+    }
+
+    if (resetCowBtn) {
+      resetCowBtn.onclick = () => {
+        store.resetCowDialogue();
+        const def = store.getState().cowDialogue;
+        if (cowLockTextarea) cowLockTextarea.value = def.lockTarget.join('\n');
+        if (cowPullTextarea) cowPullTextarea.value = def.pull.join('\n');
+        if (cowCatchTextarea) cowCatchTextarea.value = def.catch.join('\n');
+        if (cowFarewellTextarea) cowFarewellTextarea.value = def.farewell.join('\n');
+        resetCowBtn.textContent = 'Đã khôi phục ✓';
+        setTimeout(() => {
+          resetCowBtn.textContent = 'Khôi phục mặc định';
+        }, 1500);
+      };
+    }
+
+    // 4L-13: Lắng nghe sự kiện kéo chuột trên mọi thanh range slider để ngăn store.subscribe re-render gây giật thanh trượt
+    this.container.querySelectorAll('input[type="range"]').forEach((slider) => {
+      slider.addEventListener('pointerdown', () => { this.isDraggingSlider = true; });
+      slider.addEventListener('mousedown', () => { this.isDraggingSlider = true; });
+      slider.addEventListener('pointerup', () => { this.isDraggingSlider = false; });
+      slider.addEventListener('mouseup', () => { this.isDraggingSlider = false; });
+      slider.addEventListener('change', () => { this.isDraggingSlider = false; });
+    });
   }
 
   private escapeHtml(str: string): string {

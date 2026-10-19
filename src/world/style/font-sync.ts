@@ -1,0 +1,94 @@
+import { Text, TextStyle, type TextStyleOptions } from 'pixi.js';
+
+/**
+ * 4P-01: Font chuẩn đồng bộ xuyên suốt toàn bộ UI và PixiJS Canvas.
+ * Lưu ý quan trọng:
+ * - Đặt 'Nunito' và 'Baloo 2' đầu tiên (đã nạp đủ subset=vietnamese trong index.html).
+ * - Khóa fontWeight tối đa ở '800' (vì 'Baloo 2' chỉ có weight 400..800; dùng '900' sẽ làm
+ *   Canvas 2D trên Windows fallback chữ 'Ừ', 'Ầ', 'Ặ' về font hệ thống bị lỗi nét!).
+ */
+export const SYNCED_APP_FONT_FAMILY = "'Nunito', 'Baloo 2', 'Segoe UI', Arial, sans-serif";
+
+const registeredPixiTexts = new Set<Text>();
+let fontReadyListenerAttached = false;
+
+export function normalizeVietnameseText(input: string): string {
+  // Chuẩn hóa mọi ký tự tiếng Việt tổ hợp (NFD) về dựng sẵn (NFC) để không bao giờ tách dấu!
+  return (input ?? '').normalize('NFC');
+}
+
+export function refreshAllRegisteredPixiTexts(): void {
+  for (const txt of Array.from(registeredPixiTexts)) {
+    if (!txt || txt.destroyed) {
+      registeredPixiTexts.delete(txt);
+      continue;
+    }
+    try {
+      const normalized = normalizeVietnameseText(txt.text);
+      txt.style.fontFamily = SYNCED_APP_FONT_FAMILY;
+      if (txt.style.fontWeight === '900') {
+        txt.style.fontWeight = '800';
+      }
+      // Gán lại text và kích hoạt render lại texture sau khi font web đã sẵn sàng:
+      txt.text = normalized + ' ';
+      txt.text = normalized;
+    } catch {
+      // ignore headless
+    }
+  }
+}
+
+function ensureFontReadyHook(): void {
+  if (fontReadyListenerAttached || typeof document === 'undefined') return;
+  fontReadyListenerAttached = true;
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready
+      .then(() => {
+        refreshAllRegisteredPixiTexts();
+        setTimeout(refreshAllRegisteredPixiTexts, 150);
+        setTimeout(refreshAllRegisteredPixiTexts, 600);
+      })
+      .catch(() => {});
+  }
+}
+
+/**
+ * Tạo đối tượng PIXI.Text đã được đồng bộ font chuẩn Tiếng Việt NFC và tự động làm tươi khi Google Fonts tải xong.
+ */
+export function createSyncedPixiText(
+  rawText: string,
+  styleOptions: Partial<TextStyleOptions> = {}
+): Text {
+  ensureFontReadyHook();
+  const cleanText = normalizeVietnameseText(rawText);
+
+  const safeWeight =
+    styleOptions.fontWeight === '900' ? '800' : (styleOptions.fontWeight ?? '800');
+
+  const style = new TextStyle({
+    ...styleOptions,
+    fontFamily: SYNCED_APP_FONT_FAMILY,
+    fontWeight: safeWeight,
+    padding: Math.max(8, Number(styleOptions.padding ?? 8)),
+  });
+
+  const textNode = new Text({
+    text: cleanText,
+    style,
+  });
+
+  registeredPixiTexts.add(textNode);
+  return textNode;
+}
+
+/**
+ * Khởi tạo đồng bộ font toàn cục và đăng ký callback khi font load xong
+ */
+export function initGlobalFontSync(callback?: () => void): () => void {
+  ensureFontReadyHook();
+  if (callback && typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => callback()).catch(() => {});
+  }
+  return () => {};
+}

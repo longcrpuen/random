@@ -1053,19 +1053,27 @@ export const auraDogMode: AuraDogModePlugin = {
           origParent.addChild(s.root);
         }
         const orig = originalPositions.get(s.id);
-        if (orig) {
-          s.root.position.set(orig.x, orig.y);
-          s.x = orig.x;
-          s.y = orig.y;
+        if (typeof s.resetAfterRoundCleanup === 'function') {
+          s.resetAfterRoundCleanup(orig ? { x: orig.x, y: orig.y } : undefined);
+        } else {
+          if (orig) {
+            s.root.position.set(orig.x, orig.y);
+            s.x = orig.x;
+            s.y = orig.y;
+          }
+          s.root.visible = true;
+          s.root.alpha = 1;
+          s.root.scale.set(1);
+          s.floatRotation = 0;
+          s.isCaptured = false;
+          s.isControlledByMode = false;
+          s.isControlled = false;
+          s.isSpeechBlocked = false;
+          unlockPose(s);
+          s.resetPose();
+          s.bubble?.restoreName();
+          s.bubble?.setVisible(s.alive);
         }
-        s.root.visible = true;
-        s.root.alpha = 1;
-        s.root.scale.set(1);
-        s.floatRotation = 0;
-        unlockPose(s);
-        s.resetPose();
-        s.bubble?.restoreName();
-        s.bubble?.setVisible(s.alive);
         if (s.built?.bodyContainer) {
           s.built.bodyContainer.tint = 0xffffff;
         }
@@ -1090,16 +1098,21 @@ export const auraDogMode: AuraDogModePlugin = {
 };
 
 /**
- * Ước tính thời lượng cần thiết của Cụ Chó theo số lượng N người (4D-1 & 4D-6 & 4H-06 & 4I-06)
+ * 4R-05: Ước tính thời lượng cần thiết của Cụ Chó theo số lượng N người khớp chính xác với 4 pha thực tế:
+ * Pha 1: Cụ Chó xuất hiện (1050ms)
+ * Pha 2: Nâng & căn chỉnh người chơi (1500ms + (count - 1) * 620ms)
+ * Pha 3: Tụ khí Đắc Đạo & Bàn tay Phật Quang (1650ms)
+ * Pha 4: Thăng thiên Oogway & Công bố kết quả (1850ms)
+ * + 4000ms đệm an toàn
  */
 export function expectedDurationMs(n: number, config?: any): number {
   let dramaFactor = 1.0;
   if (config?.dramaLevel === 'thap') dramaFactor = 0.75;
   if (config?.dramaLevel === 'cao') dramaFactor = 1.25;
   const count = Math.max(1, n);
-  const dur1Ms = Math.round((count <= 2 ? 1300 : 950) * dramaFactor);
-  const dur2Ms = Math.round((count === 1 ? 1350 : 1150) * dramaFactor);
-  const { totalCollectPhaseMs } = computeAuraDogCollectTiming(count, dramaFactor);
-  const dur4Ms = Math.round(900 * dramaFactor);
-  return dur1Ms + dur2Ms + totalCollectPhaseMs + dur4Ms;
+  const dur1Ms = Math.round(1050 * dramaFactor);
+  const dur2Ms = Math.round((1500 + Math.max(0, count - 1) * 620) * dramaFactor);
+  const dur3Ms = Math.round(1650 * dramaFactor);
+  const dur4Ms = Math.round(1850 * dramaFactor);
+  return dur1Ms + dur2Ms + dur3Ms + dur4Ms + 4000;
 }

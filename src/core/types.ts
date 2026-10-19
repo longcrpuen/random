@@ -126,7 +126,7 @@ export type CoreEventMap = {
   'person:eliminated': { person: Person };
   'store:updated': void;
   'lists:updated': { lists: NamedList[]; activeListId: string };
-  'config:updated': { config: Config };
+  'config:updated': { config: Config; changedKeys?: (keyof Config)[] };
   'pool:reset': void;
   'avatar:changed': { personId: string; avatarUrl?: string };
   'ufo:beam-pulse': { intensity: number };

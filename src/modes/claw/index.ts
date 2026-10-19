@@ -671,10 +671,17 @@ export const clawMode: PickMode = {
       for (const item of chosenWithSprites) {
         if (item.sprite.root && !item.sprite.root.destroyed) {
           worldScene.crowdManager?.charactersContainer?.addChild(item.sprite.root);
-          item.sprite.resetPose();
-          item.sprite.root.visible = true;
-          item.sprite.root.alpha = 1;
-          item.sprite.root.scale.set(1, 1);
+          if (typeof item.sprite.resetAfterRoundCleanup === 'function') {
+            item.sprite.resetAfterRoundCleanup();
+          } else {
+            item.sprite.resetPose();
+            item.sprite.isCaptured = false;
+            item.sprite.isControlledByMode = false;
+            item.sprite.isControlled = false;
+            item.sprite.root.visible = true;
+            item.sprite.root.alpha = 1;
+            item.sprite.root.scale.set(1, 1);
+          }
         }
       }
       try {

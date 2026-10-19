@@ -7,7 +7,8 @@ import { ResultModal } from './result-modal';
 import { CharacterMatrixModal } from './character-matrix-modal';
 import { StyleInspectorModal } from './style-inspector-modal';
 import { worldScene } from '../world/scene';
-import type { PickResult } from '../core/types';
+import type { PickResult, PickConditionMode, Config } from '../core/types';
+export type AppConfig = Config;
 import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
 import { pickStatsModal } from './stats-modal';
 import { icons } from './icons';
@@ -18,6 +19,25 @@ import { perfHUD } from './perf-hud';
 import { stage } from '../world/stage';
 import { BUILD_INFO } from '../core/build-info';
 import './overflow-audit';
+
+/**
+ * 4T-02: Định dạng nhãn hiển thị cho nút "Ghép: ..." duy nhất trên thanh điều khiển dưới
+ */
+export function formatBottomBarConditionLabel(mode: PickConditionMode, cfg?: Config): string {
+  switch (mode) {
+    case 'pair_mf':
+      return 'Ghép: 👫 1 Nam - 1 Nữ';
+    case 'only_female':
+      return 'Ghép: 👩 Chỉ Nữ';
+    case 'only_male':
+      return 'Ghép: 👨 Chỉ Nam';
+    case 'custom_quota':
+      return `Ghép: ⚙️ ${cfg?.customMinMale ?? 1} Nam + ${cfg?.customMinFemale ?? 1} Nữ`;
+    case 'none':
+    default:
+      return 'Ghép: Tự do';
+  }
+}
 
 /**
  * 4O-06: Trả về tên hiển thị chuẩn thuần Việt, sạch bóng icon/emoji AI slop ('🎲', '🎰', '✨')
@@ -58,6 +78,13 @@ export class UIOverlay {
   public isMoreMenuOpen: boolean = false;
   public isAnimatingRound: boolean = false;
 
+  // 4S-02: Tham chiếu các dropdown và DOM để cập nhật tại chỗ (Zero-DOM-Rebuild)
+  private picksDropdown: CustomDropdown | null = null;
+  private modeBottomDropdown: CustomDropdown | null = null;
+  private conditionDropdown: CustomDropdown | null = null;
+  private presentationModeDropdown: CustomDropdown | null = null;
+  private lastRenderedListId: string | null = null;
+
   public getLastResult(): PickResult | null {
     return this.lastResult;
   }
@@ -95,7 +122,7 @@ export class UIOverlay {
       onUndo: () => {
         store.undoLastRound();
         this.lastResult = store.getState().history.slice(-1)[0] || null;
-        this.render();
+        this.syncUIWithStateInPlace();
       },
     });
   }
@@ -106,9 +133,9 @@ export class UIOverlay {
 
     this.render();
 
-    // Cập nhật giao diện khi store thay đổi
+    // 4S-02: Cập nhật giao diện tại chỗ (Zero-DOM-Rebuild), KHÔNG gọi this.render() làm xóa trắng DOM!
     store.subscribe(() => {
-      this.render();
+      this.syncUIWithStateInPlace();
     });
 
     // Lắng nghe sự kiện đóng result modal từ Engine
@@ -357,6 +384,7 @@ export class UIOverlay {
   private render(): void {
     const state = store.getState();
     const activeList = store.getActiveList();
+    this.lastRenderedListId = activeList.id;
     const cleanListName = activeList.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
 
     const alivePersons = state.persons.filter((p) => p.alive);
@@ -417,7 +445,7 @@ export class UIOverlay {
             };
           }),
         ];
-        const modeDropdown = new CustomDropdown({
+        this.presentationModeDropdown = new CustomDropdown({
           options: modeOptions,
           selectedValue: state.config.modeSelection,
           className: 'presentation-dropdown-pill',
@@ -425,7 +453,7 @@ export class UIOverlay {
             store.updateConfig({ modeSelection: val as any });
           },
         });
-        dropdownMount.appendChild(modeDropdown.root);
+        dropdownMount.appendChild(this.presentationModeDropdown.root);
       }
 
       const exitBtn = document.getElementById('btn-exit-presentation');
@@ -550,22 +578,7 @@ export class UIOverlay {
                 .join('')}
             </select>
 
-            <!-- 2b. Điều kiện kết hợp khi bốc >= 2 người (4B-09) -->
-            ${
-              state.config.picksPerRound >= 2
-                ? `
-            <select id="select-pick-condition" class="stepper-select cartoon-control" title="Điều kiện kết hợp giới tính">
-              <option value="none" ${state.config.pickConditionMode === 'none' || !state.config.pickConditionMode ? 'selected' : ''}>Tự do</option>
-              <option value="pair_mf" ${state.config.pickConditionMode === 'pair_mf' ? 'selected' : ''}>👫 1 Nam - 1 Nữ</option>
-              <option value="only_female" ${state.config.pickConditionMode === 'only_female' ? 'selected' : ''}>👩 Chỉ Nữ</option>
-              <option value="only_male" ${state.config.pickConditionMode === 'only_male' ? 'selected' : ''}>👨 Chỉ Nam</option>
-              <option value="custom_quota" ${state.config.pickConditionMode === 'custom_quota' ? 'selected' : ''}>⚙️ Tùy chỉnh</option>
-            </select>
-            `
-                : ''
-            }
-
-            <!-- 3. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển, không gắn icon xúc xắc/emoji) -->
+            <!-- 2. Chế độ: Bất ngờ ▾ (Một dropdown duy nhất, nhãn nằm TRỌN VẸN trong điều khiển, không gắn icon xúc xắc/emoji) -->
             <select id="select-mode-bottom-bar" class="stepper-select">
               <option value="surprise" ${state.config.modeSelection === 'surprise' ? 'selected' : ''}>Bất ngờ</option>
               ${allModes
@@ -588,6 +601,15 @@ export class UIOverlay {
                   } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
                 })
                 .join('')}
+            </select>
+
+            <!-- 3. Điều kiện kết hợp khi bốc >= 2 người (4T-02: Select gốc luôn ẩn display: none, chỉ hiển thị custom dropdown duy nhất) -->
+            <select id="select-pick-condition" class="stepper-select cartoon-control" title="Điều kiện kết hợp giới tính" style="display: none !important;">
+              <option value="none" ${state.config.pickConditionMode === 'none' || !state.config.pickConditionMode ? 'selected' : ''}>Tự do</option>
+              <option value="pair_mf" ${state.config.pickConditionMode === 'pair_mf' ? 'selected' : ''}>👫 1 Nam - 1 Nữ</option>
+              <option value="only_female" ${state.config.pickConditionMode === 'only_female' ? 'selected' : ''}>👩 Chỉ Nữ</option>
+              <option value="only_male" ${state.config.pickConditionMode === 'only_male' ? 'selected' : ''}>👨 Chỉ Nam</option>
+              <option value="custom_quota" ${state.config.pickConditionMode === 'custom_quota' ? 'selected' : ''}>⚙️ Tùy chỉnh</option>
             </select>
 
             <!-- 4. Nút Hồi sinh (Mục phụ) -->
@@ -889,7 +911,7 @@ export class UIOverlay {
 
     const picksSelect = document.getElementById('select-picks-per-round') as HTMLSelectElement | null;
     if (picksSelect) {
-      replaceSelectWithDropdown(picksSelect, {
+      this.picksDropdown = replaceSelectWithDropdown(picksSelect, {
         formatTriggerLabel: (opt) => `Mỗi lượt: ${opt.value} người`,
         onChange: (val) => {
           const num = parseInt(val, 10);
@@ -900,24 +922,37 @@ export class UIOverlay {
       });
     }
 
-    const conditionSelect = document.getElementById('select-pick-condition') as HTMLSelectElement | null;
-    if (conditionSelect) {
-      replaceSelectWithDropdown(conditionSelect, {
-        formatTriggerLabel: (opt) => `Ghép: ${opt.label}`,
-        onChange: (val) => {
-          store.updateConfig({ pickConditionMode: val as any });
-        },
-      });
-    }
-
     const modeBottomSelect = document.getElementById('select-mode-bottom-bar') as HTMLSelectElement | null;
     if (modeBottomSelect) {
-      replaceSelectWithDropdown(modeBottomSelect, {
+      this.modeBottomDropdown = replaceSelectWithDropdown(modeBottomSelect, {
         formatTriggerLabel: (opt) => `Chế độ: ${opt.label.replace(' (đang tắt)', '')}`,
         onChange: (val) => {
           store.updateConfig({ modeSelection: val });
         },
       });
+    }
+
+    const conditionSelect = document.getElementById('select-pick-condition') as HTMLSelectElement | null;
+    if (conditionSelect) {
+      if (conditionSelect.style) {
+        conditionSelect.style.display = 'none';
+      } else if (typeof conditionSelect.setAttribute === 'function') {
+        conditionSelect.setAttribute('style', 'display: none;');
+      }
+      this.conditionDropdown = replaceSelectWithDropdown(conditionSelect, {
+        className: 'cartoon-control',
+        formatTriggerLabel: (opt) => formatBottomBarConditionLabel(opt.value as PickConditionMode, store.getState().config),
+        onChange: (val) => {
+          store.updateConfig({ pickConditionMode: val as any });
+        },
+      });
+      if (this.conditionDropdown?.root) {
+        this.conditionDropdown.root.classList.add('cartoon-control');
+        const count = state.config.picksPerRound ?? state.config.pickCount ?? 1;
+        if (this.conditionDropdown.root.style) {
+          this.conditionDropdown.root.style.display = count >= 2 ? '' : 'none';
+        }
+      }
     }
 
     // 2b. More menu "⋯" events (khi màn hình hẹp < 900px)
@@ -1023,6 +1058,272 @@ export class UIOverlay {
         }
       });
     });
+  }
+
+  /**
+   * 4S-02: Cập nhật nội dung chữ và trạng thái nút ngay trên các phần tử DOM hiện có.
+   * TUYỆT ĐỐI KHÔNG xóa innerHTML = '' hay tạo lại toàn bộ Bottom Bar / Top Bar / Presentation Bar
+   * mỗi khi người dùng chọn số người bốc, đổi chế độ bốc hay chỉnh âm lượng!
+   */
+  public syncUIWithStateInPlace(): void {
+    if (!this.container || this.container.children.length === 0) {
+      this.render();
+      return;
+    }
+
+    const state = store.getState();
+    const cfg = state.config;
+    const alivePersons = state.persons.filter((p) => p.alive);
+    const eliminatedPersons = state.persons.filter((p) => !p.alive);
+    const eligiblePersons = PickEngine.getEligiblePool(state.persons);
+    const eligibleCount = eligiblePersons.length;
+    const aliveCount = alivePersons.length;
+    const totalCount = state.persons.length;
+    const isRunning = state.isRunning;
+    const allModes = modeRegistry.getAll();
+    const noEligible = eligibleCount === 0;
+    const allModesDisabled = !PickEngine.hasAnyModeEnabled(allModes, cfg.modeWeights);
+
+    const activeList = store.getActiveList();
+    if (this.lastRenderedListId && this.lastRenderedListId !== activeList.id) {
+      this.lastRenderedListId = activeList.id;
+      this.render();
+      return;
+    }
+    this.lastRenderedListId = activeList.id;
+    const cleanListName = activeList.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
+
+    // A. Nếu đang ở chế độ trình chiếu:
+    if (this.isPresentationMode) {
+      const presPickBtn = document.getElementById('btn-presentation-pick') as HTMLButtonElement | null;
+      if (presPickBtn) {
+        presPickBtn.disabled = isRunning || noEligible || allModesDisabled;
+        presPickBtn.title = allModesDisabled
+          ? 'Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.'
+          : noEligible
+          ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
+          : 'Bốc người (Phím Space)';
+      }
+
+      const countChip = this.container.querySelector('.presentation-count-chip') as HTMLElement | null;
+      if (countChip) {
+        countChip.textContent = `Còn lại: ${eligibleCount}/${totalCount} người`;
+      }
+
+      if (this.presentationModeDropdown) {
+        this.presentationModeDropdown.setValue(cfg.modeSelection, false);
+      }
+      return;
+    }
+
+    // B. Chế độ thường:
+    // 1. Cập nhật nhãn Tên danh sách ở Header:
+    const listNameEl = this.container.querySelector('#btn-open-list-modal .header-btn-text');
+    if (listNameEl) {
+      listNameEl.textContent = cleanListName;
+    }
+
+    // 2. Cập nhật nhãn Chế độ bốc ở Header badge:
+    const cleanModeName = getCleanModeDisplayName(cfg.modeSelection);
+    const modeBadgeEl = this.container.querySelector('.mode-badge');
+    if (modeBadgeEl) {
+      modeBadgeEl.textContent = cleanModeName;
+    }
+
+    // 3. Cập nhật nút Bốc chính:
+    const pickBtn = document.getElementById('btn-pick-action') as HTMLButtonElement | null;
+    if (pickBtn) {
+      const pickDisabled = isRunning || noEligible || allModesDisabled;
+      pickBtn.disabled = pickDisabled;
+      if (pickDisabled) {
+        pickBtn.setAttribute('disabled', '');
+      } else {
+        pickBtn.removeAttribute('disabled');
+      }
+      pickBtn.classList.toggle('btn-disabled', noEligible || allModesDisabled);
+      const titleStr = allModesDisabled
+        ? 'Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.'
+        : noEligible
+        ? 'Không còn ai hợp lệ để bốc! Hãy hồi sinh hoặc tăng hệ số > 0 nhé.'
+        : 'Bốc ngay! (Phím Space)';
+      pickBtn.title = titleStr;
+      pickBtn.setAttribute('title', titleStr);
+      const pickTextEl = pickBtn.querySelector('.btn-pick-text');
+      if (pickTextEl) {
+        pickTextEl.textContent = isRunning ? 'Đang bốc...' : 'Bốc!';
+      }
+    }
+
+    // 4. Cập nhật dropdown Số người mỗi lượt:
+    const currentPicks = cfg.picksPerRound || cfg.pickCount || 1;
+    const picksSelect = document.getElementById('select-picks-per-round') as HTMLSelectElement | null;
+    if (picksSelect && picksSelect.value !== String(currentPicks)) {
+      picksSelect.value = String(currentPicks);
+    }
+    if (this.picksDropdown && this.picksDropdown.getValue() !== String(currentPicks)) {
+      this.picksDropdown.setValue(String(currentPicks), false);
+    }
+
+    // 5. Cập nhật hiển thị và giá trị Ghép cặp (khi >= 2 người):
+    // 4T-02: Select gốc luôn ẩn tuyệt đối, chỉ hiển thị duy nhất 1 nút Custom Dropdown "Ghép: ..."
+    const conditionSelect = document.getElementById('select-pick-condition') as HTMLSelectElement | null;
+    const currentCond = cfg.pickConditionMode || 'none';
+    if (conditionSelect) {
+      if (conditionSelect.value !== currentCond) {
+        conditionSelect.value = currentCond;
+      }
+      if (conditionSelect.style) {
+        conditionSelect.style.display = 'none';
+      } else if (typeof conditionSelect.setAttribute === 'function') {
+        conditionSelect.setAttribute('style', 'display: none;');
+      }
+    }
+    if (this.conditionDropdown) {
+      if (this.conditionDropdown.getValue() !== currentCond) {
+        this.conditionDropdown.setValue(currentCond, false);
+      }
+      const triggerLabelEl = this.conditionDropdown.trigger?.querySelector('.custom-dropdown-label');
+      if (triggerLabelEl) {
+        triggerLabelEl.textContent = formatBottomBarConditionLabel(currentCond, cfg);
+      }
+      this.conditionDropdown.refreshLabel();
+      if (this.conditionDropdown.root && this.conditionDropdown.root.style) {
+        this.conditionDropdown.root.style.display = currentPicks >= 2 ? '' : 'none';
+      }
+    }
+
+    // 6. Cập nhật dropdown Chế độ bốc ở thanh dưới:
+    const modeBottomSelect = document.getElementById('select-mode-bottom-bar') as HTMLSelectElement | null;
+    if (modeBottomSelect && modeBottomSelect.value !== cfg.modeSelection) {
+      modeBottomSelect.value = cfg.modeSelection;
+    }
+    if (this.modeBottomDropdown && this.modeBottomDropdown.getValue() !== cfg.modeSelection) {
+      this.modeBottomDropdown.setValue(cfg.modeSelection, false);
+    }
+
+    // 7. Cập nhật Nút Hồi sinh & Chip Trạng thái:
+    const canRevive = aliveCount < totalCount;
+    const reviveBtn = document.getElementById('btn-revive-action') as HTMLButtonElement | null;
+    if (reviveBtn) {
+      reviveBtn.disabled = !canRevive;
+      const span = reviveBtn.querySelector('span');
+      if (span) span.textContent = `Hồi sinh (${totalCount - aliveCount})`;
+    }
+
+    const moreReviveBtn = document.getElementById('btn-more-revive') as HTMLButtonElement | null;
+    if (moreReviveBtn) {
+      moreReviveBtn.disabled = !canRevive;
+      const span = moreReviveBtn.querySelector('span');
+      if (span) span.textContent = `Hồi sinh (${totalCount - aliveCount})`;
+    }
+
+    const statusChip = this.container.querySelector('.status-chip-compact');
+    if (statusChip) {
+      statusChip.innerHTML = `<span>Còn <strong>${eligibleCount}/${totalCount}</strong></span><span class="status-chip-divider">·</span><span>Vòng <strong>${state.currentRound}</strong></span>`;
+    }
+
+    const moreStatus = this.container.querySelector('.more-status-item');
+    if (moreStatus) {
+      moreStatus.innerHTML = `<span>Còn <strong>${eligibleCount}/${totalCount}</strong> · Vòng <strong>${state.currentRound}</strong></span>`;
+    }
+
+    // 8. Cập nhật Debug items (nếu có):
+    const toktDebugBtn = document.getElementById('btn-toggle-tokt-mode');
+    if (toktDebugBtn) {
+      toktDebugBtn.textContent = `${cfg.toktMode ? '✓ ' : ''}🎓 Chế Độ TOKT (Toán Kinh Tế)`;
+    }
+
+    // 9. Cập nhật Drawer nếu đang mở:
+    if (this.isSideDrawerOpen) {
+      this.syncDrawerContentInPlace(state, alivePersons, eliminatedPersons, aliveCount, totalCount);
+    }
+  }
+
+  public patchUIValuesInPlace(state?: any): void {
+    void state;
+    this.syncUIWithStateInPlace();
+  }
+
+  public buildDOMOnce(): void {
+    this.render();
+  }
+
+  private syncDrawerContentInPlace(
+    state: ReturnType<typeof store.getState>,
+    alivePersons: any[],
+    eliminatedPersons: any[],
+    aliveCount: number,
+    totalCount: number
+  ): void {
+    const tabAlive = document.getElementById('tab-btn-alive');
+    if (tabAlive) {
+      tabAlive.textContent = `Còn lại (${aliveCount})`;
+    }
+    const tabEliminated = document.getElementById('tab-btn-eliminated');
+    if (tabEliminated) {
+      tabEliminated.textContent = `Đã bị hút (${totalCount - aliveCount})`;
+    }
+    const titleSpan = this.container.querySelector('.drawer-title span');
+    if (titleSpan) {
+      titleSpan.textContent = `Thành Viên (${totalCount})`;
+    }
+    const reviveAllBtn = document.getElementById('btn-drawer-revive-all') as HTMLButtonElement | null;
+    if (reviveAllBtn) {
+      reviveAllBtn.disabled = aliveCount === totalCount;
+    }
+
+    const drawerContent = this.container.querySelector('.drawer-list-content');
+    if (drawerContent) {
+      if (this.sideDrawerTab === 'alive') {
+        const aliveListHtml = alivePersons
+          .map((p) => {
+            const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
+            const genderClass = p.gender === 'nu' ? 'nu' : p.gender === 'nam' ? 'nam' : 'khac';
+            const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">★</span>` : '';
+            const isWeightZero = p.weight === 0;
+
+            return `
+              <div class="drawer-person-row alive ${isWeightZero ? 'weight-zero' : ''}">
+                <span class="drawer-gender-icon ${genderClass}">${genderLabel}</span>
+                ${avatarBadge}
+                <span class="drawer-person-name">${this.escapeHtml(p.name)}</span>
+                ${isWeightZero ? `<span class="badge-weight-zero-sm">x0</span>` : p.weight > 1 ? `<span class="drawer-weight-badge">x${p.weight}</span>` : ''}
+              </div>
+            `;
+          })
+          .join('');
+        drawerContent.innerHTML = aliveListHtml || '<div class="drawer-empty-state">Hết người rồi! Tất cả đã bị hút.</div>';
+      } else {
+        const eliminatedListHtml = eliminatedPersons
+          .map((p) => {
+            const elimRound = state.history.find((h) => h.chosen.some((c) => c.id === p.id))?.round;
+            const roundText = elimRound !== undefined ? `Vòng ${elimRound}` : 'Đã hút';
+            return `
+              <div class="drawer-person-row dead">
+                <span class="drawer-round-badge">${roundText}</span>
+                <span class="drawer-person-name strike">${this.escapeHtml(p.name)}</span>
+                <button class="btn-drawer-revive-one" data-revive-id="${p.id}" title="Hồi sinh người này">
+                  ${icons.refresh}
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+        drawerContent.innerHTML = eliminatedListHtml || '<div class="drawer-empty-state">Chưa có ai bị hút cả.</div>';
+
+        drawerContent.querySelectorAll('[data-revive-id]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = (e.currentTarget as HTMLElement).getAttribute('data-revive-id');
+            if (id) {
+              const person = state.persons.find((p) => p.id === id);
+              if (person) {
+                store.updatePerson(id, { alive: true });
+              }
+            }
+          });
+        });
+      }
+    }
   }
 
   private showPickStatsModal(): void {

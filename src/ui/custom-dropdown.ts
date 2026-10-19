@@ -104,6 +104,10 @@ export class CustomDropdown {
     return this.selectedValue;
   }
 
+  public refreshLabel(): void {
+    this.updateTriggerLabel();
+  }
+
   private updateTriggerLabel(): void {
     const current = this.options.find((o) => o.value === this.selectedValue);
     if (current) {

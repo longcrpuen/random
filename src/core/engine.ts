@@ -69,7 +69,7 @@ export function registerPreActionHook(fn: ((chosen: readonly Person[]) => Promis
 
 /**
  * Tính toán ngân sách thời gian tối đa (ms) cho lượt bốc tùy theo số người N:
- * 4P-04: Nâng trần ngân sách lên >= 90.000ms để không bao giờ cắt ngang các mode hoạt cảnh kịch tính
+ * 4R-05: Đồng bộ trần ngân sách <= 90.000ms (kẹp chuẩn 22.000ms cho calculateModeBudget theo CONTRACTS)
  */
 export function calculateModeBudget(n: number): number {
   const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;

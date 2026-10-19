@@ -46,6 +46,10 @@ export class ResultModal {
   }
 
   public show(result: PickResult): void {
+    if (this.resizeDebounce) {
+      clearTimeout(this.resizeDebounce);
+      this.resizeDebounce = null;
+    }
     this.currentResult = result;
     this.isOpen = true;
     this.isChipVisible = false;
@@ -405,6 +409,14 @@ export class ResultModal {
 
     // 2. KHI HIỆN POPUP KẾT QUẢ ĐẦY ĐỦ
     if (this.isOpen) {
+      // 4S-04: Kiểm tra trạng thái Chế độ Trình chiếu NGAY TRƯỚC KHI tạo DOM
+      const isPresentation =
+        typeof document !== 'undefined' &&
+        (Boolean(document.body?.classList?.contains('presentation-mode')) ||
+         Boolean(document.documentElement?.classList?.contains('presentation-mode')));
+      const targetScale = isPresentation ? '1.22' : '1';
+      const presClass = isPresentation ? 'is-presentation-result' : '';
+
       const isCaptionsOn = captionsEnabled();
       const chosenCount = res.chosen.length;
 
@@ -474,7 +486,7 @@ export class ResultModal {
       const namesListJoined = res.chosen.map((p) => this.escapeHtml(p.name)).join(', ');
 
       this.container.innerHTML = `
-        <div class="result-floating-overlay" id="result-floating-overlay">
+        <div class="result-floating-overlay ${presClass}" id="result-floating-overlay" style="--result-target-scale: ${targetScale};">
           <div class="result-compact-card count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
             <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng -->
             <div class="result-cute-decorations" aria-hidden="true">
@@ -524,7 +536,7 @@ export class ResultModal {
       // 2. Kích hoạt Lan Can Bảo Vệ (Guardrails) kiểm soát tràn và khôi phục
       this.applyGuardrails();
 
-      // Quan sát thay đổi kích cỡ để tự động fit lại chữ (debounce 120ms chống lag theo F3)
+      // 4S-04: Quan sát thay đổi kích cỡ để tự động fit lại chữ khi cửa sổ thay đổi (bỏ qua lần kích hoạt mount đầu tiên)
       if (typeof ResizeObserver !== 'undefined') {
         if (this.resizeObserver) {
           this.resizeObserver.disconnect();
@@ -536,7 +548,12 @@ export class ResultModal {
         }
         const cardEl = this.container.querySelector('.result-compact-card');
         if (cardEl) {
+          let isInitialMount = true;
           this.resizeObserver = new ResizeObserver(() => {
+            if (isInitialMount) {
+              isInitialMount = false;
+              return; // Bỏ qua lần đo đầu tiên vì fit-text & guardrails đã chạy đồng bộ
+            }
             if (this.resizeDebounce) clearTimeout(this.resizeDebounce);
             this.resizeDebounce = setTimeout(() => {
               this.applyFitText();

@@ -1,4 +1,5 @@
-import { Application, Container, Graphics, Point, Text } from 'pixi.js';
+import { Application, Container, Graphics, Point, type Text } from 'pixi.js';
+import { createSyncedPixiText } from './style/font-sync';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
 import {
   createLampPost,
@@ -264,15 +265,11 @@ export class WorldScene {
 
     if (typeof document !== 'undefined') {
       try {
-        txt = new Text({
-          text: name,
-          style: {
-            fontFamily: 'Baloo 2, cursive, sans-serif',
-            fontSize: 26,
-            fontWeight: '800',
-            fill: 0x562B46,
-            align: 'center',
-          },
+        txt = createSyncedPixiText(name, {
+          fontSize: 26,
+          fontWeight: '800',
+          fill: 0x562B46,
+          align: 'center',
         });
         txt.anchor.set(0.5, 0.5);
         textW = txt.width;
@@ -567,6 +564,28 @@ export class WorldScene {
    */
   public getBackdropTheme(): BackdropTheme {
     return this.backdropTheme;
+  }
+
+  /**
+   * 4S-03: Áp dụng cấu hình chất lượng đồ họa & Ticker an toàn, không giật frame
+   */
+  public applyGraphicsQualityConfig(config: any): void {
+    if (!this.app) return;
+    const q = config.qualityLevel ?? config.qualityPreset ?? (config.reducedEffects ? 'thap' : 'auto');
+    const effectiveQ = q === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : q;
+    const profile = QUALITY_PROFILES[effectiveQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
+
+    if (this.app.renderer) {
+      const nextRes = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, profile.maxDpr);
+      if (this.app.renderer.resolution !== nextRes) {
+        this.app.renderer.resolution = nextRes;
+        this.app.renderer.resize(this.app.screen.width, this.app.screen.height);
+      }
+    }
+
+    if (config.maxFps !== undefined) {
+      this.app.ticker.maxFPS = Number(config.maxFps);
+    }
   }
 
   /**

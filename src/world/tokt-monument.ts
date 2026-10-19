@@ -468,15 +468,11 @@ export class TOKTMonumentController {
 
       const symContainer = new Container();
       try {
-        const txt = new Text({
-          text: symbols[i]!,
-          style: {
-            fontFamily: "'Baloo 2', 'Nunito', sans-serif",
-            fontSize: Math.round(15 * scale),
-            fontWeight: '800',
-            fill: colors[i % colors.length]!,
-            stroke: { color: 0x6B3A5B, width: 2.6 * scale },
-          },
+        const txt = createSyncedPixiText(symbols[i]!, {
+          fontSize: Math.round(15 * scale),
+          fontWeight: '800',
+          fill: colors[i % colors.length]!,
+          stroke: { color: 0x6B3A5B, width: 2.6 * scale, join: 'round' },
         });
         txt.anchor.set(0.5, 0.5);
         symContainer.addChild(txt);
@@ -568,6 +564,9 @@ export class TOKTMonumentController {
   }
 
   public update(delta: number): void {
+    // 4R-06: Không tốn CPU tính toán sin/cos cho 12 Text khi Đài TOKT đang ẩn (!config.toktMode)
+    if (!this.root.visible) return;
+
     const dt = delta * 0.05;
     this.animPhase += dt;
 
@@ -604,6 +603,25 @@ export class TOKTMonumentController {
         this.dustGfx.alpha = this.crackFadeTimer * 0.8;
       }
     }
+  }
+
+  /**
+   * 4R-06: Alias cập nhật idle với kiểm tra hiển thị để tối ưu hóa hiệu năng
+   */
+  public updateIdle(elapsedSec: number): void {
+    if (!this.root.visible) return;
+    this.update(elapsedSec);
+  }
+
+  /**
+   * 4R-06: Thu hồi sạch sẽ toàn bộ đối tượng đồ họa và text của Đài Biểu Tượng TOKT
+   */
+  public destroy(): void {
+    if (this.oct20CelebrationFX) {
+      this.oct20CelebrationFX.destroy();
+    }
+    this.symbols = [];
+    this.root.destroy({ children: true });
   }
 }
 

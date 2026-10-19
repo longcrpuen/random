@@ -1,4 +1,5 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
+import { createSyncedPixiText } from './style/font-sync';
 
 /**
  * 4M-05 & 4M-06: Quản lý hiển thị Ký Hiệu Toán Học TOKT & Hoa Anh Đào Đẳng Cấp ở LAYER TRÊN CÙNG (zIndex = 950000):
@@ -32,15 +33,11 @@ export class VictimToktAndSakuraOverlay {
       const sym = VictimToktAndSakuraOverlay.SYMBOLS[idx % VictimToktAndSakuraOverlay.SYMBOLS.length]!;
       const col = VictimToktAndSakuraOverlay.COLORS[idx % VictimToktAndSakuraOverlay.COLORS.length]!;
       try {
-        const t = new Text({
-          text: sym,
-          style: {
-            fontFamily: "'Baloo 2', 'Nunito', sans-serif",
-            fontSize: 20,
-            fontWeight: '900',
-            fill: col,
-            stroke: { color: 0x6b3a5b, width: 4.0 },
-          },
+        const t = createSyncedPixiText(sym, {
+          fontSize: 20,
+          fontWeight: '800',
+          fill: col,
+          stroke: { color: 0x6b3a5b, width: 4.0, join: 'round' },
         });
         t.anchor.set(0.5, 0.5);
         t.visible = false;

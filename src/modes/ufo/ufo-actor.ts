@@ -1,10 +1,10 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { buildCowPilot, type CowPilotActor, type CowPilotMood } from '../../world/character/pilot';
 import { getCreatureKind, buildCreature } from '../../world/character-builder';
-import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText } from '../../world/style/font-sync';
+import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText, createSyncedPixiText } from '../../world/style/font-sync';
 export type { CowPilotMood, CowPilotActor };
 
 /**
@@ -844,19 +844,15 @@ export class UFOActor {
       this.pilotSpeechOverlay.addChild(this.pilotSpeechBubbleGfx);
     }
     if (!this.pilotSpeechTextNode) {
-      this.pilotSpeechTextNode = new Text({
-        text: '',
-        style: new TextStyle({
-          fontFamily: SYNCED_APP_FONT_FAMILY,
-          fontSize: 24,
-          fontWeight: '800',
-          fill: WORLD_COLORS.strokePlum,
-          align: 'center',
-          wordWrap: true,
-          wordWrapWidth: 400,
-        }),
-        resolution: 2,
+      this.pilotSpeechTextNode = createSyncedPixiText('', {
+        fontSize: 24,
+        fontWeight: '800',
+        fill: WORLD_COLORS.strokePlum,
+        align: 'center',
+        wordWrap: true,
+        wordWrapWidth: 400,
       });
+      this.pilotSpeechTextNode.resolution = 2;
       this.pilotSpeechTextNode.anchor.set(0.5, 0.5);
       this.pilotSpeechOverlay.addChild(this.pilotSpeechTextNode);
     }

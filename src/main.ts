@@ -80,19 +80,84 @@ async function bootstrap(): Promise<void> {
         worldScene.populateCrowd(s.persons, s.config.fillerCount ?? 15);
       };
 
+      let lastCrowdFillerCount = state.config.fillerCount;
+      let lastShowZeroWeight = (state.config as any).showZeroWeightInScene;
+      let lastActorScale = state.config.actorScale;
+      let lastQualityPreset = (state.config as any).qualityPreset ?? state.config.qualityLevel;
+      let lastMaxFps = (state.config as any).maxFps;
+      let lastReducedEffects = state.config.reducedEffects;
+      let pendingCrowdRepopulate = false;
+
       globalEventBus.on('person:eliminated', syncEliminated);
       globalEventBus.on('pool:reset', syncEliminated);
       globalEventBus.on('lists:updated', repopulateCrowd);
       globalEventBus.on('avatar:changed', repopulateCrowd);
-      globalEventBus.on('config:updated', (newCfg: any) => {
-        repopulateCrowd();
-        if (newCfg) {
-          if (newCfg.bgmOn !== undefined) bgmManager.setEnabled(Boolean(newCfg.bgmOn));
-          if (newCfg.bgmVolume !== undefined) bgmManager.setVolume(Number(newCfg.bgmVolume));
-          if (newCfg.bgmTrackId !== undefined) bgmManager.setTrack(String(newCfg.bgmTrackId));
-          if (newCfg.showTributeBanner !== undefined || newCfg.tributeBanner !== undefined) {
-            setTributeBanner(Boolean(newCfg.showTributeBanner ?? newCfg.tributeBanner));
+      globalEventBus.on('config:updated', (payload: any) => {
+        const newCfg = payload?.config ?? payload;
+        if (!newCfg) return;
+
+        // 4S-01: Đồng bộ BGM an toàn, tuyệt đối không stop hay phát lại bài nhạc đang chạy
+        bgmManager.syncWithConfig(newCfg);
+
+        // 4S-03: Chỉ can thiệp vào Graphics Quality khi cài đặt đồ họa thực sự thay đổi
+        const curQuality = (newCfg as any).qualityPreset ?? newCfg.qualityLevel;
+        const curMaxFps = (newCfg as any).maxFps;
+        if (
+          curQuality !== lastQualityPreset ||
+          curMaxFps !== lastMaxFps ||
+          (newCfg.reducedEffects !== undefined && newCfg.reducedEffects !== lastReducedEffects)
+        ) {
+          lastQualityPreset = curQuality;
+          lastMaxFps = curMaxFps;
+          lastReducedEffects = newCfg.reducedEffects;
+          worldScene.applyGraphicsQualityConfig(newCfg);
+        }
+
+        if (newCfg.showTributeBanner !== undefined || newCfg.tributeBanner !== undefined) {
+          setTributeBanner(Boolean(newCfg.showTributeBanner ?? newCfg.tributeBanner));
+        }
+
+        // Cập nhật actorScale nếu thay đổi
+        if (newCfg.actorScale && newCfg.actorScale !== lastActorScale) {
+          lastActorScale = newCfg.actorScale;
+          if (!store.getState().isRunning) {
+            worldScene.crowdManager.setActorScale(newCfg.actorScale);
           }
+        }
+
+        // Kiểm tra xem cấu trúc đám đông có thực sự thay đổi không
+        const fillerChanged = newCfg.fillerCount !== undefined && newCfg.fillerCount !== lastCrowdFillerCount;
+        const zeroWeightChanged =
+          (newCfg.showZeroWeightInScene !== undefined && newCfg.showZeroWeightInScene !== lastShowZeroWeight) ||
+          ((newCfg as any).showZeroWeight !== undefined && (newCfg as any).showZeroWeight !== lastShowZeroWeight);
+
+        if (!fillerChanged && !zeroWeightChanged) {
+          // Âm lượng, pickCount, toktMode, soundOn... KHÔNG repopulate đám đông!
+          return;
+        }
+
+        if (fillerChanged) lastCrowdFillerCount = newCfg.fillerCount;
+        if (zeroWeightChanged) lastShowZeroWeight = newCfg.showZeroWeightInScene ?? (newCfg as any).showZeroWeight;
+
+        // Nếu đang trong lượt bốc, hoãn lại cho tới khi kết thúc vòng
+        if (store.getState().isRunning) {
+          pendingCrowdRepopulate = true;
+          return;
+        }
+
+        repopulateCrowd();
+      });
+
+      globalEventBus.on('round:end', () => {
+        if (pendingCrowdRepopulate) {
+          pendingCrowdRepopulate = false;
+          repopulateCrowd();
+        }
+      });
+      (globalEventBus as any).on('round:finished', () => {
+        if (pendingCrowdRepopulate) {
+          pendingCrowdRepopulate = false;
+          repopulateCrowd();
         }
       });
       if (typeof window !== 'undefined') {

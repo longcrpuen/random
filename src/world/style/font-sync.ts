@@ -17,6 +17,21 @@ export function normalizeVietnameseText(input: string): string {
   return (input ?? '').normalize('NFC');
 }
 
+export function unregisterSyncedPixiText(txt: Text | null | undefined): void {
+  if (txt) {
+    registeredPixiTexts.delete(txt);
+  }
+}
+
+export function getRegisteredPixiTextsCount(): number {
+  for (const txt of Array.from(registeredPixiTexts)) {
+    if (!txt || txt.destroyed) {
+      registeredPixiTexts.delete(txt);
+    }
+  }
+  return registeredPixiTexts.size;
+}
+
 export function refreshAllRegisteredPixiTexts(): void {
   for (const txt of Array.from(registeredPixiTexts)) {
     if (!txt || txt.destroyed) {
@@ -79,6 +94,11 @@ export function createSyncedPixiText(
   });
 
   registeredPixiTexts.add(textNode);
+  // 4R-02: Tự động gỡ khỏi Set ngay khi Text bị destroy để triệt tiêu 100% rò rỉ bộ nhớ qua nhiều vòng bốc!
+  textNode.once?.('destroyed', () => {
+    registeredPixiTexts.delete(textNode);
+  });
+
   return textNode;
 }
 

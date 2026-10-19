@@ -1151,18 +1151,24 @@ export const ufoMode: UFOPickMode = {
 
       chosenSprites.forEach((sprite) => {
         if (sprite && sprite.root && !sprite.root.destroyed) {
-          sprite.isControlled = false;
+          if (worldScene.crowdManager?.charactersContainer) {
+            worldScene.crowdManager.charactersContainer.addChild(sprite.root);
+          }
+          if (typeof sprite.resetAfterRoundCleanup === 'function') {
+            sprite.resetAfterRoundCleanup();
+          } else {
+            sprite.isControlled = false;
+            sprite.isCaptured = false;
+            sprite.isControlledByMode = false;
+            sprite.root.visible = true;
+            sprite.root.alpha = 1;
+            if (sprite.root.scale) sprite.root.scale.set(1, 1);
+            sprite.clearPose();
+          }
           if (sprite.built?.shadow) {
             sprite.built.shadow.visible = true;
             sprite.built.shadow.alpha = 0.18;
           }
-          if (worldScene.crowdManager?.charactersContainer) {
-            worldScene.crowdManager.charactersContainer.addChild(sprite.root);
-          }
-          sprite.root.visible = true;
-          sprite.root.alpha = 1;
-          if (sprite.root.scale) sprite.root.scale.set(1, 1);
-          sprite.clearPose();
         }
       });
 
@@ -1171,6 +1177,9 @@ export const ufoMode: UFOPickMode = {
           sprite.clearPose();
           sprite.restoreOuterBottomsAfterRound();
           sprite.setLevitationOffset(0);
+          if (typeof sprite.clearClothingGag === 'function') {
+            sprite.clearClothingGag();
+          }
         }
       });
 

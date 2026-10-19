@@ -1,8 +1,9 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
 import { StyleKit } from '../../world/style/stylekit';
 import { getTsunamiCoverageBounds } from './coverage';
+import { createSyncedPixiText } from '../../world/style/font-sync';
 
 export interface BoidFish {
   x: number;
@@ -909,15 +910,11 @@ export function spawnSwimmingToktMathSymbols(
     const vx = dir * (110 + (i % 4) * 35); // Bơi ngang cùng tốc độ với đàn cá
 
     try {
-      const txt = new Text({
-        text: symbols[i]!,
-        style: {
-          fontFamily: "'Baloo 2', 'Nunito', sans-serif",
-          fontSize: 26,
-          fontWeight: '900',
-          fill: colors[i % colors.length]!,
-          stroke: { color: 0x6B3A5B, width: 4.2 },
-        },
+      const txt = createSyncedPixiText(symbols[i]!, {
+        fontSize: 26,
+        fontWeight: '800',
+        fill: colors[i % colors.length]!,
+        stroke: { color: 0x6B3A5B, width: 4.2, join: 'round' },
       });
       txt.anchor.set(0.5, 0.5);
       txt.position.set(startX, baseY);

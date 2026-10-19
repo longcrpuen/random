@@ -609,11 +609,25 @@ export class AppStore {
     } else if (mergedPatch.picksPerRound !== undefined && mergedPatch.pickCount === undefined) {
       mergedPatch.pickCount = mergedPatch.picksPerRound;
     }
+
+    const prevCfg = this.state.config;
+    const nextCfg = sanitizeConfig({ ...prevCfg, ...mergedPatch });
+
+    // 4S-05: Kiểm tra các trường thực sự thay đổi qua shallow diff:
+    const changedKeys = (Object.keys(nextCfg) as Array<keyof Config>).filter(
+      (k) => JSON.stringify(prevCfg[k]) !== JSON.stringify(nextCfg[k])
+    );
+
+    // Nếu không có bất kỳ giá trị nào thực sự thay đổi -> return ngay lập tức, không phát sự kiện thừa!
+    if (changedKeys.length === 0) {
+      return;
+    }
+
     this.state = {
       ...this.state,
-      config: sanitizeConfig({ ...this.state.config, ...mergedPatch }),
+      config: nextCfg,
     };
-    globalEventBus.emit('config:updated', { config: this.state.config });
+    globalEventBus.emit('config:updated', { config: nextCfg, changedKeys });
     this.notify();
   }
 

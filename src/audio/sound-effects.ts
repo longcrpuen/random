@@ -1244,28 +1244,43 @@ class SoundEffectsManager {
   }
 
   /**
-   * 4Q-04: Hiệu ứng âm thanh Quả Rắm Hồng Hoa Anh Đào & Ký Tự Toán Học (TOKT Mode)
-   * Kết hợp tiếng rắm bựa trầm với tiếng chuông lấp lánh (Magical Sparkle Chime)
+   * 4R-04 & 4Q-04: Âm thanh Quả Rắm Hồng Hoa Anh Đào & Ký Hiệu Toán Học (Độc quyền Chế độ TOKT ở Mode Bồ Nông)
+   * - Kết hợp tiếng rắm trầm hài hước với chuỗi Chuông Pha Lê Lấp Lánh (Magical Sakura Sparkle Chime),
+   *   đi qua getAudioContext() để tuân thủ 100% config.soundOn, config.soundVolume và Master Limiter!
    */
   public playPelicanToktPinkMathFartSfx(): void {
-    this.playCartoonFartBlast();
     const ctx = this.getAudioContext();
     if (!ctx) return;
+
+    // Lớp 1: Tiếng rắm hoạt hình trầm ấm nền:
+    this.playCartoonFartBlast();
+
+    // Lớp 2: Chuỗi 5 nốt Chuông Hoa Anh Đào & Toán Học lấp lánh (C5 - E5 - G5 - B5 - E6):
     const now = ctx.currentTime;
     try {
-      const chimeFreqs = [1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
-      chimeFreqs.forEach((freq, idx) => {
+      const sparkleNotes = [523.25, 659.25, 783.99, 987.77, 1318.51];
+      sparkleNotes.forEach((freq, idx) => {
+        const t0 = now + 0.04 + idx * 0.065;
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
+
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
-        gain.gain.setValueAtTime(0.001, now + idx * 0.06);
-        gain.gain.linearRampToValueAtTime(0.045, now + idx * 0.06 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.06 + 0.45);
-        osc.connect(gain);
+        osc.frequency.setValueAtTime(freq, t0);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1800, t0);
+
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.055, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.36);
+
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now + idx * 0.06);
-        osc.stop(now + idx * 0.06 + 0.48);
+
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
       });
     } catch {
       /* ignore audio error in headless */

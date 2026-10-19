@@ -7,6 +7,7 @@ import { SpitParticlesEffect } from './spit-particles';
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
 import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
+import { store } from '../../core/store';
 import { audio } from '../../audio/api';
 import { soundEffects } from '../../audio/sound-effects';
 import { speech } from '../../world/speech';
@@ -289,62 +290,22 @@ export function drawPelicanCartoonFartBlast(
 }
 
 /**
- * 4O-03 & 4Q-04: Âm thanh quả rắm khổng lồ có bảo hiểm WebAudio trực tiếp
- * Hỗ trợ chế độ TOKT phát âm thanh Rắm Hồng lấp lánh (Sparkle Chime)
+ * 4R-04 & 4Q-04: Âm thanh quả rắm khổng lồ (thường & TOKT)
+ * - Kiểm tra nghiêm ngặt config.soundOn && config.soundVolume > 0
+ * - Định tuyến 100% qua SoundEffectsManager (playPelicanToktPinkMathFartSfx / playCartoonFartBlast)
+ * - Xóa bỏ hoàn toàn việc tạo new AudioContext() thô ngoài luồng!
  */
 export function playGuaranteedPelicanFartBlastSfx(isToktMode = false): void {
+  const cfg = store.getState().config;
+  if (!cfg.soundOn || (typeof cfg.soundVolume === 'number' && cfg.soundVolume <= 0)) {
+    return;
+  }
   try {
-    if (isToktMode) {
-      soundEffects.playPelicanToktPinkMathFartSfx?.();
+    if (isToktMode && typeof soundEffects.playPelicanToktPinkMathFartSfx === 'function') {
+      soundEffects.playPelicanToktPinkMathFartSfx();
     } else {
       soundEffects.playCartoonFartBlast?.();
     }
-  } catch {
-    // ignore
-  }
-  // Dự phòng phát trực tiếp bằng WebAudio để 100% luôn nghe thấy tiếng Rắm Sấm Sét hài hước:
-  try {
-    const AudioCtx =
-      typeof window !== 'undefined'
-        ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-        : null;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const osc = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(130, now);
-    osc.frequency.exponentialRampToValueAtTime(46, now + 0.68);
-
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(24, now);
-    lfoGain.gain.setValueAtTime(32, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(540, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
-    gain.gain.setValueAtTime(0.14, now + 0.48);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + 0.74);
-    lfo.stop(now + 0.74);
-    setTimeout(() => ctx.close().catch(() => {}), 900);
   } catch {
     // ignore headless
   }
@@ -1089,17 +1050,31 @@ export const pelicanMode: PickMode = {
 
         // Phục hồi nguyên vẹn các nhân vật theo kích cỡ actorScale
         chosenSprites.forEach((sprite) => {
-          sprite.root.visible = true;
-          sprite.root.alpha = 1;
-          sprite.root.scale.set(1, 1);
-          sprite.root.rotation = 0;
-          sprite.resetPose();
-          if (sprite.bubble) {
-            sprite.bubble.restoreName();
-            sprite.bubble.setVisible(true);
+          if (sprite && sprite.root && !sprite.root.destroyed) {
+            if (typeof sprite.resetAfterRoundCleanup === 'function') {
+              sprite.resetAfterRoundCleanup();
+            } else {
+              sprite.root.visible = true;
+              sprite.root.alpha = 1;
+              sprite.root.scale.set(1, 1);
+              sprite.root.rotation = 0;
+              sprite.isCaptured = false;
+              sprite.isControlledByMode = false;
+              sprite.isControlled = false;
+              sprite.isSpeechBlocked = false;
+              sprite.resetPose();
+              if (sprite.bubble) {
+                sprite.bubble.restoreName();
+                sprite.bubble.setVisible(true);
+              }
+            }
           }
         });
-        allSprites.forEach((s) => s.resetPose());
+        allSprites.forEach((s) => {
+          if (s && !s.root?.destroyed) {
+            s.resetPose();
+          }
+        });
 
         backdrop.resetEffect('wind');
         backdrop.resetEffect('shake');

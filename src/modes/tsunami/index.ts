@@ -971,22 +971,34 @@ export const tsunamiMode: TsunamiPickMode = {
         for (const s of worldScene.crowdManager.sprites) {
           const orig = initialPositions.get(s);
           if (orig) {
-            s.x = orig.x;
-            s.y = orig.y;
             s.direction = orig.dir;
-            s.root.scale.set(orig.scaleX, orig.scaleY);
           }
-          s.root.alpha = 1;
-          s.isControlled = false;
-          s.floatOffsetY = 0;
-          s.floatRotation = 0;
-          s.floatScaleX = 1;
-          s.floatScaleY = 1;
-          s.unlockPose();
-          s.resetPose();
-          if (s.bubble) {
-            s.bubble.restoreName();
-            s.bubble.setVisible(s.alive);
+          if (typeof s.resetAfterRoundCleanup === 'function') {
+            s.resetAfterRoundCleanup(orig ? { x: orig.x, y: orig.y } : undefined);
+          } else {
+            if (orig) {
+              s.x = orig.x;
+              s.y = orig.y;
+              s.root.scale.set(orig.scaleX, orig.scaleY);
+            }
+            s.root.alpha = 1;
+            s.isControlled = false;
+            s.isCaptured = false;
+            s.isControlledByMode = false;
+            s.isSpeechBlocked = false;
+            s.floatOffsetY = 0;
+            s.floatRotation = 0;
+            s.floatScaleX = 1;
+            s.floatScaleY = 1;
+            s.unlockPose();
+            s.resetPose();
+            if (s.bubble) {
+              s.bubble.restoreName();
+              s.bubble.setVisible(s.alive);
+            }
+          }
+          if (orig) {
+            s.root.scale.set(orig.scaleX, orig.scaleY);
           }
         }
       }

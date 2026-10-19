@@ -1,7 +1,7 @@
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import { WORLD_COLORS } from './types';
 import { captionsEnabled } from '../core/quips';
-import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText } from './style/font-sync';
+import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText, createSyncedPixiText } from './style/font-sync';
 
 /**
  * Kiểm tra xem tính năng câu thoại hài hước có đang bật không (qua quips.captionsEnabled)
@@ -54,21 +54,14 @@ export class NameBubble {
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.originalFontSize = fontSize;
 
-    // Kiểu chữ chuẩn phông đồng bộ bo tròn tiếng Việt đầy đủ dấu
-    const style = new TextStyle({
-      fontFamily: SYNCED_APP_FONT_FAMILY,
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
+    this.textNode = createSyncedPixiText(displayName, {
       fontSize,
       fontWeight: '700',
       fill: WORLD_COLORS.strokePlum,
       align: 'center',
     });
-
-    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
-    this.textNode = new Text({
-      text: displayName,
-      style,
-      resolution: Math.max(2, Math.min(3, dpr * 1.5)),
-    });
+    this.textNode.resolution = Math.max(2, Math.min(3, dpr * 1.5));
     this.textNode.anchor.set(0.5, 0.5);
 
     this.bgGraphics = new Graphics();
@@ -357,17 +350,13 @@ export class NameBubble {
       this.speechContainer = new Container();
       this.speechContainer.label = 'SpeechCaptionContainer';
       this.speechBg = new Graphics();
-      this.speechTextNode = new Text({
-        text: '',
-        style: new TextStyle({
-          fontFamily: 'Baloo 2, cursive, sans-serif',
-          fontSize: 8.0,
-          fontWeight: '700',
-          fill: WORLD_COLORS.strokePlum,
-          align: 'center',
-        }),
-        resolution: 2,
+      this.speechTextNode = createSyncedPixiText('', {
+        fontSize: 8.0,
+        fontWeight: '700',
+        fill: WORLD_COLORS.strokePlum,
+        align: 'center',
       });
+      this.speechTextNode.resolution = 2;
       this.speechTextNode.anchor.set(0.5, 0.5);
       this.speechContainer.addChild(this.speechBg);
       this.speechContainer.addChild(this.speechTextNode);
@@ -378,7 +367,7 @@ export class NameBubble {
       return;
     }
 
-    this.speechTextNode.text = text;
+    this.speechTextNode.text = normalizeVietnameseText(text);
     // Cỡ chữ <= 60% cỡ chữ bảng tên theo 4D-5
     const nameFontSize = this.originalFontSize || 13;
     const captionFontSize = Math.min(8.0, Math.floor(nameFontSize * 0.60));
@@ -425,7 +414,7 @@ export class NameBubble {
       this.setVisible(true);
       return;
     }
-    this.textNode.text = text;
+    this.textNode.text = normalizeVietnameseText(text);
     // Cỡ chữ thoại người ngoài <= 10px để không lấn át bảng tên người trúng (4D-5)
     this.textNode.style.fontSize = isPanic ? Math.min(10, this.originalFontSize) : this.originalFontSize;
     this.recomputeTextWidth();

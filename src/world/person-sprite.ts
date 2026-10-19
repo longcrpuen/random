@@ -485,6 +485,79 @@ export class PersonSprite implements Actor {
     }
   }
 
+  public clearClothingGag(): void {
+    this.maleGagPose = null;
+    this.femaleHoldingSkirt = false;
+    this.neutralCatchingItem = false;
+    this.setBlushVisible(false);
+  }
+
+  public setFloatingOffset(_x: number, y: number, sx: number = 1, sy: number = sx): void {
+    this.floatOffsetY = y;
+    this.floatRotation = 0;
+    this.floatScaleX = sx;
+    this.floatScaleY = sy;
+    if (this.built?.root) {
+      this.built.root.y = y;
+    }
+  }
+
+  /**
+   * 4R-03: Khôi phục toàn vẹn 100% trạng thái của PersonSprite trong khối `finally` của mọi Mode.
+   * Đảm bảo khi `removeAfterPick === false`, các nhân vật vừa trúng giải hoặc vừa hoảng loạn
+   * sẽ lập tức quay lại đi bộ bình thường trên vỉa hè, hiển thị rõ ràng, mặc lại đủ trang phục và phát thoại bình thường!
+   */
+  public resetAfterRoundCleanup(restorePos?: { x: number; y: number }): void {
+    this.isCaptured = false;
+    this.isControlledByMode = false;
+    this.isControlled = false;
+    this.isPanicking = false;
+    this.isStrugglingFloating = false;
+    this.isSpeechBlocked = false;
+
+    this.setFloatingOffset(0, 0, 1, 1);
+    this.restoreOuterBottomsAfterRound();
+    this.unlockPose();
+    this.resetPose();
+    this.clearClothingGag();
+
+    this.root.visible = true;
+    this.root.alpha = 1;
+    this.root.rotation = 0;
+    this.root.scale.set(1, 1);
+    this.root.tint = 0xffffff;
+
+    if (this.built?.root) {
+      this.built.root.y = 0;
+      this.built.root.rotation = 0;
+    }
+
+    if (this.nameBubble) {
+      this.nameBubble.setHighlightedWinnerStyle(false);
+      this.nameBubble.restoreName();
+      this.nameBubble.root.renderable = true;
+      this.nameBubble.root.visible = true;
+      this.nameBubble.root.alpha = 1;
+      this.nameBubble.root.scale.set(1, 1);
+      this.nameBubble.setVisible(true);
+    }
+
+    stage.hideWinnerNamePill(this.person?.id || this.id);
+
+    if (restorePos && Number.isFinite(restorePos.x) && Number.isFinite(restorePos.y)) {
+      this.x = Math.max(60, Math.min(1860, restorePos.x));
+      this.y = Math.max(296, Math.min(784, restorePos.y));
+    } else {
+      this.x = Math.max(60, Math.min(1860, Number.isFinite(this.x) ? this.x : 960));
+      this.y = Math.max(296, Math.min(784, Number.isFinite(this.y) ? this.y : 520));
+    }
+
+    this.root.position.set(this.x, this.y);
+    if (this.speed < 0.05) {
+      this.speed = 0.45;
+    }
+  }
+
   public syncTopmostCapturedNamePosition(): void {
     stage.syncWinnerNamePillPosition(this);
     // 4F-09: Đảm bảo ô tên nhỏ gốc không bao giờ tự bật lại khi isCaptured === true

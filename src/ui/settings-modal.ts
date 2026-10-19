@@ -13,15 +13,89 @@ export class SettingsModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
   private isDraggingSlider: boolean = false;
+  private isInternalUpdate: boolean = false;
 
   constructor(container: HTMLElement) {
     this.container = container;
     store.subscribe(() => {
-      // 4L-13: Khi đang giữ chuột kéo slider thì không re-render modal để thanh trượt mượt mà
-      if (this.isOpen && !this.isDraggingSlider) {
-        this.render();
+      // 4L-13 & 4S-02: Khi modal đang mở, TUYỆT ĐỐI không gọi this.render() xóa trắng DOM!
+      // Cập nhật giá trị hiển thị tại chỗ qua syncInPlace()
+      if (this.isOpen && !this.isDraggingSlider && !this.isInternalUpdate) {
+        this.syncInPlace();
       }
     });
+  }
+
+  public syncInPlace(): void {
+    if (!this.isOpen || this.isDraggingSlider || this.isInternalUpdate) return;
+    const cfg = store.getState().config;
+
+    const soundCheck = document.getElementById('check-sound-on') as HTMLInputElement | null;
+    if (soundCheck && soundCheck.checked !== Boolean(cfg.soundOn)) {
+      soundCheck.checked = Boolean(cfg.soundOn);
+    }
+    const bgmCheck = document.getElementById('check-bgm-on') as HTMLInputElement | null;
+    if (bgmCheck && bgmCheck.checked !== Boolean(cfg.bgmOn)) {
+      bgmCheck.checked = Boolean(cfg.bgmOn);
+    }
+    const soundVolumeSlider = document.getElementById('input-sound-volume') as HTMLInputElement | null;
+    if (soundVolumeSlider && document.activeElement !== soundVolumeSlider) {
+      soundVolumeSlider.value = String(Math.round((cfg.soundVolume ?? 0.5) * 100));
+      const display = document.getElementById('display-sound-volume');
+      if (display) display.textContent = `${soundVolumeSlider.value}%`;
+    }
+    const bgmVolumeSlider = document.getElementById('input-bgm-volume') as HTMLInputElement | null;
+    if (bgmVolumeSlider && document.activeElement !== bgmVolumeSlider) {
+      bgmVolumeSlider.value = String(Math.round((cfg.bgmVolume ?? 0.5) * 100));
+      const display = document.getElementById('display-bgm-volume');
+      if (display) display.textContent = `${bgmVolumeSlider.value}%`;
+    }
+
+    const conditionCards = this.container.querySelectorAll('.condition-option-card, .condition-list .radio-card');
+    if (conditionCards.length > 0) {
+      const currentMode = cfg.pickConditionMode || 'none';
+      conditionCards.forEach((c) => {
+        const val = c.getAttribute('data-condition-option') || c.getAttribute('data-condition-val');
+        const isMatch = val === currentMode;
+        c.classList.toggle('is-selected', isMatch);
+        c.classList.toggle('active', isMatch);
+        c.setAttribute('aria-checked', String(isMatch));
+        const r = c.querySelector<HTMLInputElement>('input[type="radio"]');
+        if (r) r.checked = isMatch;
+        const quota = c.querySelector<HTMLElement>('.condition-custom-quota-inline');
+        if (quota) {
+          quota.style.display = isMatch ? 'inline-flex' : 'none';
+          const maleInput = quota.querySelector<HTMLInputElement>('[data-quota-male]');
+          if (maleInput && document.activeElement !== maleInput) {
+            maleInput.value = String(cfg.customMinMale ?? 1);
+          }
+          const femaleInput = quota.querySelector<HTMLInputElement>('[data-quota-female]');
+          if (femaleInput && document.activeElement !== femaleInput) {
+            femaleInput.value = String(cfg.customMinFemale ?? 1);
+          }
+        }
+      });
+      const badgeEl = this.container.querySelector<HTMLElement>('[data-condition-badge]');
+      if (badgeEl) {
+        const modeLabels: Record<string, string> = {
+          none: 'Tự do (Ngẫu nhiên)',
+          pair_mf: '👫 Cân bằng 1 Nam - 1 Nữ',
+          only_female: '👩 Chỉ Nữ',
+          only_male: '👨 Chỉ Nam',
+          custom_quota: '⚙️ Tùy chỉnh X Nam + Y Nữ',
+        };
+        badgeEl.textContent = modeLabels[currentMode] || currentMode;
+      }
+    }
+  }
+
+  private updateConfigSafely(partial: any): void {
+    this.isInternalUpdate = true;
+    try {
+      store.updateConfig(partial);
+    } finally {
+      this.isInternalUpdate = false;
+    }
   }
 
   public open(): void {
@@ -503,42 +577,67 @@ export class SettingsModal {
           </div>
         </div>
 
-        <div class="setting-row setting-row-vertical">
-          <div class="setting-info">
-            <span class="setting-label">Điều kiện kết hợp (khi bốc ≥ 2 người)</span>
-            <span class="setting-desc">Ghép cặp cân bằng Nam - Nữ, chỉ Nữ, chỉ Nam hoặc tùy chỉnh</span>
+        <!-- 4T-01: Lưới 2 Cột Cân Đối cho mục Điều kiện kết hợp (khi bốc >= 2 người) -->
+        <div class="setting-row setting-row--condition-balanced">
+          <div class="condition-section-header">
+            <div class="condition-section-title-group">
+              <span class="setting-label">Điều kiện kết hợp (khi bốc ≥ 2 người)</span>
+              <span class="setting-desc">Ghép cặp cân bằng Nam - Nữ, chỉ Nữ, chỉ Nam hoặc tùy chỉnh</span>
+            </div>
+            <span class="condition-active-badge" data-condition-badge id="condition-active-badge">${
+              config.pickConditionMode === 'pair_mf'
+                ? '👫 Cân bằng 1 Nam - 1 Nữ'
+                : config.pickConditionMode === 'only_female'
+                ? '👩 Chỉ Nữ'
+                : config.pickConditionMode === 'only_male'
+                ? '👨 Chỉ Nam'
+                : config.pickConditionMode === 'custom_quota'
+                ? '⚙️ Tùy chỉnh X Nam + Y Nữ'
+                : 'Tự do (Ngẫu nhiên)'
+            }</span>
           </div>
-          <div class="radio-card-list condition-list" id="setting-condition-radio-list">
-            <div class="radio-card ${config.pickConditionMode === 'none' || !config.pickConditionMode ? 'active' : ''}" data-condition-val="none" role="radio" aria-checked="${config.pickConditionMode === 'none' || !config.pickConditionMode}">
-              <span class="radio-indicator"></span>
-              <div class="radio-card-content">
-                <span class="radio-card-title">Tự do (Ngẫu nhiên)</span>
+
+          <div class="condition-options-grid condition-list" role="radiogroup" aria-label="Điều kiện kết hợp khi bốc từ 2 người trở lên">
+            <label class="condition-option-card radio-card ${config.pickConditionMode === 'none' || !config.pickConditionMode ? 'is-selected active' : ''}" data-condition-option="none" data-condition-val="none" role="radio" aria-checked="${config.pickConditionMode === 'none' || !config.pickConditionMode}">
+              <input type="radio" name="pickConditionMode" value="none" ${config.pickConditionMode === 'none' || !config.pickConditionMode ? 'checked' : ''} class="condition-radio-input" />
+              <span class="condition-radio-custom-dot radio-indicator"></span>
+              <span class="condition-option-text">Tự do (Ngẫu nhiên)</span>
+            </label>
+
+            <label class="condition-option-card radio-card ${config.pickConditionMode === 'pair_mf' ? 'is-selected active' : ''}" data-condition-option="pair_mf" data-condition-val="pair_mf" role="radio" aria-checked="${config.pickConditionMode === 'pair_mf'}">
+              <input type="radio" name="pickConditionMode" value="pair_mf" ${config.pickConditionMode === 'pair_mf' ? 'checked' : ''} class="condition-radio-input" />
+              <span class="condition-radio-custom-dot radio-indicator"></span>
+              <span class="condition-option-text">👫 Cân bằng 1 Nam - 1 Nữ</span>
+            </label>
+
+            <label class="condition-option-card radio-card ${config.pickConditionMode === 'only_female' ? 'is-selected active' : ''}" data-condition-option="only_female" data-condition-val="only_female" role="radio" aria-checked="${config.pickConditionMode === 'only_female'}">
+              <input type="radio" name="pickConditionMode" value="only_female" ${config.pickConditionMode === 'only_female' ? 'checked' : ''} class="condition-radio-input" />
+              <span class="condition-radio-custom-dot radio-indicator"></span>
+              <span class="condition-option-text">👩 Chỉ Nữ</span>
+            </label>
+
+            <label class="condition-option-card radio-card ${config.pickConditionMode === 'only_male' ? 'is-selected active' : ''}" data-condition-option="only_male" data-condition-val="only_male" role="radio" aria-checked="${config.pickConditionMode === 'only_male'}">
+              <input type="radio" name="pickConditionMode" value="only_male" ${config.pickConditionMode === 'only_male' ? 'checked' : ''} class="condition-radio-input" />
+              <span class="condition-radio-custom-dot radio-indicator"></span>
+              <span class="condition-option-text">👨 Chỉ Nam</span>
+            </label>
+
+            <label class="condition-option-card condition-option-card--full radio-card ${config.pickConditionMode === 'custom_quota' ? 'is-selected active' : ''}" data-condition-option="custom_quota" data-condition-val="custom_quota" role="radio" aria-checked="${config.pickConditionMode === 'custom_quota'}">
+              <input type="radio" name="pickConditionMode" value="custom_quota" ${config.pickConditionMode === 'custom_quota' ? 'checked' : ''} class="condition-radio-input" />
+              <span class="condition-radio-custom-dot radio-indicator"></span>
+              <span class="condition-option-text">⚙️ Tùy chỉnh X Nam + Y Nữ</span>
+              <div class="condition-custom-quota-inline" style="display: ${config.pickConditionMode === 'custom_quota' ? 'inline-flex' : 'none'};">
+                <label class="quota-mini-field">
+                  <input type="number" min="0" max="20" value="${config.customMinMale ?? 1}" class="quota-mini-input" data-quota-male />
+                  <span>Nam</span>
+                </label>
+                <span class="quota-plus">+</span>
+                <label class="quota-mini-field">
+                  <input type="number" min="0" max="20" value="${config.customMinFemale ?? 1}" class="quota-mini-input" data-quota-female />
+                  <span>Nữ</span>
+                </label>
               </div>
-            </div>
-            <div class="radio-card ${config.pickConditionMode === 'pair_mf' ? 'active' : ''}" data-condition-val="pair_mf" role="radio" aria-checked="${config.pickConditionMode === 'pair_mf'}">
-              <span class="radio-indicator"></span>
-              <div class="radio-card-content">
-                <span class="radio-card-title">👫 Cân bằng 1 Nam - 1 Nữ</span>
-              </div>
-            </div>
-            <div class="radio-card ${config.pickConditionMode === 'only_female' ? 'active' : ''}" data-condition-val="only_female" role="radio" aria-checked="${config.pickConditionMode === 'only_female'}">
-              <span class="radio-indicator"></span>
-              <div class="radio-card-content">
-                <span class="radio-card-title">👩 Chỉ Nữ</span>
-              </div>
-            </div>
-            <div class="radio-card ${config.pickConditionMode === 'only_male' ? 'active' : ''}" data-condition-val="only_male" role="radio" aria-checked="${config.pickConditionMode === 'only_male'}">
-              <span class="radio-indicator"></span>
-              <div class="radio-card-content">
-                <span class="radio-card-title">👨 Chỉ Nam</span>
-              </div>
-            </div>
-            <div class="radio-card ${config.pickConditionMode === 'custom_quota' ? 'active' : ''}" data-condition-val="custom_quota" role="radio" aria-checked="${config.pickConditionMode === 'custom_quota'}">
-              <span class="radio-indicator"></span>
-              <div class="radio-card-content">
-                <span class="radio-card-title">⚙️ Tùy chỉnh X Nam + Y Nữ</span>
-              </div>
-            </div>
+            </label>
           </div>
         </div>
 
@@ -786,7 +885,7 @@ export class SettingsModal {
         const modeVal = target.getAttribute('data-mode-val');
         if (modeVal) {
           updateRadioGroup('#group-mode-selection', target);
-          store.updateConfig({ modeSelection: modeVal });
+          this.updateConfigSafely({ modeSelection: modeVal });
         }
       });
     });
@@ -795,7 +894,7 @@ export class SettingsModal {
     const handleModeWeightChange = (modeId: string, rawVal: number) => {
       const sanitized = sanitizeModeWeight(rawVal);
       const currentWeights = { ...store.getState().config.modeWeights, [modeId]: sanitized };
-      store.updateConfig({ modeWeights: currentWeights });
+      this.updateConfigSafely({ modeWeights: currentWeights });
 
       // Cập nhật giá trị hiển thị trên slider & input số
       const slider = this.container.querySelector(`.mode-weight-slider[data-mode="${modeId}"]`) as HTMLInputElement | null;
@@ -847,7 +946,7 @@ export class SettingsModal {
 
       // Nếu mode đang chọn vừa bị tắt (weight = 0), tự động chuyển về surprise
       if (sanitized === 0 && store.getState().config.modeSelection === modeId) {
-        store.updateConfig({ modeSelection: 'surprise' });
+        this.updateConfigSafely({ modeSelection: 'surprise' });
         updateRadioGroup('#group-mode-selection', this.container.querySelector('#group-mode-selection [data-mode-val="surprise"]') as HTMLElement);
       }
 
@@ -924,7 +1023,7 @@ export class SettingsModal {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ai_bi_hut_actor_scale', scaleVal);
           }
-          store.updateConfig({ actorScale: scaleVal } as any);
+          this.updateConfigSafely({ actorScale: scaleVal } as any);
         }
       });
     });
@@ -939,7 +1038,7 @@ export class SettingsModal {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ai_bi_hut_claw_speed', speedVal);
           }
-          store.updateConfig({ clawSpeed: speedVal } as any);
+          this.updateConfigSafely({ clawSpeed: speedVal } as any);
         }
       });
     });
@@ -956,7 +1055,7 @@ export class SettingsModal {
             // Ignore
           }
         }
-        store.updateConfig({
+        this.updateConfigSafely({
           showTributeBanner: enabled,
           tributeBanner: enabled,
           oct20BannerOn: enabled,
@@ -983,7 +1082,7 @@ export class SettingsModal {
             // Ignore
           }
         }
-        store.updateConfig({ cameraFocus: cameraFocusCheck.checked } as any);
+        this.updateConfigSafely({ cameraFocus: cameraFocusCheck.checked } as any);
       };
     }
 
@@ -991,7 +1090,7 @@ export class SettingsModal {
     const toktModeCheck = document.getElementById('check-tokt-mode') as HTMLInputElement | null;
     if (toktModeCheck) {
       toktModeCheck.onchange = () => {
-        store.updateConfig({ toktMode: toktModeCheck.checked });
+        this.updateConfigSafely({ toktMode: toktModeCheck.checked });
       };
     }
 
@@ -1002,7 +1101,7 @@ export class SettingsModal {
         const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
         if (dramaVal) {
           updateRadioGroup('#group-drama-level', target);
-          store.updateConfig({ dramaLevel: dramaVal });
+          this.updateConfigSafely({ dramaLevel: dramaVal });
         }
       });
     });
@@ -1015,7 +1114,7 @@ export class SettingsModal {
         if (qualityVal) {
           updateRadioGroup('#group-quality-selection', target);
           const reducedEffects = qualityVal === 'thap';
-          store.updateConfig({ qualityLevel: qualityVal, reducedEffects });
+          this.updateConfigSafely({ qualityLevel: qualityVal, reducedEffects });
         }
       });
     });
@@ -1023,7 +1122,7 @@ export class SettingsModal {
     // 5. Sound & Controls
     const soundCheck = document.getElementById('check-sound-on') as HTMLInputElement | null;
     if (soundCheck) {
-      soundCheck.onchange = () => store.updateConfig({ soundOn: soundCheck.checked });
+      soundCheck.onchange = () => this.updateConfigSafely({ soundOn: soundCheck.checked });
     }
 
     const volumeSlider = document.getElementById('input-sound-volume') as HTMLInputElement | null;
@@ -1033,7 +1132,7 @@ export class SettingsModal {
         const val = parseInt(volumeSlider.value, 10);
         volumeDisplay.textContent = `${val}%`;
         const volFloat = Math.max(0, Math.min(1, val / 100));
-        store.updateConfig({ soundVolume: volFloat });
+        this.updateConfigSafely({ soundVolume: volFloat });
         soundEffects.setVolume(volFloat);
       };
     }
@@ -1042,7 +1141,7 @@ export class SettingsModal {
     const bgmCheck = document.getElementById('check-bgm-on') as HTMLInputElement | null;
     if (bgmCheck) {
       bgmCheck.onchange = () => {
-        store.updateConfig({ bgmOn: bgmCheck.checked });
+        this.updateConfigSafely({ bgmOn: bgmCheck.checked });
         bgmManager.setEnabled(bgmCheck.checked);
       };
     }
@@ -1052,7 +1151,7 @@ export class SettingsModal {
       btn.addEventListener('click', () => {
         const trackId = btn.getAttribute('data-track-id');
         if (trackId) {
-          store.updateConfig({ bgmTrackId: trackId });
+          this.updateConfigSafely({ bgmTrackId: trackId });
           bgmManager.setTrack(trackId);
           bgmTrackButtons.forEach((b) => {
             b.classList.remove('active');
@@ -1073,7 +1172,7 @@ export class SettingsModal {
         const val = parseInt(bgmVolumeSlider.value, 10);
         bgmVolumeDisplay.textContent = `${val}%`;
         const volFloat = Math.max(0, Math.min(1, val / 100));
-        store.updateConfig({ bgmVolume: volFloat });
+        this.updateConfigSafely({ bgmVolume: volFloat });
         bgmManager.setVolume(volFloat);
       };
     }
@@ -1086,7 +1185,7 @@ export class SettingsModal {
         const file = inputUploadBgm.files?.[0];
         if (file) {
           const track = await bgmManager.addCustomTrack(file);
-          store.updateConfig({ bgmTrackId: track.id });
+          this.updateConfigSafely({ bgmTrackId: track.id });
           this.render();
         }
       };
@@ -1094,7 +1193,7 @@ export class SettingsModal {
 
     const reducedEffectsCheck = document.getElementById('check-reduced-effects') as HTMLInputElement | null;
     if (reducedEffectsCheck) {
-      reducedEffectsCheck.onchange = () => store.updateConfig({ reducedEffects: reducedEffectsCheck.checked });
+      reducedEffectsCheck.onchange = () => this.updateConfigSafely({ reducedEffects: reducedEffectsCheck.checked });
     }
 
     // 6. Rules checkboxes & sliders
@@ -1112,25 +1211,61 @@ export class SettingsModal {
       };
     }
 
-    const conditionCards = this.container.querySelectorAll('.condition-list .radio-card');
+    const conditionCards = this.container.querySelectorAll('.condition-option-card, .condition-list .radio-card');
+    const badgeEl = this.container.querySelector<HTMLElement>('[data-condition-badge]');
+    const modeLabels: Record<string, string> = {
+      none: 'Tự do (Ngẫu nhiên)',
+      pair_mf: '👫 Cân bằng 1 Nam - 1 Nữ',
+      only_female: '👩 Chỉ Nữ',
+      only_male: '👨 Chỉ Nam',
+      custom_quota: '⚙️ Tùy chỉnh X Nam + Y Nữ',
+    };
+
     conditionCards.forEach((card) => {
-      (card as HTMLElement).onclick = () => {
-        const val = card.getAttribute('data-condition-val') as any;
+      (card as HTMLElement).onclick = (e) => {
+        const target = e.target as HTMLElement;
+        if (target && target.closest('.condition-custom-quota-inline')) {
+          return;
+        }
+        const val = (card.getAttribute('data-condition-option') || card.getAttribute('data-condition-val')) as any;
         if (val) {
           conditionCards.forEach((c) => {
-            c.classList.remove('active');
-            c.setAttribute('aria-checked', 'false');
+            const isMatch = c === card;
+            c.classList.toggle('is-selected', isMatch);
+            c.classList.toggle('active', isMatch);
+            c.setAttribute('aria-checked', String(isMatch));
+            const r = c.querySelector<HTMLInputElement>('input[type="radio"]');
+            if (r) r.checked = isMatch;
+            const quota = c.querySelector<HTMLElement>('.condition-custom-quota-inline');
+            if (quota) {
+              quota.style.display = isMatch ? 'inline-flex' : 'none';
+            }
           });
-          card.classList.add('active');
-          card.setAttribute('aria-checked', 'true');
-          store.updateConfig({ pickConditionMode: val });
+          if (badgeEl) {
+            badgeEl.textContent = modeLabels[val] || val;
+          }
+          this.updateConfigSafely({ pickConditionMode: val });
         }
       };
     });
 
+    const maleQuotaInput = this.container.querySelector<HTMLInputElement>('[data-quota-male]');
+    const femaleQuotaInput = this.container.querySelector<HTMLInputElement>('[data-quota-female]');
+    const handleQuotaChange = () => {
+      const m = Math.max(0, Math.min(20, Number(maleQuotaInput?.value ?? 1)));
+      const f = Math.max(0, Math.min(20, Number(femaleQuotaInput?.value ?? 1)));
+      this.updateConfigSafely({
+        pickConditionMode: 'custom_quota',
+        customMinMale: m,
+        customMinFemale: f,
+      });
+    };
+    maleQuotaInput?.addEventListener('change', handleQuotaChange);
+    femaleQuotaInput?.addEventListener('change', handleQuotaChange);
+
     const removeCheck = document.getElementById('check-remove-after-pick') as HTMLInputElement | null;
     if (removeCheck) {
-      removeCheck.onchange = () => store.updateConfig({ removeAfterPick: removeCheck.checked });
+      removeCheck.onchange = () => this.updateConfigSafely({ removeAfterPick: removeCheck.checked });
     }
 
     const spaceCheck = document.getElementById('check-space-direct-next') as HTMLInputElement | null;
@@ -1145,7 +1280,7 @@ export class SettingsModal {
     const zeroWeightCheck = document.getElementById('check-show-zero-weight') as HTMLInputElement | null;
     if (zeroWeightCheck) {
       zeroWeightCheck.onchange = () => {
-        store.updateConfig({ showZeroWeightInScene: zeroWeightCheck.checked });
+        this.updateConfigSafely({ showZeroWeightInScene: zeroWeightCheck.checked });
       };
     }
 
@@ -1155,18 +1290,18 @@ export class SettingsModal {
       fillerSlider.oninput = () => {
         const val = parseInt(fillerSlider.value, 10);
         fillerDisplay.textContent = `${val} người`;
-        store.updateConfig({ fillerCount: val });
+        this.updateConfigSafely({ fillerCount: val });
       };
     }
 
     const clothingGagCheck = document.getElementById('check-clothing-gag') as HTMLInputElement | null;
     if (clothingGagCheck) {
-      clothingGagCheck.onchange = () => store.updateConfig({ clothingGagAllowed: clothingGagCheck.checked });
+      clothingGagCheck.onchange = () => this.updateConfigSafely({ clothingGagAllowed: clothingGagCheck.checked });
     }
 
     const showQuipsCheck = document.getElementById('check-show-quips') as HTMLInputElement | null;
     if (showQuipsCheck) {
-      showQuipsCheck.onchange = () => store.updateConfig({ showFunnyCaptions: showQuipsCheck.checked });
+      showQuipsCheck.onchange = () => this.updateConfigSafely({ showFunnyCaptions: showQuipsCheck.checked });
     }
 
     // 7. Backup & Restore (JSON Export / Import)

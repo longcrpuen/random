@@ -208,6 +208,19 @@ export class PerfStatsTracker {
     this.currentDrawCalls = 0;
     this.lastFrameDrawCalls = 0;
   }
+
+  /**
+   * 4S-03: Làm mới mẫu đo nhưng giữ nguyên currentFps hiện tại (ví dụ 144Hz)
+   * TUYỆT ĐỐI KHÔNG ép cứng currentFps = 60!
+   */
+  public softResetSamplesKeepCurrentFps(): void {
+    this.frameTimeIndex = 0;
+    this.frameTimeCount = 0;
+    this.lastFrameTimestamp = 0;
+    this.currentDrawCalls = 0;
+    this.lastFrameDrawCalls = 0;
+    this.fpsFrameCounter = 0;
+  }
 }
 
 export const perfStats = PerfStatsTracker.getInstance();

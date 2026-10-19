@@ -59,6 +59,12 @@ export class BGMManager {
   }
 
   public setEnabled(enabled: boolean): void {
+    if (this.isEnabled === enabled) {
+      if (enabled && !this.isPlaying) {
+        this.play(this.currentTrackId, true);
+      }
+      return;
+    }
     this.isEnabled = enabled;
     if (!enabled) {
       this.stop();
@@ -81,13 +87,66 @@ export class BGMManager {
     }
   }
 
+  public applyVolumeInPlace(volume: number): void {
+    this.setVolume(volume);
+  }
+
   public setTrack(trackId: string): void {
     const track = this.tracks.find((t) => t.id === trackId);
     if (!track) return;
+    const isSameTrack = this.currentTrackId === trackId;
     this.currentTrackId = trackId;
     if (this.isEnabled) {
+      if (isSameTrack && this.isPlaying) {
+        return;
+      }
       this.play(trackId, false);
     }
+  }
+
+  /**
+   * 4S-01: Đồng bộ cấu hình BGM thông minh (Idempotent Config Sync).
+   * - Nếu người dùng chỉ đổi pickCount, selectedMode, soundVolume, hay thậm chí kéo bgmVolume:
+   *   TUYỆT ĐỐI KHÔNG stop hay khởi động lại bài nhạc nền đang phát!
+   */
+  public syncWithConfig(cfg: {
+    bgmOn?: boolean;
+    bgmVolume?: number;
+    bgmTrackId?: string;
+  }): void {
+    const nextBgmOn = cfg.bgmOn !== undefined ? Boolean(cfg.bgmOn) : this.isEnabled;
+    const nextVolume = cfg.bgmVolume !== undefined ? Math.max(0, Math.min(1, Number(cfg.bgmVolume))) : this.volume;
+    const nextTrackId = cfg.bgmTrackId || this.currentTrackId || DEFAULT_BGM_TRACK_ID;
+
+    // 1. Luôn cập nhật âm lượng mượt mà tại chỗ (0 ngắt nhạc, 0 reset thời gian phát):
+    if (Math.abs(nextVolume - this.volume) > 0.001) {
+      this.setVolume(nextVolume);
+    }
+
+    // 2. Nếu tắt nhạc nền:
+    if (!nextBgmOn) {
+      if (this.isEnabled || this.isPlaying) {
+        this.isEnabled = false;
+        this.stop();
+      }
+      return;
+    }
+
+    // 3. CHỐT CHẶN QUAN TRỌNG NHẤT (4S-01):
+    // Nếu nhạc nền vẫn đang BẬT và mã bài nhạc (bgmTrackId) KHÔNG ĐỔI và nhạc đang phát:
+    // -> RETURN NGAY LẬP TỨC! Tuyệt đối không gọi startSynthLoop() hay playTrack() lại!
+    if (
+      this.isEnabled === true &&
+      this.currentTrackId === nextTrackId &&
+      this.isPlaying
+    ) {
+      return;
+    }
+
+    // 4. Chỉ khi mới bật nhạc nền (từ tắt -> bật) HOẶC khi người dùng chọn sang một bài nhạc khác:
+    this.isEnabled = true;
+    this.currentTrackId = nextTrackId;
+    this.play(nextTrackId, false);
   }
 
   public async addCustomTrack(file: File): Promise<BGMTrack> {
@@ -107,6 +166,57 @@ export class BGMManager {
     return newTrack;
   }
 
+  /**
+   * 4R-07: Thu hồi ObjectURL để giải phóng bộ nhớ khi người dùng xóa hoặc đổi track custom
+   */
+  public revokeCustomTrackUrls(trackId?: string): void {
+    if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return;
+    const targets = trackId
+      ? this.tracks.filter((t) => t.id === trackId)
+      : this.tracks.filter((t) => t.id.startsWith('custom-'));
+
+    for (const t of targets) {
+      if (t.url && t.url.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(t.url);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  /**
+   * 4R-07: Xóa bài hát custom, thu hồi sạch sẽ blob: URL và chuyển về nhạc mặc định nếu đang phát
+   */
+  public removeCustomTrack(trackId: string): boolean {
+    const trackIdx = this.tracks.findIndex((t) => t.id === trackId);
+    if (trackIdx === -1) return false;
+    const track = this.tracks[trackIdx]!;
+    if (track.url && track.url.startsWith('blob:')) {
+      try {
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(track.url);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    this.tracks.splice(trackIdx, 1);
+    if (this.currentTrackId === trackId) {
+      this.setTrack(DEFAULT_BGM_TRACK_ID);
+    }
+    return true;
+  }
+
+  /**
+   * 4R-07: Dọn dẹp sạch sẽ tài nguyên, dừng nhạc và thu hồi mọi blob URL
+   */
+  public destroy(): void {
+    this.stop();
+    this.revokeCustomTrackUrls();
+  }
+
   public play(trackId: string = this.currentTrackId, withFadeIn: boolean = true): void {
     if (!this.isEnabled || typeof window === 'undefined') return;
 
@@ -124,16 +234,20 @@ export class BGMManager {
     }
   }
 
+  public stopSynthLoop(): void {
+    if (this.synthInterval !== null) {
+      clearInterval(this.synthInterval);
+      this.synthInterval = null;
+    }
+  }
+
   public stop(): void {
     this.isPlaying = false;
     if (this.fadeInterval !== null) {
       clearInterval(this.fadeInterval);
       this.fadeInterval = null;
     }
-    if (this.synthInterval !== null) {
-      clearInterval(this.synthInterval);
-      this.synthInterval = null;
-    }
+    this.stopSynthLoop();
     if (this.audioElement) {
       try {
         this.audioElement.pause();
@@ -323,6 +437,7 @@ export class BGMManager {
     // 3. Sakura Musicbox: Pentatonic Nhật Bản (Insen scale: C, Db, F, G, Bb) thanh tao
     const sakuraNotes = [523.25, 554.37, 698.46, 783.99, 932.33, 1046.5, 783.99, 698.46];
 
+    this.stopSynthLoop();
     this.synthInterval = window.setInterval(() => {
       if (!this.isPlaying || !this.audioCtx || !this.masterGain) return;
 

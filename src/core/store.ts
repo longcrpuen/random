@@ -7,7 +7,7 @@ import {
   DEFAULT_COW_DIALOGUE,
   setCowDialogueProvider,
   setIsToktModeProvider,
-} from '../../custom/cow-dialogue';
+} from '../custom/cow-dialogue';
 import { deleteAvatar, getAvatar, saveAvatar } from './db';
 
 const STORAGE_KEY_LISTS = 'ai_bi_hut_lists_v2';

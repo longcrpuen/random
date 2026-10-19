@@ -794,11 +794,13 @@ export class PersonSprite implements Actor {
    */
   public sleepUpdate(delta: number, minX: number = -80, maxX: number = 2000): void {
     if (!this.alive) return;
+    // 4U-02: Kẹp delta tối đa 2.5 cho vật lý di chuyển để chống phóng ra ngoài biên khi unthrottle tab
+    const moveDelta = Number.isFinite(delta) ? Math.min(Math.max(0.01, delta), 2.5) : 1.0;
     this.isSleeping = true;
 
     if (!this.isControlled && !this.isPaused) {
       const vx = (this.isPanicking ? this.panicDirection * 2.8 : this.direction) * this.speed;
-      this.x += vx * delta;
+      this.x += vx * moveDelta;
       if (this.direction > 0 && this.x >= maxX) {
         this.direction = -1;
       } else if (this.direction < 0 && this.x <= minX) {
@@ -821,6 +823,9 @@ export class PersonSprite implements Actor {
     if (!this.alive) {
       return;
     }
+    // 4U-02: Kẹp delta vật lý tối đa 2.5 để chống dịch chuyển tức thời khi unthrottle tab
+    const moveDelta = Number.isFinite(delta) ? Math.min(Math.max(0.01, delta), 2.5) : 1.0;
+    delta = Number.isFinite(delta) ? Math.max(0.01, delta) : 1.0;
     this.isSleeping = false;
 
     // 4F-09: Khi nhân vật bị bắt (isCaptured = true), chặn tuyệt đối vẽ bubble nhỏ
@@ -883,11 +888,11 @@ export class PersonSprite implements Actor {
           this.panicDirection = -1;
         }
         vx = this.panicDirection * this.speed * 2.8;
-        this.x += vx * delta;
+        this.x += vx * moveDelta;
         this.direction = this.panicDirection;
       } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
         vx = this.direction * this.speed;
-        this.x += vx * delta;
+        this.x += vx * moveDelta;
       }
 
       const loco = updateLocomotion(
@@ -1025,11 +1030,11 @@ export class PersonSprite implements Actor {
 
       // Chạy nhanh gấp 2.8 lần bình thường khi hoảng loạn
       vx = this.panicDirection * this.speed * 2.8;
-      this.x += vx * delta;
+      this.x += vx * moveDelta;
       this.direction = this.panicDirection;
     } else if (!this.isPaused && !this.isControlled && effectivePose !== 'dangle') {
       vx = this.direction * this.speed;
-      this.x += vx * delta;
+      this.x += vx * moveDelta;
     }
 
     const loco = updateLocomotion(

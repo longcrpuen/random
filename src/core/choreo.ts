@@ -354,17 +354,19 @@ export class ChoreoTimeline {
           return;
         }
 
-        if (typeof requestAnimationFrame === 'function') {
+        const isTabHidden = typeof document !== 'undefined' && document.hidden === true;
+        if (!isTabHidden && typeof requestAnimationFrame === 'function') {
           this.animFrameId = requestAnimationFrame(step);
         } else {
-          this.timerId = setTimeout(step, 16);
+          this.timerId = setTimeout(step, 32);
         }
       };
 
-      if (typeof requestAnimationFrame === 'function') {
+      const isTabHidden = typeof document !== 'undefined' && document.hidden === true;
+      if (!isTabHidden && typeof requestAnimationFrame === 'function') {
         this.animFrameId = requestAnimationFrame(step);
       } else {
-        this.timerId = setTimeout(step, 16);
+        this.timerId = setTimeout(step, 32);
       }
     });
   }
@@ -600,10 +602,95 @@ export function step<T = void>(
 }
 
 /**
+ * 4U-02: Helper chạy Phase hoạt ảnh an toàn tuyệt đối (Không bao giờ treo khi người dùng Alt+Tab ẩn trình duyệt!)
+ */
+export function runSafeAnimationPhase(
+  durationMs: number,
+  onTick: (elapsedMs: number, elapsedSec: number) => void,
+  abortSignal?: AbortSignal
+): Promise<void> {
+  const safeDurationMs = Math.max(50, Math.min(90000, durationMs));
+  return new Promise<void>((resolve) => {
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let finished = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let rafId: number | null = null;
+
+    const cleanup = () => {
+      if (timerId !== null) clearTimeout(timerId);
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+    };
+
+    // Bảo hiểm cứng (Hard Watchdog Ceiling): Dù tab bị đóng băng hoàn toàn bởi OS,
+    // Promise vẫn tự động hoàn tất sau safeDurationMs + 1500ms, tuyệt đối không bao giờ treo app!
+    const watchdogId = setTimeout(() => {
+      if (!finished) {
+        finished = true;
+        cleanup();
+        try {
+          onTick(safeDurationMs, safeDurationMs * 0.001);
+        } catch {
+          // ignore
+        }
+        resolve();
+      }
+    }, safeDurationMs + 1500);
+
+    const step = () => {
+      if (finished) return;
+      if (abortSignal?.aborted) {
+        finished = true;
+        clearTimeout(watchdogId);
+        cleanup();
+        resolve();
+        return;
+      }
+
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsedMs = Math.max(0, now - startTime);
+      const elapsedSec = elapsedMs * 0.001;
+
+      try {
+        onTick(Math.min(elapsedMs, safeDurationMs), elapsedSec);
+      } catch (err) {
+        console.warn('[SafeAnimationPhase tick caught]', err);
+      }
+
+      if (elapsedMs >= safeDurationMs) {
+        finished = true;
+        clearTimeout(watchdogId);
+        cleanup();
+        try {
+          onTick(safeDurationMs, safeDurationMs * 0.001);
+        } catch {
+          // ignore
+        }
+        resolve();
+        return;
+      }
+
+      // Nếu tab đang bị ẩn (document.hidden === true), requestAnimationFrame sẽ bị dừng bởi trình duyệt ->
+      // Tự động dùng setTimeout(32ms) để hoạt ảnh vẫn trôi đúng thời gian thực!
+      const isTabHidden = typeof document !== 'undefined' && document.hidden === true;
+      if (!isTabHidden && typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(step);
+      } else {
+        timerId = setTimeout(step, 32);
+      }
+    };
+
+    step();
+  });
+}
+
+/**
  * Namespace choreo chính để các mode và tests sử dụng thuận tiện:
  * choreo.step(name, options, action?)
  * choreo.timeline()
  * choreo.stopAll()
+ * choreo.runSafeAnimationPhase(...)
  */
 export const choreo = {
   step,
@@ -614,5 +701,6 @@ export const choreo = {
   getTimeScale: getChoreoTimeScale,
   resetTimeScale: resetChoreoTimeScale,
   stopAll: stopAllTimelines,
+  runSafeAnimationPhase,
 };
 

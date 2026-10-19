@@ -3,3 +3,9 @@ dist
 .taste-skill
 .impeccable/live
 *.log
+
+# Ignore Codebase Snapshots & Test Screenshots
+*_SNAPSHOT.txt
+audit_*.png
+phase1_*.png
+phase2_*.png

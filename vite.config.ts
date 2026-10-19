@@ -26,13 +26,14 @@ export default defineConfig({
     open: false,
   },
   build: {
-    target: 'esnext',
-    chunkSizeWarningLimit: 600,
+    target: 'es2020',
+    sourcemap: false,
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
         manualChunks: (id) => {
           if (id.includes('node_modules/pixi.js') || id.includes('node_modules/@pixi')) {
-            return 'pixi-core';
+            return 'vendor-pixi';
           }
           if (id.includes('src/modes/tsunami')) {
             return 'mode-tsunami';

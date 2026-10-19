@@ -9,4 +9,4 @@ export {
   DEFAULT_BGM_TRACK_ID,
   BGM_TRACKS,
   DEFAULT_BGM_TRACKS,
-} from '../../custom/background-music';
+} from '../custom/background-music';

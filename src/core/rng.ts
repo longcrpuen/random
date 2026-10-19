@@ -38,6 +38,73 @@ export function isEligible(person: Person): boolean {
 }
 
 /**
+ * 4U-03: Khóa an toàn thuật toán bốc theo điều kiện giới tính:
+ * - Không dùng vòng lặp while thử-sai
+ * - Phân nhóm 1 lượt O(N log N)
+ * - Tự động bù suất khi thiếu hoặc cạn người 1 giới tính (Graceful Quota Fallback)
+ * - Luôn hoàn tất dưới 5ms, 0 bao giờ treo vòng lặp.
+ */
+export function pickWithGenderConditionSafe(
+  candidates: readonly Person[] | Person[],
+  count: number,
+  mode: PickConditionMode = 'none',
+  customMinMale = 1,
+  customMinFemale = 1,
+  pickWeightedFn: (pool: Person[], k: number) => Person[]
+): Person[] {
+  const eligible = candidates.filter((p) => p.alive && (p.weight ?? 1) > 0);
+  const targetCount = Math.min(Math.max(1, count), eligible.length);
+  if (targetCount === 0) return [];
+  if (mode === 'none' || (targetCount === 1 && mode === 'pair_mf')) {
+    return pickWeightedFn(eligible, targetCount);
+  }
+
+  const males = eligible.filter((p) => p.gender === 'nam');
+  const females = eligible.filter((p) => p.gender === 'nu');
+
+  let desiredMales = 0;
+  let desiredFemales = 0;
+
+  switch (mode) {
+    case 'only_female':
+      desiredFemales = targetCount;
+      break;
+    case 'only_male':
+      desiredMales = targetCount;
+      break;
+    case 'pair_mf':
+      desiredMales = Math.floor(targetCount / 2);
+      desiredFemales = Math.floor(targetCount / 2);
+      break;
+    case 'custom_quota':
+      desiredMales = Math.min(targetCount, Math.max(0, customMinMale));
+      desiredFemales = Math.min(Math.max(0, targetCount - desiredMales), Math.max(0, customMinFemale));
+      break;
+  }
+
+  const pickedMales = pickWeightedFn(males, Math.min(desiredMales, males.length));
+  const pickedFemales = pickWeightedFn(females, Math.min(desiredFemales, females.length));
+
+  const selectedIds = new Set<string>([
+    ...pickedMales.map((p) => p.id),
+    ...pickedFemales.map((p) => p.id),
+  ]);
+
+  const result: Person[] = [...pickedMales, ...pickedFemales];
+
+  // Nếu còn thiếu suất (do số lẻ hoặc do một giới tính đã hết người trên phố),
+  // tự động bù từ những người còn lại trong `eligible` chỉ bằng 1 lần rút duy nhất:
+  const remainingNeeded = targetCount - result.length;
+  if (remainingNeeded > 0) {
+    const remainingPool = eligible.filter((p) => !selectedIds.has(p.id));
+    const fallbackPicks = pickWeightedFn(remainingPool, Math.min(remainingNeeded, remainingPool.length));
+    result.push(...fallbackPicks);
+  }
+
+  return result;
+}
+
+/**
  * Chọn N người ngẫu nhiên không trùng từ danh sách những người hợp lệ (alive VÀ weight > 0).
  * - Sử dụng thuật toán Efraimidis-Spirakis (Weighted Random Sampling Without Replacement).
  * - Tự động giới hạn N = min(requestedCount, số người hợp lệ).
@@ -62,6 +129,8 @@ export function pickRandomPersons(
   // 2. Tự động giới hạn N theo số người hợp lệ còn lại
   const countToPick = Math.min(Math.floor(requestedCount), eligibleCount);
   const mode = options?.conditionMode ?? 'none';
+  const customMinMale = options?.customMinMale ?? 1;
+  const customMinFemale = options?.customMinFemale ?? 1;
 
   // Thuật toán Efraimidis-Spirakis (Weighted Random Sampling Without Replacement)
   const sampleWithWeights = (candidates: Person[], k: number): Person[] => {
@@ -69,85 +138,21 @@ export function pickRandomPersons(
     const targetK = Math.min(k, candidates.length);
     const scored = candidates.map((person) => {
       const u = secureRandomFloat();
-      const key = Math.pow(u, 1 / person.weight);
+      const key = Math.pow(u, 1 / (person.weight ?? 1));
       return { person, key };
     });
     scored.sort((a, b) => b.key - a.key);
     return scored.slice(0, targetK).map((item) => item.person);
   };
 
-  // Nếu không có điều kiện hoặc chỉ bốc 1 người -> bốc ngẫu nhiên thuần túy
-  if (mode === 'none' || countToPick === 1) {
-    const picked = sampleWithWeights(eligible, countToPick);
-    return Object.freeze(picked) as unknown as Person[];
-  }
+  const picked = pickWithGenderConditionSafe(
+    eligible,
+    countToPick,
+    mode,
+    customMinMale,
+    customMinFemale,
+    sampleWithWeights
+  );
 
-  const males = eligible.filter((p) => p.gender === 'nam');
-  const females = eligible.filter((p) => p.gender === 'nu');
-
-  // Chỉ bốc Nữ (fallback lấy thêm người khác nếu không đủ nữ)
-  if (mode === 'only_female') {
-    const pickedFemales = sampleWithWeights(females, countToPick);
-    if (pickedFemales.length < countToPick) {
-      const pickedIds = new Set(pickedFemales.map((p) => p.id));
-      const remaining = eligible.filter((p) => !pickedIds.has(p.id));
-      const fallback = sampleWithWeights(remaining, countToPick - pickedFemales.length);
-      return Object.freeze([...pickedFemales, ...fallback]) as unknown as Person[];
-    }
-    return Object.freeze(pickedFemales) as unknown as Person[];
-  }
-
-  // Chỉ bốc Nam (fallback lấy thêm người khác nếu không đủ nam)
-  if (mode === 'only_male') {
-    const pickedMales = sampleWithWeights(males, countToPick);
-    if (pickedMales.length < countToPick) {
-      const pickedIds = new Set(pickedMales.map((p) => p.id));
-      const remaining = eligible.filter((p) => !pickedIds.has(p.id));
-      const fallback = sampleWithWeights(remaining, countToPick - pickedMales.length);
-      return Object.freeze([...pickedMales, ...fallback]) as unknown as Person[];
-    }
-    return Object.freeze(pickedMales) as unknown as Person[];
-  }
-
-  // Cân bằng Nam - Nữ (pair_mf): chia đều floor(countToPick / 2) Nam + floor(countToPick / 2) Nữ
-  if (mode === 'pair_mf') {
-    const targetMale = Math.floor(countToPick / 2);
-    const targetFemale = Math.floor(countToPick / 2);
-
-    const pickedMales = sampleWithWeights(males, targetMale);
-    const pickedFemales = sampleWithWeights(females, targetFemale);
-    const pickedSoFar = [...pickedMales, ...pickedFemales];
-    const pickedIds = new Set(pickedSoFar.map((p) => p.id));
-
-    // Nếu còn thiếu suất (do lẻ 1 người hoặc thiếu 1 giới tính) -> bù từ pool còn lại
-    if (pickedSoFar.length < countToPick) {
-      const remaining = eligible.filter((p) => !pickedIds.has(p.id));
-      const fallback = sampleWithWeights(remaining, countToPick - pickedSoFar.length);
-      return Object.freeze([...pickedSoFar, ...fallback]) as unknown as Person[];
-    }
-    return Object.freeze(pickedSoFar) as unknown as Person[];
-  }
-
-  // Tùy chỉnh X Nam + Y Nữ (custom_quota)
-  if (mode === 'custom_quota') {
-    const reqMale = options?.customMinMale ?? 1;
-    const reqFemale = options?.customMinFemale ?? 1;
-
-    const pickedMales = sampleWithWeights(males, reqMale);
-    const pickedFemales = sampleWithWeights(females, reqFemale);
-    const pickedSoFar = [...pickedMales, ...pickedFemales];
-    const pickedIds = new Set(pickedSoFar.map((p) => p.id));
-
-    if (pickedSoFar.length < countToPick) {
-      const remaining = eligible.filter((p) => !pickedIds.has(p.id));
-      const fallback = sampleWithWeights(remaining, countToPick - pickedSoFar.length);
-      return Object.freeze([...pickedSoFar, ...fallback]) as unknown as Person[];
-    } else if (pickedSoFar.length > countToPick) {
-      return Object.freeze(pickedSoFar.slice(0, countToPick)) as unknown as Person[];
-    }
-    return Object.freeze(pickedSoFar) as unknown as Person[];
-  }
-
-  const picked = sampleWithWeights(eligible, countToPick);
   return Object.freeze(picked) as unknown as Person[];
 }

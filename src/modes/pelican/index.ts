@@ -388,48 +388,14 @@ let activeAbortController: ((reason?: string) => void) | null = null;
 /**
  * 4P-04: Bộ chạy frame không thể bị ngắt sớm (Zero-Crash Frame Loop), bọc try/catch từng tick
  */
+import { runSafeAnimationPhase } from '../../core/choreo';
+
 export function runUninterruptiblePelicanPhase(
   durationMs: number,
-  onTick: (elapsedMs: number, elapsedSec: number) => void
+  onTick: (elapsedMs: number, elapsedSec: number) => void,
+  abortSignal?: AbortSignal
 ): Promise<void> {
-  const safeDurationMs = Math.max(100, durationMs);
-  return new Promise<void>((resolve) => {
-    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    let finished = false;
-
-    const step = () => {
-      if (finished) return;
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const elapsedMs = Math.max(0, now - startTime);
-      const elapsedSec = elapsedMs * 0.001;
-
-      try {
-        onTick(Math.min(elapsedMs, safeDurationMs), elapsedSec);
-      } catch (err) {
-        // Bắt gọn mọi lỗi nhỏ bên trong frame để TUYỆT ĐỐI KHÔNG BAO GIỜ nhảy vào finally làm kết thúc sớm!
-        console.warn('[PelicanMode safe tick error]', err);
-      }
-
-      if (elapsedMs >= safeDurationMs) {
-        finished = true;
-        try {
-          onTick(safeDurationMs, safeDurationMs * 0.001);
-        } catch {
-          // ignore
-        }
-        resolve();
-        return;
-      }
-
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(step);
-      } else {
-        setTimeout(step, 16);
-      }
-    };
-
-    step();
-  });
+  return runSafeAnimationPhase(durationMs, onTick, abortSignal);
 }
 
 /**

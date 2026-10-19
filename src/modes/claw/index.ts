@@ -183,6 +183,8 @@ export function computeClawSequentialTiming(
   };
 }
 
+import { runSafeAnimationPhase } from '../../core/choreo';
+
 function runPhase(
   durationMs: number,
   onFrame: (t: number, elapsedSec: number) => void
@@ -191,27 +193,10 @@ function runPhase(
     onFrame(1, 0);
     return Promise.resolve();
   }
-  return new Promise((resolve) => {
-    const start = performance.now();
-    const raf =
-      typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame
-        : (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 16);
-    const frame = (now: number) => {
-      if (isAborted) {
-        resolve();
-        return;
-      }
-      const elapsed = now - start;
-      const t = Math.min(1, elapsed / Math.max(1, durationMs));
-      onFrame(t, elapsed / 1000);
-      if (t < 1) {
-        raf(frame);
-      } else {
-        resolve();
-      }
-    };
-    raf(frame);
+  return runSafeAnimationPhase(durationMs, (elapsedMs, elapsedSec) => {
+    if (isAborted) return;
+    const t = Math.min(1, elapsedMs / Math.max(1, durationMs));
+    onFrame(t, elapsedSec);
   });
 }
 

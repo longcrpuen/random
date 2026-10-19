@@ -361,10 +361,11 @@ export class TractorBeam {
         this.root.position.set(0, 0);
 
         if (p < 1) {
-          if (typeof requestAnimationFrame !== 'undefined') {
+          const isTabHidden = typeof document !== 'undefined' && document.hidden === true;
+          if (!isTabHidden && typeof requestAnimationFrame !== 'undefined') {
             requestAnimationFrame(step);
           } else {
-            setTimeout(step, 16);
+            setTimeout(step, 32);
           }
         } else {
           this.beamAlpha = 0;

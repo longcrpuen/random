@@ -1,5 +1,5 @@
 /* eslint-disable */
-const CACHE_NAME = 'ai-bi-hut-v1';
+const CACHE_NAME = 'ai-bi-hut-v4u-prod';
 
 const STATIC_ASSETS = [
   '/',
@@ -8,7 +8,7 @@ const STATIC_ASSETS = [
   '/icons/icon.svg',
 ];
 
-// 1. Cài đặt Service Worker và nạp trước tài sản cốt lõi
+// 1. Cài đặt Service Worker và kích hoạt ngay không chờ đóng tab
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -30,54 +30,70 @@ self.addEventListener('message', (event) => {
 // 2. Kích hoạt và dọn dẹp các phiên bản cache cũ
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+            return Promise.resolve();
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// 3. Xử lý yêu cầu mạng (Hỗ trợ chạy hoàn toàn offline)
+// 3. Xử lý yêu cầu mạng (Hỗ trợ chạy offline an toàn & không chặn stream audio)
 self.addEventListener('fetch', (event) => {
-  const request = event.request;
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-  // Bỏ qua các yêu cầu không phải GET hoặc chrome-extension
-  if (request.method !== 'GET' || !request.url.startsWith('http')) {
+  // Bỏ qua các giao thức đặc biệt (blob:, data:, chrome-extension:)
+  if (!req.url.startsWith('http')) return;
+
+  const url = new URL(req.url);
+  // Bỏ qua các request sang domain ngoài
+  if (url.origin !== self.location.origin) return;
+
+  // 4U-04: BẮT BUỘC BỎ QUA các file âm thanh (.m4a, .mp3, .wav, .ogg, .aac, .flac) và mọi request có Range header
+  // để trình duyệt stream nhạc nền BGM mượt 100% không bao giờ gặp lỗi 206 Partial Content!
+  if (
+    req.headers.has('range') ||
+    /\.(m4a|mp3|wav|ogg|aac|flac)$/i.test(url.pathname)
+  ) {
     return;
   }
 
-  // Đối với navigation (tải trang HTML chính): network-first với fallback sang cache
-  if (request.mode === 'navigate') {
+  // 4U-04: Chiến lược NETWORK-FIRST cho trang HTML chính (index.html / navigate / /):
+  // Luôn lấy bản mới nhất khi đẩy code mới lên Netlify, chỉ dùng cache khi mất mạng (offline)!
+  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
           }
-          return response;
+          return networkRes;
         })
-        .catch(() => caches.match('/index.html').then((res) => res || caches.match('/')))
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('/index.html') || caches.match('/')))
     );
     return;
   }
 
-  // Đối với assets (JS, CSS, fonts, SVG): Stale-While-Revalidate hoặc Cache-First
+  // Đối với assets tĩnh khác (JS, CSS, fonts, SVG, hình ảnh): Stale-While-Revalidate
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      const fetchPromise = fetch(request)
+    caches.match(req).then((cachedResponse) => {
+      const fetchPromise = fetch(req)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseToCache = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseToCache);
-            });
+              cache.put(req, responseToCache);
+            }).catch(() => {});
           }
           return networkResponse;
         })

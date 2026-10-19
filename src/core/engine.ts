@@ -767,3 +767,6 @@ export class Engine {
 
 export const engine = new Engine();
 export const PickEngine = Engine;
+export { runSafeAnimationPhase } from './choreo';
+export { isEligible, pickRandomPersons, pickWithGenderConditionSafe } from './rng';
+

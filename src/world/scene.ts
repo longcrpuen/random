@@ -1059,6 +1059,8 @@ export class WorldScene {
    */
   public update(delta: number): void {
     if (!this.app) return;
+    // 4U-02: Kẹp delta tối đa 2.5 để chống dịch chuyển tức thời khi unthrottle tab
+    delta = Number.isFinite(delta) ? Math.min(Math.max(0.01, delta), 2.5) : 1.0;
     const width = this.app.screen.width;
     const height = this.app.screen.height;
     const groundY = Math.max(320, height * 0.60);

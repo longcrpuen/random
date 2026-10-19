@@ -8,7 +8,16 @@ export interface BGMTrack {
   description?: string;
 }
 
-export const DEFAULT_BGM_TRACK_ID = 'neu-lofi';
+/**
+ * =========================================================================
+ * SINGLE SOURCE OF TRUTH (NGUỒN DỮ LIỆU DUY NHẤT) CHO NHẠC NỀN BGM:
+ * - Để thêm bài hát mới: Thêm 1 object vào mảng BGM_TRACKS bên dưới.
+ * - Để đổi bài hát mặc định: Chỉ cần sửa DEFAULT_BGM_TRACK_ID ngay dòng bên dưới.
+ * Mọi nơi trong ứng dụng (Audio Manager, Config, Store, UI Settings Modal,
+ * LocalStorage Fallback, Test Suites) sẽ TỰ ĐỘNG đồng bộ 100%!
+ * =========================================================================
+ */
+export const DEFAULT_BGM_TRACK_ID = 'edcptk';
 
 export const BGM_TRACKS: BGMTrack[] = [
   {

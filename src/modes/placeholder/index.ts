@@ -5,7 +5,7 @@ export const placeholderMode: PickMode = {
   id: 'placeholder',
   name: 'Chế độ Kiểm thử (Mẫu)',
   description: 'Ghi log danh sách người được chọn ra console để kiểm tra luồng end-to-end',
-  weight: 1,
+  weight: 0,
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
     console.log(

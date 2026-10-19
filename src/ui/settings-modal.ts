@@ -179,7 +179,7 @@ export class SettingsModal {
           <!-- Options từng mode -->
           ${allModes
             .map((m) => {
-              const weight = config.modeWeights[m.id] ?? m.weight ?? 1;
+              const weight = config.modeWeights[m.id] ?? (m.id === 'placeholder' ? 0 : (m.weight ?? 1));
               const isOff = weight === 0;
               const isSelected = config.modeSelection === m.id;
               return `
@@ -229,7 +229,7 @@ export class SettingsModal {
         <div class="mode-weights-list">
           ${allModes
             .map((m) => {
-              const weight = config.modeWeights[m.id] ?? m.weight ?? 1;
+              const weight = config.modeWeights[m.id] ?? (m.id === 'placeholder' ? 0 : (m.weight ?? 1));
               const isOff = weight === 0;
               return `
                 <div class="mode-weight-row ${isOff ? 'mode-disabled' : ''}" data-mode-row="${m.id}">
@@ -994,7 +994,7 @@ export class SettingsModal {
       btnModesEnableAll.onclick = () => {
         const newWeights: Record<string, number> = {};
         modeRegistry.getAll().forEach((m) => {
-          newWeights[m.id] = 1.0;
+          newWeights[m.id] = m.id === 'placeholder' ? 0 : 1.0;
         });
         store.updateConfig({ modeWeights: newWeights });
         this.render();

@@ -1,4 +1,5 @@
 import type { Config, DramaLevel, QualityLevel, ActorScaleSetting, ClawSpeedSetting, PickConditionMode } from './types';
+import { DEFAULT_BGM_TRACK_ID, BGM_TRACKS } from '../custom/background-music';
 
 function detectPrefersReducedMotion(): boolean {
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -37,6 +38,7 @@ export const DEFAULT_MODE_WEIGHTS: Record<string, number> = {
   tsunami: 1,
   pelican: 1,
   'aura-dog': 1,
+  placeholder: 0,
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -69,7 +71,7 @@ export const DEFAULT_CONFIG: Config = {
   // PHASE 4k: NHẠC NỀN BGM & CHẾ ĐỘ TOKT
   bgmOn: true,
   bgmVolume: 0.35,
-  bgmTrackId: 'neu-lofi',
+  bgmTrackId: DEFAULT_BGM_TRACK_ID,
   toktMode: false,
 };
 
@@ -93,7 +95,7 @@ export function sanitizeModeWeight(rawWeight: unknown): number {
  */
 export function getModeWeight(modeId: string, modeWeights?: Record<string, number>): number {
   if (!modeWeights || typeof modeWeights[modeId] !== 'number' || !Number.isFinite(modeWeights[modeId])) {
-    return 1;
+    return modeId === 'placeholder' ? 0 : 1;
   }
   return sanitizeModeWeight(modeWeights[modeId]);
 }
@@ -149,7 +151,7 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
         if (typeof val === 'number' && Number.isFinite(val)) {
           sanitizedModeWeights[trimmedKey] = sanitizeModeWeight(val);
         } else if (val === undefined || val === null || (typeof val === 'number' && isNaN(val))) {
-          sanitizedModeWeights[trimmedKey] = 1;
+          sanitizedModeWeights[trimmedKey] = trimmedKey === 'placeholder' ? 0 : 1;
         }
       }
     }
@@ -229,9 +231,10 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     bgmVolume: typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
       ? Math.max(0, Math.min(1, raw.bgmVolume))
       : (DEFAULT_CONFIG.bgmVolume ?? 0.35),
-    bgmTrackId: typeof raw.bgmTrackId === 'string' && raw.bgmTrackId.trim().length > 0
-      ? raw.bgmTrackId.trim()
-      : (DEFAULT_CONFIG.bgmTrackId ?? 'neu-lofi'),
+    bgmTrackId: (() => {
+      const rawTrack = typeof raw.bgmTrackId === 'string' ? raw.bgmTrackId.trim() : '';
+      return rawTrack && BGM_TRACKS.some((t) => t.id === rawTrack) ? rawTrack : DEFAULT_BGM_TRACK_ID;
+    })(),
     toktMode: typeof raw.toktMode === 'boolean' ? raw.toktMode : (DEFAULT_CONFIG.toktMode ?? false),
   };
 }

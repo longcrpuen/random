@@ -142,11 +142,17 @@ describe('CUSTOM FOLDER — Cow Pilot Dialogue & Background Music Customization'
   });
 
   describe('3. Background Music Module (custom/background-music.ts)', () => {
-    it('Xuất danh sách bài nhạc nền mặc định và bài phát đầu tiên', () => {
+    it('Xuất danh sách bài nhạc nền mặc định và bài phát đầu tiên', async () => {
       expect(BGM_TRACKS).toBeDefined();
       expect(BGM_TRACKS.length).toBeGreaterThanOrEqual(3);
       expect(DEFAULT_BGM_TRACKS).toEqual(BGM_TRACKS);
-      expect(DEFAULT_BGM_TRACK_ID).toBe('neu-lofi');
+      expect(DEFAULT_BGM_TRACK_ID).toBeDefined();
+      expect(typeof DEFAULT_BGM_TRACK_ID).toBe('string');
+      // DEFAULT_BGM_TRACK_ID phải luôn là một bài hát có thật trong danh sách BGM_TRACKS
+      expect(BGM_TRACKS.some((t) => t.id === DEFAULT_BGM_TRACK_ID)).toBe(true);
+      // DEFAULT_CONFIG trong src/core/config.ts phải luôn tự động đồng bộ theo DEFAULT_BGM_TRACK_ID
+      const { DEFAULT_CONFIG } = await import('../src/core/config');
+      expect(DEFAULT_CONFIG.bgmTrackId).toBe(DEFAULT_BGM_TRACK_ID);
 
       const neuLofi = BGM_TRACKS.find((t) => t.id === 'neu-lofi');
       expect(neuLofi).toBeDefined();

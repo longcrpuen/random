@@ -360,40 +360,98 @@ export class BGMManager {
   }
 
   private setupUserUnlock(): void {
-    if (this.unlocked) return;
+    if (typeof window === 'undefined' || typeof document === 'undefined' || this.unlocked) return;
+
     const unlockHandler = () => {
+      this.unlocked = true;
+
+      // 1. Kích hoạt lại WebAudio AudioContext nếu đang ở trạng thái suspended
       if (this.audioCtx && this.audioCtx.state === 'suspended') {
         this.audioCtx.resume().catch(() => {});
       }
-      this.unlocked = true;
-      if (this.isEnabled && !this.isPlaying) {
-        this.play(this.currentTrackId, true);
+
+      // 2. Kích hoạt phát nhạc nền (un-mute & play) ngay khi có tương tác đầu tiên
+      if (this.isEnabled) {
+        if (this.audioElement) {
+          this.audioElement.muted = false;
+          this.audioElement.volume = this.volume;
+          if (this.audioElement.paused) {
+            this.audioElement.play()
+              .then(() => {
+                this.isPlaying = true;
+                this.fadeIn(2000);
+              })
+              .catch(() => {
+                this.play(this.currentTrackId, true);
+              });
+          } else {
+            this.isPlaying = true;
+            this.fadeIn(2000);
+          }
+        } else if (!this.isPlaying) {
+          this.play(this.currentTrackId, true);
+        }
       }
-      window.removeEventListener('click', unlockHandler);
-      window.removeEventListener('touchstart', unlockHandler);
-      window.removeEventListener('keydown', unlockHandler);
+
+      // 3. Gỡ bỏ toàn bộ event listener sau lần tương tác đầu tiên
+      const events = ['pointerdown', 'click', 'touchstart', 'touchend', 'keydown', 'wheel', 'scroll'];
+      for (const evt of events) {
+        window.removeEventListener(evt, unlockHandler);
+        document.removeEventListener(evt, unlockHandler);
+      }
     };
 
-    window.addEventListener('click', unlockHandler, { once: true });
-    window.addEventListener('touchstart', unlockHandler, { once: true });
-    window.addEventListener('keydown', unlockHandler, { once: true });
+    const events = ['pointerdown', 'click', 'touchstart', 'touchend', 'keydown', 'wheel', 'scroll'];
+    for (const evt of events) {
+      window.addEventListener(evt, unlockHandler, { once: true, passive: true });
+      document.addEventListener(evt, unlockHandler, { once: true, passive: true });
+    }
   }
 
   private playFileTrack(url: string, withFadeIn: boolean): void {
     try {
       this.audioElement = new Audio(url);
       this.audioElement.loop = true;
-      this.audioElement.crossOrigin = 'anonymous';
-      this.audioElement.volume = withFadeIn ? 0 : this.volume;
+      this.audioElement.preload = 'auto';
+
+      // Chỉ gắn crossOrigin nếu là URL từ domain khác (tránh lỗi CORS của Edge CDN trên cùng domain Netlify)
+      if (typeof window !== 'undefined' && /^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
+        this.audioElement.crossOrigin = 'anonymous';
+      }
+
+      this.audioElement.volume = withFadeIn ? 0.05 : this.volume;
+
+      this.audioElement.onerror = (e) => {
+        console.warn('[BGM] Lỗi tải file âm thanh:', url, e);
+        this.isPlaying = false;
+        // Fallback sang synth nếu file không tải được
+        this.playSynthTrack('neu-lofi', withFadeIn);
+      };
 
       const playPromise = this.audioElement.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
+            this.isPlaying = true;
             if (withFadeIn) this.fadeIn(2500);
+            else if (this.audioElement) this.audioElement.volume = this.volume;
           })
-          .catch(() => {
-            // Trình duyệt chặn autoplay -> Sẽ mở sau tương tác đầu tiên
+          .catch((err) => {
+            // Trình duyệt chặn autoplay khi chưa có tương tác (đặc biệt trên domain mới như Netlify)
+            console.info('[BGM] Trình duyệt chặn Autoplay có tiếng, kích hoạt Muted-Buffer + Unlock tương tác:', err);
+            this.isPlaying = false;
+
+            // Chiến lược 1: Thử phát muted ngay để trình duyệt buffer stream file m4a trước mà không bị chặn
+            if (this.audioElement) {
+              try {
+                this.audioElement.muted = true;
+                this.audioElement.play().catch(() => {});
+              } catch {
+                // ignore
+              }
+            }
+
+            // Chiến lược 2: Đăng ký unlock ngay khi người dùng chạm, click hoặc scroll
             this.setupUserUnlock();
           });
       }

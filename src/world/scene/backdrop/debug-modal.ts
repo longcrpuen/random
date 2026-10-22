@@ -6,7 +6,15 @@ import {
   TOA_A2_LAYER_MANIFEST,
   type ToaA2LayerId,
 } from './a2-layers';
-import { isTributeBannerActive, setTributeBanner } from '../../neu-backdrop';
+import {
+  isTributeBannerActive,
+  setTributeBanner,
+  NHA_VAN_HOA_LAYER_MANIFEST,
+  getCampusHierarchyState,
+  setBgNeuMasterVisible,
+  setBuildingGroupVisible,
+  setBuildingDetailLayerVisible,
+} from '../../neu-backdrop';
 
 /**
  * PANEL THỬ NỀN (BACKDROP DEBUG PANEL) — PHASE 3f
@@ -155,6 +163,7 @@ export class BackdropDebugModal {
 
     const isReduced = Boolean(store.getState()?.config?.reducedEffects);
     const tributeChecked = isTributeBannerActive();
+    const hierarchy = getCampusHierarchyState();
 
     panel.innerHTML = `
       <!-- HEADER -->
@@ -240,7 +249,7 @@ export class BackdropDebugModal {
           </div>
         </div>
 
-        <!-- SỬA LỖI LỚP TÒA A2 (MANIFEST 7 LỚP) -->
+        <!-- CÂY PHÂN CẤP CHA - CON 3 CẤP (BG NEU) - 4V-10 -->
         <div style="
           background: #F8F1EB;
           border: 1.5px solid #6B3A5B;
@@ -248,50 +257,61 @@ export class BackdropDebugModal {
           padding: 8px;
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          gap: 6px;
         ">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 11px; color: #6B3A5B; text-transform: uppercase;">
-              🏛️ 7 Lớp Tòa A2 (Từ Dưới Lên)
-            </span>
-            <button id="btn-a2-show-all" style="
-              background: #70D6C3;
-              border: 1px solid #6B3A5B;
-              border-radius: 4px;
-              font-size: 9px;
-              font-weight: 700;
-              padding: 2px 6px;
-              cursor: pointer;
-            ">Hiện Đủ</button>
+          <!-- CẤP 1: MASTER ROOT -->
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #6B3A5B; padding-bottom: 4px;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 800; font-size: 11px; color: #6B3A5B;">
+              <input type="checkbox" id="check-campus-master" ${hierarchy.bgNeuEnabled ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
+              <span>🏫 Quần thể Kiến trúc NEU (BG NEU)</span>
+            </label>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 3px; max-height: 155px; overflow-y: auto;">
-            ${TOA_A2_LAYER_MANIFEST.map((item) => `
-              <div style="
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                background: #FFFFFF;
-                border: 1px solid #E6D5C7;
-                border-radius: 5px;
-                padding: 3px 6px;
-                font-size: 11px;
-              ">
-                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: 1;">
-                  <input type="checkbox" class="check-a2-layer" data-layer="${item.id}" checked style="accent-color: #6B3A5B; cursor: pointer;">
+          <!-- CẤP 2: TÒA NHÀ A2 -->
+          <div style="margin-left: 8px; display: flex; flex-direction: column; gap: 3px;">
+            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 700; font-size: 10.5px; color: #4A233E;">
+              <input type="checkbox" id="check-group-toa-a2" ${hierarchy.toaA2Enabled ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
+              <span>🏢 Tòa nhà A2 NEU</span>
+            </label>
+
+            <!-- CẤP 3: CÁC CHI TIẾT TÒA A2 -->
+            <div style="margin-left: 14px; display: flex; flex-direction: column; gap: 2px;">
+              ${TOA_A2_LAYER_MANIFEST.map((item) => `
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 10px; color: #562B46; flex: 1;">
+                    <input type="checkbox" class="check-a2-detail check-a2-layer" data-key="${item.id}" data-layer="${item.id}" ${hierarchy.a2Details[item.id] !== false ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
+                    <span title="${item.description}">${item.order}. ${item.name}</span>
+                  </label>
+                  <button class="btn-a2-solo" data-layer="${item.id}" title="Xem riêng lớp này" style="
+                    background: #FFE8A3;
+                    border: 1px solid #6B3A5B;
+                    border-radius: 3px;
+                    font-size: 8px;
+                    font-weight: 700;
+                    padding: 0 3px;
+                    cursor: pointer;
+                  ">Xem</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- CẤP 2: NHÀ VĂN HÓA / HỘI TRƯỜNG A -->
+          <div style="margin-left: 8px; display: flex; flex-direction: column; gap: 3px; border-top: 1px dashed #E6D5C7; padding-top: 4px;">
+            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 700; font-size: 10.5px; color: #4A233E;">
+              <input type="checkbox" id="check-group-nha-van-hoa" ${hierarchy.nhaVanHoaEnabled ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
+              <span>🏛️ Nhà Văn Hóa / Hội trường A</span>
+            </label>
+
+            <!-- CẤP 3: CÁC CHI TIẾT NHÀ VĂN HÓA -->
+            <div style="margin-left: 14px; display: flex; flex-direction: column; gap: 2px;">
+              ${NHA_VAN_HOA_LAYER_MANIFEST.map((item) => `
+                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 10px; color: #562B46;">
+                  <input type="checkbox" class="check-nvh-detail" data-key="${item.id}" ${hierarchy.nvhDetails[item.id] !== false ? 'checked' : ''} style="accent-color: #6B3A5B; cursor: pointer;">
                   <span title="${item.description}">${item.order}. ${item.name}</span>
                 </label>
-                <button class="btn-a2-solo" data-layer="${item.id}" title="Xem riêng lớp này" style="
-                  background: #FFE8A3;
-                  border: 1px solid #6B3A5B;
-                  border-radius: 3px;
-                  font-size: 9px;
-                  font-weight: 700;
-                  padding: 1px 4px;
-                  cursor: pointer;
-                ">Xem</button>
-              </div>
-            `).join('')}
+              `).join('')}
+            </div>
           </div>
         </div>
 
@@ -430,13 +450,57 @@ export class BackdropDebugModal {
       });
     });
 
-    // Checkbox từng layer của Tòa A2
-    const layerChecks = this.panelElement.querySelectorAll('.check-a2-layer');
-    layerChecks.forEach((chk) => {
+    // 4V-10: Cây Phân Cấp Cha - Con 3 Cấp
+    const checkMaster = this.panelElement.querySelector('#check-campus-master') as HTMLInputElement | null;
+    const checkToaA2 = this.panelElement.querySelector('#check-group-toa-a2') as HTMLInputElement | null;
+    const checkNVH = this.panelElement.querySelector('#check-group-nha-van-hoa') as HTMLInputElement | null;
+    const a2Checks = this.panelElement.querySelectorAll('.check-a2-detail');
+    const nvhChecks = this.panelElement.querySelectorAll('.check-nvh-detail');
+
+    checkMaster?.addEventListener('change', (e) => {
+      const visible = (e.target as HTMLInputElement).checked;
+      setBgNeuMasterVisible(visible);
+      if (checkToaA2) checkToaA2.checked = visible;
+      if (checkNVH) checkNVH.checked = visible;
+      a2Checks.forEach((chk) => { (chk as HTMLInputElement).checked = visible; });
+      nvhChecks.forEach((chk) => { (chk as HTMLInputElement).checked = visible; });
+    });
+
+    checkToaA2?.addEventListener('change', (e) => {
+      const visible = (e.target as HTMLInputElement).checked;
+      setBuildingGroupVisible('toaA2', visible);
+      a2Checks.forEach((chk) => { (chk as HTMLInputElement).checked = visible; });
+      const currentH = getCampusHierarchyState();
+      if (checkMaster) checkMaster.checked = currentH.bgNeuEnabled;
+    });
+
+    checkNVH?.addEventListener('change', (e) => {
+      const visible = (e.target as HTMLInputElement).checked;
+      setBuildingGroupVisible('nhaVanHoa', visible);
+      nvhChecks.forEach((chk) => { (chk as HTMLInputElement).checked = visible; });
+      const currentH = getCampusHierarchyState();
+      if (checkMaster) checkMaster.checked = currentH.bgNeuEnabled;
+    });
+
+    a2Checks.forEach((chk) => {
       chk.addEventListener('change', (e) => {
-        const layerId = chk.getAttribute('data-layer') as ToaA2LayerId;
+        const key = chk.getAttribute('data-key') || '';
         const visible = (e.target as HTMLInputElement).checked;
-        toaA2LayerManager.setLayerVisibility(layerId, visible);
+        setBuildingDetailLayerVisible('toaA2', key, visible);
+        const currentH = getCampusHierarchyState();
+        if (checkToaA2) checkToaA2.checked = currentH.toaA2Enabled;
+        if (checkMaster) checkMaster.checked = currentH.bgNeuEnabled;
+      });
+    });
+
+    nvhChecks.forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        const key = chk.getAttribute('data-key') || '';
+        const visible = (e.target as HTMLInputElement).checked;
+        setBuildingDetailLayerVisible('nhaVanHoa', key, visible);
+        const currentH = getCampusHierarchyState();
+        if (checkNVH) checkNVH.checked = currentH.nhaVanHoaEnabled;
+        if (checkMaster) checkMaster.checked = currentH.bgNeuEnabled;
       });
     });
 
@@ -446,20 +510,23 @@ export class BackdropDebugModal {
       btn.addEventListener('click', () => {
         const layerId = btn.getAttribute('data-layer') as ToaA2LayerId;
         toaA2LayerManager.isolateLayer(layerId);
-        // Cập nhật lại trạng thái checkbox trong UI
-        layerChecks.forEach((chk) => {
+        a2Checks.forEach((chk) => {
           const id = chk.getAttribute('data-layer');
           (chk as HTMLInputElement).checked = id === layerId;
         });
+        if (checkToaA2) checkToaA2.checked = true;
+        if (checkMaster) checkMaster.checked = true;
       });
     });
 
     // Nút Hiện Đủ 7 lớp
     this.panelElement.querySelector('#btn-a2-show-all')?.addEventListener('click', () => {
       toaA2LayerManager.showAllLayers();
-      layerChecks.forEach((chk) => {
+      a2Checks.forEach((chk) => {
         (chk as HTMLInputElement).checked = true;
       });
+      if (checkToaA2) checkToaA2.checked = true;
+      if (checkMaster) checkMaster.checked = true;
     });
 
     // Toggle Băng rôn 20/10

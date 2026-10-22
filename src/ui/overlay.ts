@@ -6,7 +6,6 @@ import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
 import { CharacterMatrixModal } from './character-matrix-modal';
 import { StyleInspectorModal } from './style-inspector-modal';
-import { worldScene } from '../world/scene';
 import type { PickResult, PickConditionMode, Config } from '../core/types';
 export type AppConfig = Config;
 import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
@@ -201,13 +200,6 @@ export class UIOverlay {
         return;
       }
 
-      if (e.key === 'F2') {
-        e.preventDefault();
-        worldScene.showDebugZOrder = !worldScene.showDebugZOrder;
-        this.render();
-        return;
-      }
-
       if (e.key === 'F8') {
         e.preventDefault();
         perfHUD.toggle();
@@ -229,6 +221,7 @@ export class UIOverlay {
         const activeTag = document.activeElement?.tagName.toLowerCase();
         if (activeTag !== 'input' && activeTag !== 'textarea') {
           e.preventDefault();
+          this.closeAllPopoversAndBlur();
           this.handlePick();
         }
       }
@@ -340,11 +333,113 @@ export class UIOverlay {
   }
 
   /**
+   * 4V-11: Đóng toàn bộ dropdown, popover và menu trên thanh điều khiển,
+   * đồng thời bỏ focus khỏi nút bấm để phím Space luôn roll mượt mà!
+   */
+  public closeAllPopoversAndBlur(): void {
+    // 1. Đóng toàn bộ các dropdown ở thanh dưới, thanh trình chiếu:
+    this.picksDropdown?.close();
+    this.modeBottomDropdown?.close();
+    this.conditionDropdown?.close();
+    this.presentationModeDropdown?.close();
+
+    // 2. Đóng side drawer, debug menu, more menu:
+    this.isSideDrawerOpen = false;
+    const drawerBackdrop = document.getElementById('side-drawer-backdrop');
+    if (drawerBackdrop) {
+      drawerBackdrop.style.display = 'none';
+    }
+
+    this.isDebugMenuOpen = false;
+    const debugMenu = document.getElementById('debug-menu-dropdown');
+    if (debugMenu) {
+      debugMenu.classList.remove('show');
+    }
+
+    this.isMoreMenuOpen = false;
+    const moreMenu = document.getElementById('bottom-bar-more-dropdown');
+    if (moreMenu) {
+      moreMenu.classList.remove('show');
+    }
+
+    // 3. Đóng mọi custom dropdown portal còn sót trên document.body:
+    if (typeof document !== 'undefined') {
+      const openPortals = document.querySelectorAll('.custom-dropdown-portal');
+      openPortals.forEach((p) => {
+        if (p && 'style' in p) {
+          (p as HTMLElement).style.display = 'none';
+        }
+      });
+    }
+
+    // 4. Bỏ focus khỏi nút bấm trên thanh công cụ để phím Space luôn kích hoạt Roll mượt mà:
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement &&
+      typeof (document.activeElement as HTMLElement).blur === 'function' &&
+      (this.container.contains(document.activeElement) ||
+        document.activeElement.closest?.('.slim-bottom-bar') ||
+        document.activeElement.closest?.('.presentation-bar') ||
+        document.activeElement.closest?.('.fab-container') ||
+        document.activeElement.closest?.('.custom-dropdown-root') ||
+        document.activeElement.closest?.('.header-bar'))
+    ) {
+      (document.activeElement as HTMLElement).blur();
+    }
+  }
+
+  /**
+   * 4V-12: Căn giữa chính xác popover của thanh công cụ phía dưới,
+   * đo kích thước thực trước khi hiển thị để không bao giờ bị lệch sang trái ở lần nhấn đầu tiên!
+   */
+  public openAndCenterBottomBarPopover(
+    popoverEl: HTMLElement,
+    triggerBtn: HTMLElement
+  ): void {
+    // Bước 1: Đặt kiểu hiển thị tạm thời ẩn visibility để trình duyệt tính xong đầy đủ kích thước thật (offsetWidth)
+    //         NGAY Ở LẦN CLICK ĐẦU TIÊN!
+    popoverEl.classList.remove('hidden');
+    popoverEl.style.position = 'fixed';
+    popoverEl.style.width = 'max-content';
+    popoverEl.style.maxWidth = 'min(92vw, 480px)';
+    popoverEl.style.visibility = 'hidden';
+    popoverEl.style.display = 'flex';
+    popoverEl.style.left = '0px';
+    popoverEl.style.top = '0px';
+    popoverEl.style.transform = 'none';
+
+    const applyExactCenterPosition = () => {
+      const btnRect = triggerBtn.getBoundingClientRect();
+      const popRect = popoverEl.getBoundingClientRect();
+      const popW = popRect.width || popoverEl.offsetWidth || 340;
+      const popH = popRect.height || popoverEl.offsetHeight || 56;
+
+      const btnCenterX = btnRect.left + btnRect.width * 0.5;
+      const clampedLeft = Math.max(
+        16,
+        Math.min(window.innerWidth - popW - 16, Math.round(btnCenterX - popW * 0.5))
+      );
+      const targetTop = Math.max(16, Math.round(btnRect.top - popH - 12));
+
+      popoverEl.style.left = `${clampedLeft}px`;
+      popoverEl.style.top = `${targetTop}px`;
+      popoverEl.style.visibility = 'visible';
+    };
+
+    // Căn giữa đồng bộ ngay lập tức VÀ khóa lại ở frame kế tiếp để lần đầu tiên bấm vào 100% ở đúng giữa nút!
+    applyExactCenterPosition();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(applyExactCenterPosition);
+    }
+  }
+
+  /**
    * CỔNG DUY NHẤT BẮT ĐẦU LƯỢT BỐC:
    * Kết nối toàn bộ các nút bấm và phím tắt tới engine.requestRound()
    * Tự động đóng ResultModal, re-entrancy guard chống bấm đúp
    */
   public async handlePick(): Promise<void> {
+    this.closeAllPopoversAndBlur();
     const state = store.getState();
     if (state.isRunning) return;
 
@@ -451,6 +546,7 @@ export class UIOverlay {
           className: 'presentation-dropdown-pill',
           onChange: (val) => {
             store.updateConfig({ modeSelection: val as any });
+            this.closeAllPopoversAndBlur();
           },
         });
         dropdownMount.appendChild(this.presentationModeDropdown.root);
@@ -520,9 +616,6 @@ export class UIOverlay {
             </button>
             <button id="btn-open-matrix-modal" class="debug-dropdown-item">
               ${icons.debug} Soi Nhân Vật (F3)
-            </button>
-            <button id="btn-toggle-zorder-debug" class="debug-dropdown-item">
-              ${worldScene.showDebugZOrder ? '✓ ' : ''}Z-Order Đường Chân (F2)
             </button>
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
               ${perfHUD.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
@@ -823,15 +916,6 @@ export class UIOverlay {
       };
     }
 
-    const toggleZOrderBtn = document.getElementById('btn-toggle-zorder-debug');
-    if (toggleZOrderBtn) {
-      toggleZOrderBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        worldScene.showDebugZOrder = !worldScene.showDebugZOrder;
-        this.render();
-      };
-    }
-
     const togglePerfHudBtn = document.getElementById('btn-toggle-perf-hud');
     if (togglePerfHudBtn) {
       togglePerfHudBtn.onclick = () => {
@@ -918,6 +1002,7 @@ export class UIOverlay {
           if (!isNaN(num)) {
             store.setPickCount(num);
           }
+          this.closeAllPopoversAndBlur();
         },
       });
     }
@@ -928,6 +1013,7 @@ export class UIOverlay {
         formatTriggerLabel: (opt) => `Chế độ: ${opt.label.replace(' (đang tắt)', '')}`,
         onChange: (val) => {
           store.updateConfig({ modeSelection: val });
+          this.closeAllPopoversAndBlur();
         },
       });
     }
@@ -944,6 +1030,7 @@ export class UIOverlay {
         formatTriggerLabel: (opt) => formatBottomBarConditionLabel(opt.value as PickConditionMode, store.getState().config),
         onChange: (val) => {
           store.updateConfig({ pickConditionMode: val as any });
+          this.closeAllPopoversAndBlur();
         },
       });
       if (this.conditionDropdown?.root) {

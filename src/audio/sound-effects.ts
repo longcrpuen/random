@@ -1409,6 +1409,49 @@ class SoundEffectsManager {
       }, idx * 85);
     });
   }
+
+  /**
+   * 4X-03: Âm thanh Sấm Sét Hư Không "Soẹt! Soẹt!" & Đóng Sập Cổng Không Gian ở Outro Mode Gắp Thú
+   */
+  public playVoidPortalCollapseLightningSfx(): void {
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 3 Nhịp tia sét "Soẹt - Soẹt - Rầm" (Electric Arc Slash + Sub-Bass Rift Slam):
+      const slashOffsets = [0.0, 0.22, 0.46];
+      slashOffsets.forEach((offset, idx) => {
+        const t0 = now + offset;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = idx === 2 ? 'triangle' : 'sawtooth';
+        const startFreq = idx === 2 ? 320 : 980 + idx * 240;
+        const endFreq = idx === 2 ? 58 : 180;
+        osc.frequency.setValueAtTime(startFreq, t0);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + 0.19);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(idx === 2 ? 280 : 1250, t0);
+        filter.Q.setValueAtTime(1.8, t0);
+
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.075, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.21);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t0);
+        osc.stop(t0 + 0.22);
+      });
+    } catch {
+      /* ignore audio error in headless */
+    }
+  }
 }
 
 export const soundEffects = new SoundEffectsManager();

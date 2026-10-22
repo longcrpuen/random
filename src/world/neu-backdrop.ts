@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { store } from '../core/store';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
 import { backdropRegistry } from './scene/backdrop/reactive-registry';
 export { backdrop } from './scene/backdrop';
@@ -97,57 +98,257 @@ export function showAllToaA2Layers(): void {
 }
 
 /**
+ * 4V-10: CẤU TRÚC PHÂN CẤP CHA - CON 3 CẤP CHO BACKGROUND NEU (BG NEU):
+ * - Cấp 1 (Root): neuCampusRoot (BG NEU - Bật/Tắt Tất Cả)
+ * - Cấp 2 (2 Nhánh Tòa Nhà):
+ *   + toaA2Root: Toàn bộ Tòa A2
+ *   + nhaVanHoaRoot: Toàn bộ Nhà Văn Hóa / Hội trường A
+ * - Cấp 3 (Chi tiết từng tòa nhà):
+ *   + Tòa A2: 7 lớp theo manifest (towerBase, cylindricalTower, greenGlass, stepsLobby, lakeAndReflection, trees, neuSign)
+ *   + Nhà Văn Hóa: 6 lớp (nvh_shadow, nvh_wallsPillars, nvh_redRoof, nvh_bannersSigns, nvh_stairsDoors, nvh_buntingFlags)
+ */
+export interface NhaVanHoaLayerManifestItem {
+  id: string;
+  name: string;
+  order: number;
+  description: string;
+}
+
+export const NHA_VAN_HOA_LAYER_MANIFEST: readonly NhaVanHoaLayerManifestItem[] = [
+  { id: 'nvh_shadow', name: 'Bóng đổ nền', order: 1, description: 'Bóng đổ mềm mại chân Nhà Văn Hóa' },
+  { id: 'nvh_wallsPillars', name: 'Tường vàng & Cột trụ', order: 2, description: 'Khối tường vàng bơ ấm áp và hàng đại cột Ionic' },
+  { id: 'nvh_redRoof', name: 'Mái tam giác & Phù điêu', order: 3, description: 'Khối trán tường mái tam giác và huy hiệu phù điêu' },
+  { id: 'nvh_bannersSigns', name: 'Biển hiệu & Băng rôn', order: 4, description: 'Biển Hội Trường A và dải băng rôn kỉ niệm' },
+  { id: 'nvh_stairsDoors', name: 'Cửa chính & Bậc thềm', order: 5, description: 'Cửa vòm đại sảnh và bậc thềm tam cấp' },
+  { id: 'nvh_buntingFlags', name: 'Cờ dây trang trí', order: 6, description: 'Dây cờ tam giác đỏ - vàng chăng ngang mặt tiền' },
+];
+
+export class NhaVanHoaLayerManager {
+  public readonly rootContainer = new Container();
+  private layers = new Map<string, Container>();
+
+  public clear(): void {
+    this.layers.clear();
+    this.rootContainer.removeChildren();
+  }
+
+  public registerLayer(id: string, container: Container): void {
+    this.layers.set(id, container);
+  }
+
+  public getLayer(id: string): Container | undefined {
+    return this.layers.get(id);
+  }
+
+  public setLayerVisibility(id: string, visible: boolean): void {
+    const l = this.layers.get(id);
+    if (l) l.visible = visible;
+  }
+}
+export const nhaVanHoaLayerManager = new NhaVanHoaLayerManager();
+
+export interface NEUCampusHierarchyState {
+  bgNeuEnabled: boolean;
+  toaA2Enabled: boolean;
+  nhaVanHoaEnabled: boolean;
+  a2Details: Record<string, boolean>;
+  nvhDetails: Record<string, boolean>;
+}
+
+const A2_KEY_MAP: Record<string, ToaA2LayerId[]> = {
+  a2_shadow: ['lakeAndReflection'],
+  a2_mainBody: ['towerBase', 'cylindricalTower'],
+  a2_glassBridge: ['greenGlass'],
+  a2_roofSign: ['neuSign'],
+  a2_entrance: ['stepsLobby'],
+  a2_treesLights: ['trees'],
+  towerBase: ['towerBase'],
+  cylindricalTower: ['cylindricalTower'],
+  greenGlass: ['greenGlass'],
+  stepsLobby: ['stepsLobby'],
+  lakeAndReflection: ['lakeAndReflection'],
+  trees: ['trees'],
+  neuSign: ['neuSign'],
+};
+
+const NVH_KEY_MAP: Record<string, string[]> = {
+  nvh_shadow: ['nvh_shadow'],
+  nvh_wallsPillars: ['nvh_wallsPillars'],
+  nvh_redRoof: ['nvh_redRoof'],
+  nvh_bannersSigns: ['nvh_bannersSigns'],
+  nvh_stairsDoors: ['nvh_stairsDoors'],
+  nvh_buntingFlags: ['nvh_buntingFlags'],
+};
+
+export const campusHierarchyState: NEUCampusHierarchyState = {
+  bgNeuEnabled: true,
+  toaA2Enabled: true,
+  nhaVanHoaEnabled: true,
+  a2Details: {
+    towerBase: true,
+    cylindricalTower: true,
+    greenGlass: true,
+    stepsLobby: true,
+    lakeAndReflection: true,
+    trees: true,
+    neuSign: true,
+    a2_shadow: true,
+    a2_mainBody: true,
+    a2_glassBridge: true,
+    a2_roofSign: true,
+    a2_entrance: true,
+    a2_treesLights: true,
+  },
+  nvhDetails: {
+    nvh_shadow: true,
+    nvh_wallsPillars: true,
+    nvh_redRoof: true,
+    nvh_bannersSigns: true,
+    nvh_stairsDoors: true,
+    nvh_buntingFlags: true,
+  },
+};
+
+let activeNeuCampusRoot: Container | null = null;
+let activeToaA2Root: Container | null = null;
+let activeNhaVanHoaRoot: Container | null = null;
+
+export function registerCampusHierarchyRoots(
+  campusRoot: Container | null,
+  toaA2Root: Container | null,
+  nhaVanHoaRoot: Container | null
+): void {
+  activeNeuCampusRoot = campusRoot;
+  activeToaA2Root = toaA2Root;
+  activeNhaVanHoaRoot = nhaVanHoaRoot;
+  syncCampusHierarchyVisibility();
+}
+
+export function syncCampusHierarchyVisibility(): void {
+  const isMasterOn = campusHierarchyState.bgNeuEnabled;
+
+  if (activeNeuCampusRoot) {
+    activeNeuCampusRoot.visible = isMasterOn;
+  }
+  if (activeToaA2Root) {
+    activeToaA2Root.visible = isMasterOn && campusHierarchyState.toaA2Enabled;
+  }
+  if (activeNhaVanHoaRoot) {
+    activeNhaVanHoaRoot.visible = isMasterOn && campusHierarchyState.nhaVanHoaEnabled;
+  }
+
+  for (const [k, v] of Object.entries(campusHierarchyState.a2Details)) {
+    const layerIds = A2_KEY_MAP[k] || [k as ToaA2LayerId];
+    for (const lid of layerIds) {
+      toaA2LayerManager.setLayerVisibility(lid, isMasterOn && campusHierarchyState.toaA2Enabled && v);
+    }
+  }
+
+  for (const [k, v] of Object.entries(campusHierarchyState.nvhDetails)) {
+    const layerIds = NVH_KEY_MAP[k] || [k];
+    for (const lid of layerIds) {
+      nhaVanHoaLayerManager.setLayerVisibility(lid, isMasterOn && campusHierarchyState.nhaVanHoaEnabled && v);
+    }
+  }
+}
+
+export function setBgNeuMasterVisible(visible: boolean): void {
+  campusHierarchyState.bgNeuEnabled = visible;
+  campusHierarchyState.toaA2Enabled = visible;
+  campusHierarchyState.nhaVanHoaEnabled = visible;
+  for (const k of Object.keys(campusHierarchyState.a2Details)) {
+    campusHierarchyState.a2Details[k] = visible;
+  }
+  for (const k of Object.keys(campusHierarchyState.nvhDetails)) {
+    campusHierarchyState.nvhDetails[k] = visible;
+  }
+  syncCampusHierarchyVisibility();
+}
+
+export function setBuildingGroupVisible(building: 'toaA2' | 'nhaVanHoa', visible: boolean): void {
+  if (building === 'toaA2') {
+    campusHierarchyState.toaA2Enabled = visible;
+    for (const k of Object.keys(campusHierarchyState.a2Details)) {
+      campusHierarchyState.a2Details[k] = visible;
+    }
+  } else {
+    campusHierarchyState.nhaVanHoaEnabled = visible;
+    for (const k of Object.keys(campusHierarchyState.nvhDetails)) {
+      campusHierarchyState.nvhDetails[k] = visible;
+    }
+  }
+  campusHierarchyState.bgNeuEnabled =
+    campusHierarchyState.toaA2Enabled || campusHierarchyState.nhaVanHoaEnabled;
+  syncCampusHierarchyVisibility();
+}
+
+export function setBuildingDetailLayerVisible(
+  building: 'toaA2' | 'nhaVanHoa',
+  detailKey: string,
+  visible: boolean
+): void {
+  if (building === 'toaA2') {
+    campusHierarchyState.a2Details[detailKey] = visible;
+    const a2Keys = ['towerBase', 'cylindricalTower', 'greenGlass', 'stepsLobby', 'lakeAndReflection', 'trees', 'neuSign'];
+    campusHierarchyState.toaA2Enabled = a2Keys.some((k) => campusHierarchyState.a2Details[k]);
+  } else {
+    campusHierarchyState.nvhDetails[detailKey] = visible;
+    campusHierarchyState.nhaVanHoaEnabled = Object.values(campusHierarchyState.nvhDetails).some(Boolean);
+  }
+  campusHierarchyState.bgNeuEnabled =
+    campusHierarchyState.toaA2Enabled || campusHierarchyState.nhaVanHoaEnabled;
+  syncCampusHierarchyVisibility();
+}
+
+export function getCampusHierarchyState(): NEUCampusHierarchyState {
+  return campusHierarchyState;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('app:toggle-bg-neu', (e: Event) => {
+    const detail = (e as CustomEvent).detail;
+    if (detail && typeof detail.enabled === 'boolean') {
+      setBgNeuMasterVisible(detail.enabled);
+    }
+  });
+}
+
+/**
  * 1. NHÀ VĂN HÓA / HỘI TRƯỜNG A (Đại học Kinh tế Quốc dân)
  * Phong cách Pháp cổ điển đặc trưng: tường vàng bơ, hàng cột lớn, mái tam giác,
  * ban công vòm tròn, bậc thềm tam cấp, cờ đỏ và băng rôn kỷ niệm 70 năm & 20/10.
  * 100% đường nét chuẩn StyleKit với viền mận #6B3A5B.
+ * 4V-10: Chia 6 lớp con qua nhaVanHoaLayerManager.
  */
 export function createNhaVanHoa(scale: number = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
+  nhaVanHoaLayerManager.clear();
+  const root = nhaVanHoaLayerManager.rootContainer;
+  root.label = 'nhaVanHoaRoot';
+
   const h = 210 * scale;
   const w = 340 * scale;
   const outer = StyleKit.getOuterStrokeOptions(h);
   const inner = StyleKit.getInnerStrokeOptions(h);
 
-  // 1. Thân nhà chính (Màu vàng bơ ấm áp theo DESIGN.md)
-  g.roundRect(0, 40 * scale, w, h - 40 * scale, 8 * scale)
+  // LỚP 1: BÓNG ĐỔ NỀN (nvh_shadow)
+  const layerShadow = new Container();
+  layerShadow.label = 'nvh_shadow';
+  const gShadow = new Graphics();
+  gShadow.ellipse(w / 2, h + 3 * scale, w * 0.48, 7 * scale)
+    .fill({ color: 0x562B46, alpha: 0.18 });
+  layerShadow.addChild(gShadow);
+  nhaVanHoaLayerManager.registerLayer('nvh_shadow', layerShadow);
+  root.addChild(layerShadow);
+
+  // LỚP 2: TƯỜNG VÀNG & CỘT TRỤ (nvh_wallsPillars)
+  const layerWallsPillars = new Container();
+  layerWallsPillars.label = 'nvh_wallsPillars';
+  const gWalls = new Graphics();
+  gWalls.roundRect(0, 40 * scale, w, h - 40 * scale, 8 * scale)
     .fill(WORLD_COLORS.butter)
     .stroke(outer);
 
-  // 2. Mái dốc tam giác cổ điển (Pediment / Triangular gable)
-  const pedTopX = w / 2;
-  const pedTopY = 4 * scale;
-  const pedLeftX = 10 * scale;
-  const pedRightX = w - 10 * scale;
-  const pedBaseY = 42 * scale;
-
-  // Khối tam giác mái
-  g.poly([
-    pedLeftX, pedBaseY,
-    pedTopX, pedTopY,
-    pedRightX, pedBaseY,
-  ])
-    .fill(WORLD_COLORS.butter)
-    .stroke(outer);
-
-  // Đường gờ trang trí bên trong tam giác
-  g.poly([
-    pedLeftX + 16 * scale, pedBaseY - 4 * scale,
-    pedTopX, pedTopY + 12 * scale,
-    pedRightX - 16 * scale, pedBaseY - 4 * scale,
-  ])
-    .stroke(inner);
-
-  // Huy hiệu / Phù điêu tròn cách điệu giữa trán tường
-  g.circle(pedTopX, pedTopY + 22 * scale, 10 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
-    .stroke(inner);
-  g.circle(pedTopX, pedTopY + 22 * scale, 6 * scale)
-    .fill(WORLD_COLORS.dangerSoft)
-    .stroke({ ...inner, width: 1.2 * scale });
-
-  // 3. Tầng 2: Ban công vòm tròn (4 vòm cửa kiểu Pháp)
+  // Tầng 2: Ban công vòm tròn (4 vòm cửa kiểu Pháp)
   const archW = 44 * scale;
   const archH = 50 * scale;
   const archStartX = 38 * scale;
@@ -156,32 +357,27 @@ export function createNhaVanHoa(scale: number = 1): Container {
   for (let i = 0; i < 4; i++) {
     const ax = archStartX + i * archSpacing;
     const ay = 52 * scale;
-
-    // Vòm cửa thụt sâu vào trong (màu vàng sẫm tạo chiều sâu kiến trúc)
-    g.roundRect(ax, ay, archW, archH, 8 * scale)
+    gWalls.roundRect(ax, ay, archW, archH, 8 * scale)
       .fill(0xf4ce66)
       .stroke(inner);
-
-    // Cửa kính bên trong vòm
-    g.roundRect(ax + 6 * scale, ay + 12 * scale, archW - 12 * scale, archH - 12 * scale, 4 * scale)
+    gWalls.roundRect(ax + 6 * scale, ay + 12 * scale, archW - 12 * scale, archH - 12 * scale, 4 * scale)
       .fill(0x562b46)
       .stroke(inner);
   }
 
   // Lan can ban công sắt mỹ thuật màu mận đậm
-  g.roundRect(24 * scale, 98 * scale, w - 48 * scale, 12 * scale, 3 * scale)
+  gWalls.roundRect(24 * scale, 98 * scale, w - 48 * scale, 12 * scale, 3 * scale)
     .fill(WORLD_COLORS.surfaceElevated)
     .stroke(outer);
   for (let x = 32 * scale; x < w - 36 * scale; x += 10 * scale) {
-    g.moveTo(x, 100 * scale).lineTo(x, 110 * scale).stroke(inner);
+    gWalls.moveTo(x, 100 * scale).lineTo(x, 110 * scale).stroke(inner);
   }
 
-  // 4. Hàng đại cột Ionic bề thế
+  // Hàng đại cột Ionic bề thế
   const colW = 16 * scale;
   const colBaseW = 24 * scale;
   const colStartY = 42 * scale;
   const colEndY = 175 * scale;
-
   const colPositions = [
     30 * scale,
     102 * scale,
@@ -190,46 +386,70 @@ export function createNhaVanHoa(scale: number = 1): Container {
   ];
 
   for (const cx of colPositions) {
-    // Đầu cột uốn lượn (Capital)
-    g.roundRect(cx - 3 * scale, colStartY, colW + 6 * scale, 10 * scale, 3 * scale)
+    gWalls.roundRect(cx - 3 * scale, colStartY, colW + 6 * scale, 10 * scale, 3 * scale)
       .fill(WORLD_COLORS.surfaceElevated)
       .stroke(inner);
-
-    // Thân cột vàng bơ
-    g.rect(cx, colStartY + 10 * scale, colW, colEndY - colStartY - 24 * scale)
+    gWalls.rect(cx, colStartY + 10 * scale, colW, colEndY - colStartY - 24 * scale)
       .fill(WORLD_COLORS.butter)
       .stroke(inner);
-    // Đường sọc gân chỉ cột
-    g.moveTo(cx + colW / 2, colStartY + 12 * scale)
+    gWalls.moveTo(cx + colW / 2, colStartY + 12 * scale)
       .lineTo(cx + colW / 2, colEndY - 16 * scale)
       .stroke({ ...inner, color: 0xe6bf55, width: 1.5 * scale });
-
-    // Chân bệ cột màu mận sẫm (Pedestal)
-    g.roundRect(cx - (colBaseW - colW) / 2, colEndY - 14 * scale, colBaseW, 14 * scale, 3 * scale)
+    gWalls.roundRect(cx - (colBaseW - colW) / 2, colEndY - 14 * scale, colBaseW, 14 * scale, 3 * scale)
       .fill(0x8c4a6e)
       .stroke(inner);
   }
+  layerWallsPillars.addChild(gWalls);
+  nhaVanHoaLayerManager.registerLayer('nvh_wallsPillars', layerWallsPillars);
+  root.addChild(layerWallsPillars);
 
-  // 5. Tầng 1: Cửa ra vào đại sảnh
+  // LỚP 3: MÁI NGÓI ĐỎ & PHÙ ĐIÊU (nvh_redRoof)
+  const layerRedRoof = new Container();
+  layerRedRoof.label = 'nvh_redRoof';
+  const gRoof = new Graphics();
+  const pedTopX = w / 2;
+  const pedTopY = 4 * scale;
+  const pedLeftX = 10 * scale;
+  const pedRightX = w - 10 * scale;
+  const pedBaseY = 42 * scale;
+
+  gRoof.poly([
+    pedLeftX, pedBaseY,
+    pedTopX, pedTopY,
+    pedRightX, pedBaseY,
+  ])
+    .fill(WORLD_COLORS.butter)
+    .stroke(outer);
+
+  gRoof.poly([
+    pedLeftX + 16 * scale, pedBaseY - 4 * scale,
+    pedTopX, pedTopY + 12 * scale,
+    pedRightX - 16 * scale, pedBaseY - 4 * scale,
+  ])
+    .stroke(inner);
+
+  gRoof.circle(pedTopX, pedTopY + 22 * scale, 10 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(inner);
+  gRoof.circle(pedTopX, pedTopY + 22 * scale, 6 * scale)
+    .fill(WORLD_COLORS.dangerSoft)
+    .stroke({ ...inner, width: 1.2 * scale });
+  layerRedRoof.addChild(gRoof);
+  nhaVanHoaLayerManager.registerLayer('nvh_redRoof', layerRedRoof);
+  root.addChild(layerRedRoof);
+
+  // LỚP 4: CỬA CHÍNH & BẬC THỀM (nvh_stairsDoors)
+  const layerStairsDoors = new Container();
+  layerStairsDoors.label = 'nvh_stairsDoors';
+  const gStairs = new Graphics();
   for (let i = 0; i < 3; i++) {
     const dx = 58 * scale + i * 72 * scale;
     const dy = 120 * scale;
-    g.roundRect(dx, dy, 48 * scale, 55 * scale, 6 * scale)
+    gStairs.roundRect(dx, dy, 48 * scale, 55 * scale, 6 * scale)
       .fill(0x4a233e)
       .stroke(outer);
   }
 
-  // 6. Biển hiệu "HỘI TRƯỜNG A" đặt ở mặt tiền bên trái
-  const hallABoxW = 44 * scale;
-  const hallABoxH = 22 * scale;
-  const hallABoxX = 14 * scale;
-  const hallABoxY = 115 * scale;
-
-  g.roundRect(hallABoxX, hallABoxY, hallABoxW, hallABoxH, 4 * scale)
-    .fill(WORLD_COLORS.dangerSoft)
-    .stroke(inner);
-
-  // 7. Bậc thềm tam cấp vươn rộng xuống sân
   const steps = 4;
   for (let s = 0; s < steps; s++) {
     const stepW = w + 16 * scale + s * 16 * scale;
@@ -237,12 +457,106 @@ export function createNhaVanHoa(scale: number = 1): Container {
     const stepX = (w - stepW) / 2;
     const stepY = h - 35 * scale + s * stepH;
 
-    g.roundRect(stepX, stepY, stepW, stepH + 2 * scale, 3 * scale)
+    gStairs.roundRect(stepX, stepY, stepW, stepH + 2 * scale, 3 * scale)
       .fill(s % 2 === 0 ? 0x9c5b40 : 0xb57052)
       .stroke(inner);
   }
+  layerStairsDoors.addChild(gStairs);
+  nhaVanHoaLayerManager.registerLayer('nvh_stairsDoors', layerStairsDoors);
+  root.addChild(layerStairsDoors);
 
-  // 8. Dây cờ tam giác đỏ - vàng chăng ngang mặt tiền (Reactive to Wind)
+  // LỚP 5: BIỂN HIỆU & BĂNG RÔN (nvh_bannersSigns)
+  const layerBannersSigns = new Container();
+  layerBannersSigns.label = 'nvh_bannersSigns';
+
+  const hallABoxW = 44 * scale;
+  const hallABoxH = 22 * scale;
+  const hallABoxX = 14 * scale;
+  const hallABoxY = 115 * scale;
+  const hallAG = new Graphics();
+  hallAG.roundRect(hallABoxX, hallABoxY, hallABoxW, hallABoxH, 4 * scale)
+    .fill(WORLD_COLORS.dangerSoft)
+    .stroke(inner);
+  layerBannersSigns.addChild(hallAG);
+
+  const labelHallA = createAutoFitText(HALL_A_NAME, {
+    maxWidth: hallABoxW - 6 * scale,
+    maxHeight: hallABoxH - 4 * scale,
+    initialFontSize: 7.5 * scale,
+    minFontSize: 5 * scale,
+    fill: WORLD_COLORS.butter,
+    fontWeight: '800',
+  });
+  labelHallA.x = hallABoxX + hallABoxW / 2;
+  labelHallA.y = hallABoxY + hallABoxH / 2;
+  layerBannersSigns.addChild(labelHallA);
+
+  const bannerContainer = new Container();
+  const bannerW = 200 * scale;
+  const bannerH = 24 * scale;
+  const bannerX = (w - bannerW) / 2;
+  const bannerY = 86 * scale;
+  const bannerG = new Graphics();
+
+  bannerG.roundRect(-bannerW / 2, -bannerH / 2, bannerW, bannerH, 4 * scale)
+    .fill(WORLD_COLORS.dangerSoft)
+    .stroke(outer);
+  bannerG.roundRect(-bannerW / 2 + 3 * scale, -bannerH / 2 + 2.5 * scale, bannerW - 6 * scale, bannerH - 5 * scale, 2 * scale)
+    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.butter });
+
+  bannerContainer.addChild(bannerG);
+  bannerContainer.x = bannerX + bannerW / 2;
+  bannerContainer.y = bannerY + bannerH / 2;
+
+  const labelAnniversary = createAutoFitText(NEU_ANNIVERSARY_TEXT, {
+    maxWidth: bannerW - 14 * scale,
+    maxHeight: bannerH - 4 * scale,
+    initialFontSize: 10 * scale,
+    minFontSize: 6 * scale,
+    fill: WORLD_COLORS.butter,
+    fontWeight: '800',
+    letterSpacing: 0.5 * scale,
+  });
+  bannerContainer.addChild(labelAnniversary);
+  layerBannersSigns.addChild(bannerContainer);
+
+  const tributeBannerContainer = new Container();
+  const tributeW = 160 * scale;
+  const tributeH = 20 * scale;
+  const tributeG = new Graphics();
+
+  tributeG.roundRect(-tributeW / 2, -tributeH / 2, tributeW, tributeH, 4 * scale)
+    .fill(WORLD_COLORS.accentLotus)
+    .stroke(outer);
+  tributeG.roundRect(-tributeW / 2 + 2 * scale, -tributeH / 2 + 2 * scale, tributeW - 4 * scale, tributeH - 4 * scale, 2 * scale)
+    .stroke({ width: 1.2 * scale, color: 0xffffff });
+
+  tributeG.circle(-tributeW / 2 + 6 * scale, 0, 3 * scale).fill(WORLD_COLORS.butter);
+  tributeG.circle(tributeW / 2 - 6 * scale, 0, 3 * scale).fill(WORLD_COLORS.butter);
+
+  tributeBannerContainer.addChild(tributeG);
+  tributeBannerContainer.x = bannerX + bannerW / 2;
+  tributeBannerContainer.y = bannerY + bannerH + 14 * scale;
+  tributeBannerContainer.visible = _tributeBannerActive;
+  _tributeBannerContainerRef = tributeBannerContainer;
+
+  const tributeLabel = createAutoFitText(TRIBUTE_TEXT, {
+    maxWidth: tributeW - 24 * scale,
+    maxHeight: tributeH - 4 * scale,
+    initialFontSize: 9.5 * scale,
+    minFontSize: 6 * scale,
+    fill: 0xffffff,
+    fontWeight: '800',
+  });
+  tributeBannerContainer.addChild(tributeLabel);
+  layerBannersSigns.addChild(tributeBannerContainer);
+
+  nhaVanHoaLayerManager.registerLayer('nvh_bannersSigns', layerBannersSigns);
+  root.addChild(layerBannersSigns);
+
+  // LỚP 6: CỜ DÂY TRANG TRÍ (nvh_buntingFlags)
+  const layerBunting = new Container();
+  layerBunting.label = 'nvh_buntingFlags';
   const buntingG = new Graphics();
   const numFlags = 12;
   const flagSpan = (w - 30 * scale) / numFlags;
@@ -275,91 +589,10 @@ export function createNhaVanHoa(scale: number = 1): Container {
     }
   };
   renderBunting(0, 0);
+  layerBunting.addChild(buntingG);
+  nhaVanHoaLayerManager.registerLayer('nvh_buntingFlags', layerBunting);
+  root.addChild(layerBunting);
 
-  // 9. Băng rôn đỏ trang trọng: "70 NĂM NEU 1956-2026" (Auto-Fit Text, Reactive to Wind)
-  const bannerContainer = new Container();
-  const bannerW = 200 * scale;
-  const bannerH = 24 * scale;
-  const bannerX = (w - bannerW) / 2;
-  const bannerY = 86 * scale;
-  const bannerG = new Graphics();
-
-  // Dải băng rôn đỏ tươi
-  bannerG.roundRect(-bannerW / 2, -bannerH / 2, bannerW, bannerH, 4 * scale)
-    .fill(WORLD_COLORS.dangerSoft)
-    .stroke(outer);
-  // Viền vàng kim loại bên trong băng rôn
-  bannerG.roundRect(-bannerW / 2 + 3 * scale, -bannerH / 2 + 2.5 * scale, bannerW - 6 * scale, bannerH - 5 * scale, 2 * scale)
-    .stroke({ width: 1.5 * scale, color: WORLD_COLORS.butter });
-
-  bannerContainer.addChild(bannerG);
-  bannerContainer.x = bannerX + bannerW / 2;
-  bannerContainer.y = bannerY + bannerH / 2;
-
-  // 10. Băng rôn tùy chọn "Chúc mừng 20/10" Tri ân Phụ nữ (TRIBUTE_TEXT)
-  const tributeBannerContainer = new Container();
-  const tributeW = 160 * scale;
-  const tributeH = 20 * scale;
-  const tributeG = new Graphics();
-
-  // Nền hồng hoa sen ấm áp
-  tributeG.roundRect(-tributeW / 2, -tributeH / 2, tributeW, tributeH, 4 * scale)
-    .fill(WORLD_COLORS.accentLotus)
-    .stroke(outer);
-  tributeG.roundRect(-tributeW / 2 + 2 * scale, -tributeH / 2 + 2 * scale, tributeW - 4 * scale, tributeH - 4 * scale, 2 * scale)
-    .stroke({ width: 1.2 * scale, color: 0xffffff });
-
-  // 2 Nơ hoa nhỏ ở 2 đầu băng rôn
-  tributeG.circle(-tributeW / 2 + 6 * scale, 0, 3 * scale).fill(WORLD_COLORS.butter);
-  tributeG.circle(tributeW / 2 - 6 * scale, 0, 3 * scale).fill(WORLD_COLORS.butter);
-
-  tributeBannerContainer.addChild(tributeG);
-  tributeBannerContainer.x = bannerX + bannerW / 2;
-  tributeBannerContainer.y = bannerY + bannerH + 14 * scale;
-  tributeBannerContainer.visible = _tributeBannerActive;
-  _tributeBannerContainerRef = tributeBannerContainer;
-
-  const tributeLabel = createAutoFitText(TRIBUTE_TEXT, {
-    maxWidth: tributeW - 24 * scale,
-    maxHeight: tributeH - 4 * scale,
-    initialFontSize: 9.5 * scale,
-    minFontSize: 6 * scale,
-    fill: 0xffffff,
-    fontWeight: '800',
-  });
-  tributeBannerContainer.addChild(tributeLabel);
-
-  c.addChild(g);
-  c.addChild(buntingG);
-  c.addChild(bannerContainer);
-  c.addChild(tributeBannerContainer);
-
-  // Auto-fit text biển "HỘI TRƯỜNG A"
-  const labelHallA = createAutoFitText(HALL_A_NAME, {
-    maxWidth: hallABoxW - 6 * scale,
-    maxHeight: hallABoxH - 4 * scale,
-    initialFontSize: 7.5 * scale,
-    minFontSize: 5 * scale,
-    fill: WORLD_COLORS.butter,
-    fontWeight: '800',
-  });
-  labelHallA.x = hallABoxX + hallABoxW / 2;
-  labelHallA.y = hallABoxY + hallABoxH / 2;
-  c.addChild(labelHallA);
-
-  // Auto-fit text băng rôn "70 NĂM NEU 1956-2026"
-  const labelAnniversary = createAutoFitText(NEU_ANNIVERSARY_TEXT, {
-    maxWidth: bannerW - 14 * scale,
-    maxHeight: bannerH - 4 * scale,
-    initialFontSize: 10 * scale,
-    minFontSize: 6 * scale,
-    fill: WORLD_COLORS.butter,
-    fontWeight: '800',
-    letterSpacing: 0.5 * scale,
-  });
-  bannerContainer.addChild(labelAnniversary);
-
-  // Đăng ký thành phần phản ứng cờ & băng rôn với backdropRegistry
   backdropRegistry.registerBunting({
     setWind: (windStrength, phase) => {
       renderBunting(windStrength, phase);
@@ -372,9 +605,9 @@ export function createNhaVanHoa(scale: number = 1): Container {
       tributeBannerContainer.rotation = 0;
     },
   });
-  backdropRegistry.registerLandmark('nhaVanHoa', c);
 
-  return c;
+  backdropRegistry.registerLandmark('nhaVanHoa', root);
+  return root;
 }
 
 /**
@@ -1298,9 +1531,18 @@ export function buildNEUBackdropLayers(
     toaA2.x,
     a2Width
   );
+
+  // 4V-10: CẤP 1 (Root) Quần thể kiến trúc NEU
   nearLandmarks.push(forecourt);
   nearLandmarks.push(nhaVanHoa);
   nearLandmarks.push(toaA2);
+
+  registerCampusHierarchyRoots(null, toaA2, nhaVanHoa);
+
+  const initialNeuBgOn = store.getState()?.config?.neuBgOn;
+  if (initialNeuBgOn === false) {
+    setBgNeuMasterVisible(false);
+  }
 
   // Lấy hồ nước và gợn sóng từ lớp 5 của Tòa A2 để controller cập nhật
   const lakeLayer = toaA2LayerManager.getLayer('lakeAndReflection');

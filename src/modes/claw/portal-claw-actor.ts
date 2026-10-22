@@ -14,27 +14,29 @@ export function drawLeagueOfLegendsVoidPortal(
   cy: number,
   openProgress: number, // 0 -> 1
   elapsed: number,
-  seed: number
+  seed: number,
+  sizeMultiplier = 1.0
 ): void {
   if (openProgress <= 0.01) return;
 
-  // Pha đầu (0 -> 0.22): Vết nứt Hư Không rạch toạc không gian (Void Dimensional Slash)
-  if (openProgress < 0.22) {
-    const p = openProgress / 0.22;
-    const len = 88 * p;
-    gfx.moveTo(cx - len, cy - 8)
-      .lineTo(cx - len * 0.45, cy + 9)
-      .lineTo(cx, cy - 7)
-      .lineTo(cx + len * 0.45, cy + 8)
-      .lineTo(cx + len, cy - 4)
-      .stroke({ color: 0xD8B4E2, width: 6 * p, cap: 'round' });
-    gfx.moveTo(cx - len, cy - 8)
-      .lineTo(cx + len, cy - 4)
-      .stroke({ color: 0xF72585, width: 3 * p, cap: 'round' });
+  // Pha đầu (0 -> 0.20): Vết nứt Hư Không rạch toạc không gian (Void Dimensional Slash)
+  if (openProgress < 0.20) {
+    const p = openProgress / 0.20;
+    const len = 88 * p * sizeMultiplier;
+    gfx.moveTo(cx - len, cy - 8 * sizeMultiplier)
+      .lineTo(cx - len * 0.45, cy + 9 * sizeMultiplier)
+      .lineTo(cx, cy - 7 * sizeMultiplier)
+      .lineTo(cx + len * 0.45, cy + 8 * sizeMultiplier)
+      .lineTo(cx + len, cy - 4 * sizeMultiplier)
+      .stroke({ color: 0xD8B4E2, width: 6 * p * Math.sqrt(sizeMultiplier), cap: 'round' });
+    gfx.moveTo(cx - len, cy - 8 * sizeMultiplier)
+      .lineTo(cx + len, cy - 4 * sizeMultiplier)
+      .stroke({ color: 0xF72585, width: 3 * p * Math.sqrt(sizeMultiplier), cap: 'round' });
     return;
   }
 
-  const scale = Math.min(1, (openProgress - 0.18) / 0.68);
+  const openScale = Math.min(1, (openProgress - 0.16) / 0.68);
+  const scale = openScale * sizeMultiplier;
   const rx = 74 * scale;
   const ry = 27 * scale;
 
@@ -44,7 +46,7 @@ export function drawLeagueOfLegendsVoidPortal(
     .fill({ color: 0x562B46, alpha: 0.28 });
   gfx.ellipse(cx, cy, rx * 1.22 * pulse, ry * 1.30 * pulse)
     .fill({ color: 0xF72585, alpha: 0.22 })
-    .stroke({ color: 0xD8B4E2, width: 2.0, alpha: 0.65 });
+    .stroke({ color: 0xD8B4E2, width: 2.0 * Math.sqrt(sizeMultiplier), alpha: 0.65 });
 
   // 2. Vành Vết Rách Hư Không Đa Giác 12 Đỉnh Góc Cạnh (Jagged Void Rift Carapace Rim):
   const numSpikes = 12;
@@ -58,7 +60,7 @@ export function drawLeagueOfLegendsVoidPortal(
   }
   gfx.closePath()
     .fill({ color: 0x562B46 }) // Lõi vực thẳm tím mận đen sâu thẳm
-    .stroke({ color: 0xF72585, width: 3.2, join: 'round' });
+    .stroke({ color: 0xF72585, width: 3.2 * Math.sqrt(sizeMultiplier), join: 'round' });
 
   // 3. Vòng Xoáy Vực Thẳm Hư Không Bên Trong (Inner Abyssal Vortex Rings):
   for (let ring = 1; ring <= 2; ring++) {
@@ -66,7 +68,7 @@ export function drawLeagueOfLegendsVoidPortal(
     gfx.ellipse(cx, cy, rx * factor, ry * factor)
       .stroke({
         color: ring === 1 ? 0xD8B4E2 : 0x98E4D6,
-        width: 2.2,
+        width: 2.2 * Math.sqrt(sizeMultiplier),
         alpha: 0.85,
       });
   }
@@ -78,7 +80,7 @@ export function drawLeagueOfLegendsVoidPortal(
     .quadraticCurveTo(cx, cy + 10 * scale * eyePulse, cx - 18 * scale, cy)
     .closePath()
     .fill({ color: 0xF72585, alpha: 0.9 })
-    .stroke({ color: 0xFFE082, width: 1.8 });
+    .stroke({ color: 0xFFE082, width: 1.8 * Math.sqrt(sizeMultiplier) });
   gfx.circle(cx, cy, 4.2 * scale)
     .fill({ color: 0xFFF7F2 });
 

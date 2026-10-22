@@ -202,12 +202,12 @@ export class CustomDropdown {
       this.menu.classList.remove('drop-up');
     }
 
-    // Căn lề ngang không tràn màn hình
-    let left = triggerRect.left;
-    if (left + menuWidth > viewportWidth - 10) {
-      left = Math.max(10, viewportWidth - menuWidth - 10);
-    }
-    this.menu.style.left = `${left}px`;
+    // Căn giữa ngang theo trigger và giới hạn trong màn hình
+    const btnCenterX = triggerRect.left + triggerRect.width * 0.5;
+    let targetLeft = Math.round(btnCenterX - menuWidth * 0.5);
+    targetLeft = Math.max(14, Math.min(viewportWidth - menuWidth - 14, targetLeft));
+
+    this.menu.style.left = `${targetLeft}px`;
     this.menu.style.minWidth = `${triggerRect.width}px`;
     this.menu.style.maxWidth = `min(90vw, 360px)`;
     this.menu.style.visibility = 'visible';
@@ -224,9 +224,30 @@ export class CustomDropdown {
     if (!this.menu.parentElement) {
       document.body.appendChild(this.menu);
     }
+    // 4V-12: Khởi tạo với visibility hidden và kích thước đo tự do để không bị méo/lệch ở frame đầu
+    this.menu.style.position = 'fixed';
+    this.menu.style.width = 'max-content';
+    this.menu.style.maxWidth = 'min(92vw, 480px)';
+    this.menu.style.visibility = 'hidden';
     this.menu.style.display = 'flex';
+    this.menu.style.left = '0px';
+    this.menu.style.top = '0px';
+    this.menu.style.transform = 'none';
+
     this.updatePosition();
     this.highlightFocused();
+
+    // 4V-12: Căn chỉnh lại ở frame kế tiếp để đảm bảo kích thước thực tế chính xác 100%
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (this.isOpen) {
+          this.updatePosition();
+          this.menu.style.visibility = 'visible';
+        }
+      });
+    } else {
+      this.menu.style.visibility = 'visible';
+    }
 
     // Lắng nghe sự kiện ngoài để đóng
     window.addEventListener('resize', this.handleWindowChange, { passive: true });
@@ -263,7 +284,14 @@ export class CustomDropdown {
     if (opt?.disabled) return;
     this.setValue(value, true);
     this.close();
-    this.root.focus();
+    // 4V-11: Bỏ focus khỏi trigger để khi ấn Space tiếp theo sẽ Roll ngay thay vì mở lại dropdown!
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement &&
+      typeof (document.activeElement as HTMLElement).blur === 'function'
+    ) {
+      (document.activeElement as HTMLElement).blur();
+    }
   }
 
   private handleWindowChange = () => {

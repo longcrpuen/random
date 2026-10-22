@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from './types';
 import { StyleKit, STROKE_COLOR, strokeFor } from './style/stylekit';
 import { createAutoFitText } from './scene/backdrop/text-autofit';
+import { createSyncedPixiText } from './style/font-sync';
 
 /**
  * PROPS — VẬT THỂ CẢNH QUAN ĐỒNG BỘ STYLEKIT (PHASE 3f)
@@ -492,93 +493,222 @@ export function createPalmTree(scale: number = 1): Container {
 }
 
 /**
- * 14. XE ĐẨY TRÀ ĐÁ / BÁNH MÌ QUE VỚI BÓ HOA HỒNG TRI ÂN 20/10
+ * 14. XE BÁN BÁNH MÌ QUE CHIBI STREET FOOD CART (PHASE 4.V & 4.X - 4X-01)
+ * Phóng to bề ngang lên 86*s, bảng hiệu rộng 74*s, hạ bánh xe xuống wy = 27.5*s
+ * và tự động co giãn font chữ "BÁNH MÌ QUE" vừa khít 100% trong khung hiệu.
  */
-export function createTeaStand(scale: number = 1): Container {
+export function createBanhMiCart(scale = 1): Container {
   const c = new Container();
-  const g = new Graphics();
-  const h = 95 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
+  c.label = 'banhMiCart';
+  // Phóng nhẹ tỷ lệ tổng thể và mở rộng chiều ngang để Tiệm Bánh Mì Que bề thế, rõ nét trên vỉa hè:
+  const s = scale * 1.12;
+  const outer = StyleKit.getOuterStrokeOptions(130 * s);
+  const inner = StyleKit.getInnerStrokeOptions(130 * s);
 
-  // 2 Bánh xe đẩy to tròn
-  g.circle(-18 * scale, 18 * scale, 10.5 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
+  // 1. Bóng đổ mặt đất dưới gầm xe:
+  const shadowG = new Graphics();
+  shadowG
+    .ellipse(0, 35 * s, 48 * s, 8 * s)
+    .fill({ color: WORLD_COLORS.strokePlum, alpha: 0.20 });
+  c.addChild(shadowG);
+
+  // 2. Hai cột chống mái hiên ở 2 góc tủ (rộng 78*s) & Tay đẩy gỗ bên hông trái:
+  const polesG = new Graphics();
+  polesG
+    .roundRect(-38 * s, -52 * s, 4.0 * s, 54 * s, 1.5 * s)
+    .roundRect(34 * s, -52 * s, 4.0 * s, 54 * s, 1.5 * s)
+    .fill(0xFFF0EA)
+    .stroke(inner);
+  // Tay đẩy xe bằng gỗ bên trái:
+  polesG
+    .roundRect(-51 * s, -1 * s, 10 * s, 4.8 * s, 2.2 * s)
+    .fill(0xC87D55)
+    .stroke(inner);
+  c.addChild(polesG);
+
+  // 3. Tủ Kính Trưng Bày Rộng Rãi (rộng 78*s: từ -39*s đến +39*s, cao 26*s):
+  const cabinetG = new Graphics();
+  cabinetG
+    .roundRect(-39 * s, -26 * s, 78 * s, 26 * s, 5 * s)
+    .fill({ color: 0xFFF7F2, alpha: 0.94 })
     .stroke(outer);
-  g.circle(18 * scale, 18 * scale, 10.5 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
+  cabinetG
+    .roundRect(-35.5 * s, -23 * s, 71 * s, 20 * s, 3.5 * s)
+    .fill({ color: 0xE8F8F5, alpha: 0.78 });
+
+  // Kệ ngang giữa tủ kính:
+  cabinetG
+    .moveTo(-35 * s, -10 * s)
+    .lineTo(35 * s, -10 * s)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 1.8 * s, alpha: 0.65 });
+
+  // 6 Ổ Bánh Mì Que thon dài vàng giòn có khía chéo trắng kem:
+  const baguetteX = [-30, -21, -12, -3, 6, 15];
+  for (const bx of baguetteX) {
+    cabinetG
+      .roundRect(bx * s, -21.5 * s, 5.8 * s, 10.5 * s, 2.8 * s)
+      .fill(0xFFB703)
+      .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+    cabinetG
+      .moveTo((bx + 1.3) * s, -18 * s)
+      .lineTo((bx + 4.4) * s, -16.2 * s)
+      .moveTo((bx + 1.3) * s, -14.5 * s)
+      .lineTo((bx + 4.4) * s, -12.8 * s)
+      .stroke({ color: 0xFFF7F2, width: 1.1 * s, cap: 'round' });
+  }
+
+  // Chai tương ớt Hải Phòng đỏ (#FF758F) & Chai sốt bơ vàng (#FFE082) bên phải tủ:
+  cabinetG
+    .roundRect(23 * s, -19.5 * s, 5.2 * s, 8.8 * s, 1.6 * s)
+    .fill(0xFF758F)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+  cabinetG
+    .roundRect(29.2 * s, -18.5 * s, 4.8 * s, 7.8 * s, 1.6 * s)
+    .fill(0xFFE082)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+
+  // Ngăn dưới: Khay pate Hải Phòng & Xấp túi giấy xi-măng:
+  cabinetG
+    .roundRect(-31 * s, -8 * s, 20 * s, 5.5 * s, 2 * s)
+    .fill(0xD8B4E2)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+  cabinetG
+    .roundRect(6 * s, -8.2 * s, 24 * s, 5.8 * s, 1.8 * s)
+    .fill(0xFFE6DD)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+
+  // Vệt phản quang mặt kính:
+  cabinetG
+    .moveTo(-29 * s, -21 * s)
+    .lineTo(-21 * s, -4 * s)
+    .moveTo(-22 * s, -21 * s)
+    .lineTo(-16 * s, -8 * s)
+    .stroke({ color: 0xFFFFFF, width: 1.8 * s, alpha: 0.78, cap: 'round' });
+  c.addChild(cabinetG);
+
+  // 4. Thân Xe Ốp Gỗ Rộng 86*s & Bảng Hiệu "BÁNH MÌ QUE" Rộng Rãi Không Bao Giờ Tràn Chữ:
+  const bodyG = new Graphics();
+  bodyG
+    .roundRect(-43 * s, -1 * s, 86 * s, 27 * s, 6 * s)
+    .fill(0xC87D55)
     .stroke(outer);
 
-  // Thùng xe gỗ nâu ấm
-  const bodyW = 58 * scale;
-  const bodyH = 25 * scale;
-  const bodyX = -bodyW / 2;
-  const bodyY = -8 * scale;
-
-  g.roundRect(bodyX, bodyY, bodyW, bodyH, 5.5 * scale)
-    .fill(0xb07246)
-    .stroke(outer);
-
-  // Tủ kính đựng bánh mì que
-  g.roundRect(-24 * scale, -33 * scale, 48 * scale, 25 * scale, 4.5 * scale)
-    .fill(0xffffff)
-    .stroke(outer);
-
-  // 3 Ổ bánh mì que vàng ươm
-  g.roundRect(-18 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
+  // Nẹp mặt bàn xe màu vàng bơ (#FFE082):
+  bodyG
+    .roundRect(-44.5 * s, -3 * s, 89 * s, 4.8 * s, 2.4 * s)
     .fill(WORLD_COLORS.butter)
     .stroke(inner);
-  g.roundRect(-4 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
-    .fill(WORLD_COLORS.butter)
-    .stroke(inner);
-  g.roundRect(10 * scale, -25 * scale, 10 * scale, 16 * scale, 4 * scale)
-    .fill(WORLD_COLORS.butter)
-    .stroke(inner);
 
-  // Cán và dù che nắng sọc hồng đào & kem
-  g.roundRect(-2 * scale, -64 * scale, 4 * scale, 32 * scale, 2 * scale).fill(STROKE_COLOR);
-  g.poly([
-    -37 * scale, -48 * scale,
-    0, -68 * scale,
-    37 * scale, -48 * scale
-  ])
-    .fill(WORLD_COLORS.accentPink)
+  // Bảng hiệu trung tâm mở rộng 74*s x 16*s (từ x = -37*s đến +37*s, y = 2.8*s đến 18.8*s):
+  bodyG
+    .roundRect(-37 * s, 2.8 * s, 74 * s, 16 * s, 5 * s)
+    .fill(WORLD_COLORS.bgCream)
+    .stroke({ color: WORLD_COLORS.strokePlum, width: 2.0 * s });
+  bodyG
+    .roundRect(-34.8 * s, 4.6 * s, 69.6 * s, 12.4 * s, 3.5 * s)
+    .stroke({ color: WORLD_COLORS.accentPink, width: 1.5 * s });
+  c.addChild(bodyG);
+
+  // [4X-01 FIX]: Chữ "BÁNH MÌ QUE" tự động căn vừa khít 100% bên trong lòng bảng hiệu (maxTextW = 63*s),
+  // TUYỆT ĐỐI KHÔNG BAO GIỜ TRÀN CHỮ RA VIỀN!
+  try {
+    const signText = createSyncedPixiText('BÁNH MÌ QUE', {
+      fontSize: Math.max(9, Math.round(9.2 * s)),
+      fontWeight: '800',
+      fill: WORLD_COLORS.strokePlum,
+      padding: 4,
+    });
+    signText.anchor.set(0.5, 0.5);
+    const maxAllowedTextWidth = 63 * s;
+    let measuredWidth = 0;
+    try {
+      if (typeof document !== 'undefined') {
+        measuredWidth = signText.width;
+      }
+    } catch {
+      // headless fallback
+    }
+    if (measuredWidth <= 0) {
+      measuredWidth = 'BÁNH MÌ QUE'.length * (9.2 * s) * 0.60;
+    }
+    if (measuredWidth > maxAllowedTextWidth && measuredWidth > 0) {
+      const fitRatio = maxAllowedTextWidth / measuredWidth;
+      signText.scale.set(fitRatio, fitRatio);
+    }
+    signText.position.set(0, Math.round(11 * s));
+    signText.resolution = 2;
+    signText.roundPixels = true;
+    c.addChild(signText);
+  } catch {
+    // headless fallback
+  }
+
+  // 5. Mái Bạt Kẻ Sọc 7 Múi Có Diềm Lượn Sóng Rộng Rãi (topW = 34*s, botW = 48*s):
+  const canopyG = new Graphics();
+  const topW = 34 * s;
+  const botW = 48 * s;
+  const roofTopY = -60 * s;
+  const roofBotY = -45 * s;
+  const stripes = 7;
+
+  for (let i = 0; i < stripes; i++) {
+    const t0 = i / stripes;
+    const t1 = (i + 1) / stripes;
+    const tx0 = -topW + (topW * 2) * t0;
+    const tx1 = -topW + (topW * 2) * t1;
+    const bx0 = -botW + (botW * 2) * t0;
+    const bx1 = -botW + (botW * 2) * t1;
+    const stripeColor = i % 2 === 0 ? WORLD_COLORS.accentPink : WORLD_COLORS.bgCream;
+
+    canopyG
+      .moveTo(tx0, roofTopY)
+      .lineTo(tx1, roofTopY)
+      .lineTo(bx1, roofBotY)
+      .lineTo(bx0, roofBotY)
+      .closePath()
+      .fill(stripeColor)
+      .stroke(inner);
+
+    const midBx = (bx0 + bx1) * 0.5;
+    const scallopR = (bx1 - bx0) * 0.5;
+    canopyG
+      .arc(midBx, roofBotY, scallopR, 0, Math.PI, false)
+      .fill(stripeColor)
+      .stroke(inner);
+  }
+
+  canopyG
+    .moveTo(-topW, roofTopY)
+    .lineTo(topW, roofTopY)
+    .lineTo(botW, roofBotY)
+    .lineTo(-botW, roofBotY)
+    .closePath()
     .stroke(outer);
-
-  // Bình trà đá / phích nước nhỏ trên mặt bàn
-  g.roundRect(16 * scale, -17 * scale, 7.5 * scale, 10 * scale, 2.5 * scale)
-    .fill(WORLD_COLORS.mint)
+  canopyG
+    .roundRect(-20 * s, roofTopY - 3.8 * s, 40 * s, 4.2 * s, 2 * s)
+    .fill(WORLD_COLORS.butter)
     .stroke(inner);
+  c.addChild(canopyG);
 
-  // --- BÓ HOA HỒNG TƯƠI TRI ÂN 20/10 ĐẶT TRÊN XE ĐẨY ---
-  // Bình/giỏ cắm hoa màu kem bên cạnh tủ bánh
-  g.roundRect(-28 * scale, -20 * scale, 10 * scale, 14 * scale, 3 * scale)
-    .fill(WORLD_COLORS.surfaceCard)
-    .stroke(inner);
-  // 3 Bông hoa hồng nở rộ sắc đỏ thắm & hồng phấn
-  g.circle(-26 * scale, -25 * scale, 4.5 * scale).fill(WORLD_COLORS.dangerSoft).stroke(inner);
-  g.circle(-21 * scale, -27 * scale, 4.5 * scale).fill(WORLD_COLORS.accentPink).stroke(inner);
-  g.circle(-23 * scale, -22 * scale, 4 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
-  // Nơ thắt nhỏ xinh
-  g.circle(-23 * scale, -16 * scale, 2 * scale).fill(WORLD_COLORS.butter);
-
-  c.addChild(g);
-
-  // Biển hiệu "BÁNH MÌ QUE" dùng Auto-Fit Text
-  const signText = createAutoFitText('BÁNH MÌ QUE', {
-    maxWidth: bodyW - 10 * scale,
-    maxHeight: 14 * scale,
-    initialFontSize: 8 * scale,
-    minFontSize: 5 * scale,
-    fill: 0xffffff,
-    fontWeight: '800',
-  });
-  signText.x = 0;
-  signText.y = Math.round(bodyY + bodyH / 2);
-  c.addChild(signText);
+  // 6. Hai Bánh Xe Nan Hoa Cổ Điển (Hạ tâm xuống wy = 27.5*s để KHÔNG đè lên đáy bảng hiệu!):
+  const wheelsG = new Graphics();
+  for (const wx of [-25 * s, 25 * s]) {
+    const wy = 27.5 * s;
+    const wr = 7.8 * s;
+    wheelsG.circle(wx, wy, wr).fill(WORLD_COLORS.strokePlum).stroke(outer);
+    wheelsG.circle(wx, wy, wr * 0.64).fill(WORLD_COLORS.butter).stroke(inner);
+    wheelsG
+      .moveTo(wx - wr * 0.55, wy).lineTo(wx + wr * 0.55, wy)
+      .moveTo(wx, wy - wr * 0.55).lineTo(wx, wy + wr * 0.55)
+      .stroke({ color: WORLD_COLORS.strokePlum, width: 1.4 * s });
+    wheelsG.circle(wx, wy, 2.2 * s).fill(WORLD_COLORS.accentPink);
+  }
+  c.addChild(wheelsG);
 
   return c;
 }
+
+export const createTeaStand = createBanhMiCart;
 
 /**
  * 15. BIỂN TRẠM XE BUÝT "207 GIẢI PHÓNG" (TEXT AUTO-FIT)

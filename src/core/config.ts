@@ -73,6 +73,7 @@ export const DEFAULT_CONFIG: Config = {
   bgmVolume: 0.35,
   bgmTrackId: DEFAULT_BGM_TRACK_ID,
   toktMode: false,
+  neuBgOn: true,
 };
 
 /**
@@ -236,6 +237,7 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
       return rawTrack && BGM_TRACKS.some((t) => t.id === rawTrack) ? rawTrack : DEFAULT_BGM_TRACK_ID;
     })(),
     toktMode: typeof raw.toktMode === 'boolean' ? raw.toktMode : (DEFAULT_CONFIG.toktMode ?? false),
+    neuBgOn: typeof raw.neuBgOn === 'boolean' ? raw.neuBgOn : (DEFAULT_CONFIG.neuBgOn ?? true),
   };
 }
 

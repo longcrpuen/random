@@ -81,11 +81,22 @@ export function createSyncedPixiText(
   const safeWeight =
     styleOptions.fontWeight === '900' ? '800' : (styleOptions.fontWeight ?? '800');
 
+  const strokeOptions =
+    typeof styleOptions.stroke === 'object' && styleOptions.stroke !== null
+      ? {
+          join: 'round' as const,
+          cap: 'round' as const,
+          miterLimit: 10,
+          ...styleOptions.stroke,
+        }
+      : styleOptions.stroke;
+
   const style = new TextStyle({
     ...styleOptions,
+    stroke: strokeOptions,
     fontFamily: SYNCED_APP_FONT_FAMILY,
     fontWeight: safeWeight,
-    padding: Math.max(8, Number(styleOptions.padding ?? 8)),
+    padding: Math.max(12, Number(styleOptions.padding ?? 8)),
   });
 
   const textNode = new Text({
@@ -95,6 +106,60 @@ export function createSyncedPixiText(
 
   registeredPixiTexts.add(textNode);
   // 4R-02: Tự động gỡ khỏi Set ngay khi Text bị destroy để triệt tiêu 100% rò rỉ bộ nhớ qua nhiều vòng bốc!
+  textNode.once?.('destroyed', () => {
+    registeredPixiTexts.delete(textNode);
+  });
+
+  return textNode;
+}
+
+/**
+ * 4V-08: Tạo đối tượng PIXI.Text cho Ký Hiệu Toán Học với đường viền bo tròn kín 100%
+ * Padding rộng rãi (18px) + stroke round/cap + dropShadow bù góc để glyph nghiêng không bao giờ bị cắt viền
+ */
+export function createSyncedMathPixiText(
+  rawSymbol: string,
+  fontSize = 22,
+  fillColor: number = 0xFFE082,
+  strokeColor: number = 0x6B3A5B
+): Text {
+  ensureFontReadyHook();
+  // Thêm khoảng trắng mỏng hai đầu để các ký hiệu nghiêng như f(x), ∫, ∂, ∑ KHÔNG BAO GIỜ bị cắt lẹm viền trái/phải!
+  const cleanSymbol = ` ${normalizeVietnameseText(rawSymbol).trim()} `;
+  const strokeWidth = Math.max(4.5, Math.round(fontSize * 0.24));
+
+  const style = new TextStyle({
+    fontFamily: SYNCED_APP_FONT_FAMILY,
+    fontSize,
+    fontWeight: '800',
+    fill: fillColor,
+    align: 'center',
+    // BẮT BUỘC đặt join: 'round', cap: 'round', miterLimit: 10 và padding: 18
+    // để đường viền bao kín 100% chu vi mọi ký hiệu toán học mà không bị cắt ở đỉnh/đáy/cạnh bên!
+    stroke: {
+      color: strokeColor,
+      width: strokeWidth,
+      join: 'round',
+      cap: 'round',
+      miterLimit: 10,
+    },
+    dropShadow: {
+      color: strokeColor,
+      alpha: 0.95,
+      blur: 0,
+      distance: 1.8,
+      angle: Math.PI * 0.25,
+    },
+    padding: 18,
+  });
+
+  const textNode = new Text({
+    text: cleanSymbol,
+    style,
+  });
+  textNode.anchor.set(0.5, 0.5);
+
+  registeredPixiTexts.add(textNode);
   textNode.once?.('destroyed', () => {
     registeredPixiTexts.delete(textNode);
   });

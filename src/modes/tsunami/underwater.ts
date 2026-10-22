@@ -3,11 +3,12 @@ import { WORLD_COLORS } from '../../world/types';
 import { TSUNAMI_COLORS } from './wave-actor';
 import { StyleKit } from '../../world/style/stylekit';
 import { getTsunamiCoverageBounds } from './coverage';
-import { createSyncedPixiText } from '../../world/style/font-sync';
+import { createSyncedMathPixiText } from '../../world/style/font-sync';
 
 export interface BoidFish {
   x: number;
   y: number;
+  baseY?: number;
   vx: number;
   vy: number;
   speed: number;
@@ -126,7 +127,7 @@ export class UnderwaterEnvironment extends Container {
     this.addChild(this.propsG);
     this.addChild(this.bubblesG);
 
-    // 1. Khởi tạo đàn 24 chú cá nhỏ boids rực rỡ sắc màu chuẩn StyleKit (4A-10)
+    // 1. 4V-06: Khởi tạo đàn 24 chú cá theo lưới phân tầng ngẫu nhiên (6 cột x 4 tầng) rải đều màn hình
     const fishPalette = [
       0xFF9E7D, // Cá hề cam đào
       0xFFEAA7, // Cá nóc vàng bơ
@@ -136,13 +137,24 @@ export class UnderwaterEnvironment extends Container {
       0x95D5B2, // Rùa biển xanh lá pastel
     ];
 
+    const fishCols = 6;
+    const fishRows = 4;
+    const fishColW = 1720 / fishCols;
+    const fishRowH = 720 / fishRows;
+
     for (let i = 0; i < 24; i++) {
       const color = fishPalette[i % fishPalette.length]!;
       const speed = 1.8 + Math.random() * 2.2;
       const angle = (Math.random() - 0.5) * 0.8;
+      const col = i % fishCols;
+      const row = Math.floor(i / fishCols) % fishRows;
+      const baseX = 100 + col * fishColW + (Math.random() * 0.75 + 0.1) * fishColW;
+      const baseY = 200 + row * fishRowH + (Math.random() * 0.75 + 0.1) * fishRowH;
+
       this.fishList.push({
-        x: Math.random() * 1200,
-        y: 120 + Math.random() * 450,
+        x: baseX,
+        y: baseY,
+        baseY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         speed,
@@ -349,12 +361,12 @@ export class UnderwaterEnvironment extends Container {
     const minX = cov.minX;
     const maxX = cov.maxX;
 
-    // Boids parameters
-    const visualRange = 130;
-    const minDistance = 28;
-    const cohesionFactor = 0.008;
-    const separationFactor = 0.045;
-    const alignmentFactor = 0.035;
+    // Boids parameters (4V-06: Tắt cohesion = 0, tăng minDistance = 115 và separation = 0.085 để đàn cá bơi rải đều)
+    const visualRange = 140;
+    const minDistance = 115;
+    const cohesionFactor = 0;
+    const separationFactor = 0.085;
+    const alignmentFactor = 0.025;
     const margin = 80;
     const turnFactor = 0.35;
 
@@ -378,7 +390,7 @@ export class UnderwaterEnvironment extends Container {
         const dist = Math.hypot(dx, dy);
 
         if (dist < visualRange) {
-          // Cohesion & Alignment
+          // Alignment (cohesion = 0)
           centerX += other.x;
           centerY += other.y;
           avgVx += other.vx;
@@ -405,6 +417,12 @@ export class UnderwaterEnvironment extends Container {
 
       boid.vx += closeDx * separationFactor;
       boid.vy += closeDy * separationFactor;
+
+      // 4V-06: Giữ tầng độ sâu riêng quanh baseY dao động hình sin
+      if (typeof boid.baseY === 'number') {
+        const targetY = boid.baseY + Math.sin(this.causticsTime * 2.5 + i) * 28;
+        boid.vy += (targetY - boid.y) * 0.015;
+      }
 
       // Giữ boids trong khung màn hình
       if (boid.x < minX + margin) boid.vx += turnFactor;
@@ -895,28 +913,47 @@ export interface SwimmingMathItem {
   phase: number;
 }
 
+/**
+ * 4V-06: 28 Ký Hiệu Toán Học Cỡ Lớn (28px - 36px) Bơi Rải Rác Cùng Đàn Cá trong chế độ TOKT
+ */
 export function spawnSwimmingToktMathSymbols(
   underwaterContainer: Container,
   stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
 ): SwimmingMathItem[] {
-  const symbols = ['∫', '∑', 'π', '∞', 'f(x)', 'Δ', '√', '∂', 'λ', 'σ', 'eˣ', 'μ'];
-  const colors = [0xFFE082, 0xFF8FAB, 0x98E4D6, 0xD8B4E2, 0xFFF7F2, 0xFFB3C6];
+  const symbols = [
+    '∫', '∑', 'π', '∞', 'f(x)', 'Δ', '√', '∂', 'λ', 'σ', 'eˣ', 'μ', '∇', 'lim',
+    '±', '≈', 'α', 'β', 'θ', 'Ω', 'dx', 'dy', '∏', '∈', '∀', '∃', 'ℝ', 'ℚ',
+  ];
+  const colors = [0xFFE082, 0xFFF7F2, 0xFFB3C6, 0x98E4D6, 0xFF8FAB, 0xD8B4E2];
   const items: SwimmingMathItem[] = [];
 
+  // Chia lưới 7 cột x 4 tầng nước để 28 ký hiệu toán học RẢI RÁC ĐỀU KHẮP MÀN HÌNH (không gom 1 chỗ!):
+  const gridCols = 7;
+  const gridRows = 4;
+  const usableW = (stageBounds.xMax - stageBounds.xMin) - 180; // 1740px
+  const usableH = 740; // từ y = 200 đến y = 940
+  const cellW = usableW / gridCols;
+  const cellH = usableH / gridRows;
+
   for (let i = 0; i < symbols.length; i++) {
-    const dir = i % 2 === 0 ? 1 : -1;
-    const startX = stageBounds.xMin + 150 + ((i * 145) % 1600);
-    const baseY = 340 + (i % 5) * 115;
-    const vx = dir * (110 + (i % 4) * 35); // Bơi ngang cùng tốc độ với đàn cá
+    const cIdx = i % gridCols;
+    const rIdx = Math.floor(i / gridCols) % gridRows;
+    const dir = (i + rIdx) % 2 === 0 ? 1 : -1;
+
+    // Jitter bán ngẫu nhiên bên trong từng ô lưới để rải rác tự nhiên:
+    const jitterX = (((i * 73) % 100) / 100) * 0.7 + 0.15;
+    const jitterY = (((i * 41) % 100) / 100) * 0.7 + 0.15;
+    const startX = stageBounds.xMin + 90 + cIdx * cellW + jitterX * cellW;
+    const baseY = 200 + rIdx * cellH + jitterY * cellH;
+    const vx = dir * (95 + (i % 5) * 28);
 
     try {
-      const txt = createSyncedPixiText(symbols[i]!, {
-        fontSize: 26,
-        fontWeight: '800',
-        fill: colors[i % colors.length]!,
-        stroke: { color: 0x6B3A5B, width: 4.2, join: 'round' },
-      });
-      txt.anchor.set(0.5, 0.5);
+      const fontSize = 28 + (i % 3) * 4; // Cỡ chữ lớn 28px - 36px cực rõ nét!
+      const txt = createSyncedMathPixiText(
+        symbols[i]!,
+        fontSize,
+        colors[i % colors.length]!
+      );
       txt.position.set(startX, baseY);
       underwaterContainer.addChild(txt);
       items.push({
@@ -924,10 +961,10 @@ export function spawnSwimmingToktMathSymbols(
         x: startX,
         baseY,
         vx,
-        phase: i * 0.75,
+        phase: i * 0.85,
       });
     } catch {
-      // fallback headless
+      // ignore headless
     }
   }
   return items;

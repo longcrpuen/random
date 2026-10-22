@@ -14,6 +14,7 @@ export { OogwayPeachVortex } from './oogway-vortex';
 export { drawCutePinkAngelCloudMount };
 import { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
 export { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
+import { getDynamicStageCenterX } from '../claw/index';
 
 /**
  * 4I-06 / 4K-10: Vẽ Hào Quang Linh Khí Oogway & Lốc Xoáy quanh từng người được chọn
@@ -156,6 +157,145 @@ export function drawVictimOogwayAuraAndMiniPetals(
 }
 
 /**
+ * 4V-07 & 4W-04: Vẽ Cơn Bão Hoa Anh Đào & Dải Lụa Gió Tiên Cảnh (Dùng cho cả Intro & Outro Kung Fu Panda):
+ * - 4W-04 Nâng cấp gấp đôi mật độ: 96 Cánh Hoa Anh Đào + 24 Đóa Hoa 5 Cánh nguyên bông xoay tròn
+ *   + 6 Dải lụa gió tiên cảnh + 5 Cánh Hoa Cận Cảnh Khổng Lồ (Hero Foreground Petals, 6 nếu isOutro)
+ *   lướt sát ống kính camera!
+ */
+export function drawCinematicSakuraWindWipe(
+  gfx: Graphics,
+  progress: number, // 0 -> 1
+  elapsedSec: number,
+  stageBoundsOrIsOutro: { xMin: number; xMax: number; yMin: number; yMax: number } | boolean = false,
+  isOutroParam = false
+): void {
+  gfx.clear();
+  if (progress <= 0.01 || progress >= 0.99) return;
+
+  const isOutro = typeof stageBoundsOrIsOutro === 'boolean' ? stageBoundsOrIsOutro : isOutroParam;
+  const stageBounds =
+    typeof stageBoundsOrIsOutro === 'object' && stageBoundsOrIsOutro !== null
+      ? stageBoundsOrIsOutro
+      : { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 };
+
+  const w = Math.max(800, stageBounds.xMax - stageBounds.xMin);
+  const h = Math.max(600, stageBounds.yMax - stageBounds.yMin);
+  const fade = Math.min(1, Math.sin(progress * Math.PI) * 1.35);
+  const sakuraPalette = [0xFFE5EC, 0xFFC2D1, 0xFFB3C6, 0xFF8FAB, 0xF72585];
+
+  // A. 6 Dải lụa gió tiên cảnh (Celestial Wind Ribbons) uốn lượn ngang màn hình:
+  for (let s = 0; s < 6; s++) {
+    const streamY = 110 + s * (h / 6.5) + Math.sin(elapsedSec * 3.2 + s) * 38;
+    const headX = stageBounds.xMax + 260 - progress * (w + 950) + s * 95;
+    const tailX = headX + 520;
+    gfx.moveTo(tailX, streamY - 28)
+      .bezierCurveTo(
+        headX + 350, streamY + 52,
+        headX + 170, streamY - 52,
+        headX, streamY + 18
+      )
+      .stroke({
+        color: s % 2 === 0 ? 0xFFB3C6 : 0xFFE082,
+        width: 3.6,
+        alpha: 0.58 * fade,
+        cap: 'round',
+      });
+  }
+
+  // B. 96 Cánh Hoa Anh Đào bay dày đặc theo luồng gió lốc qua toàn màn hình:
+  const totalPetals = 96;
+  for (let i = 0; i < totalPetals; i++) {
+    const speedFactor = 0.68 + (i % 7) * 0.11;
+    const startX = stageBounds.xMax + 80 + ((i * 79) % Math.round(w * 0.65));
+    const px = startX - progress * (w + 1050) * speedFactor;
+    const baseY = 35 + ((i * 113) % (h - 70));
+    const py = baseY + Math.sin(progress * Math.PI * 3.5 + i * 0.7) * 62;
+
+    if (px < stageBounds.xMin - 80 || px > stageBounds.xMax + 80) continue;
+
+    const rot = elapsedSec * 5.5 + i * 0.9;
+    const sz = 7.0 + (i % 5) * 2.4;
+    const col = sakuraPalette[i % sakuraPalette.length]!;
+    const ca = Math.cos(rot);
+    const sa = Math.sin(rot);
+
+    if (i % 4 === 0) {
+      // Cứ mỗi 4 hạt thì vẽ 1 Đóa Hoa Anh Đào 5 Cánh nguyên bông xoay tròn tuyệt đẹp (24 bông hoa!):
+      for (let p = 0; p < 5; p++) {
+        const pa = rot + (p * Math.PI * 2) / 5;
+        gfx.circle(px + Math.cos(pa) * (sz * 0.62), py + Math.sin(pa) * (sz * 0.62), sz * 0.48)
+          .fill({ color: col, alpha: 0.92 * fade })
+          .stroke({ color: 0x6B3A5B, width: 1.3, alpha: 0.82 * fade });
+      }
+      gfx.circle(px, py, sz * 0.28).fill({ color: 0xFFE082, alpha: 0.95 * fade });
+    } else {
+      // Cánh hoa anh đào đơn uốn lượn:
+      gfx.moveTo(px - ca * sz, py - sa * sz)
+        .quadraticCurveTo(px - sa * sz * 0.72, py + ca * sz * 0.72, px + ca * sz, py + sa * sz)
+        .quadraticCurveTo(px + sa * sz * 0.72, py - ca * sz * 0.72, px - ca * sz, py - sa * sz)
+        .closePath()
+        .fill({ color: col, alpha: 0.90 * fade })
+        .stroke({ color: 0x6B3A5B, width: 1.4, alpha: 0.80 * fade });
+    }
+  }
+
+  // C. 5 Cánh Hoa Anh Đào Cận Cảnh Khổng Lồ (Hero Foreground Petals) lướt sát ống kính camera:
+  const heroCount = isOutro ? 6 : 5;
+  for (let hIdx = 0; hIdx < heroCount; hIdx++) {
+    const hProgress = Math.max(0, Math.min(1, (progress - hIdx * 0.11) / 0.72));
+    if (hProgress <= 0 || hProgress >= 1) continue;
+    const hx = stageBounds.xMax + 140 - hProgress * (w + 320);
+    const hy = 160 + hIdx * 145 + Math.sin(hProgress * Math.PI * 2 + hIdx) * 85;
+    const hSize = isOutro ? 34 + (hIdx % 3) * 7 : 28 + (hIdx % 3) * 6;
+    const rot = hProgress * 4.8 + hIdx;
+    const ca = Math.cos(rot);
+    const sa = Math.sin(rot);
+
+    gfx.moveTo(hx - ca * hSize, hy - sa * hSize)
+      .quadraticCurveTo(hx - sa * hSize * 0.75, hy + ca * hSize * 0.75, hx + ca * hSize, hy + sa * hSize)
+      .quadraticCurveTo(hx + sa * hSize * 0.75, hy - ca * hSize * 0.75, hx - ca * hSize, hy - sa * hSize)
+      .closePath()
+      .fill({ color: 0xFF8FAB, alpha: 0.94 })
+      .stroke({ color: 0x6B3A5B, width: 2.6 });
+  }
+}
+
+/**
+ * 4V-07: Vẽ Pháp Trận Thái Cực Hoa Đào Khổng Lồ (Master Oogway Mystic Tai-Chi Peach Mandala)
+ *    xoay uy nghiêm phía sau lưng Cụ Chó khi Cụ Chó đi xuống hoàn tất phần Intro:
+ */
+export function drawOogwayMysticMandala(
+  gfx: Graphics,
+  cx: number,
+  cy: number,
+  openProgress: number,
+  elapsedSec: number
+): void {
+  gfx.clear();
+  if (openProgress <= 0.01) return;
+
+  const r = 135 * Math.min(1, openProgress);
+  const rot = elapsedSec * 0.9;
+
+  // Vòng đại pháp trận vàng kim & hồng đào:
+  gfx.circle(cx, cy, r)
+    .fill({ color: 0xFFE082, alpha: 0.14 * openProgress })
+    .stroke({ color: 0xFFE082, width: 3.2, alpha: 0.82 * openProgress });
+  gfx.circle(cx, cy, r * 0.78)
+    .stroke({ color: 0xFF8FAB, width: 2.2, alpha: 0.75 * openProgress });
+
+  // 8 Cánh sen pháp trận xoay quanh tâm Cụ Chó:
+  for (let k = 0; k < 8; k++) {
+    const a = rot + (k * Math.PI) / 4;
+    const px = cx + Math.cos(a) * (r * 0.88);
+    const py = cy + Math.sin(a) * (r * 0.88);
+    gfx.circle(px, py, 6.5 * openProgress)
+      .fill({ color: k % 2 === 0 ? 0xFFE082 : 0xFF8FAB, alpha: 0.9 * openProgress })
+      .stroke({ color: 0x6B3A5B, width: 1.8 });
+  }
+}
+
+/**
  * 4I-06: Tính toán vị trí Đội Hình Chia Đều & Căn Chỉnh cho N người được chọn
  * để Cụ Chó đứng ở chính giữa phía trên (960, 235) KHÔNG BAO GIỜ che mất bất kỳ nhân vật nào!
  */
@@ -163,7 +303,8 @@ export function computeAuraDogFormationSlots(
   count: number,
   stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
 ): Array<{ targetX: number; targetY: number }> {
-  const centerX = (stageBounds.xMin + stageBounds.xMax) * 0.5; // 960
+  // 4W-02: Lấy tâm màn hình thực tế động
+  const centerX = getDynamicStageCenterX(stageBounds);
   const safeLeft = stageBounds.xMin + 210;
   const safeRight = stageBounds.xMax - 210;
   const usableW = safeRight - safeLeft; // 1500px
@@ -188,6 +329,43 @@ export function computeAuraDogFormationSlots(
   }
 
   return slots;
+}
+
+/**
+ * 4W-04: Kéo dài thời gian bắt từng người trong Pha 2 của Mode Cụ Chó
+ * - perPersonStaggerMs = 1450ms (giữa mỗi lần bắt)
+ * - singleCaptureTotalMs = 1700ms (480ms điểm hóa dưới chân + 1220ms từ từ cưỡi mây bay lên)
+ */
+export function computeAuraDogSlowSequentialTiming(
+  index: number,
+  total: number,
+  dramaFactor = 1.0
+): {
+  pickStartMs: number;          // Thời điểm bắt đầu điểm hóa người thứ `index`
+  groundBlessingDurMs: number;  // 480ms tỏa đài sen & cột sáng dưới chân trước khi nhấc lên
+  liftFlightDurMs: number;      // 1220ms từ từ cưỡi mây bay lên vị trí đội hình
+  singleCaptureTotalMs: number; // Tổng 1700ms cho 1 người
+  perPersonStaggerMs: number;   // 1450ms delay giữa mỗi lần bắt người tiếp theo!
+  totalPhase2DurationMs: number;
+} {
+  const perPersonStaggerMs = total <= 1 ? 0 : Math.round(1450 * dramaFactor);
+  const groundBlessingDurMs = Math.round(480 * dramaFactor);
+  const liftFlightDurMs = Math.round(1220 * dramaFactor);
+  const singleCaptureTotalMs = groundBlessingDurMs + liftFlightDurMs; // 1700ms
+  const holdAfterLastMs = Math.round(650 * dramaFactor);
+
+  const pickStartMs = index * perPersonStaggerMs;
+  const totalPhase2DurationMs =
+    Math.max(0, total - 1) * perPersonStaggerMs + singleCaptureTotalMs + holdAfterLastMs;
+
+  return {
+    pickStartMs,
+    groundBlessingDurMs,
+    liftFlightDurMs,
+    singleCaptureTotalMs,
+    perPersonStaggerMs,
+    totalPhase2DurationMs,
+  };
 }
 
 /**
@@ -463,8 +641,14 @@ export const auraDogMode: AuraDogModePlugin = {
     const lassoG = new Graphics();
     worldScene.ufoLayer.addChild(lassoG);
 
+    // 4V-07: Đồ họa Pháp Trận Thái Cực Mandala sau lưng Cụ Chó
+    const mandalaGfx = new Graphics();
+    mandalaGfx.zIndex = 300;
+    worldScene.ufoLayer.addChild(mandalaGfx);
+
     // 4. Diễn viên Cụ Chó phóng to đạt 40-50% chiều cao màn hình, co giãn theo actorScale
     const dogActor = new AuraDogActor(DEFAULT_HEADWEAR_TYPE);
+    dogActor.zIndex = 350;
     dogActor.setActorScale(actorScaleFactor);
 
     const baseFraction = 0.45;
@@ -488,8 +672,8 @@ export const auraDogMode: AuraDogModePlugin = {
       lotusPedestals.push(lotus);
     });
 
-    // Định vị xuất hiện của Cụ Chó nghiêm ngặt trong stage.bounds qua stage.clamp (960, 235)
-    const dogTargetX = (stage.bounds.xMin + stage.bounds.xMax) * 0.5;
+    // Định vị xuất hiện của Cụ Chó nghiêm ngặt trong stage.bounds qua stage.clamp (tâm màn hình thực tế)
+    const dogTargetX = getDynamicStageCenterX(stage.bounds);
     const dogTargetY = 235;
     const dogTargetPos = stage.clamp({ x: dogTargetX, y: dogTargetY }, 40);
     const dogStartPos = { x: dogTargetPos.x, y: -180 };
@@ -525,6 +709,11 @@ export const auraDogMode: AuraDogModePlugin = {
     // 4M-05 & 4M-06: Layer Overlay Ký Hiệu Toán Học TOKT & Hoa Anh Đào Oogway trên cùng (zIndex = 950000)
     const toktSakuraOverlay = new VictimToktAndSakuraOverlay();
     worldScene.ufoLayer.addChild(toktSakuraOverlay.container);
+
+    // 4V-07: Bão hoa anh đào & Cánh hoa cận cảnh lướt ngang màn hình (Intro & Outro, zIndex cao nhất)
+    const sakuraWindGfx = new Graphics();
+    sakuraWindGfx.zIndex = 999999;
+    worldScene.ufoLayer.addChild(sakuraWindGfx);
     worldScene.ufoLayer.sortableChildren = true;
 
     cleanupFn = () => {
@@ -544,6 +733,10 @@ export const auraDogMode: AuraDogModePlugin = {
         toktSakuraOverlay.container.parent.removeChild(toktSakuraOverlay.container);
       }
       toktSakuraOverlay.destroy();
+      if (sakuraWindGfx.parent) sakuraWindGfx.parent.removeChild(sakuraWindGfx);
+      sakuraWindGfx.destroy();
+      if (mandalaGfx.parent) mandalaGfx.parent.removeChild(mandalaGfx);
+      mandalaGfx.destroy();
       lotusPedestals.forEach((p) => {
         if (p.parent) p.parent.removeChild(p);
         p.destroy({ children: true });
@@ -564,10 +757,13 @@ export const auraDogMode: AuraDogModePlugin = {
 
     try {
       // ========================================================
-      // GIAI ĐOẠN 1: CẢNH TỐI MỜ & CỤ CHÓ GIÁNG THẾ VỚI AURA (~1050ms)
-      // Cụ Chó cưỡi Đài Mây bay từ trên cao xuống tọa độ chính giữa (960, 235)
+      // GIAI ĐOẠN 1: 4V-07 & 4W-04 INTRO KHAI MỞ: BÃO HOA ANH ĐÀO & CỤ CHÓ GIÁNG THẾ (3300ms * dramaFactor)
+      // (Kế thừa 4V-07: 2.10 * dramaFactor -> 4W-04 nâng cấp: 3.30 * dramaFactor)
+      // Luồng gió 96 cánh hoa anh đào + 24 đóa hoa 5 cánh lướt qua toàn màn hình;
+      // Cụ Chó từ từ giáng trần (1800ms, easeOutCubic); khi dừng tại (tâm màn hình, 235),
+      // bung mở Pháp Trận Thái Cực Hoa Đào Mandala xoay uy nghiêm (1150ms)
       // ========================================================
-      const dur1 = (chosenSprites.length <= 2 ? 1.05 : 0.95) * dramaFactor;
+      const dur1 = 3.30 * dramaFactor;
       const timelineArrive = new ChoreoTimeline();
       timelineArrive.addLabel('arrive', 0);
 
@@ -605,20 +801,37 @@ export const auraDogMode: AuraDogModePlugin = {
       timelineArrive.addTween({
         start: 'arrive',
         duration: dur1,
-        ease: ChoreoEase.easeOutCubic,
+        ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
           totalTime += dt * 0.016;
 
           // Cảnh mờ tối dần
           vignetteG.alpha = Math.min(0.55, t * 0.55);
 
-          // Cụ Chó lướt vào bồng bềnh, hạ cánh chính giữa màn hình (960, 235)
-          const curY = dogStartPos.y + (dogTargetPos.y - dogStartPos.y) * t;
+          // 4W-04: Cụ Chó từ từ hạ cánh trong 1800ms (từ 650ms đến 2450ms)
+          const descentDurationRatio = 2450 / 3300;
+          const descentT = Math.min(1.0, t / descentDurationRatio);
+          const easeDescent = ChoreoEase.easeOutCubic(descentT);
+          const curY = dogStartPos.y + (dogTargetPos.y - dogStartPos.y) * easeDescent;
           dogActor.x = dogTargetPos.x;
           dogActor.y = curY;
+          dogActor.staffAngle = -0.12 * Math.sin(t * Math.PI * 2);
 
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
+
+          // 4W-04: Bão hoa anh đào 96 cánh quét qua toàn màn hình
+          const windWipeProg = Math.min(1.0, t / 0.85);
+          drawCinematicSakuraWindWipe(sakuraWindGfx, windWipeProg, totalTime, stage.bounds, false);
+
+          // 4W-04: Pháp trận Thái Cực Mandala nở bung phía sau lưng Cụ Chó trong 1150ms cuối
+          const mandalaOpenRatio = 2150 / 3300;
+          if (t >= mandalaOpenRatio) {
+            const mandalaProg = (t - mandalaOpenRatio) / (1.0 - mandalaOpenRatio);
+            drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, ChoreoEase.easeOutCubic(mandalaProg), totalTime);
+          } else {
+            mandalaGfx.clear();
+          }
         },
       });
 
@@ -634,14 +847,16 @@ export const auraDogMode: AuraDogModePlugin = {
       });
 
       if (isAborted) return;
+      sakuraWindGfx.clear();
 
       // ========================================================
-      // GIAI ĐOẠN 2: LẦN LƯỢT BỐC TỪNG NGƯỜI LÊN BỆ HOA & CĂN CHỈNH ĐỘI HÌNH (~1400ms..2600ms) — 4J-03
-      // Tuyệt đối KHÔNG bốc tất cả lên cùng 1 lúc; bốc lần lượt theo trễ pha nhịp nhàng
+      // GIAI ĐOẠN 2: LẦN LƯỢT BỐC TỪNG NGƯỜI LÊN BỆ HOA & CĂN CHỈNH ĐỘI HÌNH — 4W-04
+      // Mỗi lần bắt cách nhau 1450ms; mỗi người bay lên trong 1700ms (480ms điểm hóa + 1220ms cưỡi mây)
       // ========================================================
       const victimCount = chosenSprites.length;
-      // 4M-06: Giảm tốc độ bốc & Tăng khoảng delay giữa các lần bốc (550..820ms)
-      const dur2 = (1.50 + Math.max(0, victimCount - 1) * 0.62) * dramaFactor;
+      const timing0 = computeAuraDogSlowSequentialTiming(0, victimCount, dramaFactor);
+      const dur2Ms = timing0.totalPhase2DurationMs;
+      const dur2 = dur2Ms / 1000;
       const timelineWave = new ChoreoTimeline();
       timelineWave.addLabel('staff_wave', 0);
 
@@ -672,13 +887,14 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt * 0.016;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
 
           // Cụ Chó nhấc cây trượng gỗ đào lên rồi gõ nhẹ "CỐC!" xuống
-          if (t < 0.20) {
-            dogActor.staffAngle = -0.38 * Math.sin((t / 0.20) * Math.PI);
+          if (t < 0.15) {
+            dogActor.staffAngle = -0.38 * Math.sin((t / 0.15) * Math.PI);
           } else {
             dogActor.staffAngle = 0;
-            const waveProgress = Math.min(1, (t - 0.20) / 0.80);
+            const waveProgress = Math.min(1, (t - 0.15) / 0.85);
             dogActor.triggerStaffTapWave(waveProgress);
           }
 
@@ -686,7 +902,9 @@ export const auraDogMode: AuraDogModePlugin = {
           victimSwirlFrontGfx.clear();
           const activeOverlayVictims: Array<{ x: number; footY: number; progress: number }> = [];
 
-          // Lần lượt bốc từng người một lên bệ hoa đào và trượt vào vị trí formationSlots:
+          const currentElapsedMs = t * dur2Ms;
+
+          // Lần lượt bắt từng người theo chuỗi thời gian mili-giây tuyệt đối:
           for (let idx = 0; idx < victimCount; idx++) {
             const victimSprite = chosenSprites[idx]!;
             const orig = originalPositions.get(victimSprite.id) || {
@@ -694,69 +912,110 @@ export const auraDogMode: AuraDogModePlugin = {
               y: victimSprite.root.position.y,
             };
             const slot = formationSlots[idx] || { targetX: orig.x, targetY: 475 };
-            const metrics = computeAuraDogSequentialAndConeMetrics(slot.targetX, idx, victimCount, dogTargetPos.x);
-
+            const timing = computeAuraDogSlowSequentialTiming(idx, victimCount, dramaFactor);
             const lotus = lotusPedestals[idx];
 
-            if (t < metrics.sequentialLiftStartRatio) {
+            if (currentElapsedMs < timing.pickStartMs) {
               // Chưa tới lượt bốc: người vẫn đứng dưới đất, bệ hoa ẩn
               victimSprite.root.position.set(orig.x, orig.y);
               victimSprite.x = orig.x;
               victimSprite.y = orig.y;
               if (lotus) lotus.alpha = 0;
             } else {
-              // Bắt đầu bốc người này:
+              // Đã tới lượt bốc:
               if (!triggeredVictims.has(idx)) {
                 triggeredVictims.add(idx);
-                // 4Q-03: PHÁT NGAY TIẾNG ĐÀN CỔ TRANH & CHUÔNG NGỌC BÍCH THEO BẬC NGŨ CUNG TĂNG DẦN (idx = 0, 1, 2...):
+                // 4Q-03: PHÁT TIẾNG ĐÀN CỔ TRANH & CHUÔNG NGỌC BÍCH THEO BẬC NGŨ CUNG TĂNG DẦN:
                 soundEffects.playOogwayMysticPick(idx, chosenSprites.length);
                 victimSprite.revealAsCapturedWinner();
                 worldScene.showWinnerNamePill(victimSprite);
                 globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'person_captured', personIndex: idx } as any);
               }
 
-              const span = Math.max(0.01, metrics.sequentialLiftEndRatio - metrics.sequentialLiftStartRatio);
-              const localT = Math.min(1.0, Math.max(0, (t - metrics.sequentialLiftStartRatio) / span));
-              const slideProg = ChoreoEase.easeOutBack(localT);
+              const elapsedInCapture = currentElapsedMs - timing.pickStartMs;
 
-              const curX = orig.x + (slot.targetX - orig.x) * slideProg;
-              const curY = orig.y + (slot.targetY - orig.y) * slideProg;
+              if (elapsedInCapture < timing.groundBlessingDurMs) {
+                // Nhịp A: 480ms điểm hóa dưới chân (đài sen hé nở + hào quang linh khí dưới đất)
+                const groundP = elapsedInCapture / Math.max(1, timing.groundBlessingDurMs);
+                const dipY = Math.sin(groundP * Math.PI) * 4;
+                const curX = orig.x;
+                const curY = orig.y + dipY;
 
-              victimSprite.root.position.set(curX, curY);
-              victimSprite.x = curX;
-              victimSprite.y = curY;
-              victimSprite.root.tint = 0xffffff;
-              if (victimSprite.built?.bodyContainer) {
-                victimSprite.built.bodyContainer.tint = 0xffffff;
+                victimSprite.root.position.set(curX, curY);
+                victimSprite.x = curX;
+                victimSprite.y = curY;
+                victimSprite.root.tint = 0xffffff;
+                if (victimSprite.built?.bodyContainer) {
+                  victimSprite.built.bodyContainer.tint = 0xffffff;
+                }
+                worldScene.syncWinnerNamePillPosition(victimSprite);
+
+                if (lotus) {
+                  lotus.position.set(curX, curY + 28 * lassoScale);
+                  lotus.drawPedestal(totalTime, idx);
+                  lotus.alpha = Math.min(1.0, groundP * 1.5);
+                }
+
+                drawVictimOogwayAuraAndMiniPetals(
+                  victimAuraBackGfx,
+                  curX,
+                  curY + 47,
+                  totalTime,
+                  idx,
+                  groundP * 0.75,
+                  isToktMode,
+                  victimSwirlFrontGfx
+                );
+
+                activeOverlayVictims.push({
+                  x: curX,
+                  footY: curY + 47,
+                  progress: groundP * 0.75,
+                });
+              } else {
+                // Nhịp B: 1220ms từ từ cưỡi mây bay lên vị trí đội hình
+                const flightElapsed = elapsedInCapture - timing.groundBlessingDurMs;
+                const flightP = Math.min(1.0, flightElapsed / Math.max(1, timing.liftFlightDurMs));
+                const slideProg = ChoreoEase.easeInOutCubic(flightP);
+
+                const curX = orig.x + (slot.targetX - orig.x) * slideProg;
+                const curY = orig.y + (slot.targetY - orig.y) * slideProg;
+
+                victimSprite.root.position.set(curX, curY);
+                victimSprite.x = curX;
+                victimSprite.y = curY;
+                victimSprite.root.tint = 0xffffff;
+                if (victimSprite.built?.bodyContainer) {
+                  victimSprite.built.bodyContainer.tint = 0xffffff;
+                }
+                victimSprite.setPose('dangle', { lock: true });
+                victimSprite.syncTopmostCapturedNamePosition();
+                worldScene.syncWinnerNamePillPosition(victimSprite);
+
+                if (lotus) {
+                  lotus.position.set(curX, curY + 28 * lassoScale);
+                  lotus.drawPedestal(totalTime, idx);
+                  lotus.alpha = 1.0;
+                }
+
+                const auraStrength = 0.75 + flightP * 0.25;
+                drawVictimOogwayAuraAndMiniPetals(
+                  victimAuraBackGfx,
+                  curX,
+                  curY + 47,
+                  totalTime,
+                  idx,
+                  auraStrength * 0.85,
+                  isToktMode,
+                  victimSwirlFrontGfx
+                );
+
+                activeOverlayVictims.push({
+                  x: curX,
+                  footY: curY + 47,
+                  progress: auraStrength * 0.85,
+                });
               }
-              victimSprite.setPose('dangle', { lock: true });
-              victimSprite.syncTopmostCapturedNamePosition();
-              worldScene.syncWinnerNamePillPosition(victimSprite);
-
-              if (lotus) {
-                lotus.position.set(curX, curY + 28 * lassoScale);
-                lotus.drawPedestal(totalTime, idx);
-                lotus.alpha = Math.min(1.0, localT * 2.2);
-              }
-
-              // 4K-10: Cập nhật Aura và Lốc hoa đào / Ký hiệu Toán ngay từ lúc bốc lên
-              drawVictimOogwayAuraAndMiniPetals(
-                victimAuraBackGfx,
-                curX,
-                curY + 47,
-                totalTime,
-                idx,
-                localT * 0.85,
-                isToktMode,
-                victimSwirlFrontGfx
-              );
-
-              // 4M-05 & 4M-06: Đăng ký overlay mặt trước zIndex = 950000
-              activeOverlayVictims.push({
-                x: curX,
-                footY: curY + 47,
-                progress: localT * 0.85,
-              });
             }
           }
 
@@ -802,6 +1061,7 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt * 0.016;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
 
           const auraProgress = ChoreoEase.easeOutCubic(Math.min(1, t * 1.3));
           victimAuraBackGfx.clear();
@@ -867,10 +1127,10 @@ export const auraDogMode: AuraDogModePlugin = {
       if (isAborted) return;
 
       // ========================================================
-      // GIAI ĐOẠN 4: CÙNG CỤ CHÓ BAY LÊN TRỜI THEO ĐỘI HÌNH HÌNH NÓN (1650ms) — 4J-03
+      // GIAI ĐOẠN 4: CÙNG CỤ CHÓ BAY LÊN TRỜI THEO ĐỘI HÌNH HÌNH NÓN (1850ms) — 4J-03 & 4V-07
       // Center bay trước, 2 rìa bay sau tạo mũi tên / hình nón (Cone Formation) vút lên trời
       // ========================================================
-      const dur4 = 1.65 * dramaFactor;
+      const dur4 = 1.85 * dramaFactor;
       const timelineDepart = new ChoreoTimeline();
       timelineDepart.addLabel('departure', 0);
 
@@ -908,6 +1168,7 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt * 0.016;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, Math.max(0, 1.0 - t * 1.5), totalTime);
 
           // Cụ Chó ở chính giữa bay vọt lên đầu tiên làm đỉnh chóp hình nón
           const dogAscendProg = ChoreoEase.easeInCubic(t);
@@ -1008,6 +1269,48 @@ export const auraDogMode: AuraDogModePlugin = {
         await timelineDepart.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
       });
 
+      if (isAborted) return;
+      mandalaGfx.clear();
+
+      // ========================================================
+      // GIAI ĐOẠN 5: 4V-07 & 4W-04 OUTRO CHUYỂN CẢNH ĐIỆN ẢNH (1300ms * dramaFactor)
+      // (Kế thừa 4V-07: 0.95 * dramaFactor -> 4W-04 nâng cấp: 1.30 * dramaFactor)
+      // Cơn gió 96 cánh hoa anh đào kèm Hero Foreground Petals lướt qua ống kính
+      // ========================================================
+      const dur5 = 1.30 * dramaFactor;
+      const timelineOutro = new ChoreoTimeline();
+      timelineOutro.addLabel('outro_sakura', 0);
+
+      timelineOutro.addCue('outro_sakura', {
+        label: 'outro_sakura_cue',
+        visual: () => {
+          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_sakura_wipe' } as any);
+        },
+      });
+
+      timelineOutro.addTween({
+        start: 'outro_sakura',
+        duration: dur5,
+        ease: ChoreoEase.linear,
+        onUpdate: (t, _eased, dt) => {
+          totalTime += dt * 0.016;
+          drawCinematicSakuraWindWipe(sakuraWindGfx, t, totalTime, stage.bounds, true);
+        },
+      });
+
+      await choreo.step('outro_sakura', {
+        maxMs: Math.round(dur5 * 1000) + 1200,
+        onTimeout: () => {
+          timelineOutro.cancel();
+        },
+      }, async () => {
+        if (isAborted) return;
+        activeTimeline = timelineOutro;
+        await timelineOutro.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
+      });
+
+      sakuraWindGfx.clear();
+
       // Đảm bảo toàn bộ chosen được ghi nhận vào dogActor
       chosenSprites.forEach((s) => {
         if (!dogActor.capturedPersonIds.includes(s.id)) {
@@ -1098,11 +1401,12 @@ export const auraDogMode: AuraDogModePlugin = {
 };
 
 /**
- * 4R-05: Ước tính thời lượng cần thiết của Cụ Chó theo số lượng N người khớp chính xác với 4 pha thực tế:
- * Pha 1: Cụ Chó xuất hiện (1050ms)
- * Pha 2: Nâng & căn chỉnh người chơi (1500ms + (count - 1) * 620ms)
+ * 4R-05 & 4W-04: Ước tính thời lượng cần thiết của Cụ Chó theo số lượng N người khớp chính xác với 5 pha thực tế:
+ * Pha 1: Cụ Chó xuất hiện & Hoa anh đào (3300ms)
+ * Pha 2: Bắt chậm rãi từng người (1450ms stagger, 1700ms/người)
  * Pha 3: Tụ khí Đắc Đạo & Bàn tay Phật Quang (1650ms)
  * Pha 4: Thăng thiên Oogway & Công bố kết quả (1850ms)
+ * Pha 5: Outro bão hoa anh đào chuyển cảnh (1300ms)
  * + 4000ms đệm an toàn
  */
 export function expectedDurationMs(n: number, config?: any): number {
@@ -1110,9 +1414,11 @@ export function expectedDurationMs(n: number, config?: any): number {
   if (config?.dramaLevel === 'thap') dramaFactor = 0.75;
   if (config?.dramaLevel === 'cao') dramaFactor = 1.25;
   const count = Math.max(1, n);
-  const dur1Ms = Math.round(1050 * dramaFactor);
-  const dur2Ms = Math.round((1500 + Math.max(0, count - 1) * 620) * dramaFactor);
+  const dur1Ms = Math.round(3300 * dramaFactor);
+  const timing = computeAuraDogSlowSequentialTiming(0, count, dramaFactor);
+  const dur2Ms = timing.totalPhase2DurationMs;
   const dur3Ms = Math.round(1650 * dramaFactor);
   const dur4Ms = Math.round(1850 * dramaFactor);
-  return dur1Ms + dur2Ms + dur3Ms + dur4Ms + 4000;
+  const dur5Ms = Math.round(1300 * dramaFactor);
+  return dur1Ms + dur2Ms + dur3Ms + dur4Ms + dur5Ms + 4000;
 }

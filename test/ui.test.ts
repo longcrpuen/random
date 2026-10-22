@@ -1255,17 +1255,10 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
         expect(store.getState().config.actorScale).toBe('rat_lon');
       });
 
-      it('chọn tốc độ máy gắp (clawSpeed): "cham" (mặc định), "vua", "nhanh" bằng vertical radio-cards', () => {
+      it('4V-01: Loại bỏ mục chỉnh tốc độ máy gắp khỏi SettingsModal; khóa mặc định "cham"', () => {
         const clawSpeedGroup = host.querySelector('#group-claw-speed');
-        expect(clawSpeedGroup).not.toBeNull();
-
-        const fastCard = clawSpeedGroup?.querySelector('.radio-card[data-claw-speed="nhanh"]') as any;
-        expect(fastCard).not.toBeNull();
-
-        fastCard.click();
-
-        expect(localStorage.getItem('ai_bi_hut_claw_speed')).toBe('nhanh');
-        expect(store.getState().config.clawSpeed).toBe('nhanh');
+        expect(clawSpeedGroup).toBeNull();
+        expect(store.getState().config.clawSpeed).toBe('cham');
       });
 
       it('bật / tắt Zoom vào cảnh quan trọng (cameraFocus) bằng switch-toggle', () => {

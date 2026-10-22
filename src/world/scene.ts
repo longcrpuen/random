@@ -56,7 +56,6 @@ import {
 } from './scene/pink-theme';
 import { SakuraPetalsSystem } from './scene/sakura-petals';
 import { NEUFaunaController } from './scene/neu-fauna';
-import { getActorFacing, drawDirectionArrow } from './locomotion';
 import { stage, setStageWorldSceneRef } from './stage';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
@@ -328,9 +327,6 @@ export class WorldScene {
   public dogActor: CreatureActor | null = null;
   public dogProp: Container | null = null;
   public dogDirection: number = 1;
-
-  // Cờ hiển thị debug Z-order & đường chân (bật/tắt bằng phím F2)
-  public showDebugZOrder: boolean = false;
   private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
 
   // Đám mây & chim nền chuyển động
@@ -463,12 +459,9 @@ export class WorldScene {
       this.debugModal = new BackdropDebugModal();
     }
 
-    // Lắng nghe phím F2 (Debug Z-Order), F4 (NEU/Phố) và F7 (Phòng trưng bày diễn viên)
+    // Lắng nghe phím F4 (NEU/Phố) và F7 (Phòng trưng bày diễn viên)
     this.keydownHandler = (e: KeyboardEvent) => {
-      if (e.key === 'F2') {
-        this.showDebugZOrder = !this.showDebugZOrder;
-        console.log(`[DEBUG Z-ORDER] ${this.showDebugZOrder ? 'BẬT' : 'TẮT'}`);
-      } else if (e.key === 'F4') {
+      if (e.key === 'F4') {
         const nextTheme = this.backdropTheme === 'neu' ? 'street' : 'neu';
         this.setBackdropTheme(nextTheme);
         console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
@@ -1273,11 +1266,10 @@ export class WorldScene {
   }
 
   /**
-   * Vẽ lớp debug hiển thị đường chân, thứ tự Z (F2) và viền cảnh báo Bất thường
+   * 4V-09: Xóa bỏ debug Z-Order chân người & Track hướng đi (F2)
    */
   private updateDebugOverlay(): void {
-    // 4B-02: Ẩn hoàn toàn khung cảnh báo đỏ debug khi không bật F2
-    if (!this.showDebugZOrder) {
+    if (this.currentViolations.length === 0) {
       if (!this.isDebugLayerClean) {
         this.debugLayer.clear();
         this.isDebugLayerClean = true;
@@ -1288,62 +1280,19 @@ export class WorldScene {
     this.debugLayer.clear();
     this.isDebugLayerClean = false;
 
-    // 1. Vẽ cảnh báo vi phạm bất thường (luôn hiện khi có vi phạm)
-    if (this.currentViolations.length > 0) {
-      const violatedIds = new Set(this.currentViolations.map((v) => v.spriteId));
-      for (const sprite of this.crowdManager.sprites) {
-        if (violatedIds.has(sprite.id)) {
-          const x = sprite.root.x;
-          const y = sprite.root.y;
-          // Vẽ khung đỏ nhấp nháy cảnh báo quanh nhân vật bất thường
-          this.debugLayer
-            .rect(x - 30, y - 60, 60, 110)
-            .stroke({ width: 2.5, color: 0xff1744 });
-          this.debugLayer
-            .roundRect(x - 45, y - 76, 90, 16, 4)
-            .fill(0xd50000);
-        }
+    // Vẽ cảnh báo vi phạm bất thường (nếu có vi phạm)
+    const violatedIds = new Set(this.currentViolations.map((v) => v.spriteId));
+    for (const sprite of this.crowdManager.sprites) {
+      if (violatedIds.has(sprite.id)) {
+        const x = sprite.root.x;
+        const y = sprite.root.y;
+        this.debugLayer
+          .rect(x - 30, y - 60, 60, 110)
+          .stroke({ width: 2.5, color: 0xff1744 });
+        this.debugLayer
+          .roundRect(x - 45, y - 76, 90, 16, 4)
+          .fill(0xd50000);
       }
-    }
-
-    // 2. Vẽ đường chân và thứ tự Z nếu bật phím F2
-    if (!this.showDebugZOrder) return;
-
-    const children = this.crowdManager.charactersContainer.children;
-    children.forEach((child) => {
-      const entity = child as unknown as GroundEntityContainer;
-      const footY = entity.getFootY ? entity.getFootY() : entity.footY ?? child.y;
-      const x = child.x;
-      const entityType = entity.entityType || 'unknown';
-
-      let color: number = WORLD_COLORS.mint;
-      if (entityType === 'prop') color = WORLD_COLORS.butter;
-      if (entityType === 'pet') color = WORLD_COLORS.accentPink;
-
-      // Đường chân ngang
-      this.debugLayer
-        .moveTo(x - 22, footY)
-        .lineTo(x + 22, footY)
-        .stroke({ width: 2.5, color });
-      this.debugLayer.circle(x, footY, 3.5).fill(color).stroke({ width: 1.5, color: WORLD_COLORS.strokePlum });
-
-      // Nhãn số thứ tự Z
-      this.debugLayer
-        .roundRect(x - 14, footY - 14, 28, 12, 3)
-        .fill(WORLD_COLORS.strokePlum);
-
-      // Mũi tên hướng đi & vận tốc (Mục 1.5, E1)
-      const person = child as unknown as PersonSprite;
-      const facing = getActorFacing(child as unknown as any);
-      const vx = typeof person.vx === 'number' ? person.vx : (typeof (person as any).direction === 'number' ? (person as any).direction : facing);
-      drawDirectionArrow(this.debugLayer, x, footY - 32, facing, vx, 22);
-    });
-
-    if (this.dogActor) {
-      const dogX = this.dogActor.x;
-      const dogY = this.dogActor.y;
-      const dogFacing = this.dogDirection as 1 | -1;
-      drawDirectionArrow(this.debugLayer, dogX, dogY - 16, dogFacing, this.dogDirection, 20);
     }
   }
 

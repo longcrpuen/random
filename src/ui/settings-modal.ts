@@ -7,7 +7,7 @@ import { bgmManager } from '../audio/bgm-manager';
 import { sanitizeModeWeight } from '../core/config';
 import { PickEngine } from '../core/engine';
 import { icons } from './icons';
-import { setTributeBanner } from '../world/neu-backdrop';
+import { setTributeBanner, setBgNeuMasterVisible } from '../world/neu-backdrop';
 
 export class SettingsModal {
   private container: HTMLElement;
@@ -125,18 +125,12 @@ export class SettingsModal {
         ? localStorage.getItem('ai_bi_hut_space_direct_next') !== 'false'
         : true;
 
-    // Phase 3f: Cỡ nhân vật, Tốc độ máy gắp, Zoom camera, Băng rôn tri ân
+    // Phase 3f: Cỡ nhân vật, Zoom camera, Băng rôn tri ân
     const currentActorScale =
       (config as any).actorScale ??
       (typeof localStorage !== 'undefined'
         ? (localStorage.getItem('ai_bi_hut_actor_scale') as any) ?? 'lon'
         : 'lon');
-
-    const currentClawSpeed =
-      (config as any).clawSpeed ??
-      (typeof localStorage !== 'undefined'
-        ? (localStorage.getItem('ai_bi_hut_claw_speed') as any) ?? 'cham'
-        : 'cham');
 
     const currentTributeBanner =
       typeof (config as any).showTributeBanner === 'boolean'
@@ -287,44 +281,7 @@ export class SettingsModal {
       </div>
     `;
 
-    // 2c. Tốc độ máy gắp (Claw Speed — Phase 3f)
-    const clawSpeedHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
-          <span class="group-icon">${icons.claw}</span>
-          <div class="group-title-box">
-            <h3 class="group-title">Tốc độ máy gắp (Claw Speed)</h3>
-            <span class="group-desc">Điều chỉnh tốc độ di chuyển và thả càng trong chế độ Máy Gắp</span>
-          </div>
-        </div>
-
-        <div class="vertical-radio-group" id="group-claw-speed">
-          <div class="radio-card ${currentClawSpeed === 'cham' ? 'active' : ''}" data-claw-speed="cham" role="radio" aria-checked="${currentClawSpeed === 'cham'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🐢 Chậm (0.6x — Mặc định)</span>
-              <span class="radio-card-desc">Hồi hộp kịch tính, quan sát trọn vẹn từng nhịp hạ và co quắp của càng</span>
-            </div>
-          </div>
-          <div class="radio-card ${currentClawSpeed === 'vua' ? 'active' : ''}" data-claw-speed="vua" role="radio" aria-checked="${currentClawSpeed === 'vua'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🐇 Vừa (0.85x)</span>
-              <span class="radio-card-desc">Nhịp độ nhanh vừa phải, cân đối giữa thời gian và sự chú ý</span>
-            </div>
-          </div>
-          <div class="radio-card ${currentClawSpeed === 'nhanh' ? 'active' : ''}" data-claw-speed="nhanh" role="radio" aria-checked="${currentClawSpeed === 'nhanh'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">⚡ Nhanh (1.1x)</span>
-              <span class="radio-card-desc">Gắp dứt khoát thần tốc, tiết kiệm thời gian khi bốc nhiều lượt liên tiếp</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    // 2d. 4N-04: Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT) (Phase 3f & 4N)
+    // 2c. 4N-04: Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT) (Phase 3f & 4N)
     const cameraAndTributeHtml = `
       <div class="settings-group">
         <div class="settings-group-header">
@@ -353,6 +310,17 @@ export class SettingsModal {
           </div>
           <label class="switch-toggle">
             <input type="checkbox" id="check-tokt-mode" ${config.toktMode ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">🏫 Nền Trường NEU (BG NEU — Tòa A2 & Nhà Văn Hóa)</span>
+            <span class="setting-desc">Bật / tắt toàn bộ cụm kiến trúc Đại học NEU (Tòa A2 Thế kỷ & Nhà Văn Hóa Hội trường A)</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" id="check-neu-bg" ${(config as any).neuBgOn !== false ? 'checked' : ''} />
             <span class="switch-slider"></span>
           </label>
         </div>
@@ -824,7 +792,6 @@ export class SettingsModal {
             ${modeSelectionHtml}
             ${modeWeightsHtml}
             ${actorScaleHtml}
-            ${clawSpeedHtml}
             ${cameraAndTributeHtml}
             ${dramaHtml}
             ${qualityHtml}
@@ -1028,22 +995,7 @@ export class SettingsModal {
       });
     });
 
-    // 2c. Claw Speed Radio Cards (Cập nhật in-place)
-    this.container.querySelectorAll('#group-claw-speed .radio-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        const target = (e.currentTarget as HTMLElement);
-        const speedVal = target.getAttribute('data-claw-speed');
-        if (speedVal) {
-          updateRadioGroup('#group-claw-speed', target);
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('ai_bi_hut_claw_speed', speedVal);
-          }
-          this.updateConfigSafely({ clawSpeed: speedVal } as any);
-        }
-      });
-    });
-
-    // 2d. 4N-04: Tribute Banner Switch
+    // 2c. 4N-04: Tribute Banner Switch
     const tributeBannerCheck = document.getElementById('check-tribute-banner') as HTMLInputElement | null;
     if (tributeBannerCheck) {
       tributeBannerCheck.onchange = () => {
@@ -1091,6 +1043,30 @@ export class SettingsModal {
     if (toktModeCheck) {
       toktModeCheck.onchange = () => {
         this.updateConfigSafely({ toktMode: toktModeCheck.checked });
+      };
+    }
+
+    // 4V-10: NEU BG Switch
+    const neuBgCheck = document.getElementById('check-neu-bg') as HTMLInputElement | null;
+    if (neuBgCheck) {
+      neuBgCheck.onchange = () => {
+        const enabled = neuBgCheck.checked;
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('ai_bi_hut_neu_bg', String(enabled));
+          } catch {
+            // Ignore
+          }
+        }
+        this.updateConfigSafely({ neuBgOn: enabled } as any);
+        setBgNeuMasterVisible(enabled);
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+          try {
+            window.dispatchEvent(new CustomEvent('app:toggle-bg-neu', { detail: { enabled } }));
+          } catch {
+            // Ignore
+          }
+        }
       };
     }
 

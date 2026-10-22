@@ -60,6 +60,7 @@ export interface Config {
   bgmVolume?: number; // Âm lượng nhạc nền 0.0 - 1.0 (mặc định 0.35)
   bgmTrackId?: string; // ID bài nhạc nền mặc định ('neu-lofi')
   toktMode?: boolean; // Chế độ Lớp & Ngành Toán Kinh Tế NEU (mặc định false)
+  neuBgOn?: boolean; // 4V-10: Bật / tắt nền trường NEU — Tòa A2 & Nhà Văn Hóa (mặc định true)
 
   [key: string]: unknown;
 }

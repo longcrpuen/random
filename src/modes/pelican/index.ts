@@ -17,11 +17,60 @@ import { camera } from '../../world/camera';
 import { Graphics, Container, Text } from 'pixi.js';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { PersonSprite } from '../../world/person-sprite';
-import { createSyncedPixiText } from '../../world/style/font-sync';
+import { createSyncedMathPixiText } from '../../world/style/font-sync';
 
 export { PelicanActor } from './pelican-actor';
 export { DizzyStarsEffect } from './dizzy-stars';
 export { SpitParticlesEffect } from './spit-particles';
+
+/**
+ * 4V-04 & 4X-02: Hằng số kích cỡ Bồ Nông đồng nhất (0.92 vừa vặn, không choán hết bầu trời)
+ */
+export const BASE_PELICAN_SCALE = 0.92;
+
+export function setPelicanUnifiedScale(
+  pelicanActor: PelicanActor,
+  stretchX = 1.0,
+  stretchY = 1.0,
+  facingDir: 1 | -1 = 1
+): void {
+  const base = (pelicanActor as any).baseScale || BASE_PELICAN_SCALE;
+  pelicanActor.scale.set(
+    facingDir * base * stretchX,
+    base * stretchY
+  );
+}
+
+/**
+ * 4X-02: Lấy tâm ngang thực tế của khung nhìn (ưu tiên đài TOKT hoặc màn hình hiển thị thật)
+ */
+export function getTrueViewportCenterX(stage?: any): number {
+  // 1. Nếu trên cảnh có Đài TOKT (vốn được đặt tại width * 0.5 của backdrop thực tế):
+  const monumentX =
+    stage?.toktMonument?.root?.x ??
+    stage?.backdrop?.toktMonument?.root?.x;
+  if (typeof monumentX === 'number' && monumentX > 100) {
+    return Math.round(monumentX);
+  }
+
+  // 2. Lấy theo chiều rộng màn hình Pixi Application hoặc window.innerWidth thực tế:
+  const appScreenW = stage?.app?.screen?.width;
+  if (typeof appScreenW === 'number' && appScreenW > 200) {
+    return Math.round(appScreenW * 0.5);
+  }
+  if (typeof window !== 'undefined' && window.innerWidth > 200) {
+    return Math.round(window.innerWidth * 0.5);
+  }
+
+  // 3. Dự phòng cuối cùng mới dùng stage.bounds hoặc stage:
+  const xMin = stage?.bounds?.xMin ?? stage?.xMin ?? 0;
+  const xMax = stage?.bounds?.xMax ?? stage?.xMax ?? 1920;
+  return Math.round((xMin + xMax) * 0.5);
+}
+
+export function getTrueViewportWidth(stage?: any): number {
+  return getTrueViewportCenterX(stage) * 2;
+}
 
 /**
  * 4G-10: Thuật toán Trải Rộng Điểm Rơi Hình Quạt Cho Mode Bồ Nông
@@ -64,27 +113,40 @@ export interface PelicanMidAirSlot {
 }
 
 /**
- * 4M-01: Thuật toán tính vị trí lơ lửng trên không trung (Mid-Air Hover Slot)
+ * 4M-01 & 4V-04 & 4V-05 & 4W-02 & 4X-02: Thuật toán tính vị trí lơ lửng trên không trung (Mid-Air Hover Slot)
+ * - Khi bốc 1 người (total <= 1): Căn đúng CENTER thực tế getTrueViewportCenterX(stageRef) (y = 215)
+ * - Nâng cao độ hoverY lên 215 (khi bốc 1 người) và 210 + row * 78 (khi bốc nhiều người)
+ *   để nổi bật cao hẳn lên trên Đài TOKT và hàng cây!
  */
 export function computePelicanMidAirHoverSlot(
   index: number,
   total: number,
-  stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 }
+  stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 },
+  stageRef?: any
 ): { hoverX: number; hoverY: number } {
-  const safeLeft = stageBounds.xMin + 240;
-  const safeRight = stageBounds.xMax - 240;
-  const usableW = safeRight - safeLeft; // 1440px
+  const exactCenterX = getTrueViewportCenterX(stageRef ?? { bounds: stageBounds });
+  const viewportW = exactCenterX * 2;
+
+  if (total <= 1) {
+    // [4X-02 FIX]: Khi bốc 1 người: Nằm CHÍNH GIỮA MÀN HÌNH THẬT (exactCenterX)
+    // và kéo CAO lên bầu trời tại y = 215 (cao hẳn lên trên Đài TOKT và hàng cây để nổi bật 100%!)
+    return { hoverX: exactCenterX, hoverY: 215 };
+  }
+
+  const safeMargin = Math.max(160, Math.round(viewportW * 0.14));
+  const usableW = Math.max(400, viewportW - safeMargin * 2);
   const maxCols = 5;
   const row = Math.floor(index / maxCols);
   const col = index % maxCols;
   const itemsInRow = Math.min(maxCols, total - row * maxCols);
 
-  const spacingX = itemsInRow <= 1 ? 0 : Math.min(320, usableW / (itemsInRow - 1));
+  const spacingX = itemsInRow <= 1 ? 0 : Math.min(290, usableW / (itemsInRow - 1));
   const rowW = spacingX * (itemsInRow - 1);
-  const startX = (stageBounds.xMin + stageBounds.xMax) * 0.5 - rowW * 0.5;
+  const startX = exactCenterX - rowW * 0.5;
 
-  const hoverX = itemsInRow === 1 ? 960 : startX + col * spacingX;
-  const hoverY = 225 + row * 95 + (col % 2 === 0 ? -14 : 14);
+  const hoverX = itemsInRow === 1 ? exactCenterX : Math.round(startX + col * spacingX);
+  // Kéo cao hàng người lên vùng trời y = 210..285 (cao hơn hẳn đám đông dưới vỉa hè!):
+  const hoverY = 210 + row * 78 + (col % 2 === 0 ? -8 : 8);
   return { hoverX, hoverY };
 }
 
@@ -118,12 +180,7 @@ export class PelicanToktMathFartOverlay {
         i % PelicanToktMathFartOverlay.PINK_MATH_COLORS.length
       ]!;
       try {
-        const txt = createSyncedPixiText(sym, {
-          fontSize: 24,
-          fontWeight: '800',
-          fill: col,
-          stroke: { color: 0x6B3A5B, width: 4.0, join: 'round' },
-        });
+        const txt = createSyncedMathPixiText(sym, 24, col, 0x6B3A5B);
         txt.anchor.set(0.5, 0.5);
         txt.visible = false;
         this.container.addChild(txt);
@@ -638,6 +695,8 @@ export const pelicanMode: PickMode = {
       // Bắt đầu chạy tween nền của timeline
       timeline.play().catch(() => {});
 
+      let capturedVictimsFrontLayer: Container | null = null;
+
       try {
         // ==============================================================
         // BƯỚC 1: BỒ NÔNG BAY VÀO TỪ TRÊN CAO (ĐƯỢC BỌC CHỐT CHẶN AN TOÀN)
@@ -678,7 +737,7 @@ export const pelicanMode: PickMode = {
           hoverY: number;
           snatched: boolean;
         }> = chosenSprites.map((victim, i) => {
-          const hover = computePelicanMidAirHoverSlot(i, chosenSprites.length, stage.bounds);
+          const hover = computePelicanMidAirHoverSlot(i, chosenSprites.length, stage.bounds, stage);
           return {
             victim,
             originX: victim.x,
@@ -691,9 +750,11 @@ export const pelicanMode: PickMode = {
 
         const isToktMode = Boolean(ctx.config.toktMode);
         const toktMathFartOverlay = new PelicanToktMathFartOverlay();
+        toktMathFartOverlay.container.zIndex = 250;
 
-        const perVictimSnatchGapMs = Math.round(920 * dramaFactor); // 920ms cho mỗi người!
-        const approachDiveDurMs = Math.round(340 * dramaFactor);
+        // 4V-04: Tăng thời gian chuyển chỗ & gắp mỗi người lên 1350ms * dramaFactor
+        const perVictimSnatchGapMs = Math.round(1350 * dramaFactor);
+        const approachDiveDurMs = Math.round(480 * dramaFactor);
         const tossFlightDurMs = Math.round(620 * dramaFactor);      // 620ms bay vút lên điểm lơ lửng
         const holdAfterLastTossMs = Math.round(850 * dramaFactor);  // Đợi 850ms sau khi người cuối cùng đã lên tới đỉnh!
 
@@ -703,16 +764,31 @@ export const pelicanMode: PickMode = {
         const durPhase3Ms = Math.round(1450 * dramaFactor); // 1450ms rơi tự do xuyên qua đáy màn hình!
         const durPhase4Ms = Math.round(1150 * dramaFactor); // 1150ms Bồ Nông vỗ cánh bay vút khỏi màn hình!
 
-        const midAirWindRingGfx = new Graphics();
-        midAirWindRingGfx.zIndex = 930000;
+        // [4X-02]: Quản lý Layer chuẩn:
+        // - Fart Cloud (zIndex = 200) & Math Fart (zIndex = 250): Nằm PHÍA SAU người được chọn!
+        // - Pelican (zIndex = 300): Nằm PHÍA SAU người khi đã lơ lửng trên cao!
+        // - MidAir Wind Ring & Halo (zIndex = 840000)
+        // - Captured Victims Front Layer (zIndex = 850000): LAYER TRÊN CÙNG, đảm bảo người được chọn NẰM TRÊN Đài TOKT, cây cối, đám mây rắm & bồ nông!
+        worldScene.ufoLayer.sortableChildren = true;
+        pelican.zIndex = 300;
+
         const fartCloudGfx = new Graphics();
-        fartCloudGfx.zIndex = 940000;
-        worldScene.crowdManager.charactersContainer.sortableChildren = true;
-        worldScene.crowdManager.charactersContainer.addChild(
-          midAirWindRingGfx,
+        fartCloudGfx.zIndex = 200;
+
+        const midAirWindRingGfx = new Graphics();
+        midAirWindRingGfx.zIndex = 840000;
+
+        capturedVictimsFrontLayer = new Container();
+        capturedVictimsFrontLayer.label = 'pelicanCapturedVictimsFrontLayer';
+        capturedVictimsFrontLayer.zIndex = 850000;
+
+        worldScene.ufoLayer.addChild(
           fartCloudGfx,
-          toktMathFartOverlay.container
+          toktMathFartOverlay.container,
+          midAirWindRingGfx,
+          capturedVictimsFrontLayer
         );
+        worldScene.ufoLayer.sortChildren();
 
         // --- BƯỚC 1: BAY VÀO (1000ms) ---
         await runUninterruptiblePelicanPhase(Math.round(1000 * dramaFactor), (elapsedMs) => {
@@ -720,6 +796,7 @@ export const pelicanMode: PickMode = {
           const eased = ChoreoEase.easeOutQuad(t);
           pelican.x = entryStartX + (entryTarget.x - entryStartX) * eased;
           pelican.y = entryStartY + (entryTarget.y - entryStartY) * eased + Math.sin(eased * Math.PI * 2) * 16;
+          setPelicanUnifiedScale(pelican, 1.0, 1.0, 1);
           pelican.updateFlight?.(0.016);
         });
 
@@ -732,26 +809,38 @@ export const pelicanMode: PickMode = {
         await runUninterruptiblePelicanPhase(durPhase1Ms, (elapsedMs, elapsedSec) => {
           midAirWindRingGfx.clear();
 
-          // Tìm người tiếp theo đang chuẩn bị được Bồ Nông bay tới gắp:
-          let currentTargetSlot = midAirSlots[midAirSlots.length - 1]!;
+          // 4V-04: Quỹ đạo lượn hình vòng cung (True-Flight Swoop) giữa các mục tiêu
+          let prevTargetX = entryTarget.x;
+          let prevTargetY = entryTarget.y;
+          let activeIndex = 0;
           for (let i = 0; i < midAirSlots.length; i++) {
             const approachStartMs = 300 + i * perVictimSnatchGapMs;
             if (elapsedMs < approachStartMs + approachDiveDurMs + 100) {
-              currentTargetSlot = midAirSlots[i]!;
+              activeIndex = i;
               break;
             }
+            prevTargetX = midAirSlots[i]!.originX - 48;
+            prevTargetY = midAirSlots[i]!.originY - 24;
+            activeIndex = i;
           }
 
+          const currentTargetSlot = midAirSlots[activeIndex]!;
           if (currentTargetSlot && !currentTargetSlot.snatched) {
             currentTargetSlot.originX = currentTargetSlot.victim.root.x;
             currentTargetSlot.originY = currentTargetSlot.victim.root.y;
           }
 
-          // Di chuyển trực tiếp pelican tới mục tiêu (không phụ thuộc hàm ngoài!):
           const targetPelicanX = currentTargetSlot ? currentTargetSlot.originX - 48 : 960;
           const targetPelicanY = currentTargetSlot ? currentTargetSlot.originY - 24 : 230;
-          pelican.x += (targetPelicanX - pelican.x) * 0.18;
-          pelican.y += (targetPelicanY - pelican.y) * 0.18;
+
+          const currentApproachStart = 300 + activeIndex * perVictimSnatchGapMs;
+          const flightApproachTime = Math.max(0, elapsedMs - currentApproachStart);
+          const flightMoveProgress = Math.min(1, Math.max(0, flightApproachTime / Math.max(1, approachDiveDurMs)));
+          const smoothFlightT = 0.5 - 0.5 * Math.cos(flightMoveProgress * Math.PI); // easeInOutSine
+          const swoopArcY = -Math.sin(flightMoveProgress * Math.PI) * 65;
+
+          pelican.x = prevTargetX + (targetPelicanX - prevTargetX) * smoothFlightT;
+          pelican.y = prevTargetY + (targetPelicanY - prevTargetY) * smoothFlightT + swoopArcY;
           pelican.updateFlight?.(0.016);
 
           for (let i = 0; i < midAirSlots.length; i++) {
@@ -778,13 +867,23 @@ export const pelicanMode: PickMode = {
               slot.originY = slot.victim.root.y;
               slot.victim.markCapturedByMode(true);
               slot.victim.floatOffsetY = 0;
-              if (slot.victim.built?.root) slot.victim.built.root.y = 0;
+              if (slot.victim.built?.root) {
+                slot.victim.built.root.x = 0;
+                slot.victim.built.root.y = 0;
+              }
+              if (capturedVictimsFrontLayer && slot.victim.root.parent !== capturedVictimsFrontLayer) {
+                capturedVictimsFrontLayer.addChild(slot.victim.root);
+              }
+              slot.victim.root.visible = true;
+              slot.victim.root.alpha = 1;
+              slot.victim.root.scale.set(1, 1);
               slot.victim.setPose('flail', { lock: true, force: true });
               slot.victim.revealAsCapturedWinner();
               stage.showWinnerNamePill(slot.victim);
               pelican.setMouthOpen?.(0.22);
               pelican.rotation = -0.26;
-              pelican.scale.set(0.92, 1.14);
+              // 4V-04: Khóa đồng nhất tỷ lệ BASE_PELICAN_SCALE
+              setPelicanUnifiedScale(pelican, 0.92, 1.14, 1);
               audio.play('claw_grip');
             }
 
@@ -794,10 +893,20 @@ export const pelicanMode: PickMode = {
             const easeOut = 1 - Math.pow(1 - tossT, 3);
             const arcY = Math.sin(tossT * Math.PI) * -125;
             const bobY = tossT >= 1 ? Math.sin(elapsedSec * 5.2 + i) * 8 : 0;
-            const bobX = tossT >= 1 ? Math.cos(elapsedSec * 3.8 + i) * 5 : 0;
+            const exactCenterX = getTrueViewportCenterX(stage);
+            const isSinglePick = midAirSlots.length === 1;
+            // 4V-05: Khi bốc 1 người tắt lắc ngang bobX
+            const bobX = isSinglePick ? 0 : (tossT >= 1 ? Math.cos(elapsedSec * 3.8 + i) * 5 : 0);
 
-            const curX = slot.originX + (slot.hoverX - slot.originX) * easeOut + bobX;
+            let curX = slot.originX + (slot.hoverX - slot.originX) * easeOut + bobX;
             const curY = slot.originY + (slot.hoverY - slot.originY) * easeOut + arcY + bobY;
+            if (isSinglePick && tossT >= 1) {
+              curX = exactCenterX;
+              if (slot.victim.built?.root) {
+                slot.victim.built.root.x = 0;
+                slot.victim.built.root.y = 0;
+              }
+            }
 
             slot.victim.x = curX;
             slot.victim.y = curY;
@@ -805,9 +914,15 @@ export const pelicanMode: PickMode = {
             slot.victim.root.y = curY;
             slot.victim.root.rotation = Math.sin(elapsedSec * 8 + i) * 0.18;
 
+            // [4X-02]: Vẽ Hào Quang Nổi Bật (Spotlight Halo + Wind Cushion)
             midAirWindRingGfx
-              .ellipse(curX, curY + 48, 28, 9)
-              .stroke({ color: isToktMode ? 0xF72585 : 0x98E4D6, width: 2.6, alpha: 0.8 });
+              .circle(curX, curY - 12, 38)
+              .fill({ color: 0xFFE082, alpha: 0.28 })
+              .stroke({ color: 0xFF8FAB, width: 2.2, alpha: 0.75 });
+            midAirWindRingGfx
+              .ellipse(curX, curY + 46, 30, 9.5)
+              .fill({ color: 0x98E4D6, alpha: 0.35 })
+              .stroke({ color: 0x98E4D6, width: 2.8, alpha: 0.9 });
 
             stage.syncWinnerNamePillPosition(slot.victim);
           }
@@ -817,22 +932,30 @@ export const pelicanMode: PickMode = {
         if (isAborted) return;
 
         // Chốt chặn sau Pha 1: Đảm bảo 100% số người trong `midAirSlots` đều đã bị gắp lên vị trí lơ lửng `(hoverX, hoverY)`!
+        const exactCenterAfterP1 = getTrueViewportCenterX(stage);
         for (const slot of midAirSlots) {
           slot.snatched = true;
           slot.victim.markCapturedByMode(true);
+          if (capturedVictimsFrontLayer && slot.victim.root.parent !== capturedVictimsFrontLayer) {
+            capturedVictimsFrontLayer.addChild(slot.victim.root);
+          }
           slot.victim.revealAsCapturedWinner();
           stage.showWinnerNamePill(slot.victim);
-          slot.victim.x = slot.hoverX;
+          slot.victim.x = midAirSlots.length === 1 ? exactCenterAfterP1 : slot.hoverX;
           slot.victim.y = slot.hoverY;
-          slot.victim.root.x = slot.hoverX;
-          slot.victim.root.y = slot.hoverY;
+          if (midAirSlots.length === 1 && slot.victim.built?.root) {
+            slot.victim.built.root.x = 0;
+            slot.victim.built.root.y = 0;
+          }
+          slot.victim.root.x = slot.victim.x;
+          slot.victim.root.y = slot.victim.y;
           stage.syncWinnerNamePillPosition(slot.victim);
         }
         stage.resolveWinnerPillCollisions();
         ctx.reportProgress?.('pelican_snatch_complete', 0.50);
 
         // ==============================================================
-        // BƯỚC 3: PHA 2 — BỒ NÔNG BAY RA GIỮA ĐỈNH MÀN HÌNH, RẶN ĐỎ MẶT & ĐÁNH QUẢ RẮM KHỔNG LỒ (4M-01 & 4P-04 & 4Q-04)
+        // BƯỚC 3: PHA 2 — BỒ NÔNG BAY RA VỊ TRÍ CAO THOÁNG (exactCenter - 150, 92), RẶN ĐỎ MẶT & ĐÁNH QUẢ RẮM NÉ NGƯỜI (4V-04 & 4X-02)
         // ==============================================================
         let megaFartFired = false;
         await runUninterruptiblePelicanPhase(durPhase2Ms, (elapsedMs, elapsedSec) => {
@@ -840,29 +963,45 @@ export const pelicanMode: PickMode = {
           midAirWindRingGfx.clear();
           fartCloudGfx.clear();
 
+          const exactCenterP2 = getTrueViewportCenterX(stage);
           for (let i = 0; i < midAirSlots.length; i++) {
             const slot = midAirSlots[i]!;
-            const curX = slot.hoverX + Math.cos(elapsedSec * 4 + i) * 5;
+            const curX = midAirSlots.length === 1 ? exactCenterP2 : slot.hoverX + Math.cos(elapsedSec * 4 + i) * 5;
             const curY = slot.hoverY + Math.sin(elapsedSec * 5.5 + i) * 8;
             slot.victim.x = curX;
             slot.victim.y = curY;
+            if (midAirSlots.length === 1 && slot.victim.built?.root) {
+              slot.victim.built.root.x = 0;
+              slot.victim.built.root.y = 0;
+            }
             slot.victim.root.x = curX;
             slot.victim.root.y = curY;
-            midAirWindRingGfx.ellipse(curX, curY + 48, 28, 9).stroke({ color: isToktMode ? 0xF72585 : 0x98E4D6, width: 2.6, alpha: 0.75 });
+            midAirWindRingGfx
+              .circle(curX, curY - 12, 38)
+              .fill({ color: 0xFFE082, alpha: 0.28 })
+              .stroke({ color: 0xFF8FAB, width: 2.2, alpha: 0.75 });
+            midAirWindRingGfx
+              .ellipse(curX, curY + 46, 30, 9.5)
+              .fill({ color: 0x98E4D6, alpha: 0.35 })
+              .stroke({ color: 0x98E4D6, width: 2.8, alpha: 0.9 });
             stage.syncWinnerNamePillPosition(slot.victim);
           }
           stage.resolveWinnerPillCollisions();
 
-          // Di chuyển trực tiếp Bồ Nông tới chính giữa đỉnh màn hình (960, 155):
-          pelican.x += (960 - pelican.x) * 0.22;
-          pelican.y += (155 - pelican.y) * 0.22;
+          // 4X-02: Đặt vị trí Bồ Nông ở chếch phía trên bên trái (exactCenterP2 - 150, 92)
+          // để thân Bồ Nông không trùng vào vị trí (exactCenterP2, 215) của người được chọn,
+          // và đám mây rắm (zIndex = 200) bung tỏa ở phía sau lưng làm nền cực ngầu mà không che mất mặt người!
+          const targetPelicanX = exactCenterP2 - 150;
+          const targetPelicanY = 92;
+          pelican.x += (targetPelicanX - pelican.x) * 0.18;
+          pelican.y += (targetPelicanY - pelican.y) * 0.18;
           pelican.beakOpenRatio = 0.1;
           pelican.updateFlight?.(0.016);
 
           if (p < 0.30) {
             // Rặn lấy đà (630ms đầu):
             const charge = p / 0.30;
-            pelican.scale.set(1 + charge * 0.26, 1 - charge * 0.22);
+            setPelicanUnifiedScale(pelican, 1 + charge * 0.26, 1 - charge * 0.22, 1);
             pelican.rotation = Math.sin(charge * Math.PI * 12) * 0.09;
             pelican.isHoldingBreath = true;
             pelican.showSweatDrop = true;
@@ -883,7 +1022,7 @@ export const pelicanMode: PickMode = {
             const blastP = (p - 0.30) / 0.70;
             // Áp lực phản lực đẩy bồ nông nảy giật về phía trước:
             pelican.x += 1.2;
-            pelican.scale.set(0.86 + 0.14 * blastP, 1.16 - 0.16 * blastP);
+            setPelicanUnifiedScale(pelican, 0.86 + 0.14 * blastP, 1.16 - 0.16 * blastP, 1);
             pelican.rotation = 0;
 
             drawPelicanCartoonFartBlast(
@@ -929,10 +1068,12 @@ export const pelicanMode: PickMode = {
             isToktMode
           );
 
+          const exactCenterP3 = getTrueViewportCenterX(stage);
           const fallAccel = p * p;
           for (let i = 0; i < midAirSlots.length; i++) {
             const slot = midAirSlots[i]!;
-            const curX = slot.hoverX + Math.sin(p * Math.PI * 3 + i) * 20;
+            const targetX = midAirSlots.length === 1 ? exactCenterP3 : slot.hoverX;
+            const curX = targetX + Math.sin(p * Math.PI * 3 + i) * 20;
             const curY = slot.hoverY + (offscreenDropY - slot.hoverY) * fallAccel;
 
             slot.victim.x = curX;
@@ -1014,9 +1155,12 @@ export const pelicanMode: PickMode = {
         }
         pelican.destroy({ children: true });
 
-        // Phục hồi nguyên vẹn các nhân vật theo kích cỡ actorScale
+        // Phục hồi nguyên vẹn các nhân vật theo kích cỡ actorScale & chuyển về charactersContainer
         chosenSprites.forEach((sprite) => {
           if (sprite && sprite.root && !sprite.root.destroyed) {
+            if (worldScene.crowdManager?.charactersContainer && sprite.root.parent !== worldScene.crowdManager.charactersContainer) {
+              worldScene.crowdManager.charactersContainer.addChild(sprite.root);
+            }
             if (typeof sprite.resetAfterRoundCleanup === 'function') {
               sprite.resetAfterRoundCleanup();
             } else {
@@ -1036,6 +1180,14 @@ export const pelicanMode: PickMode = {
             }
           }
         });
+        try {
+          if (capturedVictimsFrontLayer && capturedVictimsFrontLayer.parent) {
+            capturedVictimsFrontLayer.parent.removeChild(capturedVictimsFrontLayer);
+          }
+          capturedVictimsFrontLayer?.destroy({ children: false });
+        } catch {
+          // ignore
+        }
         allSprites.forEach((s) => {
           if (s && !s.root?.destroyed) {
             s.resetPose();

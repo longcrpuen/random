@@ -54,7 +54,7 @@ let activeAbortHandler: ((reason?: string) => void) | null = null;
 /**
  * Đánh giá điểm trên đường cong Bezier bậc 3 (Cubic Bezier curve)
  */
-function cubicBezier(
+export function cubicBezier(
   p0: { x: number; y: number },
   p1: { x: number; y: number },
   p2: { x: number; y: number },
@@ -72,6 +72,80 @@ function cubicBezier(
     x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
     y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
   };
+}
+
+/**
+ * 4W-01: Quỹ đạo hút hình phễu (Funnel-First Trajectory)
+ * Nạn nhân hội tụ nhanh theo phương ngang X vào trục cửa hầm trước,
+ * sau đó mới được hút thẳng đứng lên xuyên qua tâm cửa hầm (hatchX, hatchY).
+ */
+export function computeUfoFunnelAbductionPosition(
+  startPt: { x: number; y: number },
+  hatchPt: { x: number; y: number },
+  progress: number, // 0 -> 1
+  wobbleElapsed = 0,
+  itemIndex = 0
+): { x: number; y: number } {
+  const p = Math.max(0, Math.min(1, progress));
+  const targetX = hatchPt.x;
+  const targetY = hatchPt.y - 22;
+
+  // Phương ngang X: hội tụ nhanh vào tâm phễu tia hút theo đường cong mượt mà (easeOutQuad):
+  const horizontalT = 1 - Math.pow(1 - p, 2.2);
+  const spiralWobbleX = Math.sin(wobbleElapsed * 9 + itemIndex) * 6 * (1 - p);
+  const currentX = startPt.x + (targetX - startPt.x) * horizontalT + spiralWobbleX;
+
+  // Phương dọc Y: Nếu nhân vật xuất phát ở vị trí quá cao (startPt.y < hatchPt.y + 70),
+  // nhịp đầu nhẹ nhàng giữ/hạ nhẹ vào lòng chùm tia rồi mới vút thẳng lên cửa hầm:
+  const safeStartY = Math.max(startPt.y, hatchPt.y + 70);
+  const verticalT = Math.pow(p, 1.85);
+  const entryDipY = startPt.y < hatchPt.y + 70
+    ? startPt.y + (safeStartY - startPt.y) * Math.min(1, p * 2.5)
+    : startPt.y;
+  const currentY = entryDipY + (targetY - entryDipY) * verticalT;
+
+  return { x: currentX, y: currentY };
+}
+
+/**
+ * 4W-01: Vẽ Mask Cửa Hầm Cục Bộ (Localized Hatch-Only Entry Mask)
+ * - Giải quyết triệt để lỗi ở ảnh `image_eba413.jpg` (nhân vật `Thùy Dương` ở bên phải bị cắt mất đầu và thân
+ *   khi ở ngang tầm độ cao với đáy UFO).
+ * - Nguyên lý:
+ *   + Ở hai bên trái và phải ngoài miệng cửa hầm (`x < hatchX - 52` và `x > hatchX + 52`):
+ *     Mask mở thông từ `y = -600` đến `y = 3000` -> Nhân vật dù đứng cao ngang tầm đĩa bay hay bay chéo
+ *     ở hai bên đều HIỂN THỊ NGUYẸN VẸN 100% ĐẦU VÀ THÂN, tuyệt đối không bị cắt ngang tầm!
+ *   + Chỉ đúng trong phạm vi miệng cửa hầm (`x` từ `hatchX - 52` đến `hatchX + 52`):
+ *     Trần của mask mới hạ xuống `y = hatchY - 4` để khi nhân vật bay chui từ dưới lên đúng miệng cửa hầm
+ *     thì mới bị cắt dần như đang chui tọt vào trong khoang tàu UFO!
+ */
+export function updateLocalizedUfoHatchClipMask(
+  maskGfx: Graphics,
+  hatchX: number,
+  hatchY: number,
+  hatchHalfWidth = 52
+): void {
+  maskGfx.clear();
+
+  // 1. Vùng bên trái ngoài cửa hầm (Không cắt theo chiều dọc!):
+  maskGfx
+    .rect(-2000, -600, (hatchX - hatchHalfWidth) - (-2000), 3600)
+    .fill({ color: 0xffffff });
+
+  // 2. Vùng bên phải ngoài cửa hầm (Không cắt theo chiều dọc!):
+  maskGfx
+    .rect(hatchX + hatchHalfWidth, -600, 6000, 3600)
+    .fill({ color: 0xffffff });
+
+  // 3. Vùng chính giữa ngay dưới miệng cửa hầm (Chỉ cắt phần nhô lên trên `hatchY - 4` khi đang chui vào cửa!):
+  maskGfx
+    .rect(
+      hatchX - hatchHalfWidth - 2,
+      hatchY - 4,
+      (hatchHalfWidth + 2) * 2,
+      3600 - (hatchY - 4)
+    )
+    .fill({ color: 0xffffff });
 }
 
 /**
@@ -754,11 +828,10 @@ export const ufoMode: UFOPickMode = {
           const hp = ufo.hatchPoint();
           const elapsedSuctionMs = t * durSuction * 1000;
 
-          // Cập nhật MASK theo tọa độ đáy cửa đĩa bay (không thêm mask vào layer để tránh vệt trắng)
-          suctionMaskG.clear();
-          suctionMaskG.rect(hp.x - 3000, hp.y, 6000, 4000).fill(0xffffff);
+          // 4W-01: Cập nhật Mask hốc cửa hầm cục bộ (chỉ cắt đúng phạm vi miệng cửa hầm, không cắt ngang tầm ở hai bên)
+          updateLocalizedUfoHatchClipMask(suctionMaskG, hp.x, hp.y, 52);
 
-          // 1. NGƯỜI TRÚNG ĐƯỢC NHẤC LÊN THẬT THEO ĐƯỜNG CONG BEZIER HỘI TỤ VỀ hatchPoint()
+          // 1. NGƯỜI TRÚNG ĐƯỢC NHẤC LÊN THẬT THEO ĐƯỜNG CONG HỘI TỤ VỀ hatchPoint()
           const spAbductProgress: number[] = new Array(validVictims.length).fill(0);
           validVictims.forEach((sprite, index) => {
             if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
@@ -789,24 +862,12 @@ export const ufoMode: UFOPickMode = {
             );
             spAbductProgress[index] = rawProg;
 
-            // Đường cong Bezier bậc 3 hội tụ vào cửa đĩa
-            const driftDir = startPt.x < hp.x ? -1 : 1;
-            const p0 = { x: startPt.x, y: startPt.y };
-            const p1 = {
-              x: startPt.x + driftDir * 32,
-              y: startPt.y - (startPt.y - hp.y) * 0.35,
-            };
-            const p2 = {
-              x: hp.x + (startPt.x - hp.x) * 0.22,
-              y: hp.y + 65,
-            };
-            const p3 = { x: hp.x, y: hp.y - 30 };
-
-            const bezierPos = cubicBezier(p0, p1, p2, p3, rawProg);
-            sprite.x = bezierPos.x;
-            sprite.y = bezierPos.y;
-            sprite.root.x = bezierPos.x;
-            sprite.root.y = bezierPos.y;
+            // 4W-01: Quỹ đạo bay hình phễu hội tụ vào trục cửa hầm trước khi hút lên
+            const funnelPos = computeUfoFunnelAbductionPosition(startPt, hp, rawProg, runningTime, index);
+            sprite.x = funnelPos.x;
+            sprite.y = funnelPos.y;
+            sprite.root.x = funnelPos.x;
+            sprite.root.y = funnelPos.y;
             sprite.root.alpha = 1.0;
             sprite.root.visible = true;
 
@@ -830,7 +891,7 @@ export const ufoMode: UFOPickMode = {
               if (sprite.bubble && sprite.bubble.root.visible) {
                 const headTop = typeof sprite.getVisualHeadTopPosition === 'function'
                   ? sprite.getVisualHeadTopPosition()
-                  : { x: bezierPos.x, y: bezierPos.y - 68 };
+                  : { x: funnelPos.x, y: funnelPos.y - 68 };
                 sprite.bubble.root.position.set(headTop.x, headTop.y - 12);
               }
             } else {

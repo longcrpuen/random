@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { isTributeBannerActive } from './neu-backdrop';
-import { createSyncedPixiText } from './style/font-sync';
+import { createSyncedPixiText, createSyncedMathPixiText } from './style/font-sync';
 
 export interface FloatingMathSymbol {
   container: Container;
@@ -468,12 +468,12 @@ export class TOKTMonumentController {
 
       const symContainer = new Container();
       try {
-        const txt = createSyncedPixiText(symbols[i]!, {
-          fontSize: Math.round(15 * scale),
-          fontWeight: '800',
-          fill: colors[i % colors.length]!,
-          stroke: { color: 0x6B3A5B, width: 2.6 * scale, join: 'round' },
-        });
+        const txt = createSyncedMathPixiText(
+          symbols[i]!,
+          Math.round(15 * scale),
+          colors[i % colors.length]!,
+          0x6B3A5B
+        );
         txt.anchor.set(0.5, 0.5);
         symContainer.addChild(txt);
       } catch {

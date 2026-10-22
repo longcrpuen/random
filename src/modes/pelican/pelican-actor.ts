@@ -6,6 +6,11 @@ import {
   getInnerStrokeOptions,
 } from '../../world/style/stylekit';
 
+/**
+ * 4V-04 & 4X-02: Hằng số kích thước Bồ Nông đồng nhất (0.92 vừa vặn, không choán hết bầu trời)
+ */
+export const BASE_PELICAN_SCALE = 0.92;
+
 export interface BeakAnatomyInfo {
   hinge: { x: number; y: number };
   upperTip: { x: number; y: number };
@@ -212,12 +217,26 @@ export class PelicanActor extends Container {
     this.lowerBeakG.position.set(this.hingeX, this.hingeY);
   }
 
+  public baseScale: number = BASE_PELICAN_SCALE;
+
   /**
    * Thiết lập kích thước sao cho sải cánh chiếm 30-35% chiều rộng vùng nhìn thấy (D2)
    */
   public setTargetWingspan(targetSpan: number): void {
     const s = Math.max(0.35, targetSpan / this.baseWingspan);
+    this.baseScale = s;
     this.scale.set(s, s);
+  }
+
+  /**
+   * 4V-04: Cập nhật scale Bồ Nông luôn nhân với baseScale
+   */
+  public setUnifiedScale(stretchX = 1.0, stretchY = 1.0, facingDir: 1 | -1 = 1): void {
+    const base = this.baseScale || BASE_PELICAN_SCALE;
+    this.scale.set(
+      facingDir * base * stretchX,
+      base * stretchY
+    );
   }
 
   /**

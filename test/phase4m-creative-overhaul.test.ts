@@ -207,11 +207,12 @@ describe('PHASE 4.M MASTER — Comprehensive Creative Overhaul Test Suite', () =
   // 4M-07: Chế độ Tsunami — Ký hiệu toán bơi cùng cá & Nước rút nhanh 520ms
   // --------------------------------------------------------------------------
   describe('4M-07: Tsunami TOKT Swimming Math & Fast Recede', () => {
-    it('spawnSwimmingToktMathSymbols tạo 12 ký hiệu toán học bơi dưới nước', () => {
+    it('spawnSwimmingToktMathSymbols tạo 28 ký hiệu toán học bơi dưới nước (4V-06)', () => {
       const parent = new Container();
       const items = spawnSwimmingToktMathSymbols(parent);
-      expect(items.length).toBe(12);
-      expect(parent.children.length).toBe(12);
+      // 4V-06: Tăng từ 12 lên 28 ký hiệu toán học TOKT
+      expect(items.length).toBe(28);
+      expect(parent.children.length).toBe(28);
 
       items.forEach((item) => {
         expect(typeof item.x).toBe('number');
@@ -229,12 +230,13 @@ describe('PHASE 4.M MASTER — Comprehensive Creative Overhaul Test Suite', () =
       expect(items[0]!.x).not.toBe(initialX);
     });
 
-    it('UnderwaterEnvironment.enableToktMode kích hoạt 12 ký hiệu toán học bơi cùng đàn cá', () => {
+    it('UnderwaterEnvironment.enableToktMode kích hoạt 28 ký hiệu toán học bơi cùng đàn cá (4V-06)', () => {
       const underwater = new UnderwaterEnvironment();
       expect(underwater.swimmingMathSymbols.length).toBe(0);
 
       underwater.enableToktMode();
-      expect(underwater.swimmingMathSymbols.length).toBe(12);
+      // 4V-06: Tăng từ 12 lên 28 ký hiệu toán học TOKT
+      expect(underwater.swimmingMathSymbols.length).toBe(28);
 
       // Cập nhật update() không gây lỗi
       expect(() => underwater.update(1.0, 1920, 1080)).not.toThrow();

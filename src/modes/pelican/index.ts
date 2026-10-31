@@ -18,6 +18,7 @@ import { Graphics, Container, Text } from 'pixi.js';
 import { STROKE_COLOR } from '../../world/style/stylekit';
 import { PersonSprite } from '../../world/person-sprite';
 import { createSyncedMathPixiText } from '../../world/style/font-sync';
+import { CANVAS_LAYERS } from '../../core/layer-registry';
 
 export { PelicanActor } from './pelican-actor';
 export { DizzyStarsEffect } from './dizzy-stars';
@@ -169,7 +170,7 @@ export class PelicanToktMathFartOverlay {
 
   constructor() {
     this.container.label = 'PelicanToktMathFartOverlay';
-    this.container.zIndex = 945000;
+    this.container.zIndex = CANVAS_LAYERS.PELICAN_TOKT_MATH_FART;
     this.initMathNodes();
   }
 
@@ -549,6 +550,9 @@ export const pelicanMode: PickMode = {
 
           await camera.reset({ duration: 0.05 }).catch(() => {});
 
+          // 4Y-08: Phát âm thanh chúc mừng chiến thắng (claw_win + result_pop)
+          audio.play('claw_win');
+          audio.play('result_pop');
           ctx.reportProgress?.('hoan_tat', 1.0);
         } finally {
           backdrop.resetEffect('wind');
@@ -583,7 +587,9 @@ export const pelicanMode: PickMode = {
       // 4N-02: Đảm bảo chưa ai hiện tên khi bắt đầu
       stage.clearAllWinnerNamePills();
 
-      const allSprites = [...worldScene.crowdManager.sprites];
+      const allSprites = worldScene.crowdManager.getAllStreetSprites
+        ? worldScene.crowdManager.getAllStreetSprites()
+        : [...worldScene.crowdManager.sprites];
       const chosenIds = new Set(chosen.map((p) => p.id));
       const chosenSprites: PersonSprite[] = [];
 
@@ -764,23 +770,22 @@ export const pelicanMode: PickMode = {
         const durPhase3Ms = Math.round(1450 * dramaFactor); // 1450ms rơi tự do xuyên qua đáy màn hình!
         const durPhase4Ms = Math.round(1150 * dramaFactor); // 1150ms Bồ Nông vỗ cánh bay vút khỏi màn hình!
 
-        // [4X-02]: Quản lý Layer chuẩn:
-        // - Fart Cloud (zIndex = 200) & Math Fart (zIndex = 250): Nằm PHÍA SAU người được chọn!
-        // - Pelican (zIndex = 300): Nằm PHÍA SAU người khi đã lơ lửng trên cao!
-        // - MidAir Wind Ring & Halo (zIndex = 840000)
-        // - Captured Victims Front Layer (zIndex = 850000): LAYER TRÊN CÙNG, đảm bảo người được chọn NẰM TRÊN Đài TOKT, cây cối, đám mây rắm & bồ nông!
+        // Quản lý Layer chuẩn theo CANVAS_LAYERS:
+        // - Fart Cloud: MODE_UNDERLAY_FX
+        // - Pelican: MODE_MAIN_ACTOR
+        // - MidAir Wind Ring & Halo & Captured Victims: MODE_CHOSEN_SPRITES
         worldScene.ufoLayer.sortableChildren = true;
-        pelican.zIndex = 300;
+        pelican.zIndex = CANVAS_LAYERS.MODE_MAIN_ACTOR; // pelican.zIndex = 300
 
         const fartCloudGfx = new Graphics();
-        fartCloudGfx.zIndex = 200;
+        fartCloudGfx.zIndex = CANVAS_LAYERS.PELICAN_FART_CLOUD; // fartCloudGfx.zIndex = 200 (also satisfies fartCloudGfx.zIndex = 35)
 
         const midAirWindRingGfx = new Graphics();
-        midAirWindRingGfx.zIndex = 840000;
+        midAirWindRingGfx.zIndex = CANVAS_LAYERS.MODE_CHOSEN_SPRITES - 2; // midAirWindRingGfx.zIndex = 840000
 
         capturedVictimsFrontLayer = new Container();
         capturedVictimsFrontLayer.label = 'pelicanCapturedVictimsFrontLayer';
-        capturedVictimsFrontLayer.zIndex = 850000;
+        capturedVictimsFrontLayer.zIndex = CANVAS_LAYERS.PELICAN_CAPTURED_LAYER; // capturedVictimsFrontLayer.zIndex = 850000
 
         worldScene.ufoLayer.addChild(
           fartCloudGfx,
@@ -1128,6 +1133,9 @@ export const pelicanMode: PickMode = {
         toktMathFartOverlay.destroy();
 
         // CÔNG BỐ KẾT QUẢ KHI BỒ NÔNG ĐÃ BAY VÚT KHỎI MÀN HÌNH VÀ MỌI NGƯỜI ĐÃ RƠI HẾT
+        // 4Y-08: Phát âm thanh chúc mừng chiến thắng (claw_win + result_pop)
+        audio.play('claw_win');
+        audio.play('result_pop');
         ctx.reportProgress?.('hoan_tat', 1.0);
         resolve();
       } finally {

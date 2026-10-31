@@ -9,10 +9,24 @@ import {
   setIsToktModeProvider,
 } from '../custom/cow-dialogue';
 import { deleteAvatar, getAvatar, saveAvatar } from './db';
+import {
+  saveRosterState,
+  loadRosterStateOnBoot,
+  RosterStorage,
+  KEY_SAVED_LISTS,
+  KEY_ACTIVE_LIST_ID,
+  STORAGE_KEY_CONFIG,
+} from './roster-storage';
 
-const STORAGE_KEY_LISTS = 'ai_bi_hut_lists_v2';
-const STORAGE_KEY_ACTIVE_LIST_ID = 'ai_bi_hut_active_list_id_v2';
-const STORAGE_KEY_CONFIG = 'ai_bi_hut_config_v1';
+export const SAVED_LISTS_STORAGE_KEY = KEY_SAVED_LISTS;
+export const ACTIVE_LIST_ID_STORAGE_KEY = KEY_ACTIVE_LIST_ID;
+
+export interface SavedPlayerListGroup {
+  id: string;
+  name: string;
+  updatedAt: number;
+  persons: Person[];
+}
 const STORAGE_KEY_HISTORY = 'ai_bi_hut_history_v1';
 const STORAGE_KEY_QUIPS = 'ai_bi_hut_quips_v1';
 const STORAGE_KEY_COW_DIALOGUE = 'ai_bi_hut_cow_dialogue_v1';
@@ -142,11 +156,12 @@ export class AppStore {
   private listeners: Set<StateListener> = new Set();
 
   constructor() {
-    const lists = this.loadLists();
-    let activeListId = this.loadActiveListId();
+    const bootRoster = loadRosterStateOnBoot();
+    const lists = bootRoster.lists;
+    let activeListId = bootRoster.activeListId;
 
     if (!lists.some((l) => l.id === activeListId)) {
-      activeListId = lists[0]?.id || 'default-list';
+      activeListId = lists[0]?.id || 'list-default';
     }
 
     const activeList = lists.find((l) => l.id === activeListId) || lists[0]!;
@@ -154,7 +169,7 @@ export class AppStore {
     this.state = {
       lists,
       activeListId,
-      persons: activeList.persons,
+      persons: bootRoster.currentPeople || activeList.persons,
       config: this.loadConfig(),
       history: this.loadHistory(),
       quips: this.loadQuips(),
@@ -220,109 +235,171 @@ export class AppStore {
     });
   }
 
-  private loadLists(): NamedList[] {
-    const defaultList: NamedList = {
-      id: 'list-default',
-      name: 'Nhóm Bạn Thân (30 người)',
-      persons: [...DEFAULT_PERSONS],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
+  public loadLists(): NamedList[] {
+    return loadRosterStateOnBoot().lists;
+  }
 
-    if (typeof localStorage === 'undefined') {
-      return [defaultList];
-    }
-
+  /**
+   * [4Z-08 & 5E-01 FIX]: Cơ chế Auto-Save Tức Thời & Hợp Nhất Key Lưu Trữ.
+   */
+  public syncSavedListsToStorage(
+    lists: NamedList[] = this.state.lists,
+    activeListId: string = this.state.activeListId
+  ): void {
+    if (typeof localStorage === 'undefined') return;
     try {
-      // 1. Kiểm tra khóa dữ liệu cũ phiên bản 1 (ai_bi_hut_persons_v1) để tự động migrate
-      const raw = localStorage.getItem(STORAGE_KEY_LISTS);
-      if (!raw) {
-        const oldPersonsRaw = localStorage.getItem('ai_bi_hut_persons_v1');
-        if (oldPersonsRaw) {
-          try {
-            const oldPersons = JSON.parse(oldPersonsRaw);
-            if (Array.isArray(oldPersons) && oldPersons.length > 0) {
-              const migratedList: NamedList = {
-                id: 'list-migrated-v1',
-                name: 'Danh sách đã chuyển đổi',
-                persons: this.migratePersonsList(oldPersons),
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-              };
-              localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify([migratedList]));
-              localStorage.setItem(STORAGE_KEY_ACTIVE_LIST_ID, migratedList.id);
-              return [migratedList];
-            }
-          } catch {
-            // bỏ qua lỗi parsing data cũ
-          }
-        }
-      }
-
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          let hasMigrated = false;
-          const sanitizedLists: NamedList[] = parsed.map((list: Partial<NamedList>, lIdx: number) => {
-            const validId = typeof list.id === 'string' && list.id ? list.id : `list-${lIdx + 1}`;
-            const validName = typeof list.name === 'string' && list.name ? list.name : `Danh sách ${lIdx + 1}`;
-            const rawPersons = Array.isArray(list.persons) ? list.persons : [];
-            const migratedPersons = this.migratePersonsList(rawPersons);
-
-            if (JSON.stringify(rawPersons) !== JSON.stringify(migratedPersons)) {
-              hasMigrated = true;
-            }
-
-            return {
-              id: validId,
-              name: validName,
-              persons: migratedPersons,
-              createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),
-              updatedAt: typeof list.updatedAt === 'number' ? list.updatedAt : Date.now(),
-            };
-          });
-
-          // Tự động ghi lại bản đã chuẩn hóa vào localStorage
-          if (hasMigrated) {
-            localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(sanitizedLists));
-          }
-
-          return sanitizedLists;
-        }
-      }
-    } catch {
-      // Bỏ qua lỗi parsing
+      const currentPeople = this.state?.persons || (lists.find((l) => l.id === activeListId)?.persons || []);
+      saveRosterState(lists, activeListId, currentPeople);
+    } catch (e) {
+      console.warn('[Store] Lỗi syncSavedListsToStorage:', e);
     }
-
-    return [defaultList];
   }
 
   private saveLists(): void {
-    if (typeof localStorage === 'undefined') return;
+    if (!this.state) return;
+    this.syncSavedListsToStorage(this.state.lists, this.state.activeListId);
+  }
+
+  public getSavedLists(): Record<string, SavedPlayerListGroup> {
     try {
-      localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(this.state.lists));
-      localStorage.setItem(STORAGE_KEY_ACTIVE_LIST_ID, this.state.activeListId);
-    } catch (e) {
-      console.warn('Lỗi lưu danh sách vào localStorage:', e);
+      if (typeof localStorage === 'undefined') return {};
+      const raw = localStorage.getItem(SAVED_LISTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const dict: Record<string, SavedPlayerListGroup> = {};
+          for (const item of parsed) {
+            dict[item.id] = {
+              id: item.id,
+              name: item.name,
+              updatedAt: item.updatedAt || Date.now(),
+              persons: (item.persons || item.members || []).map((p: any) => ({ ...p })),
+            };
+          }
+          return dict;
+        } else if (parsed && typeof parsed === 'object') {
+          return parsed as Record<string, SavedPlayerListGroup>;
+        }
+      }
+      const result: Record<string, SavedPlayerListGroup> = {};
+      for (const l of this.state?.lists || []) {
+        result[l.id] = {
+          id: l.id,
+          name: l.name,
+          updatedAt: l.updatedAt || Date.now(),
+          persons: l.persons.map((p) => ({ ...p })),
+        };
+      }
+      return result;
+    } catch {
+      return {};
     }
   }
 
-  private loadActiveListId(): string {
-    if (typeof localStorage === 'undefined') return 'list-default';
+  public getActiveListId(): string {
+    return this.state?.activeListId || RosterStorage.getActiveListId();
+  }
+
+  /**
+   * [4Y-06 & 4Z-08 FIX]: Tự động đồng bộ danh sách người chơi hiện tại vào đúng nhóm đang mở trong localStorage.
+   */
+  public syncCurrentPersonsToActiveSavedList(customListName?: string): void {
+    if (typeof localStorage === 'undefined') return;
     try {
-      return localStorage.getItem(STORAGE_KEY_ACTIVE_LIST_ID) || 'list-default';
-    } catch {
-      return 'list-default';
+      const activeId = this.getActiveListId();
+      const pList = (this.state?.persons || []).map((p) => ({ ...p, eliminated: !p.alive }));
+      const updatedLists = (this.state?.lists || []).map((l) => {
+        if (l.id === activeId) {
+          return {
+            ...l,
+            name: customListName || l.name,
+            persons: pList,
+            members: pList,
+            updatedAt: Date.now(),
+          };
+        }
+        return l;
+      });
+      this.syncSavedListsToStorage(updatedLists, activeId);
+    } catch (err) {
+      console.warn('[Store] Failed to cache saved list:', err);
     }
+  }
+
+  /**
+   * [4Y-02 FIX]: Xóa hẳn (Hard Delete) một người chơi khỏi danh sách khi bấm nút Thùng Rác 🗑️!
+   */
+  public removePersonPermanently(personId: string): void {
+    deleteAvatar(personId).catch(() => {});
+    const nextPersons = this.state.persons.filter((p) => p.id !== personId);
+    const updatedLists = this.state.lists.map((l) => {
+      if (l.id === this.state.activeListId) {
+        return { ...l, persons: nextPersons, members: nextPersons, updatedAt: Date.now() };
+      }
+      return l;
+    });
+    this.state = {
+      ...this.state,
+      lists: updatedLists,
+      persons: nextPersons,
+    };
+    this.saveLists();
+    this.syncCurrentPersonsToActiveSavedList();
+    globalEventBus.emit('persons:updated', this.state.persons);
+    globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
+    this.notify();
+  }
+
+  /**
+   * [4Y-02 FIX]: Nút bật/tắt nhanh "✓ Tham gia" <-> "⏸ Tạm nghỉ" trong vòng bốc:
+   */
+  public togglePersonParticipation(personId: string): boolean {
+    let nextAlive = true;
+    const nextPersons = this.state.persons.map((p) => {
+      if (p.id === personId) {
+        nextAlive = !p.alive;
+        return { ...p, alive: nextAlive, eliminated: !nextAlive };
+      }
+      return p;
+    });
+    const updatedLists = this.state.lists.map((l) => {
+      if (l.id === this.state.activeListId) {
+        return { ...l, persons: nextPersons, members: nextPersons, updatedAt: Date.now() };
+      }
+      return l;
+    });
+    this.state = {
+      ...this.state,
+      lists: updatedLists,
+      persons: nextPersons,
+    };
+    this.saveLists();
+    this.syncCurrentPersonsToActiveSavedList();
+    globalEventBus.emit('persons:updated', this.state.persons);
+    globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
+    this.notify();
+    return nextAlive;
+  }
+
+  public loadActiveListId(): string {
+    return RosterStorage.getActiveListId();
   }
 
   private loadConfig(): Config {
     if (typeof localStorage === 'undefined') return { ...DEFAULT_CONFIG };
     try {
       const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
+      let cfg: Config = { ...DEFAULT_CONFIG };
       if (raw) {
-        return sanitizeConfig(JSON.parse(raw));
+        cfg = sanitizeConfig(JSON.parse(raw));
       }
+      const seasonCache =
+        localStorage.getItem('ai_bi_hut_season_theme_v2') ||
+        localStorage.getItem('ai_bi_hut_season_theme');
+      if (seasonCache && ['spring', 'summer', 'autumn', 'winter'].includes(seasonCache)) {
+        cfg.seasonTheme = seasonCache as 'spring' | 'summer' | 'autumn' | 'winter';
+      }
+      return cfg;
     } catch {
       // Fallback
     }
@@ -332,7 +409,24 @@ export class AppStore {
   private saveConfig(): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(this.state.config));
+      const rawConfig = localStorage.getItem(STORAGE_KEY_CONFIG);
+      let existingObj: Record<string, unknown> = {};
+      if (rawConfig) {
+        try {
+          existingObj = JSON.parse(rawConfig) || {};
+        } catch {}
+      }
+      const mergedConfig = {
+        ...existingObj,
+        ...this.state.config,
+        savedLists: this.state.lists,
+        activeListId: this.state.activeListId,
+        people: this.state.persons,
+      };
+      localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(mergedConfig));
+      if (this.state.config?.seasonTheme) {
+        localStorage.setItem('ai_bi_hut_season_theme_v2', this.state.config.seasonTheme);
+      }
     } catch (e) {
       console.warn('Lỗi lưu cấu hình vào localStorage:', e);
     }
@@ -448,15 +542,20 @@ export class AppStore {
       activeListId: listId,
       persons: list.persons,
     };
+    this.saveLists();
     globalEventBus.emit('lists:updated', { lists: this.state.lists, activeListId: listId });
     this.notify();
   }
 
   public createList(name: string, persons: Person[] = []): NamedList {
+    const initialPersons = persons.length > 0
+      ? persons.map((p) => ({ ...p, eliminated: !p.alive }))
+      : [{ id: `p-${Date.now()}`, name: 'Bạn mới', gender: 'nu' as const, weight: 1, alive: true, eliminated: false }];
     const newList: NamedList = {
       id: `list-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       name: name.trim() || 'Danh sách mới',
-      persons: persons.length > 0 ? persons : [{ id: `p-${Date.now()}`, name: 'Bạn mới', gender: 'nu', weight: 1, alive: true }],
+      persons: initialPersons,
+      members: initialPersons,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -468,6 +567,7 @@ export class AppStore {
       activeListId: newList.id,
       persons: newList.persons,
     };
+    this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: newList.id });
     this.notify();
     return newList;
@@ -481,6 +581,7 @@ export class AppStore {
       return l;
     });
     this.state = { ...this.state, lists: updatedLists };
+    this.saveLists();
     this.notify();
   }
 
@@ -502,6 +603,7 @@ export class AppStore {
       activeListId: nextActiveId,
       persons: activeList.persons,
     };
+    this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: nextActiveId });
     this.notify();
     return true;
@@ -534,9 +636,7 @@ export class AppStore {
   }
 
   public deletePerson(personId: string): void {
-    deleteAvatar(personId).catch(() => {});
-    const updatedPersons = this.state.persons.filter((p) => p.id !== personId);
-    this.updateActivePersons(updatedPersons);
+    this.removePersonPermanently(personId);
   }
 
   public addPerson(data: Omit<Person, 'id'>): Person {
@@ -560,10 +660,15 @@ export class AppStore {
     globalEventBus.emit('avatar:changed', { personId, avatarUrl });
   }
 
-  private updateActivePersons(newPersons: Person[]): void {
+  public updateActivePersons(newPersons: Person[]): void {
+    const normalized = newPersons.map((p) => ({
+      ...p,
+      alive: typeof p.alive === 'boolean' ? p.alive : true,
+      eliminated: typeof p.alive === 'boolean' ? !p.alive : false,
+    }));
     const updatedLists = this.state.lists.map((l) => {
       if (l.id === this.state.activeListId) {
-        return { ...l, persons: newPersons, updatedAt: Date.now() };
+        return { ...l, persons: normalized, members: normalized, updatedAt: Date.now() };
       }
       return l;
     });
@@ -571,10 +676,17 @@ export class AppStore {
     this.state = {
       ...this.state,
       lists: updatedLists,
-      persons: newPersons,
+      persons: normalized,
     };
+    this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
+    globalEventBus.emit('persons:updated', this.state.persons);
     this.notify();
+    this.syncCurrentPersonsToActiveSavedList();
+  }
+
+  public setPersons(newPersons: Person[]): void {
+    this.updateActivePersons(newPersons);
   }
 
   /**
@@ -627,6 +739,7 @@ export class AppStore {
       ...this.state,
       config: nextCfg,
     };
+    this.saveConfig();
     globalEventBus.emit('config:updated', { config: nextCfg, changedKeys });
     this.notify();
   }
@@ -1112,6 +1225,7 @@ export class AppStore {
       };
     }
 
+    this.saveLists();
     globalEventBus.emit('lists:updated', { lists: this.state.lists, activeListId: this.state.activeListId });
     globalEventBus.emit('config:updated', { config: this.state.config });
     this.notify();
@@ -1181,5 +1295,8 @@ export async function importFromJSON(
 }
 
 export const store = new AppStore();
+export const ConfigStore = AppStore;
+export const configStore = store;
 export { DEFAULT_CONFIG } from './config';
+export { RosterStorage, saveRosterState, loadRosterStateOnBoot } from './roster-storage';
 

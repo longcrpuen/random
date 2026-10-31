@@ -4,6 +4,7 @@ import {
   buildCharacter,
   generateRandomVisualConfig,
   drawSyncedPolkaDotShorts,
+  getPresetById,
   type BuiltCharacter,
   CHARACTER_Z_LAYERS,
   PERSON_LAYERS,
@@ -26,6 +27,7 @@ import {
 } from './character/rig';
 import { updateLocomotion, getActorFacing } from './locomotion';
 import { stage } from './stage';
+import { CANVAS_LAYERS } from '../core/layer-registry';
 
 export type { PoseType, PoseOptions, ActorScaleSetting, RigBoneAngles };
 
@@ -110,7 +112,13 @@ export class PersonSprite implements Actor {
     this.id = personData?.id || `filler-${seed}-${Date.now()}`;
     this.name = personData?.name || '';
     this.alive = personData?.alive ?? true;
-    this.avatarUrl = personData?.avatar;
+    this.avatarUrl = personData?.customAvatar || personData?.avatar || personData?.avatarUrl;
+    if (!this.avatarUrl && personData?.presetId && personData.presetId !== 'default') {
+      const preset = getPresetById(personData.presetId);
+      if (preset) {
+        this.avatarUrl = preset.previewSvg;
+      }
+    }
     if (personData && !isFiller) {
       this.person = personData as Person;
       (this.person as unknown as { __sprite?: PersonSprite }).__sprite = this;
@@ -144,12 +152,9 @@ export class PersonSprite implements Actor {
       this.initBlush();
     }
 
-    // Gắn điện thoại xinh xắn vào tay cho người có cá tính nghe điện thoại
-    if (this.isPhoneCalling && !this.built.isCustomAvatar) {
-      const phone = new Graphics();
-      phone.roundRect(1, 15, 6, 10, 1.5).fill(WORLD_COLORS.mint).stroke(StyleKit.getInnerStrokeOptions(120));
-      phone.roundRect(2, 17, 4, 6, 1).fill(WORLD_COLORS.bgCream);
-      this.built.rightArm.addChild(phone);
+    // 4Z-09: Khởi tạo hiển thị điện thoại ban đầu theo isPhoneCalling
+    if (this.built?.phoneGfx) {
+      this.built.phoneGfx.visible = this.isPhoneCalling && !this.built.isCustomAvatar;
     }
   }
 
@@ -314,9 +319,9 @@ export class PersonSprite implements Actor {
 
   public triggerCaptureNameZoom(durationMs: number = 1600): void {
     this.isCaptured = true;
-    this.root.zIndex = 9500;
+    this.root.zIndex = CANVAS_LAYERS.CAPTURED_NAME_ZOOM_SPRITE;
     if (this.bubble) {
-      this.bubble.root.zIndex = 999999;
+      this.bubble.root.zIndex = CANVAS_LAYERS.CAPTURED_NAME_ZOOM_BUBBLE;
       this.bubble.triggerCaptureNameZoom(durationMs);
     }
   }
@@ -372,6 +377,24 @@ export class PersonSprite implements Actor {
   public updateDynamicPoseAnimation(dt: number): void {
     if (!this.alive) return;
     this.animPhase += 0.08 * dt;
+
+    if (this.built?.creature) {
+      const c = this.built.creature;
+      c.setPose?.(this.currentPose, this.poseOptions);
+      if (this.currentPose === 'panicRun' || this.isPanicking) {
+        c.playPanic?.(dt);
+      } else if (this.currentPose === 'flail' || this.currentPose === 'swim' || this.isStrugglingFloating) {
+        c.playFlail?.(dt);
+      } else if (this.currentPose === 'coverBoxers' || this.currentPose === 'holdSkirt') {
+        c.playPanic?.(dt * 0.4);
+      } else if (this.currentPose === 'dangle') {
+        c.playFlail?.(dt * 0.35);
+      } else {
+        c.playWalk?.(dt);
+      }
+      return;
+    }
+
     const dynamicPhase = this.walkPhase + this.animPhase;
     let armPhase = this.poseOptions.armPhase !== undefined ? this.poseOptions.armPhase : dynamicPhase;
     let legPhase = this.poseOptions.legPhase !== undefined ? this.poseOptions.legPhase : dynamicPhase;
@@ -398,8 +421,30 @@ export class PersonSprite implements Actor {
     if (this.built?.bodyContainer) {
       this.built.leftArm.rotation = angles.leftArmRot;
       this.built.rightArm.rotation = angles.rightArmRot;
+      if (this.built.leftForearm) {
+        this.built.leftForearm.rotation = angles.leftForearmRot ?? 0;
+      }
+      if (this.built.rightForearm) {
+        this.built.rightForearm.rotation = angles.rightForearmRot ?? 0;
+      }
+      if (this.built.phoneGfx) {
+        this.built.phoneGfx.visible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+      }
       this.built.leftLeg.rotation = angles.leftLegRot;
       this.built.rightLeg.rotation = angles.rightLegRot;
+      if (this.built.leftPantLeg) {
+        this.built.leftPantLeg.rotation = angles.leftLegRot;
+        this.built.leftPantLeg.scale.y = angles.leftLegScaleY * angles.pantLegStretch;
+      }
+      if (this.built.rightPantLeg) {
+        this.built.rightPantLeg.rotation = angles.rightLegRot;
+        this.built.rightPantLeg.scale.y = angles.rightLegScaleY * angles.pantLegStretch;
+      }
+      if (this.built.bottomsContainer.visible) {
+        this.built.bottomsContainer.rotation = angles.skirtSway;
+        this.built.bottomsContainer.skew.x = angles.skirtSkew;
+        this.built.bottomsContainer.scale.y = angles.skirtScaleY;
+      }
       this.built.headContainer.rotation = angles.headRot;
       this.built.bodyContainer.rotation = angles.bodyRot;
       this.built.bodyContainer.y = angles.bodyY;
@@ -463,14 +508,14 @@ export class PersonSprite implements Actor {
     // 4F-09: TẮT HOÀN TOÀN BẢNG TÊN NHỎ GỐC (renderable = false) ĐỂ KHÔNG BAO GIỜ HIỆN 2 BẢNG TÊN TRÊN CANVAS
     if (this.bubble) {
       this.bubble.root.scale.set(_scale, _scale);
-      this.bubble.root.zIndex = 9999;
+      this.bubble.root.zIndex = CANVAS_LAYERS.WINNER_NAME_REVEAL;
       this.bubble.root.visible = true;
       this.bubble.root.alpha = 1.0;
       this.bubble.root.renderable = false; // Ngăn chặn hoàn toàn việc vẽ đè ô tên nhỏ lên canvas
     }
 
     // 4E-07, 4E-10 & 4F-09: CHỈ HIỂN THỊ DUY NHẤT 1 Ô TÊN TO (WinnerNamePill) TRÊN topmostWinnerNameHUD
-    this.root.zIndex = 9999;
+    this.root.zIndex = CANVAS_LAYERS.MODE_CHOSEN_SPRITES;
     stage.showWinnerNamePill(this);
     stage.syncWinnerNamePillPosition(this);
   }
@@ -601,10 +646,6 @@ export class PersonSprite implements Actor {
       this.direction = opts.direction;
     }
 
-    if ((this.built.creature || this.built.isCustomAvatar) && (pose === 'holdSkirt' || pose === 'coverBoxers')) {
-      pose = 'flail';
-    }
-
     if (this.built.creature) {
       this.built.creature.setPose?.(pose, opts);
       if (pose === 'walk') {
@@ -636,6 +677,9 @@ export class PersonSprite implements Actor {
         bottoms.rotation = 0;
         bottoms.skew.set(0, 0);
         bottoms.position.set(0, 0);
+        if (this.built.leftForearm) this.built.leftForearm.rotation = 0;
+        if (this.built.rightForearm) this.built.rightForearm.rotation = 0;
+        if (this.built.phoneGfx) this.built.phoneGfx.visible = this.isPhoneCalling && !this.built.isCustomAvatar;
       }
     } else if (pose === 'holdSkirt') {
       this.femaleHoldingSkirt = true;
@@ -647,6 +691,12 @@ export class PersonSprite implements Actor {
       }
       this.built.setArmLayers?.('back', 'front');
       this.setBlushVisible(true);
+      if (this.built.underwearContainer) {
+        this.built.underwearContainer.zIndex = 65;
+        if (this.built.leftLeg) this.built.leftLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+        if (this.built.rightLeg) this.built.rightLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+        this.built.bodyContainer.sortChildren();
+      }
     } else if (pose === 'armsUp') {
       this.lookUpState = true;
       this.built.setArmLayers?.('back', 'front');
@@ -842,11 +892,23 @@ export class PersonSprite implements Actor {
         c.x = 0;
         c.y = 0;
         const effectivePose: PoseType =
-          this.currentPose !== 'walk' ? this.currentPose : 'flail';
+          this.isCaptured && this.currentPose === 'walk'
+            ? 'flail'
+            : this.currentPose;
         if (effectivePose === 'dangle') {
           c.setPose?.('dangle');
           c.playFlail(delta * 0.35);
+        } else if (effectivePose === 'coverBoxers' || effectivePose === 'holdSkirt') {
+          c.setPose?.(effectivePose);
+          c.playPanic(delta * 0.4);
+        } else if (effectivePose === 'panicRun') {
+          c.setPose?.('panicRun');
+          c.playPanic(delta);
+        } else if (effectivePose === 'walk') {
+          c.setPose?.('walk');
+          c.playWalk(delta);
         } else {
+          c.setPose?.(effectivePose);
           c.playFlail(delta);
         }
       } else if ((this.built as any).customImageRig) {
@@ -1168,6 +1230,15 @@ export class PersonSprite implements Actor {
       }
       this.built.leftArm.rotation = this.curLeftArmRot;
       this.built.rightArm.rotation = this.curRightArmRot;
+      if (this.built.leftForearm) {
+        this.built.leftForearm.rotation = angles.leftForearmRot ?? 0;
+      }
+      if (this.built.rightForearm) {
+        this.built.rightForearm.rotation = angles.rightForearmRot ?? 0;
+      }
+      if (this.built.phoneGfx) {
+        this.built.phoneGfx.visible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+      }
       this.built.headContainer.rotation = this.curHeadRot;
 
       body.rotation = this.curBodyRot + loco.bodyLean;
@@ -1376,6 +1447,10 @@ export class PersonSprite implements Actor {
     if (this.built.rightPantSleeve) this.built.rightPantSleeve.visible = false;
     if (this.built.shirtHemContainer) this.built.shirtHemContainer.visible = false;
     this.built.underwearContainer.visible = true;
+    this.built.underwearContainer.zIndex = 65;
+    if (this.built.leftLeg) this.built.leftLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+    if (this.built.rightLeg) this.built.rightLeg.zIndex = PERSON_LAYERS.FAR_LEG;
+    this.built.bodyContainer.sortChildren();
 
     // Gán 1 trong 4 tư thế che cuống cuồng
     const variants: ('cover_front' | 'hunch_cover' | 'turn_sideways' | 'run_and_cover')[] = [

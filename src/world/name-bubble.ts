@@ -2,6 +2,7 @@ import { Container, Graphics, type Text } from 'pixi.js';
 import { WORLD_COLORS } from './types';
 import { captionsEnabled } from '../core/quips';
 import { SYNCED_APP_FONT_FAMILY, normalizeVietnameseText, createSyncedPixiText } from './style/font-sync';
+import { CANVAS_LAYERS } from '../core/layer-registry';
 
 /**
  * Kiểm tra xem tính năng câu thoại hài hước có đang bật không (qua quips.captionsEnabled)
@@ -284,7 +285,7 @@ export class NameBubble {
     this.isCapturedWinner = true;
     this.root.visible = true;
     this.root.alpha = 1.0;
-    this.root.zIndex = 9999;
+    this.root.zIndex = CANVAS_LAYERS.WINNER_NAME_REVEAL;
     this.drawWinnerBubble();
     this.root.scale.set(targetScale, targetScale);
   }
@@ -440,7 +441,7 @@ export class NameBubble {
 
     this.drawCowPilotBubble();
     this.setVisible(true);
-    this.root.zIndex = 985000;
+    this.root.zIndex = CANVAS_LAYERS.COW_PILOT_SPEECH;
   }
 
   public drawCowPilotBubble(): void {

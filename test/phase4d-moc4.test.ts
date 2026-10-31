@@ -62,14 +62,10 @@ describe('Phase 4D — MỐC 4: Nhân Vật (4D-8, 4D-9, 4D-10)', () => {
       let count = 0;
       const body = sprite.built.bodyContainer;
 
-      function checkGraphics(g: Graphics, parentContainer: Container) {
-        if (!g.visible || !parentContainer.visible) return;
+      function checkGraphics(g: Graphics, px: number, py: number, rot: number) {
+        if (!g.visible) return;
         const ctx = (g as any).context;
         if (!ctx || !ctx.instructions) return;
-
-        const rot = parentContainer.rotation || 0;
-        const px = parentContainer.x;
-        const py = parentContainer.y;
 
         const visitedPaths = new Set();
         for (const topInst of ctx.instructions) {
@@ -97,17 +93,24 @@ describe('Phase 4D — MỐC 4: Nhân Vật (4D-8, 4D-9, 4D-10)', () => {
         }
       }
 
-      for (const child of body.children) {
-        if (child instanceof Graphics) {
-          checkGraphics(child, child);
-        } else if (child instanceof Container) {
-          for (const sub of child.children) {
-            if (sub instanceof Graphics) {
-              checkGraphics(sub, child);
-            }
+      function scan(c: Container, currentX: number, currentY: number, currentRot: number) {
+        if (!c.visible) return;
+        for (const child of c.children) {
+          const childRot = currentRot + (child.rotation || 0);
+          const cos = Math.cos(currentRot);
+          const sin = Math.sin(currentRot);
+          const childX = currentX + child.x * cos - child.y * sin;
+          const childY = currentY + child.x * sin + child.y * cos;
+
+          if (child instanceof Graphics) {
+            checkGraphics(child, childX, childY, childRot);
+          } else if (child instanceof Container) {
+            scan(child, childX, childY, childRot);
           }
         }
       }
+
+      scan(body, 0, 0, 0);
 
       return count;
     }

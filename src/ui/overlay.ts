@@ -6,6 +6,7 @@ import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
 import { CharacterMatrixModal } from './character-matrix-modal';
 import { StyleInspectorModal } from './style-inspector-modal';
+import { LayerAuditModal } from './layer-audit-modal';
 import type { PickResult, PickConditionMode, Config } from '../core/types';
 export type AppConfig = Config;
 import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
@@ -18,6 +19,7 @@ import { perfHUD } from './perf-hud';
 import { stage } from '../world/stage';
 import { BUILD_INFO } from '../core/build-info';
 import './overflow-audit';
+import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
 
 /**
  * 4T-02: Định dạng nhãn hiển thị cho nút "Ghép: ..." duy nhất trên thanh điều khiển dưới
@@ -93,6 +95,7 @@ export class UIOverlay {
   private resultModal: ResultModal;
   private matrixModal: CharacterMatrixModal;
   private styleInspectorModal: StyleInspectorModal;
+  private layerAuditModal: LayerAuditModal;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -110,6 +113,7 @@ export class UIOverlay {
 
     this.styleInspectorModal = new StyleInspectorModal(this.modalHost);
     this.matrixModal = new CharacterMatrixModal(this.modalHost);
+    this.layerAuditModal = new LayerAuditModal(this.modalHost);
     this.listModal = new ListModal(this.modalHost);
     this.settingsModal = new SettingsModal(this.modalHost);
     this.resultModal = new ResultModal(this.modalHost, {
@@ -214,6 +218,7 @@ export class UIOverlay {
           this.settingsModal.isOpen ||
           this.matrixModal.isOpen ||
           this.styleInspectorModal.isOpen ||
+          this.layerAuditModal.isOpen ||
           this.resultModal.isOpen
         ) {
           return;
@@ -310,6 +315,7 @@ export class UIOverlay {
     this.resultModal.destroy();
     this.matrixModal.close();
     this.styleInspectorModal.close();
+    this.layerAuditModal.close();
     perfHUD.destroy();
   }
 
@@ -573,7 +579,7 @@ export class UIOverlay {
     const metrics = engine.metrics;
 
     const headerHtml = `
-      <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
+      <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}" id="top-bar">
         <div class="game-brand">
           <span class="brand-icon">${icons.ufo}</span>
           <h1 class="game-title">Ai Bị Hút?</h1>
@@ -611,6 +617,9 @@ export class UIOverlay {
             <button id="btn-open-style-inspector" class="debug-dropdown-item">
               ${icons.palette} Soi Phong Cách (F4)
             </button>
+            <button id="btn-open-layer-audit" class="debug-dropdown-item">
+              🗂️ Kiểm Duyệt Layer (Layer Audit)
+            </button>
             <button id="btn-open-backdrop-debug" class="debug-dropdown-item">
               🎨 Thử Nền (F6)
             </button>
@@ -619,9 +628,6 @@ export class UIOverlay {
             </button>
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
               ${perfHUD.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
-            </button>
-            <button id="btn-toggle-tokt-mode" class="debug-dropdown-item">
-              ${state.config.toktMode ? '✓ ' : ''}🎓 Chế Độ TOKT (Toán Kinh Tế)
             </button>
           </div>
         </div>
@@ -652,7 +658,7 @@ export class UIOverlay {
 
       bottomBarHtml = `
         <div class="slim-bottom-bar-wrapper ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}">
-          <div class="slim-bottom-bar" id="slim-bottom-bar">
+          <div class="slim-bottom-bar" id="slim-bottom-bar" data-dock="bottom-dock">
             <!-- 1. Nút Bốc Hero Button -->
             <button id="btn-pick-action" class="btn-pick btn-pick-slim ${noEligible || allModesDisabled ? 'btn-disabled' : ''}" ${pickDisabledAttr} title="${pickTitle}">
               <span class="btn-pick-text">${isRunning ? 'Đang bốc...' : 'Bốc!'}</span>
@@ -836,6 +842,7 @@ export class UIOverlay {
     `;
 
     this.bindEvents();
+    seasonalHudOverlayManager.mount();
   }
 
   private bindEvents(): void {
@@ -895,6 +902,14 @@ export class UIOverlay {
       };
     }
 
+    const openLayerAuditBtn = document.getElementById('btn-open-layer-audit');
+    if (openLayerAuditBtn) {
+      openLayerAuditBtn.onclick = () => {
+        this.isDebugMenuOpen = false;
+        this.layerAuditModal.show();
+      };
+    }
+
     const openBackdropBtn = document.getElementById('btn-open-backdrop-debug');
     if (openBackdropBtn) {
       openBackdropBtn.onclick = () => {
@@ -921,16 +936,6 @@ export class UIOverlay {
       togglePerfHudBtn.onclick = () => {
         this.isDebugMenuOpen = false;
         perfHUD.toggle();
-        this.render();
-      };
-    }
-
-    const toggleToktBtn = document.getElementById('btn-toggle-tokt-mode');
-    if (toggleToktBtn) {
-      toggleToktBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        const cur = Boolean(store.getState().config.toktMode);
-        store.updateConfig({ toktMode: !cur });
         this.render();
       };
     }
@@ -1314,13 +1319,7 @@ export class UIOverlay {
       moreStatus.innerHTML = `<span>Còn <strong>${eligibleCount}/${totalCount}</strong> · Vòng <strong>${state.currentRound}</strong></span>`;
     }
 
-    // 8. Cập nhật Debug items (nếu có):
-    const toktDebugBtn = document.getElementById('btn-toggle-tokt-mode');
-    if (toktDebugBtn) {
-      toktDebugBtn.textContent = `${cfg.toktMode ? '✓ ' : ''}🎓 Chế Độ TOKT (Toán Kinh Tế)`;
-    }
-
-    // 9. Cập nhật Drawer nếu đang mở:
+    // 8. Cập nhật Drawer nếu đang mở:
     if (this.isSideDrawerOpen) {
       this.syncDrawerContentInPlace(state, alivePersons, eliminatedPersons, aliveCount, totalCount);
     }

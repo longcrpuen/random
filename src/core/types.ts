@@ -5,8 +5,12 @@ export interface Person {
   name: string;
   gender: Gender;
   avatar?: string; // id tham chiếu trong IndexedDB hoặc dataURL
+  avatarUrl?: string; // Đồng bộ URL avatar
+  customAvatar?: string; // Ảnh tải lên tùy chỉnh từ máy của người dùng
   weight: number; // Mặc định là 1, >= 0 (0 = không bao giờ trúng)
   alive: boolean; // true nếu còn trong danh sách có thể bốc
+  eliminated?: boolean; // Phase 5.E: Đồng bộ nghịch đảo với alive (eliminated === !alive)
+  presetId?: string; // 4Y-05: Chủng tộc / Skin preset (default, cow, chicken, duck, cat, dog, rabbit, bear)
   genderWarning?: boolean; // Cảnh báo nếu giới tính lạ được map về 'khac'
 }
 
@@ -14,6 +18,7 @@ export interface NamedList {
   id: string;
   name: string; // Tên danh sách (vd: "Nhóm Bạn Thân", "Lớp 12A1")
   persons: Person[];
+  members?: Person[]; // Phase 5.E: Alias tương thích ngược hai chiều với persons
   createdAt: number;
   updatedAt: number;
 }
@@ -61,6 +66,7 @@ export interface Config {
   bgmTrackId?: string; // ID bài nhạc nền mặc định ('neu-lofi')
   toktMode?: boolean; // Chế độ Lớp & Ngành Toán Kinh Tế NEU (mặc định false)
   neuBgOn?: boolean; // 4V-10: Bật / tắt nền trường NEU — Tòa A2 & Nhà Văn Hóa (mặc định true)
+  seasonTheme?: 'spring' | 'summer' | 'autumn' | 'winter'; // 4Y-03: Theme 4 Mùa (Xuân, Hạ, Thu, Đông)
 
   [key: string]: unknown;
 }
@@ -125,6 +131,7 @@ export type CoreEventMap = {
   'pick:chosen': { chosen: Person[]; round: number; modeId: string; deferFocus?: boolean };
   'pick:completed': { result: PickResult };
   'person:eliminated': { person: Person };
+  'persons:updated': Person[];
   'store:updated': void;
   'lists:updated': { lists: NamedList[]; activeListId: string };
   'config:updated': { config: Config; changedKeys?: (keyof Config)[] };
@@ -132,6 +139,7 @@ export type CoreEventMap = {
   'avatar:changed': { personId: string; avatarUrl?: string };
   'ufo:beam-pulse': { intensity: number };
   'quality:adaptive-changed': { level: 'toi_da' | 'cao' | 'vua' | 'thap' };
+  'season:changed': { season: string };
   'scene:contextlost': void;
   'scene:contextrestored': void;
 };

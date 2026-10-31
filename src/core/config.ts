@@ -61,7 +61,9 @@ export const DEFAULT_CONFIG: Config = {
   actorScale: 'lon',
   clawSpeed: 'cham',
   cameraFocus: true,
-  showTributeBanner: true,
+  showTributeBanner: false,
+  tributeBanner: false,
+  oct20BannerOn: false,
 
   // PHASE 4b: ĐIỀU KIỆN KẾT HỢP
   pickConditionMode: 'none',
@@ -70,10 +72,11 @@ export const DEFAULT_CONFIG: Config = {
 
   // PHASE 4k: NHẠC NỀN BGM & CHẾ ĐỘ TOKT
   bgmOn: true,
-  bgmVolume: 0.35,
+  bgmVolume: 0.15,
   bgmTrackId: DEFAULT_BGM_TRACK_ID,
   toktMode: false,
   neuBgOn: true,
+  seasonTheme: 'spring',
 };
 
 /**
@@ -178,9 +181,16 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? raw.cameraFocus
     : DEFAULT_CONFIG.cameraFocus;
 
-  const showTributeBanner = typeof raw.showTributeBanner === 'boolean'
+  const rawTribute = typeof raw.tributeBanner === 'boolean'
+    ? raw.tributeBanner
+    : typeof raw.showTributeBanner === 'boolean'
     ? raw.showTributeBanner
-    : DEFAULT_CONFIG.showTributeBanner;
+    : typeof (raw as any)?.oct20BannerOn === 'boolean'
+    ? (raw as any).oct20BannerOn
+    : (DEFAULT_CONFIG.showTributeBanner ?? false);
+
+  const showTributeBanner = rawTribute;
+  const tributeBanner = rawTribute;
 
   const VALID_CONDITION_MODES: readonly PickConditionMode[] = [
     'none',
@@ -225,19 +235,39 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     clawSpeed,
     cameraFocus,
     showTributeBanner,
+    tributeBanner,
+    oct20BannerOn: tributeBanner,
     pickConditionMode,
     customMinMale,
     customMinFemale,
     bgmOn: typeof raw.bgmOn === 'boolean' ? raw.bgmOn : (DEFAULT_CONFIG.bgmOn ?? true),
-    bgmVolume: typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
-      ? Math.max(0, Math.min(1, raw.bgmVolume))
-      : (DEFAULT_CONFIG.bgmVolume ?? 0.35),
+    bgmVolume: (() => {
+      let vol = typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
+        ? Math.max(0, Math.min(1, raw.bgmVolume))
+        : 0.15;
+      if (typeof localStorage !== 'undefined') {
+        try {
+          if (!localStorage.getItem('bgmVol15Migrated_v4y')) {
+            localStorage.setItem('bgmVol15Migrated_v4y', 'true');
+            if (vol === 0.5 || vol === 0.35) {
+              vol = 0.15;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return vol;
+    })(),
     bgmTrackId: (() => {
       const rawTrack = typeof raw.bgmTrackId === 'string' ? raw.bgmTrackId.trim() : '';
       return rawTrack && BGM_TRACKS.some((t) => t.id === rawTrack) ? rawTrack : DEFAULT_BGM_TRACK_ID;
     })(),
     toktMode: typeof raw.toktMode === 'boolean' ? raw.toktMode : (DEFAULT_CONFIG.toktMode ?? false),
     neuBgOn: typeof raw.neuBgOn === 'boolean' ? raw.neuBgOn : (DEFAULT_CONFIG.neuBgOn ?? true),
+    seasonTheme: ['spring', 'summer', 'autumn', 'winter'].includes(raw.seasonTheme as string)
+      ? (raw.seasonTheme as 'spring' | 'summer' | 'autumn' | 'winter')
+      : (DEFAULT_CONFIG.seasonTheme ?? 'spring'),
   };
 }
 

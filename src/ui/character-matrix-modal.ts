@@ -1,14 +1,9 @@
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
-import {
-  buildCharacter,
-  buildCustomStickerCharacter,
-  PRESET_CHARACTERS,
-} from '../world/character-builder';
-import type { BuiltCharacter } from '../world/character-builder';
-import type { CharacterVisualConfig, HairStyle, Gender, BottomType } from '../world/types';
+import { PRESET_CHARACTERS } from '../world/character-builder';
+import type { HairStyle, Gender } from '../world/types';
 import { WORLD_COLORS } from '../world/types';
-import { solvePoseAngles } from '../world/character/rig';
-import type { PoseType } from '../world/person-sprite';
+import { PersonSprite } from '../world/person-sprite';
+import type { Person } from '../core/types';
 
 export type MatrixState =
   | 'walk'
@@ -23,8 +18,8 @@ export type MatrixState =
   | 'boxers';
 
 interface MatrixItem {
-  config: CharacterVisualConfig;
-  built: BuiltCharacter;
+  person: Person;
+  sprite: PersonSprite;
   state: MatrixState;
   time: number;
   label?: Container;
@@ -38,7 +33,7 @@ export class CharacterMatrixModal {
   private items: MatrixItem[] = [];
   private currentGender: 'all' | Gender | 'custom' = 'all';
   private currentState: MatrixState = 'walk';
-  private zoomLevel: number = 2; // Default 2x zoom để dễ soi cổ/đầu
+  private zoomLevel: number = 1.0; // 4Z-10: Mặc định 1.0x vừa vặn trong khung card, không tràn viền
 
   private readonly FEMALE_HAIRS: HairStyle[] = [
     'long_straight',
@@ -87,17 +82,18 @@ export class CharacterMatrixModal {
       <div class="modal-backdrop" id="matrix-modal-backdrop">
         <div class="modal-panel matrix-panel" style="max-width: 980px; max-height: 92vh; display: flex; flex-direction: column;">
           <div class="modal-header">
-            <h2 class="modal-title">🔬 Bảng Debug Nhân Vật & Pose Matrix (Phase 4.E)</h2>
+            <h2 class="modal-title">🔬 Bảng Debug Nhân Vật & Pose Matrix (Phase 4.Z Single Source of Truth)</h2>
             <button class="modal-close-btn cartoon-control" id="btn-close-matrix-modal">✕</button>
           </div>
 
           <div class="modal-body matrix-body" style="flex: 1; overflow-y: auto; padding: 16px;">
             <div style="background: var(--color-surface-elevated); border: 2px solid var(--color-stroke-plum); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px;">
-              <strong>Quy tắc cứng Phase 4.E:</strong>
+              <strong>Quy tắc Single Source of Truth Phase 4.Z:</strong>
               <ul style="margin: 4px 0 0 16px; padding: 0; line-height: 1.5;">
-                <li><strong>NỮ:</strong> 100% mặc váy xếp ly A-line đối xứng gương, luôn có bloomers bên trong, tóc 2 lớp ôm má, 2 tay ghì váy (<code>holdSkirt</code>).</li>
-                <li><strong>NAM:</strong> Quần dài / shorts 2 ống đối xứng đầy đủ, vạt áo phủ cạp, sịp chấm bi khi tuột quần (<code>coverBoxers</code>).</li>
-                <li><strong>ĐỘNG HỌC:</strong> Đồng bộ 100% với Bone Rig Engine: walkRight, walkLeft đảo layer tay chân, panic 2 tay giơ chữ V, swim, dangle, flail.</li>
+                <li><strong>RENDER THỰC TẾ:</strong> 100% nhân vật được khởi tạo từ chính class <code>PersonSprite</code> chuẩn đang chạy trên phố và trong 5 mode bốc thăm.</li>
+                <li><strong>NỮ:</strong> 100% mặc váy xếp ly A-line, bloomers bảo hộ bên trong, 2 tay ghì váy (<code>holdSkirt</code>).</li>
+                <li><strong>NAM:</strong> Ống quần dài/shorts 2 ống riêng biệt, sịp chấm bi nằm trên chân khi tuột quần (<code>coverBoxers</code> / <code>Gag trang phục</code>).</li>
+                <li><strong>CUSTOM:</strong> Toàn bộ 7 linh vật (Bò, Gà, Vịt, Mèo, Thỏ, Gấu, Chó) hiển thị đầy đủ thân thể + chân tay + diễn hoạt pose sống động.</li>
               </ul>
             </div>
 
@@ -113,11 +109,13 @@ export class CharacterMatrixModal {
                   <button class="matrix-btn cartoon-control ${this.currentGender === 'custom' ? 'active' : ''}" data-gender="custom">Custom 🐮</button>
                 </div>
 
+                <!-- 4Z-10: Zoom gọn gàng 0.8x | 1.0x (Mặc định) | 1.25x | 1.5x không bao giờ tràn viền -->
                 <div style="display: flex; gap: 6px; align-items: center;">
                   <span style="font-weight: 700; font-size: 13px;">Soi cận cảnh:</span>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 0.8 ? 'active' : ''}" data-zoom="0.8">0.8x</button>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 1.0 ? 'active' : ''}" data-zoom="1.0">1.0x (Mặc định)</button>
+                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 1.25 ? 'active' : ''}" data-zoom="1.25">1.25x</button>
                   <button class="matrix-btn cartoon-control ${this.zoomLevel === 1.5 ? 'active' : ''}" data-zoom="1.5">1.5x</button>
-                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 2 ? 'active' : ''}" data-zoom="2">2x</button>
-                  <button class="matrix-btn cartoon-control ${this.zoomLevel === 2.5 ? 'active' : ''}" data-zoom="2.5">2.5x</button>
                 </div>
               </div>
 
@@ -176,10 +174,16 @@ export class CharacterMatrixModal {
     // Lắng nghe zoom
     this.container.querySelectorAll('[data-zoom]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.zoomLevel = parseFloat(btn.getAttribute('data-zoom') || '2');
-        this.rebuildMatrix();
+        this.setZoomLevel(parseFloat(btn.getAttribute('data-zoom') || '1.0'));
       });
     });
+  }
+
+  public setZoomLevel(zoom: number): void {
+    this.zoomLevel = zoom;
+    if (this.app) {
+      this.rebuildMatrix();
+    }
   }
 
   private async initPixiMatrix(): Promise<void> {
@@ -225,20 +229,12 @@ export class CharacterMatrixModal {
       btn.classList.toggle('active', parseFloat(btn.getAttribute('data-zoom') || '') === this.zoomLevel);
     });
 
-    const shirtColors = [
-      WORLD_COLORS.accentPink,
-      WORLD_COLORS.mint,
-      WORLD_COLORS.butter,
-      WORLD_COLORS.lavender,
-      WORLD_COLORS.coralHover,
-    ];
-
     interface MatrixConfigItem {
-      cfg: CharacterVisualConfig;
-      presetAvatar?: string;
+      person: Person;
       labelTitle: string;
       labelColor: number;
       labelSubtitle: string;
+      isCustom?: boolean;
     }
 
     const itemsToCreate: MatrixConfigItem[] = [];
@@ -254,17 +250,12 @@ export class CharacterMatrixModal {
           curly_soft: 'Xoăn nhẹ',
         };
         itemsToCreate.push({
-          cfg: {
+          person: {
+            id: `matrix-female-${hair}-${i}`,
+            name: `Nữ · ${hairNames[hair] || hair}`,
             gender: 'nu',
-            hairStyle: hair,
-            hairColor: i % 2 === 0 ? WORLD_COLORS.hairBlackPlum : WORLD_COLORS.hairBrown,
-            skinColor: WORLD_COLORS.skinWarm,
-            shirtColor: shirtColors[i % shirtColors.length]!,
-            bottomColor: WORLD_COLORS.strokePlum,
-            bottomType: 'skirt', // NỮ 100% VÁY
-            shoeColor: WORLD_COLORS.strokePlum,
-            accessory: i % 3 === 0 ? 'glasses' : i % 4 === 0 ? 'headphone' : 'none',
-            scale: 1,
+            weight: 1,
+            alive: true,
           },
           labelTitle: 'NỮ ♀',
           labelColor: 0xff6b8b,
@@ -282,23 +273,18 @@ export class CharacterMatrixModal {
           undercut: 'Undercut',
           curly_soft: 'Xoăn lãng tử',
         };
-        const bottomType: BottomType = i % 2 === 0 ? 'shorts' : 'pants';
+        const bottomDesc = i % 2 === 0 ? 'Shorts' : 'Quần dài';
         itemsToCreate.push({
-          cfg: {
+          person: {
+            id: `matrix-male-${hair}-${i}`,
+            name: `Nam · ${hairNames[hair] || hair}`,
             gender: 'nam',
-            hairStyle: hair,
-            hairColor: i % 2 === 0 ? WORLD_COLORS.hairBlackPlum : WORLD_COLORS.hairCaramel,
-            skinColor: WORLD_COLORS.skinWarm,
-            shirtColor: shirtColors[(i + 1) % shirtColors.length]!,
-            bottomColor: WORLD_COLORS.strokePlum,
-            bottomType,
-            shoeColor: WORLD_COLORS.strokePlum,
-            accessory: i % 3 === 0 ? 'glasses' : i % 4 === 0 ? 'headphone' : 'none',
-            scale: 1,
+            weight: 1,
+            alive: true,
           },
           labelTitle: 'NAM ♂',
           labelColor: 0x3a86ff,
-          labelSubtitle: `${bottomType === 'shorts' ? 'Shorts' : 'Quần dài'} · ${hairNames[hair] || hair}`,
+          labelSubtitle: `${bottomDesc} · ${hairNames[hair] || hair}`,
         });
       });
     }
@@ -307,54 +293,46 @@ export class CharacterMatrixModal {
     if (this.currentGender === 'all' || this.currentGender === 'khac') {
       this.NEUTRAL_HAIRS.forEach((hair, i) => {
         const accNames = ['Mũ len', 'Mũ lưỡi trai', 'Khăn quàng'];
-        const bottomType: BottomType = i % 2 === 0 ? 'overall' : 'pants';
+        const bottomDesc = i % 2 === 0 ? 'Yếm' : 'Quần dài';
         itemsToCreate.push({
-          cfg: {
+          person: {
+            id: `matrix-other-${hair}-${i}`,
+            name: `Khác · ${accNames[i % 3]}`,
             gender: 'khac',
-            hairStyle: hair,
-            hairColor: WORLD_COLORS.hairBlackPlum,
-            skinColor: WORLD_COLORS.skinFair,
-            shirtColor: shirtColors[(i + 2) % shirtColors.length]!,
-            bottomColor: WORLD_COLORS.strokePlum,
-            bottomType,
-            shoeColor: WORLD_COLORS.strokePlum,
-            accessory: 'cap',
-            scale: 1,
+            weight: 1,
+            alive: true,
           },
           labelTitle: 'KHÁC ⚧',
           labelColor: 0x9c27b0,
-          labelSubtitle: `${accNames[i % 3]} · ${bottomType === 'overall' ? 'Yếm' : 'Quần dài'}`,
+          labelSubtitle: `${accNames[i % 3]} · ${bottomDesc}`,
         });
       });
     }
 
-    // 4. Tạo danh sách CUSTOM (Mascot presets)
+    // 4. Tạo danh sách CUSTOM (Toàn bộ 7 linh vật vector có cử động đầy đủ)
     if (this.currentGender === 'all' || this.currentGender === 'custom') {
       PRESET_CHARACTERS.forEach((preset) => {
         itemsToCreate.push({
-          cfg: {
+          person: {
+            id: `matrix-custom-${preset.id}`,
+            name: preset.name,
             gender: 'khac',
-            hairStyle: 'short_neat',
-            hairColor: WORLD_COLORS.hairBlackPlum,
-            skinColor: WORLD_COLORS.skinWarm,
-            shirtColor: WORLD_COLORS.mint,
-            bottomColor: WORLD_COLORS.strokePlum,
-            bottomType: 'pants',
-            shoeColor: WORLD_COLORS.strokePlum,
-            scale: 1,
+            avatar: preset.id, // Nhận diện qua getCreatureKind -> buildCreature(preset.id)
+            weight: 1,
+            alive: true,
           },
-          presetAvatar: preset.previewSvg,
           labelTitle: `CUSTOM ${preset.emoji}`,
           labelColor: 0xe67e22,
           labelSubtitle: preset.name,
+          isCustom: true,
         });
       });
     }
 
-    // Bố trí theo hàng cột
-    const cols = Math.max(2, Math.min(6, Math.floor(this.app.screen.width / (70 * this.zoomLevel))));
+    // Bố trí theo hàng cột căn vừa vặn, không tràn viền thẻ
+    const cols = Math.max(2, Math.min(6, Math.floor(this.app.screen.width / (105 * this.zoomLevel))));
     const colSpacing = this.app.screen.width / Math.max(1, cols);
-    const rowSpacing = 110 * (this.zoomLevel / 1.5);
+    const rowSpacing = 135 * this.zoomLevel;
 
     // Điều chỉnh kích thước canvas nếu số lượng phần tử vượt quá chiều cao
     const totalRows = Math.ceil(itemsToCreate.length / cols);
@@ -367,25 +345,31 @@ export class CharacterMatrixModal {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
 
-      const built = item.presetAvatar
-        ? buildCustomStickerCharacter(item.presetAvatar, item.cfg)
-        : buildCharacter(item.cfg);
+      // KHỞI TẠO ĐỐI TƯỢNG PersonSprite THẬT (SINGLE SOURCE OF TRUTH)
+      const sprite = new PersonSprite(item.person, true, 800, 1.0);
+      sprite.isControlled = true;
+      sprite.isControlledByMode = true;
+      sprite.speed = 0;
+      sprite.x = 0;
+      sprite.y = 0;
 
-      const root = new Container();
-      root.addChild(built.root);
+      const cell = new Container();
+      cell.x = colSpacing * 0.5 + col * colSpacing;
+      cell.y = 58 + row * rowSpacing;
 
-      root.x = colSpacing * 0.5 + col * colSpacing;
-      root.y = 55 + row * rowSpacing;
-      root.scale.set(this.zoomLevel, this.zoomLevel);
+      const charRoot = new Container();
+      charRoot.scale.set(this.zoomLevel, this.zoomLevel);
+      charRoot.addChild(sprite.root);
+      cell.addChild(charRoot);
 
       // Nhãn giới tính và phụ kiện gắn ngay dưới chân nhân vật
       const label = new Container();
-      label.y = 50;
+      label.y = 52 * this.zoomLevel;
 
       // Tag pill nền bo tròn
       const pillBg = new Graphics();
       pillBg
-        .roundRect(-30, 0, 60, 16, 5)
+        .roundRect(-36, 0, 72, 16, 5)
         .fill(item.labelColor)
         .stroke({ width: 1, color: WORLD_COLORS.strokePlum });
       label.addChild(pillBg);
@@ -414,20 +398,48 @@ export class CharacterMatrixModal {
       subText.position.set(0, 18);
       label.addChild(subText);
 
-      root.addChild(label);
-      stage.addChild(root);
+      cell.addChild(label);
+      stage.addChild(cell);
 
-      this.items.push({
-        config: item.cfg,
-        built,
+      const matrixItem: MatrixItem = {
+        person: item.person,
+        sprite,
         state: this.currentState,
         time: idx * 0.35,
         label,
-        isCustom: Boolean(item.presetAvatar),
-      });
-    });
+        isCustom: item.isCustom,
+      };
 
-    this.updateStateForAll();
+      this.applyStateToSprite(matrixItem);
+      this.items.push(matrixItem);
+    });
+  }
+
+  private applyStateToSprite(item: MatrixItem): void {
+    const sprite = item.sprite;
+    const state = this.currentState;
+    item.state = state;
+
+    if (state === 'boxers' || state === 'coverBoxers') {
+      if ((item.person.gender === 'nam' || item.person.gender === 'khac') && !item.isCustom) {
+        sprite.setPose('coverBoxers', { keepGag: true });
+        sprite.detachPants();
+      } else if (item.person.gender === 'nu') {
+        sprite.setPose('holdSkirt');
+      } else {
+        sprite.setPose('coverBoxers', { keepGag: true });
+      }
+    } else if (state === 'holdSkirt') {
+      sprite.setPose('holdSkirt');
+    } else if (state === 'walkLeft') {
+      sprite.setPose('walk', { direction: -1 });
+      sprite.direction = -1;
+    } else if (state === 'walk') {
+      sprite.setPose('walk', { direction: 1 });
+      sprite.direction = 1;
+    } else {
+      sprite.setPose(state, { direction: 1 });
+    }
   }
 
   private updateStateForAll(): void {
@@ -436,131 +448,14 @@ export class CharacterMatrixModal {
     });
 
     for (const item of this.items) {
-      item.state = this.currentState;
-
-      if (item.state === 'boxers') {
-        if (item.config.gender === 'nam' && !item.isCustom) {
-          // Nam bị mất quần ngoài, lộ quần đùi chấm bi
-          item.built.bottomsContainer.visible = false;
-        } else {
-          // Nữ KHÔNG BAO GIỜ bị mất váy; Khác & Custom giữ nguyên
-          item.built.bottomsContainer.visible = true;
-        }
-      } else {
-        item.built.bottomsContainer.visible = true;
-        item.built.bottomsContainer.scale.set(1, 1);
-        item.built.bottomsContainer.rotation = 0;
-        item.built.bottomsContainer.skew.set(0, 0);
-        item.built.bottomsContainer.position.set(0, 0);
-      }
+      this.applyStateToSprite(item);
     }
   }
 
   private updateAnimations(dt: number): void {
     for (const item of this.items) {
       item.time += 0.08 * dt;
-      const t = item.time;
-      const built = item.built;
-
-      if (item.isCustom) {
-        // Animation mascot sticker tùy chỉnh
-        switch (item.state) {
-          case 'panicRun':
-          case 'flail':
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 3)) * 10;
-            built.bodyContainer.rotation = Math.sin(t * 2) * 0.22;
-            break;
-          case 'armsUp':
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 1.5)) * 4;
-            built.bodyContainer.scale.set(0.94, 1.08);
-            break;
-          case 'dangle':
-            built.bodyContainer.y = 5;
-            built.bodyContainer.rotation = Math.sin(t * 0.8) * 0.15;
-            break;
-          case 'walk':
-          default:
-            built.bodyContainer.y = -Math.abs(Math.sin(t * 2)) * 4.5;
-            built.bodyContainer.rotation = Math.sin(t) * 0.08;
-            built.bodyContainer.scale.set(1, 1);
-            break;
-        }
-        continue;
-      }
-
-      if (item.state === 'boxers') {
-        if (item.config.gender === 'nam') {
-          built.bottomsContainer.visible = false;
-          if (built.leftPantLeg) built.leftPantLeg.visible = false;
-          if (built.rightPantLeg) built.rightPantLeg.visible = false;
-          if (built.leftPantSleeve) built.leftPantSleeve.visible = false;
-          if (built.rightPantSleeve) built.rightPantSleeve.visible = false;
-          built.underwearContainer.visible = true;
-        }
-      } else {
-        built.underwearContainer.visible = false;
-        if (built.leftPantLeg) built.leftPantLeg.visible = true;
-        if (built.rightPantLeg) built.rightPantLeg.visible = true;
-        if (built.leftPantSleeve) built.leftPantSleeve.visible = true;
-        if (built.rightPantSleeve) built.rightPantSleeve.visible = true;
-      }
-
-      const poseKey: PoseType =
-        item.state === 'walkLeft' || item.state === 'walk'
-          ? 'walk'
-          : item.state === 'panicRun'
-          ? 'panicRun'
-          : item.state === 'armsUp'
-          ? 'armsUp'
-          : item.state === 'holdSkirt'
-          ? 'holdSkirt'
-          : item.state === 'coverBoxers'
-          ? 'coverBoxers'
-          : item.state === 'swim'
-          ? 'swim'
-          : item.state === 'dangle'
-          ? 'dangle'
-          : item.state === 'flail'
-          ? 'flail'
-          : item.config.gender === 'nu'
-          ? 'holdSkirt'
-          : 'coverBoxers';
-
-      const dir = item.state === 'walkLeft' ? -1 : 1;
-      built.root.scale.x = dir * Math.abs(built.root.scale.x);
-
-      const angles = solvePoseAngles(poseKey, {
-        phase: t * 2.8,
-        armPhase: t * 2.8,
-        legPhase: t * 2.8,
-        direction: dir as 1 | -1,
-      });
-
-      built.setArmLayers?.(angles.armLayerLeft, angles.armLayerRight);
-      built.leftLeg.rotation = angles.leftLegRot;
-      built.rightLeg.rotation = angles.rightLegRot;
-      if (built.leftPantLeg) {
-        built.leftPantLeg.rotation = angles.leftLegRot;
-        built.leftPantLeg.scale.y = angles.leftLegScaleY * angles.pantLegStretch;
-      }
-      if (built.rightPantLeg) {
-        built.rightPantLeg.rotation = angles.rightLegRot;
-        built.rightPantLeg.scale.y = angles.rightLegScaleY * angles.pantLegStretch;
-      }
-      if (built.bottomsContainer.visible) {
-        built.bottomsContainer.rotation = angles.skirtSway;
-        built.bottomsContainer.skew.x = angles.skirtSkew;
-        built.bottomsContainer.scale.y = angles.skirtScaleY;
-      }
-      built.leftArm.rotation = angles.leftArmRot;
-      built.rightArm.rotation = angles.rightArmRot;
-      built.headContainer.rotation = angles.headRot;
-      built.bodyContainer.rotation = angles.bodyRot;
-      built.bodyContainer.y = angles.bodyY;
-
-      if (built.backHairContainer) {
-        built.backHairContainer.rotation = built.headContainer.rotation * 0.4;
-      }
+      item.sprite.updateDynamicPoseAnimation(dt);
     }
   }
 }

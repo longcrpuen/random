@@ -4,26 +4,36 @@ import type { PersonSprite } from '../../world/person-sprite';
 import type { Person } from '../../core/types';
 import { StyleKit, STROKE_COLOR } from '../../world/style/stylekit';
 import type { ActorScaleSetting } from '../../world/stage';
+import {
+  SeasonThemeManager,
+  getSeasonTheme,
+  type SeasonThemeId,
+} from '../../world/style/season-themes';
 import { OogwayPeachVortex } from './oogway-vortex';
 export { OogwayPeachVortex } from './oogway-vortex';
 
 /**
- * 4F-10: Thiết kế lại Bệ Nâng của Cụ Chó thành "Đệm Mây Kẹo Bông Hồng Có Cánh Thiên Thần Cute" (gọn sạch, không rối nét)
+ * 4F-10 & 4Z-07: Thiết kế lại Bệ Nâng của Cụ Chó thành "Đệm Mây Kẹo Bông Có Cánh Thiên Thần Cute" (đồng bộ theo mùa)
  */
 export function drawCutePinkAngelCloudMount(
   gfx: Graphics,
   x: number,
   footY: number,
   elapsed: number,
-  idx: number = 0
+  idx: number = 0,
+  themeId?: SeasonThemeId
 ): void {
   const bob = Math.sin(elapsed * 5 + idx) * 3;
   const cy = footY + 6 + bob;
   const wingFlap = Math.sin(elapsed * 9 + idx) * 5;
+  const currentTheme = getSeasonTheme(themeId || SeasonThemeManager.getSeason());
+  const glowColor = currentTheme.particlePalette[3] || 0xFF8FAB;
+  const cloudBg = currentTheme.particlePalette[0] || 0xFFE5EC;
+  const blushColor = currentTheme.particlePalette[3] || 0xFF8FAB;
 
-  // 1. Vầng sáng hồng đào dịu nhẹ phía dưới đám mây (không viền):
+  // 1. Vầng sáng dịu nhẹ phía dưới đám mây theo mùa (không viền):
   gfx.ellipse(x, cy + 5, 36, 12)
-    .fill({ color: 0xFF8FAB, alpha: 0.28 });
+    .fill({ color: glowColor, alpha: 0.28 });
 
   // 2. Đôi Cánh Thiên Thần Nhỏ (Mini Chibi Angel Wings) vỗ nhẹ ở 2 bên đám mây:
   for (const side of [-1, 1]) {
@@ -35,19 +45,19 @@ export function drawCutePinkAngelCloudMount(
       .stroke({ color: 0x6B3A5B, width: 2.2, join: 'round' });
   }
 
-  // 3. Thân Đám Mây Kẹo Bông Hồng Bầu Bĩnh — VẼ BẰNG 1 ĐƯỜNG BAO DUY NHẤT (0 nét chồng chéo bên trong!):
+  // 3. Thân Đám Mây Kẹo Bông Bầu Bĩnh — VẼ BẰNG 1 ĐƯỜNG BAO DUY NHẤT (0 nét chồng chéo bên trong!):
   gfx.moveTo(x - 26, cy + 6)
     .bezierCurveTo(x - 32, cy - 2, x - 22, cy - 11, x - 12, cy - 8)
     .bezierCurveTo(x - 6, cy - 16, x + 6, cy - 16, x + 12, cy - 8)
     .bezierCurveTo(x + 22, cy - 11, x + 32, cy - 2, x + 26, cy + 6)
     .bezierCurveTo(x + 14, cy + 12, x - 14, cy + 12, x - 26, cy + 6)
     .closePath()
-    .fill({ color: 0xFFE5EC })
+    .fill({ color: cloudBg })
     .stroke({ color: 0x6B3A5B, width: 2.6, join: 'round', cap: 'round' });
 
-  // 4. Hai chấm má hồng đào (#FF8FAB) đáng yêu trên mặt đám mây (không viền):
-  gfx.ellipse(x - 11, cy + 1, 4.5, 2.5).fill({ color: 0xFF8FAB, alpha: 0.65 });
-  gfx.ellipse(x + 11, cy + 1, 4.5, 2.5).fill({ color: 0xFF8FAB, alpha: 0.65 });
+  // 4. Hai chấm má hồng theo màu mùa đáng yêu trên mặt đám mây (không viền):
+  gfx.ellipse(x - 11, cy + 1, 4.5, 2.5).fill({ color: blushColor, alpha: 0.65 });
+  gfx.ellipse(x + 11, cy + 1, 4.5, 2.5).fill({ color: blushColor, alpha: 0.65 });
 
   // 5. Ba hạt sao vàng bơ (#FFE082) nhỏ lấp lánh dưới đáy mây:
   for (let s = -1; s <= 1; s++) {
@@ -233,6 +243,7 @@ export class AuraDogActor extends Container {
 
   // Tỉ lệ cỡ nhân vật (actorScale: 1.0 / 1.35 / 1.7)
   public actorScale: number = 1.35;
+  public season: SeasonThemeId = 'spring';
 
   // Lớp hào quang phía sau (Aura background)
   private auraContainer = new Container();
@@ -405,6 +416,15 @@ export class AuraDogActor extends Container {
     this.renderSack();
     this.renderStaff();
     this.renderHookArm();
+  }
+
+  /**
+   * 4Z-07: Đồng bộ chủ đề 4 mùa (Season Theme) cho lốc xoáy hạt và hào quang
+   */
+  public setSeason(seasonId?: SeasonThemeId): void {
+    const effective = seasonId || SeasonThemeManager.getSeason();
+    this.season = effective;
+    this.peachVortex.setSeason(effective);
   }
 
   /**
@@ -961,6 +981,8 @@ export class AuraDogActor extends Container {
     this.haloRingsG.clear();
     const pulse1 = Math.sin(timeSec * 3) * 6;
     const pulse2 = Math.cos(timeSec * 2.5) * 8;
+    const currentTheme = getSeasonTheme(this.season || SeasonThemeManager.getSeason());
+    const seasonAuraColor = currentTheme.particlePalette[3] || WORLD_COLORS.accentPink;
 
     this.haloRingsG
       .circle(0, -15, 72 * auraScale + pulse1)
@@ -979,8 +1001,8 @@ export class AuraDogActor extends Container {
     this.haloRingsG
       .circle(0, -15, 138 * auraScale + pulse1 * 0.5)
       .stroke(StyleKit.getInnerStrokeOptions(this.baseDogHeight, {
-        color: WORLD_COLORS.accentPink,
-        alpha: 0.35,
+        color: seasonAuraColor,
+        alpha: 0.40,
       }));
 
     // 3. Các hạt bụi tiên (sparkle dust) lơ lửng quanh cụ

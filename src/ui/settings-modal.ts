@@ -7,7 +7,33 @@ import { bgmManager } from '../audio/bgm-manager';
 import { sanitizeModeWeight } from '../core/config';
 import { PickEngine } from '../core/engine';
 import { icons } from './icons';
+import { globalEventBus } from '../core/event-bus';
 import { setTributeBanner, setBgNeuMasterVisible } from '../world/neu-backdrop';
+import {
+  SEASON_THEMES,
+  type SeasonThemeId,
+  SeasonThemeManager,
+  SEASON_STORAGE_KEY_V2,
+} from '../world/style/season-themes';
+import {
+  triggerBottomUpSeasonalSurge,
+  getSeasonThumbTargetScreenCenter,
+} from '../world/scene/seasonal-surge';
+import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
+
+const SEASON_ORDER: SeasonThemeId[] = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON_ICONS: Record<SeasonThemeId, string> = {
+  spring: '🌸',
+  summer: '☀️',
+  autumn: '🍂',
+  winter: '❄️',
+};
+const SEASON_NAMES: Record<SeasonThemeId, string> = {
+  spring: 'Xuân',
+  summer: 'Hạ',
+  autumn: 'Thu',
+  winter: 'Đông',
+};
 
 export class SettingsModal {
   private container: HTMLElement;
@@ -46,7 +72,7 @@ export class SettingsModal {
     }
     const bgmVolumeSlider = document.getElementById('input-bgm-volume') as HTMLInputElement | null;
     if (bgmVolumeSlider && document.activeElement !== bgmVolumeSlider) {
-      bgmVolumeSlider.value = String(Math.round((cfg.bgmVolume ?? 0.5) * 100));
+      bgmVolumeSlider.value = String(Math.round((cfg.bgmVolume ?? 0.15) * 100));
       const display = document.getElementById('display-bgm-volume');
       if (display) display.textContent = `${bgmVolumeSlider.value}%`;
     }
@@ -87,6 +113,30 @@ export class SettingsModal {
         badgeEl.textContent = modeLabels[currentMode] || currentMode;
       }
     }
+
+    const rangeEl = document.getElementById('season-morph-range') as HTMLInputElement | null;
+    if (rangeEl) {
+      const curSeason = (cfg.seasonTheme || 'spring') as SeasonThemeId;
+      const sIdx = Math.max(0, SEASON_ORDER.indexOf(curSeason));
+      if (document.activeElement !== rangeEl) {
+        rangeEl.value = String(sIdx);
+      }
+      const fill = document.getElementById('season-morph-fill');
+      if (fill) fill.style.width = `${(sIdx / 3) * 100}%`;
+      const thumb = document.getElementById('season-morph-thumb-badge');
+      if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
+      const icon = document.getElementById('season-thumb-icon');
+      if (icon) icon.textContent = SEASON_ICONS[curSeason] || '🌸';
+      const stopBtns = this.container.querySelectorAll('.season-stop-btn');
+      stopBtns.forEach((btn) => {
+        const val = btn.getAttribute('data-season-val');
+        btn.classList.toggle('active', val === curSeason);
+      });
+      const titleEl = document.getElementById('season-info-title');
+      if (titleEl) titleEl.textContent = SEASON_THEMES[curSeason]?.label || '';
+      const descEl = document.getElementById('season-info-desc');
+      if (descEl) descEl.textContent = SEASON_THEMES[curSeason]?.description || '';
+    }
   }
 
   private updateConfigSafely(partial: any): void {
@@ -100,11 +150,17 @@ export class SettingsModal {
 
   public open(): void {
     this.isOpen = true;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('modal-open');
+    }
     this.render();
   }
 
   public close(): void {
     this.isOpen = false;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('modal-open');
+    }
     this.container.innerHTML = '';
   }
 
@@ -133,11 +189,13 @@ export class SettingsModal {
         : 'lon');
 
     const currentTributeBanner =
-      typeof (config as any).showTributeBanner === 'boolean'
+      typeof (config as any).tributeBanner === 'boolean'
+        ? (config as any).tributeBanner
+        : typeof (config as any).showTributeBanner === 'boolean'
         ? (config as any).showTributeBanner
         : typeof localStorage !== 'undefined'
-        ? localStorage.getItem('ai_bi_hut_tribute_banner') !== 'false'
-        : true;
+        ? localStorage.getItem('ai_bi_hut_tribute_banner') === 'true'
+        : false;
 
     const currentCameraFocus =
       typeof (config as any).cameraFocus === 'boolean'
@@ -149,25 +207,77 @@ export class SettingsModal {
     // Kiểm tra xem có ít nhất 1 mode đang bật hay không
     const hasAnyActiveMode = PickEngine.hasAnyModeEnabled(allModes, config.modeWeights);
 
-    // 1. Chế độ hoạt họa (Vertical Radio Cards)
+    // Helper lấy icon cho từng mode
+    const getModeIcon = (id: string): string => {
+      switch (id) {
+        case 'surprise': return '🎲';
+        case 'ufo': return '🛸';
+        case 'dog': return '🐕';
+        case 'claw': return '🏗️';
+        case 'banhmi': return '🥖';
+        case 'pelican': return '🦤';
+        case 'tokt': return '📐';
+        case 'blackhole': return '🕳️';
+        case 'tornado': return '🌪️';
+        case 'vortex': return '🌀';
+        case 'fish': return '🐟';
+        default: return '✨';
+      }
+    };
+
+    // Helper lấy nhãn ngắn và mô tả cho 4 dropdown cài đặt (4Z-06 & 5D-03)
+    const getModeLabelInfo = (modeId: string) => {
+      if (modeId === 'surprise') {
+        return { icon: '🎲', title: '🎲 Bất ngờ', desc: 'Ngẫu nhiên có trọng số' };
+      }
+      const found = allModes.find((m) => m.id === modeId);
+      if (found) {
+        return { icon: getModeIcon(found.id), title: found.name, desc: found.description || '' };
+      }
+      return { icon: '✨', title: modeId, desc: '' };
+    };
+
+    const getScaleLabelInfo = (scale: string) => {
+      switch (scale) {
+        case 'rat_lon':
+          return { icon: '🏃', title: '🏃 Rất lớn (1.7x)', desc: 'Siêu to nổi bật cho hội trường' };
+        case 'vua':
+          return { icon: '🧍', title: '🧍 Vừa (1.0x)', desc: 'Kích thước gốc ban đầu' };
+        case 'lon':
+        default:
+          return { icon: '🚶', title: '🚶 Lớn (1.35x — Mặc định)', desc: 'Cân đối hoàn hảo, chân đứng vững' };
+      }
+    };
+
+    const activeModeInfo = getModeLabelInfo(config.modeSelection || 'surprise');
+    const activeScaleInfo = getScaleLabelInfo(currentActorScale);
+
+    // 1. Chế độ hoạt họa (Dropdown phong cách thẻ 4Z-06 & 5D-03 Concentric)
     const modeSelectionHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
+      <div class="settings-group settings-dropdown-group" id="group-mode-selection-wrapper">
+        <div class="settings-dropdown-header">
           <span class="group-icon">${icons.ufo}</span>
-          <div class="group-title-box">
-            <h3 class="group-title">Chế độ hoạt họa (Mode)</h3>
-            <span class="group-desc">Chọn chế độ cụ thể hoặc để hệ thống chọn ngẫu nhiên bất ngờ</span>
-          </div>
+          <h3 class="group-title">Chế độ hoạt họa (Mode)</h3>
         </div>
 
-        <div class="vertical-radio-group" id="group-mode-selection">
+        <button type="button" class="settings-dropdown-trigger" id="trigger-mode-selection" aria-expanded="false" title="Bấm để chọn chế độ hoạt họa">
+          <span class="trigger-icon-badge" id="display-mode-icon">${activeModeInfo.icon || '🎲'}</span>
+          <div class="trigger-content">
+            <span class="trigger-title" id="display-mode-title">${this.escapeHtml(activeModeInfo.title)}</span>
+            <span class="trigger-desc" id="display-mode-desc">${this.escapeHtml(activeModeInfo.desc)}</span>
+          </div>
+          <span class="trigger-arrow">▼</span>
+        </button>
+
+        <div class="settings-dropdown-menu custom-dropdown-menu" id="group-mode-selection">
           <!-- Option Bất ngờ -->
-          <div class="radio-card ${config.modeSelection === 'surprise' ? 'active' : ''}" data-mode-val="surprise" role="radio" aria-checked="${config.modeSelection === 'surprise'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">Bất ngờ (Ngẫu nhiên có trọng số)</span>
-              <span class="radio-card-desc">Hệ thống tự chọn ngẫu nhiên dựa trên tỉ lệ trọng số bên dưới</span>
+          <div class="radio-card settings-dropdown-option ${config.modeSelection === 'surprise' ? 'active' : ''}" data-mode-val="surprise" role="radio" aria-checked="${config.modeSelection === 'surprise'}">
+            <span class="dropdown-option-icon-badge">🎲</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🎲 Bất ngờ (Ngẫu nhiên có trọng số)</span>
+              <span class="radio-card-desc dropdown-option-desc">Hệ thống tự chọn ngẫu nhiên dựa trên tỉ lệ trọng số bên dưới</span>
             </div>
+            <span class="dropdown-option-check">${config.modeSelection === 'surprise' ? '✓' : ''}</span>
           </div>
 
           <!-- Options từng mode -->
@@ -176,16 +286,18 @@ export class SettingsModal {
               const weight = config.modeWeights[m.id] ?? (m.id === 'placeholder' ? 0 : (m.weight ?? 1));
               const isOff = weight === 0;
               const isSelected = config.modeSelection === m.id;
+              const modeIcon = getModeIcon(m.id);
               return `
-                <div class="radio-card ${isSelected ? 'active' : ''} ${isOff ? 'disabled' : ''}" data-mode-val="${m.id}" role="radio" aria-checked="${isSelected}" ${isOff ? 'aria-disabled="true"' : ''}>
-                  <span class="radio-indicator"></span>
-                  <div class="radio-card-content">
-                    <span class="radio-card-title">
+                <div class="radio-card settings-dropdown-option ${isSelected ? 'active' : ''} ${isOff ? 'disabled' : ''}" data-mode-val="${m.id}" role="radio" aria-checked="${isSelected}" ${isOff ? 'aria-disabled="true"' : ''}>
+                  <span class="dropdown-option-icon-badge">${modeIcon}</span>
+                  <div class="radio-card-content dropdown-option-content">
+                    <span class="radio-card-title dropdown-option-title">
                       ${this.escapeHtml(m.name)}
                       ${isOff ? `<span class="badge-mode-off-inline">(đang tắt)</span>` : ''}
                     </span>
-                    <span class="radio-card-desc">${this.escapeHtml(m.description || '')}</span>
+                    <span class="radio-card-desc dropdown-option-desc">${this.escapeHtml(m.description || '')}</span>
                   </div>
+                  <span class="dropdown-option-check">${isSelected ? '✓' : ''}</span>
                 </div>
               `;
             })
@@ -244,38 +356,117 @@ export class SettingsModal {
       </div>
     `;
 
-    // 2b. Cỡ nhân vật (Actor Scale — Phase 3f)
+    // 2b. Cỡ nhân vật (Dropdown phong cách thẻ 4Z-06 & 5D-03 Concentric)
     const actorScaleHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
+      <div class="settings-group settings-dropdown-group" id="group-actor-scale-wrapper">
+        <div class="settings-dropdown-header">
           <span class="group-icon">${icons.users}</span>
+          <h3 class="group-title">Cỡ nhân vật (Actor Scale)</h3>
+        </div>
+
+        <button type="button" class="settings-dropdown-trigger" id="trigger-actor-scale" aria-expanded="false" title="Bấm để chọn cỡ nhân vật">
+          <span class="trigger-icon-badge" id="display-scale-icon">${activeScaleInfo.icon || '🚶'}</span>
+          <div class="trigger-content">
+            <span class="trigger-title" id="display-scale-title">${this.escapeHtml(activeScaleInfo.title)}</span>
+            <span class="trigger-desc" id="display-scale-desc">${this.escapeHtml(activeScaleInfo.desc)}</span>
+          </div>
+          <span class="trigger-arrow">▼</span>
+        </button>
+
+        <div class="settings-dropdown-menu custom-dropdown-menu" id="group-actor-scale">
+          <div class="radio-card settings-dropdown-option ${currentActorScale === 'lon' ? 'active' : ''}" data-actor-scale="lon" role="radio" aria-checked="${currentActorScale === 'lon'}">
+            <span class="dropdown-option-icon-badge">🚶</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🚶 Lớn (1.35x — Mặc định)</span>
+              <span class="radio-card-desc dropdown-option-desc">Cân đối hoàn hảo, chân đứng vững, tối ưu màn hình lớn</span>
+            </div>
+            <span class="dropdown-option-check">${currentActorScale === 'lon' ? '✓' : ''}</span>
+          </div>
+          <div class="radio-card settings-dropdown-option ${currentActorScale === 'rat_lon' ? 'active' : ''}" data-actor-scale="rat_lon" role="radio" aria-checked="${currentActorScale === 'rat_lon'}">
+            <span class="dropdown-option-icon-badge">🏃</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🏃 Rất lớn (1.7x)</span>
+              <span class="radio-card-desc dropdown-option-desc">Siêu to nổi bật, dành cho hội trường lớn</span>
+            </div>
+            <span class="dropdown-option-check">${currentActorScale === 'rat_lon' ? '✓' : ''}</span>
+          </div>
+          <div class="radio-card settings-dropdown-option ${currentActorScale === 'vua' ? 'active' : ''}" data-actor-scale="vua" role="radio" aria-checked="${currentActorScale === 'vua'}">
+            <span class="dropdown-option-icon-badge">🧍</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🧍 Vừa (1.0x)</span>
+              <span class="radio-card-desc dropdown-option-desc">Kích thước nhân vật gốc ban đầu</span>
+            </div>
+            <span class="dropdown-option-check">${currentActorScale === 'vua' ? '✓' : ''}</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 4Z-02 & 5A-01: Chủ đề 4 Mùa Biến Hình (4-Stop Season Morphing Slider) ở đầu Settings
+    const currentSeasonTheme: SeasonThemeId = (config.seasonTheme || 'spring') as SeasonThemeId;
+    const seasonIdx = Math.max(0, SEASON_ORDER.indexOf(currentSeasonTheme));
+    const activeThemeData = SEASON_THEMES[currentSeasonTheme] || SEASON_THEMES.spring;
+
+    const seasonThemeHtml = `
+      <div class="settings-group season-morph-group season-theme-card" id="group-season-theme">
+        <div class="settings-group-header">
+          <span class="group-icon">🎨</span>
           <div class="group-title-box">
-            <h3 class="group-title">Cỡ nhân vật (Actor Scale)</h3>
-            <span class="group-desc">Phóng to nhân vật để người xem và máy chiếu dễ dàng quan sát chân dung chibi</span>
+            <h3 class="group-title">🎨 Chủ đề 4 Mùa (Season Theme)</h3>
+            <span class="group-desc">Kéo thanh trượt hoặc bấm chọn để biến hình giao diện, cảnh quan phố và hiệu ứng lá/hoa/tuyết bay</span>
           </div>
         </div>
 
-        <div class="vertical-radio-group" id="group-actor-scale">
-          <div class="radio-card ${currentActorScale === 'lon' ? 'active' : ''}" data-actor-scale="lon" role="radio" aria-checked="${currentActorScale === 'lon'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🚶 Lớn (1.35x — Mặc định)</span>
-              <span class="radio-card-desc">Cân đối hoàn hảo, chân đứng vững, tối ưu cho màn hình lớn và máy chiếu</span>
+        <div class="season-morph-container">
+          <div class="season-morph-slider-wrapper">
+            <div class="season-morph-track" id="season-morph-track">
+              <div class="season-morph-fill" id="season-morph-fill" style="width: ${(seasonIdx / 3) * 100}%;"></div>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="3"
+              step="1"
+              value="${seasonIdx}"
+              id="season-morph-range"
+              class="season-morph-range-input"
+              aria-label="Chọn chủ đề 4 mùa"
+            />
+            <div
+              class="season-morph-thumb-badge"
+              id="season-morph-thumb-badge"
+              style="left: calc(${(seasonIdx / 3) * 100}%);"
+              title="Mùa hiện tại: ${activeThemeData.label}"
+            >
+              <span class="season-thumb-icon" id="season-thumb-icon">${SEASON_ICONS[currentSeasonTheme]}</span>
             </div>
           </div>
-          <div class="radio-card ${currentActorScale === 'rat_lon' ? 'active' : ''}" data-actor-scale="rat_lon" role="radio" aria-checked="${currentActorScale === 'rat_lon'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🏃 Rất lớn (1.7x)</span>
-              <span class="radio-card-desc">Siêu to nổi bật, dành cho hội trường lớn hoặc quan sát từ cự ly rất xa</span>
-            </div>
+
+          <div class="season-stops-row">
+            ${SEASON_ORDER.map((sId, idx) => {
+              const st = SEASON_THEMES[sId];
+              const isActive = sId === currentSeasonTheme;
+              return `
+                <button
+                  type="button"
+                  class="season-stop-btn ${isActive ? 'active' : ''}"
+                  data-season-idx="${idx}"
+                  data-season-val="${sId}"
+                  title="${st.label}"
+                >
+                  <span class="season-stop-icon">${SEASON_ICONS[sId]}</span>
+                  <span class="season-stop-name">${SEASON_NAMES[sId]}</span>
+                </button>
+              `;
+            }).join('')}
           </div>
-          <div class="radio-card ${currentActorScale === 'vua' ? 'active' : ''}" data-actor-scale="vua" role="radio" aria-checked="${currentActorScale === 'vua'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🧍 Vừa (1.0x)</span>
-              <span class="radio-card-desc">Kích thước nhân vật gốc ban đầu, phù hợp màn hình nhỏ</span>
+
+          <div class="season-morph-active-info" id="season-morph-active-info">
+            <div class="season-active-badge-tag">
+              <span class="season-active-dot"></span>
+              <span class="season-info-title" id="season-info-title">${activeThemeData.label}</span>
             </div>
+            <span class="season-info-desc" id="season-info-desc">${activeThemeData.description}</span>
           </div>
         </div>
       </div>
@@ -338,90 +529,140 @@ export class SettingsModal {
       </div>
     `;
 
-    // 4. Mức độ kịch tính (Vertical Radio Cards)
+    // 4. Mức độ kịch tính (Dropdown phong cách thẻ 4Z-06 & 5D-03 Concentric)
+    const getDramaLabelInfo = (level: string) => {
+      switch (level) {
+        case 'thap':
+          return { icon: '🌿', title: '🌿 Thấp', desc: 'Nhẹ nhàng, ít rung lắc' };
+        case 'cao':
+          return { icon: '🔥', title: '🔥 Cao', desc: 'Kịch tính cao, rung lắc dữ dội' };
+        case 'vua':
+        default:
+          return { icon: '⚡', title: '⚡ Vừa (Mặc định)', desc: 'Cân bằng, nhịp điệu sinh động' };
+      }
+    };
+    const activeDramaInfo = getDramaLabelInfo(config.dramaLevel || 'vua');
+
     const dramaHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
-          <span class="group-icon">${icons.sparkle}</span>
-          <div class="group-title-box">
-            <h3 class="group-title">Mức độ kịch tính (Drama Level)</h3>
-            <span class="group-desc">Nhịp điệu rung lắc camera, thời gian hồi hộp và hiệu ứng hạt</span>
-          </div>
+      <div class="settings-group settings-dropdown-group" id="group-drama-level-wrapper">
+        <div class="settings-dropdown-header">
+          <span class="group-icon">⚡</span>
+          <h3 class="group-title">Mức độ kịch tính (Drama Level)</h3>
         </div>
 
-        <div class="vertical-radio-group" id="group-drama-level">
-          <div class="radio-card ${config.dramaLevel === 'thap' ? 'active' : ''}" data-drama-val="thap" role="radio" aria-checked="${config.dramaLevel === 'thap'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🌿 Thấp — Nhẹ nhàng, ít rung</span>
-              <span class="radio-card-desc">Không rung lắc mạnh, phù hợp không gian trang nghiêm</span>
-            </div>
+        <button type="button" class="settings-dropdown-trigger" id="trigger-drama-level" aria-expanded="false" title="Bấm để chọn mức độ kịch tính">
+          <span class="trigger-icon-badge" id="display-drama-icon">${activeDramaInfo.icon || '⚡'}</span>
+          <div class="trigger-content">
+            <span class="trigger-title" id="display-drama-title">${this.escapeHtml(activeDramaInfo.title)}</span>
+            <span class="trigger-desc" id="display-drama-desc">${this.escapeHtml(activeDramaInfo.desc)}</span>
           </div>
-          <div class="radio-card ${config.dramaLevel === 'vua' ? 'active' : ''}" data-drama-val="vua" role="radio" aria-checked="${config.dramaLevel === 'vua'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">⚡ Vừa — Nhịp điệu cân bằng (Mặc định)</span>
-              <span class="radio-card-desc">Rung lắc và hạt vừa phải, sống động và cuốn hút</span>
+          <span class="trigger-arrow">▼</span>
+        </button>
+
+        <div class="settings-dropdown-menu custom-dropdown-menu" id="group-drama-level">
+          <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'thap' ? 'active' : ''}" data-drama-val="thap" role="radio" aria-checked="${config.dramaLevel === 'thap'}">
+            <span class="dropdown-option-icon-badge">🌿</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🌿 Thấp — Nhẹ nhàng, ít rung</span>
+              <span class="radio-card-desc dropdown-option-desc">Không rung lắc mạnh, phù hợp không gian trang nghiêm</span>
             </div>
+            <span class="dropdown-option-check">${config.dramaLevel === 'thap' ? '✓' : ''}</span>
           </div>
-          <div class="radio-card ${config.dramaLevel === 'cao' ? 'active' : ''}" data-drama-val="cao" role="radio" aria-checked="${config.dramaLevel === 'cao'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🔥 Cao — Gay cấn, rung lắc dữ dội</span>
-              <span class="radio-card-desc">Rung camera mạnh, hạt tung tóe, hiệu ứng kịch tính tối đa</span>
+          <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'vua' ? 'active' : ''}" data-drama-val="vua" role="radio" aria-checked="${config.dramaLevel === 'vua'}">
+            <span class="dropdown-option-icon-badge">⚡</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">⚡ Vừa — Nhịp điệu cân bằng (Mặc định)</span>
+              <span class="radio-card-desc dropdown-option-desc">Rung lắc và hạt vừa phải, sống động và cuốn hút</span>
             </div>
+            <span class="dropdown-option-check">${config.dramaLevel === 'vua' ? '✓' : ''}</span>
+          </div>
+          <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'cao' ? 'active' : ''}" data-drama-val="cao" role="radio" aria-checked="${config.dramaLevel === 'cao'}">
+            <span class="dropdown-option-icon-badge">🔥</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🔥 Cao — Gay cấn, rung lắc dữ dội</span>
+              <span class="radio-card-desc dropdown-option-desc">Rung camera mạnh, hạt tung tóe, hiệu ứng kịch tính tối đa</span>
+            </div>
+            <span class="dropdown-option-check">${config.dramaLevel === 'cao' ? '✓' : ''}</span>
           </div>
         </div>
       </div>
     `;
 
-    // 4b. Chất lượng đồ họa & Hiệu năng (Quality)
+    // 4b. Chất lượng đồ họa & Hiệu năng (Dropdown phong cách thẻ 4Z-06 & 5D-03 Concentric)
     const activeQuality = config.qualityLevel ?? (config.reducedEffects ? 'thap' : 'auto');
+    const getQualityLabelInfo = (q: string) => {
+      switch (q) {
+        case 'toi_da':
+          return { icon: '💎', title: '💎 Tối đa (Ultra)', desc: 'Đồ họa đỉnh cao DPR 2.0' };
+        case 'cao':
+          return { icon: '🌟', title: '🌟 Cao (High)', desc: 'Đầy đủ hiệu ứng & sắc nét DPR 1.5' };
+        case 'vua':
+          return { icon: '⚖️', title: '⚖️ Vừa (Medium)', desc: 'Cân bằng mượt mà DPR 1.25' };
+        case 'thap':
+          return { icon: '🍃', title: '🍃 Thấp (Low)', desc: 'Tiết kiệm pin & máy yếu DPR 1.0' };
+        case 'auto':
+        default:
+          return { icon: '⚡', title: '⚡ Tự động (Auto)', desc: 'Duy trì ≥ 60 FPS mượt mà' };
+      }
+    };
+    const activeQualityInfo = getQualityLabelInfo(activeQuality);
+
     const qualityHtml = `
-      <div class="settings-group">
-        <div class="settings-group-header">
-          <span class="group-icon">${icons.sparkle}</span>
-          <div class="group-title-box">
-            <h3 class="group-title">Chất lượng đồ họa & Hiệu năng</h3>
-            <span class="group-desc">Tự động giữ mượt mà FPS hoặc chọn cấu hình phù hợp với máy của bạn</span>
-          </div>
+      <div class="settings-group settings-dropdown-group" id="group-quality-selection-wrapper">
+        <div class="settings-dropdown-header">
+          <span class="group-icon">⚙️</span>
+          <h3 class="group-title">Chất lượng đồ họa</h3>
         </div>
 
-        <div class="vertical-radio-group" id="group-quality-selection">
-          <div class="radio-card ${activeQuality === 'auto' ? 'active' : ''}" data-quality-val="auto" role="radio" aria-checked="${activeQuality === 'auto'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">⚡ Tự động (Khuyên dùng)</span>
-              <span class="radio-card-desc">Tự động duy trì ≥ 55 FPS; tự hạ hiệu ứng khi FPS < 45 liên tục 2 giây (máy mạnh tự động hướng lên Tối đa)</span>
-            </div>
+        <button type="button" class="settings-dropdown-trigger" id="trigger-quality-selection" aria-expanded="false" title="Bấm để chọn chất lượng đồ họa">
+          <span class="trigger-icon-badge" id="display-quality-icon">${activeQualityInfo.icon || '⚡'}</span>
+          <div class="trigger-content">
+            <span class="trigger-title" id="display-quality-title">${this.escapeHtml(activeQualityInfo.title)}</span>
+            <span class="trigger-desc" id="display-quality-desc">${this.escapeHtml(activeQualityInfo.desc)}</span>
           </div>
-          <div class="radio-card ${activeQuality === 'toi_da' ? 'active' : ''}" data-quality-val="toi_da" role="radio" aria-checked="${activeQuality === 'toi_da'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">💎 Tối đa — 120 FPS & Đồ họa đỉnh cao</span>
-              <span class="radio-card-desc">Tận dụng GPU card rời (DPR tới 2.0, antialias bật, hạt tối đa, đầy đủ hiệu ứng ánh sáng & caustic)</span>
+          <span class="trigger-arrow">▼</span>
+        </button>
+
+        <div class="settings-dropdown-menu custom-dropdown-menu" id="group-quality-selection">
+          <div class="radio-card settings-dropdown-option ${activeQuality === 'auto' ? 'active' : ''}" data-quality-val="auto" role="radio" aria-checked="${activeQuality === 'auto'}">
+            <span class="dropdown-option-icon-badge">⚡</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">⚡ Tự động (Khuyên dùng)</span>
+              <span class="radio-card-desc dropdown-option-desc">Tự động duy trì ≥ 60 FPS; tự hạ hiệu ứng khi FPS < 60</span>
             </div>
+            <span class="dropdown-option-check">${activeQuality === 'auto' ? '✓' : ''}</span>
           </div>
-          <div class="radio-card ${activeQuality === 'cao' ? 'active' : ''}" data-quality-val="cao" role="radio" aria-checked="${activeQuality === 'cao'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🌟 Cao — Đầy đủ hiệu ứng & Độ nét tối đa</span>
-              <span class="radio-card-desc">Độ phân giải tối đa (DPR 1.5), đầy đủ hạt lá bay, bọt sóng và rung lắc sống động</span>
+          <div class="radio-card settings-dropdown-option ${activeQuality === 'toi_da' ? 'active' : ''}" data-quality-val="toi_da" role="radio" aria-checked="${activeQuality === 'toi_da'}">
+            <span class="dropdown-option-icon-badge">💎</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">💎 Tối đa — 120 FPS & Đồ họa đỉnh cao</span>
+              <span class="radio-card-desc dropdown-option-desc">DPR tới 2.0, antialias bật, hạt tối đa, đầy đủ hiệu ứng</span>
             </div>
+            <span class="dropdown-option-check">${activeQuality === 'toi_da' ? '✓' : ''}</span>
           </div>
-          <div class="radio-card ${activeQuality === 'vua' ? 'active' : ''}" data-quality-val="vua" role="radio" aria-checked="${activeQuality === 'vua'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">⚖️ Vừa — Cân bằng mượt mà</span>
-              <span class="radio-card-desc">Độ phân giải chuẩn (DPR 1.25), hạt vừa phải, phù hợp mọi dòng máy tính & laptop</span>
+          <div class="radio-card settings-dropdown-option ${activeQuality === 'cao' ? 'active' : ''}" data-quality-val="cao" role="radio" aria-checked="${activeQuality === 'cao'}">
+            <span class="dropdown-option-icon-badge">🌟</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🌟 Cao — Đầy đủ hiệu ứng & Độ nét tối đa</span>
+              <span class="radio-card-desc dropdown-option-desc">Độ phân giải tối đa (DPR 1.5), đầy đủ hạt lá bay, bọt sóng</span>
             </div>
+            <span class="dropdown-option-check">${activeQuality === 'cao' ? '✓' : ''}</span>
           </div>
-          <div class="radio-card ${activeQuality === 'thap' ? 'active' : ''}" data-quality-val="thap" role="radio" aria-checked="${activeQuality === 'thap'}">
-            <span class="radio-indicator"></span>
-            <div class="radio-card-content">
-              <span class="radio-card-title">🍃 Thấp — Tiết kiệm pin & Máy yếu</span>
-              <span class="radio-card-desc">Độ phân giải 1.0x, tắt rung camera, tối thiểu hóa hạt cho máy yếu hoặc chạy pin</span>
+          <div class="radio-card settings-dropdown-option ${activeQuality === 'vua' ? 'active' : ''}" data-quality-val="vua" role="radio" aria-checked="${activeQuality === 'vua'}">
+            <span class="dropdown-option-icon-badge">⚖️</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">⚖️ Vừa — Cân bằng mượt mà</span>
+              <span class="radio-card-desc dropdown-option-desc">Độ phân giải chuẩn (DPR 1.25), hạt vừa phải</span>
             </div>
+            <span class="dropdown-option-check">${activeQuality === 'vua' ? '✓' : ''}</span>
+          </div>
+          <div class="radio-card settings-dropdown-option ${activeQuality === 'thap' ? 'active' : ''}" data-quality-val="thap" role="radio" aria-checked="${activeQuality === 'thap'}">
+            <span class="dropdown-option-icon-badge">🍃</span>
+            <div class="radio-card-content dropdown-option-content">
+              <span class="radio-card-title dropdown-option-title">🍃 Thấp — Tiết kiệm pin & Máy yếu</span>
+              <span class="radio-card-desc dropdown-option-desc">Độ phân giải 1.0x, tắt rung camera, tối thiểu hóa hạt cho máy yếu</span>
+            </div>
+            <span class="dropdown-option-check">${activeQuality === 'thap' ? '✓' : ''}</span>
           </div>
         </div>
       </div>
@@ -481,8 +722,8 @@ export class SettingsModal {
             ${bgmManager.getTracks().map((t) => {
               const isActive = t.id === (config.bgmTrackId || bgmManager.getCurrentTrackId());
               return `
-              <button type="button" class="btn-track-pill ${isActive ? 'active' : ''}" data-track-id="${t.id}" style="padding: 6px 12px; border-radius: 20px; border: 1.5px solid #6B3A5B; background: ${isActive ? '#F72585' : '#FFF7F2'}; color: ${isActive ? '#FFFFFF' : '#562B46'}; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.15s ease;">
-                ${t.title}
+              <button type="button" class="btn-track-pill ${isActive ? 'active' : ''}" data-track-id="${t.id}">
+                ${this.escapeHtml(t.title)}
               </button>`;
             }).join('')}
           </div>
@@ -491,11 +732,11 @@ export class SettingsModal {
         <div class="setting-row" id="row-bgm-volume">
           <div class="setting-info">
             <span class="setting-label">Âm lượng nhạc nền</span>
-            <span class="setting-desc">Tùy chỉnh độ lớn nhạc nền (mặc định 35% êm dịu)</span>
+            <span class="setting-desc">Tùy chỉnh độ lớn nhạc nền (mặc định 15% êm dịu)</span>
           </div>
           <div class="setting-control slider-control">
-            <input type="range" min="0" max="100" value="${Math.round((config.bgmVolume ?? 0.35) * 100)}" id="input-bgm-volume" class="styled-slider" />
-            <span class="slider-display" id="display-bgm-volume">${Math.round((config.bgmVolume ?? 0.35) * 100)}%</span>
+            <input type="range" min="0" max="100" value="${Math.round((config.bgmVolume ?? 0.15) * 100)}" id="input-bgm-volume" class="styled-slider" />
+            <span class="slider-display" id="display-bgm-volume">${Math.round((config.bgmVolume ?? 0.15) * 100)}%</span>
           </div>
         </div>
 
@@ -789,12 +1030,15 @@ export class SettingsModal {
           </div>
 
           <div class="modal-body settings-body settings-body-vertical">
-            ${modeSelectionHtml}
+            ${seasonThemeHtml}
+            <div class="settings-quick-grid" id="settings-quick-grid">
+              ${modeSelectionHtml}
+              ${actorScaleHtml}
+              ${dramaHtml}
+              ${qualityHtml}
+            </div>
             ${modeWeightsHtml}
-            ${actorScaleHtml}
             ${cameraAndTributeHtml}
-            ${dramaHtml}
-            ${qualityHtml}
             ${soundHtml}
             ${rulesHtml}
             ${backupRestoreHtml}
@@ -809,6 +1053,35 @@ export class SettingsModal {
     const restoredScroll = this.container.querySelector('.settings-body');
     if (restoredScroll && savedScrollTop > 0) {
       restoredScroll.scrollTop = savedScrollTop;
+    }
+  }
+
+  private triggerSeasonMorphWaveFX(targetSeason: SeasonThemeId): void {
+    const thumbBadge = document.getElementById('season-morph-thumb-badge');
+    if (thumbBadge) {
+      thumbBadge.classList.remove('is-morphing');
+      void thumbBadge.offsetWidth;
+      thumbBadge.classList.add('is-morphing');
+      setTimeout(() => {
+        thumbBadge?.classList.remove('is-morphing');
+      }, 500);
+    }
+
+    // [5D-02]: Căn đúng tâm nút tròn thanh trượt tại mốc mùa đích
+    const sIdx = Math.max(0, SEASON_ORDER.indexOf(targetSeason));
+    const sliderTrack =
+      document.getElementById('season-morph-track') ||
+      (this.container.querySelector('.season-morph-slider-wrapper') as HTMLElement | null);
+    let origin: { x: number; y: number } | undefined;
+    if (sliderTrack) {
+      origin = getSeasonThumbTargetScreenCenter(sliderTrack, sIdx);
+    }
+
+    // [5B-02, 5D-01 & 5D-02]: Kích hoạt hiệu ứng dâng từ dưới lên kèm 3 vòng sóng tròn & hoa lá nở bung từ đúng tâm nút trượt
+    try {
+      triggerBottomUpSeasonalSurge(targetSeason, origin?.x, origin?.y);
+    } catch {
+      // ignore
     }
   }
 
@@ -831,7 +1104,7 @@ export class SettingsModal {
       });
     }
 
-    // Helper cập nhật trạng thái radio-card in-place mà không cần dựng lại cả panel
+    // Helper cập nhật trạng thái radio-card in-place mà không cần dựng lại cả panel (5D-03)
     const updateRadioGroup = (groupSelector: string, clickedCard: HTMLElement | null) => {
       if (!clickedCard) return;
       const group = this.container.querySelector(groupSelector);
@@ -839,9 +1112,13 @@ export class SettingsModal {
       group.querySelectorAll('.radio-card').forEach((card) => {
         card.classList.remove('active');
         card.setAttribute('aria-checked', 'false');
+        const check = card.querySelector('.dropdown-option-check');
+        if (check) check.textContent = '';
       });
       clickedCard.classList.add('active');
       clickedCard.setAttribute('aria-checked', 'true');
+      const check = clickedCard.querySelector('.dropdown-option-check');
+      if (check) check.textContent = '✓';
     };
 
     // 1. Mode Selection Radio Cards (Cập nhật in-place)
@@ -852,6 +1129,16 @@ export class SettingsModal {
         const modeVal = target.getAttribute('data-mode-val');
         if (modeVal) {
           updateRadioGroup('#group-mode-selection', target);
+          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const title = target.querySelector('.radio-card-title')?.childNodes[0]?.textContent?.trim() || modeVal;
+          const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
+          const displayIcon = document.getElementById('display-mode-icon');
+          const displayTitle = document.getElementById('display-mode-title');
+          const displayDesc = document.getElementById('display-mode-desc');
+          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayTitle) displayTitle.textContent = title;
+          if (displayDesc) displayDesc.textContent = desc;
+          target.closest('.settings-dropdown-group')?.classList.remove('is-open');
           this.updateConfigSafely({ modeSelection: modeVal });
         }
       });
@@ -915,6 +1202,12 @@ export class SettingsModal {
       if (sanitized === 0 && store.getState().config.modeSelection === modeId) {
         this.updateConfigSafely({ modeSelection: 'surprise' });
         updateRadioGroup('#group-mode-selection', this.container.querySelector('#group-mode-selection [data-mode-val="surprise"]') as HTMLElement);
+        const displayIcon = document.getElementById('display-mode-icon');
+        const displayTitle = document.getElementById('display-mode-title');
+        const displayDesc = document.getElementById('display-mode-desc');
+        if (displayIcon) displayIcon.textContent = '🎲';
+        if (displayTitle) displayTitle.textContent = '🎲 Bất ngờ';
+        if (displayDesc) displayDesc.textContent = 'Ngẫu nhiên có trọng số';
       }
 
       // Cập nhật cảnh báo nếu tất cả mode bị tắt
@@ -987,10 +1280,112 @@ export class SettingsModal {
         const scaleVal = target.getAttribute('data-actor-scale');
         if (scaleVal) {
           updateRadioGroup('#group-actor-scale', target);
+          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const title = target.querySelector('.radio-card-title')?.textContent?.trim() || scaleVal;
+          const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
+          const displayIcon = document.getElementById('display-scale-icon');
+          const displayTitle = document.getElementById('display-scale-title');
+          const displayDesc = document.getElementById('display-scale-desc');
+          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayTitle) displayTitle.textContent = title;
+          if (displayDesc) displayDesc.textContent = desc;
+          target.closest('.settings-dropdown-group')?.classList.remove('is-open');
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('ai_bi_hut_actor_scale', scaleVal);
+            try {
+              localStorage.setItem('ai_bi_hut_actor_scale', scaleVal);
+            } catch {
+              // Ignore
+            }
           }
           this.updateConfigSafely({ actorScale: scaleVal } as any);
+        }
+      });
+    });
+
+    // 4Z-02 & 5C-02: 4-Stop Season Morphing Slider Events with Dedup & 3-Frame Staggered Pipeline
+    const seasonRange = document.getElementById('season-morph-range') as HTMLInputElement | null;
+    const currentSeason = SeasonThemeManager.getSeason();
+    let lastAppliedSeasonIndex = Math.max(0, SEASON_ORDER.indexOf(currentSeason));
+    let staggeredFrameTimer: any = null;
+    let idleFrameTimer: any = null;
+
+    const onSeasonChange = (nextSeason: SeasonThemeId) => {
+      const sIdx = Math.max(0, SEASON_ORDER.indexOf(nextSeason));
+      lastAppliedSeasonIndex = sIdx;
+
+      // FRAME 1 (t = 0ms - Tức thời 144 FPS):
+      // Cập nhật UI thanh kéo + kích hoạt ngay sóng chuyển cảnh & SFX
+      if (seasonRange && seasonRange.value !== String(sIdx)) {
+        seasonRange.value = String(sIdx);
+      }
+      const fill = document.getElementById('season-morph-fill');
+      if (fill) fill.style.width = `${(sIdx / 3) * 100}%`;
+      const thumb = document.getElementById('season-morph-thumb-badge');
+      if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
+      const icon = document.getElementById('season-thumb-icon');
+      if (icon) icon.textContent = SEASON_ICONS[nextSeason] || '🌸';
+
+      const stopBtns = this.container.querySelectorAll('.season-stop-btn');
+      stopBtns.forEach((btn) => {
+        const val = btn.getAttribute('data-season-val');
+        btn.classList.toggle('active', val === nextSeason);
+      });
+
+      const titleEl = document.getElementById('season-info-title');
+      if (titleEl) titleEl.textContent = SEASON_THEMES[nextSeason]?.label || '';
+      const descEl = document.getElementById('season-info-desc');
+      if (descEl) descEl.textContent = SEASON_THEMES[nextSeason]?.description || '';
+
+      // Kích hoạt ngay làn sóng chuyển mùa + SFX (Không tính toán DOM hay vẽ lại canvas nền ở frame này)
+      this.triggerSeasonMorphWaveFX(nextSeason);
+
+      // Xóa các frame hoãn cũ nếu người dùng kéo liên tục
+      if (staggeredFrameTimer) clearTimeout(staggeredFrameTimer);
+      if (idleFrameTimer) clearTimeout(idleFrameTimer);
+
+      // FRAME 2 (t = 100-120ms - Khi màn sóng dâng che màn hình):
+      // Cập nhật biến CSS & phát sự kiện làm mới cache nền
+      staggeredFrameTimer = setTimeout(() => {
+        SeasonThemeManager.applySeason(nextSeason, { skipHud: true, skipStorage: true });
+      }, 100);
+
+      // FRAME 3 (t = 220ms - Nhàn rỗi):
+      // Cập nhật HUD overlay, ghi localStorage & store config
+      idleFrameTimer = setTimeout(() => {
+        try {
+          seasonalHudOverlayManager.applySeason(nextSeason);
+        } catch {
+          // ignore
+        }
+        try {
+          localStorage.setItem(SEASON_STORAGE_KEY_V2, nextSeason);
+        } catch {
+          // ignore
+        }
+        this.updateConfigSafely({ seasonTheme: nextSeason });
+        globalEventBus.emit('config:updated', {
+          config: store.getState().config,
+          changedKeys: ['seasonTheme'],
+        });
+      }, 220);
+    };
+
+    if (seasonRange) {
+      seasonRange.addEventListener('input', () => {
+        const idx = Number(seasonRange.value);
+        if (idx === lastAppliedSeasonIndex) return;
+        const sId = SEASON_ORDER[idx] || 'spring';
+        onSeasonChange(sId);
+      });
+    }
+
+    this.container.querySelectorAll('.season-stop-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sVal = btn.getAttribute('data-season-val') as SeasonThemeId;
+        if (sVal && SEASON_ORDER.includes(sVal)) {
+          const sIdx = SEASON_ORDER.indexOf(sVal);
+          if (sIdx === lastAppliedSeasonIndex) return;
+          onSeasonChange(sVal);
         }
       });
     });
@@ -1077,6 +1472,16 @@ export class SettingsModal {
         const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
         if (dramaVal) {
           updateRadioGroup('#group-drama-level', target);
+          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const title = target.querySelector('.radio-card-title')?.textContent?.trim() || dramaVal;
+          const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
+          const displayIcon = document.getElementById('display-drama-icon');
+          const displayTitle = document.getElementById('display-drama-title');
+          const displayDesc = document.getElementById('display-drama-desc');
+          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayTitle) displayTitle.textContent = title;
+          if (displayDesc) displayDesc.textContent = desc;
+          target.closest('.settings-dropdown-group')?.classList.remove('is-open');
           this.updateConfigSafely({ dramaLevel: dramaVal });
         }
       });
@@ -1089,11 +1494,53 @@ export class SettingsModal {
         const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'toi_da' | 'cao' | 'vua' | 'thap';
         if (qualityVal) {
           updateRadioGroup('#group-quality-selection', target);
+          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const title = target.querySelector('.radio-card-title')?.textContent?.trim() || qualityVal;
+          const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
+          const displayIcon = document.getElementById('display-quality-icon');
+          const displayTitle = document.getElementById('display-quality-title');
+          const displayDesc = document.getElementById('display-quality-desc');
+          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayTitle) displayTitle.textContent = title;
+          if (displayDesc) displayDesc.textContent = desc;
+          target.closest('.settings-dropdown-group')?.classList.remove('is-open');
           const reducedEffects = qualityVal === 'thap';
           this.updateConfigSafely({ qualityLevel: qualityVal, reducedEffects });
         }
       });
     });
+
+    // Setup Dropdown toggle buttons (4Z-06)
+    const dropdownWrappers = this.container.querySelectorAll('.settings-dropdown-group');
+    dropdownWrappers.forEach((wrapper) => {
+      const trigger = wrapper.querySelector('.settings-dropdown-trigger');
+      if (trigger) {
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = wrapper.classList.contains('is-open');
+          dropdownWrappers.forEach((w) => {
+            w.classList.remove('is-open');
+            w.querySelector('.settings-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+          });
+          if (!isOpen) {
+            wrapper.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+    });
+
+    if (modalCard) {
+      modalCard.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.settings-dropdown-group')) {
+          dropdownWrappers.forEach((w) => {
+            w.classList.remove('is-open');
+            w.querySelector('.settings-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+          });
+        }
+      });
+    }
 
     // 5. Sound & Controls
     const soundCheck = document.getElementById('check-sound-on') as HTMLInputElement | null;
@@ -1131,12 +1578,16 @@ export class SettingsModal {
           bgmManager.setTrack(trackId);
           bgmTrackButtons.forEach((b) => {
             b.classList.remove('active');
-            (b as HTMLElement).style.background = '#FFF7F2';
-            (b as HTMLElement).style.color = '#562B46';
+            (b as HTMLElement).style.background = '';
+            (b as HTMLElement).style.color = '';
+            (b as HTMLElement).style.removeProperty?.('background');
+            (b as HTMLElement).style.removeProperty?.('color');
           });
           btn.classList.add('active');
-          (btn as HTMLElement).style.background = '#F72585';
-          (btn as HTMLElement).style.color = '#FFFFFF';
+          (btn as HTMLElement).style.background = '';
+          (btn as HTMLElement).style.color = '';
+          (btn as HTMLElement).style.removeProperty?.('background');
+          (btn as HTMLElement).style.removeProperty?.('color');
         }
       });
     });

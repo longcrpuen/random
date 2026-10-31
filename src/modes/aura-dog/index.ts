@@ -5,6 +5,7 @@ import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
 import { worldScene, actors, speech, backdrop } from '../../world/scene';
 import { soundEffects } from '../../audio/sound-effects';
+import { audio } from '../../audio/api';
 import {
   AuraDogActor,
   DEFAULT_HEADWEAR_TYPE,
@@ -15,6 +16,14 @@ export { drawCutePinkAngelCloudMount };
 import { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
 export { VictimToktAndSakuraOverlay } from '../../world/victim-tokt-overlay';
 import { getDynamicStageCenterX } from '../claw/index';
+import { store } from '../../core/store';
+import {
+  SeasonThemeManager,
+  getSeasonTheme,
+  drawSeasonParticleShape,
+  type SeasonThemeId,
+} from '../../world/style/season-themes';
+import { CANVAS_LAYERS } from '../../core/layer-registry';
 
 /**
  * 4I-06 / 4K-10: Vẽ Hào Quang Linh Khí Oogway & Lốc Xoáy quanh từng người được chọn
@@ -109,7 +118,11 @@ export function drawVictimOogwayAuraAndMiniPetals(
     }
   } else {
     // 4M-06: Chế độ Cụ Chó Default (!toktMode):
-    // 1. Hai Dải Lụa Linh Khí Oogway (0xFF8FAB & 0xFFE082) uốn xoắn quanh thân người:
+    // 1. Hai Dải Lụa Linh Khí Oogway uốn xoắn quanh thân người (đồng bộ theo mùa):
+    const currentThemeId = SeasonThemeManager.getSeason() || (store.getState()?.config?.seasonTheme as SeasonThemeId);
+    const seasonTheme = getSeasonTheme(currentThemeId);
+    const seasonRibbonColor = seasonTheme.particlePalette[3] || 0xFF8FAB;
+
     for (const side of [-1, 1]) {
       const wave = Math.sin(elapsed * 5 + idx + side) * 14;
       targetGfx.moveTo(cx + side * 28, footY + 4)
@@ -122,15 +135,15 @@ export function drawVictimOogwayAuraAndMiniPetals(
           footY - 62
         )
         .stroke({
-          color: side === -1 ? 0xFF8FAB : 0xFFE082,
+          color: side === -1 ? seasonRibbonColor : 0xFFE082,
           width: 3.4,
           alpha: 0.78 * auraProgress,
           cap: 'round',
         });
     }
 
-    // 2. 18 Cánh Hoa Anh Đào Cỡ Lớn Sắc Nét (6.5px..9.5px, alpha = 0.85..0.95, có viền 0x6B3A5B) xoáy quanh người:
-    const sakuraColors = [0xFFE5EC, 0xFFC2D1, 0xFFB3C6, 0xFF8FAB, 0xF72585];
+    // 2. 18 Cánh Hoa / Hạt Hiệu Ứng 4 Mùa (6.5px..9.5px, alpha = 0.85..0.95, có viền 0x6B3A5B) xoáy quanh người:
+    const sakuraColors = seasonTheme.particlePalette;
     for (let p = 0; p < 18; p++) {
       const cycle = (elapsed * 0.58 + p / 18 + idx * 0.11) % 1;
       const angle = elapsed * 3.8 + p * ((Math.PI * 2) / 18) + cycle * 2.6;
@@ -142,16 +155,9 @@ export function drawVictimOogwayAuraAndMiniPetals(
       if (py < footY - 46 && Math.abs(px - cx) < 52) continue;
 
       const pSize = 4.6 + (p % 3) * 1.1; // Cánh hoa to rõ
-      const ca = Math.cos(angle * 0.8);
-      const sa = Math.sin(angle * 0.8);
       const col = sakuraColors[p % sakuraColors.length]!;
 
-      targetGfx.moveTo(px - ca * pSize, py - sa * pSize)
-        .quadraticCurveTo(px - sa * pSize * 0.72, py + ca * pSize * 0.72, px + ca * pSize, py + sa * pSize)
-        .quadraticCurveTo(px + sa * pSize * 0.72, py - ca * pSize * 0.72, px - ca * pSize, py - sa * pSize)
-        .closePath()
-        .fill({ color: col, alpha: 0.90 * auraProgress })
-        .stroke({ color: 0x6B3A5B, width: 1.3, alpha: 0.75 * auraProgress });
+      drawSeasonParticleShape(targetGfx, seasonTheme.particleShape, px, py, pSize, angle * 0.8, col, 0.90 * auraProgress);
     }
   }
 }
@@ -167,7 +173,8 @@ export function drawCinematicSakuraWindWipe(
   progress: number, // 0 -> 1
   elapsedSec: number,
   stageBoundsOrIsOutro: { xMin: number; xMax: number; yMin: number; yMax: number } | boolean = false,
-  isOutroParam = false
+  isOutroParam = false,
+  themeId?: SeasonThemeId
 ): void {
   gfx.clear();
   if (progress <= 0.01 || progress >= 0.99) return;
@@ -181,7 +188,8 @@ export function drawCinematicSakuraWindWipe(
   const w = Math.max(800, stageBounds.xMax - stageBounds.xMin);
   const h = Math.max(600, stageBounds.yMax - stageBounds.yMin);
   const fade = Math.min(1, Math.sin(progress * Math.PI) * 1.35);
-  const sakuraPalette = [0xFFE5EC, 0xFFC2D1, 0xFFB3C6, 0xFF8FAB, 0xF72585];
+  const currentTheme = getSeasonTheme(themeId || SeasonThemeManager.getSeason() || store.getState()?.config?.seasonTheme);
+  const sakuraPalette = currentTheme.particlePalette;
 
   // A. 6 Dải lụa gió tiên cảnh (Celestial Wind Ribbons) uốn lượn ngang màn hình:
   for (let s = 0; s < 6; s++) {
@@ -195,14 +203,14 @@ export function drawCinematicSakuraWindWipe(
         headX, streamY + 18
       )
       .stroke({
-        color: s % 2 === 0 ? 0xFFB3C6 : 0xFFE082,
+        color: s % 2 === 0 ? sakuraPalette[2]! : sakuraPalette[0]!,
         width: 3.6,
         alpha: 0.58 * fade,
         cap: 'round',
       });
   }
 
-  // B. 96 Cánh Hoa Anh Đào bay dày đặc theo luồng gió lốc qua toàn màn hình:
+  // B. 96 Cánh Hoa / Chiếc Lá / Bông Tuyết theo Mùa bay dày đặc theo luồng gió lốc qua toàn màn hình:
   const totalPetals = 96;
   for (let i = 0; i < totalPetals; i++) {
     const speedFactor = 0.68 + (i % 7) * 0.11;
@@ -216,10 +224,8 @@ export function drawCinematicSakuraWindWipe(
     const rot = elapsedSec * 5.5 + i * 0.9;
     const sz = 7.0 + (i % 5) * 2.4;
     const col = sakuraPalette[i % sakuraPalette.length]!;
-    const ca = Math.cos(rot);
-    const sa = Math.sin(rot);
 
-    if (i % 4 === 0) {
+    if (i % 4 === 0 && currentTheme.particleShape === 'sakura') {
       // Cứ mỗi 4 hạt thì vẽ 1 Đóa Hoa Anh Đào 5 Cánh nguyên bông xoay tròn tuyệt đẹp (24 bông hoa!):
       for (let p = 0; p < 5; p++) {
         const pa = rot + (p * Math.PI * 2) / 5;
@@ -229,17 +235,11 @@ export function drawCinematicSakuraWindWipe(
       }
       gfx.circle(px, py, sz * 0.28).fill({ color: 0xFFE082, alpha: 0.95 * fade });
     } else {
-      // Cánh hoa anh đào đơn uốn lượn:
-      gfx.moveTo(px - ca * sz, py - sa * sz)
-        .quadraticCurveTo(px - sa * sz * 0.72, py + ca * sz * 0.72, px + ca * sz, py + sa * sz)
-        .quadraticCurveTo(px + sa * sz * 0.72, py - ca * sz * 0.72, px - ca * sz, py - sa * sz)
-        .closePath()
-        .fill({ color: col, alpha: 0.90 * fade })
-        .stroke({ color: 0x6B3A5B, width: 1.4, alpha: 0.80 * fade });
+      drawSeasonParticleShape(gfx, currentTheme.particleShape, px, py, sz, rot, col, 0.90 * fade);
     }
   }
 
-  // C. 5 Cánh Hoa Anh Đào Cận Cảnh Khổng Lồ (Hero Foreground Petals) lướt sát ống kính camera:
+  // C. 5 Cánh Hoa / Hạt Cận Cảnh Khổng Lồ (Hero Foreground Petals) lướt sát ống kính camera:
   const heroCount = isOutro ? 6 : 5;
   for (let hIdx = 0; hIdx < heroCount; hIdx++) {
     const hProgress = Math.max(0, Math.min(1, (progress - hIdx * 0.11) / 0.72));
@@ -248,41 +248,38 @@ export function drawCinematicSakuraWindWipe(
     const hy = 160 + hIdx * 145 + Math.sin(hProgress * Math.PI * 2 + hIdx) * 85;
     const hSize = isOutro ? 34 + (hIdx % 3) * 7 : 28 + (hIdx % 3) * 6;
     const rot = hProgress * 4.8 + hIdx;
-    const ca = Math.cos(rot);
-    const sa = Math.sin(rot);
+    const heroCol = sakuraPalette[hIdx % sakuraPalette.length]!;
 
-    gfx.moveTo(hx - ca * hSize, hy - sa * hSize)
-      .quadraticCurveTo(hx - sa * hSize * 0.75, hy + ca * hSize * 0.75, hx + ca * hSize, hy + sa * hSize)
-      .quadraticCurveTo(hx + sa * hSize * 0.75, hy - ca * hSize * 0.75, hx - ca * hSize, hy - sa * hSize)
-      .closePath()
-      .fill({ color: 0xFF8FAB, alpha: 0.94 })
-      .stroke({ color: 0x6B3A5B, width: 2.6 });
+    drawSeasonParticleShape(gfx, currentTheme.particleShape, hx, hy, hSize, rot, heroCol, 0.94);
   }
 }
 
 /**
- * 4V-07: Vẽ Pháp Trận Thái Cực Hoa Đào Khổng Lồ (Master Oogway Mystic Tai-Chi Peach Mandala)
- *    xoay uy nghiêm phía sau lưng Cụ Chó khi Cụ Chó đi xuống hoàn tất phần Intro:
+ * 4V-07 & 4Z-07: Vẽ Pháp Trận Thái Cực Hoa Đào Khổng Lồ (Master Oogway Mystic Tai-Chi Mandala)
+ *    xoay uy nghiêm phía sau lưng Cụ Chó khi Cụ Chó đi xuống hoàn tất phần Intro (đồng bộ màu theo mùa):
  */
 export function drawOogwayMysticMandala(
   gfx: Graphics,
   cx: number,
   cy: number,
   openProgress: number,
-  elapsedSec: number
+  elapsedSec: number,
+  themeId?: SeasonThemeId
 ): void {
   gfx.clear();
   if (openProgress <= 0.01) return;
 
   const r = 135 * Math.min(1, openProgress);
   const rot = elapsedSec * 0.9;
+  const currentTheme = getSeasonTheme(themeId || SeasonThemeManager.getSeason());
+  const mandalaAccent = currentTheme.particlePalette[3] || 0xFF8FAB;
 
-  // Vòng đại pháp trận vàng kim & hồng đào:
+  // Vòng đại pháp trận vàng kim & sắc màu theo mùa:
   gfx.circle(cx, cy, r)
     .fill({ color: 0xFFE082, alpha: 0.14 * openProgress })
     .stroke({ color: 0xFFE082, width: 3.2, alpha: 0.82 * openProgress });
   gfx.circle(cx, cy, r * 0.78)
-    .stroke({ color: 0xFF8FAB, width: 2.2, alpha: 0.75 * openProgress });
+    .stroke({ color: mandalaAccent, width: 2.2, alpha: 0.75 * openProgress });
 
   // 8 Cánh sen pháp trận xoay quanh tâm Cụ Chó:
   for (let k = 0; k < 8; k++) {
@@ -290,7 +287,7 @@ export function drawOogwayMysticMandala(
     const px = cx + Math.cos(a) * (r * 0.88);
     const py = cy + Math.sin(a) * (r * 0.88);
     gfx.circle(px, py, 6.5 * openProgress)
-      .fill({ color: k % 2 === 0 ? 0xFFE082 : 0xFF8FAB, alpha: 0.9 * openProgress })
+      .fill({ color: k % 2 === 0 ? 0xFFE082 : mandalaAccent, alpha: 0.9 * openProgress })
       .stroke({ color: 0x6B3A5B, width: 1.8 });
   }
 }
@@ -442,17 +439,19 @@ export function computeAuraDogCollectTiming(
  */
 export class LotusPedestalEffect extends Container {
   public pedestalGfx = new Graphics();
+  public seasonThemeId?: SeasonThemeId;
 
-  constructor() {
+  constructor(seasonThemeId?: SeasonThemeId) {
     super();
     this.label = 'LotusPedestalEffect';
+    this.seasonThemeId = seasonThemeId;
     this.addChild(this.pedestalGfx);
     this.drawPedestal(0, 0);
   }
 
-  public drawPedestal(elapsed: number, idx: number = 0): void {
+  public drawPedestal(elapsed: number, idx: number = 0, themeId?: SeasonThemeId): void {
     this.pedestalGfx.clear();
-    drawCutePinkAngelCloudMount(this.pedestalGfx, 0, 0, elapsed, idx);
+    drawCutePinkAngelCloudMount(this.pedestalGfx, 0, 0, elapsed, idx, themeId || this.seasonThemeId);
   }
 }
 import { ChoreoTimeline, ChoreoEase, choreo } from '../../core/choreo';
@@ -603,8 +602,10 @@ export const auraDogMode: AuraDogModePlugin = {
     if (ctx.config.dramaLevel === 'thap') dramaFactor = 0.75;
     if (ctx.config.dramaLevel === 'cao') dramaFactor = 1.25;
 
-    // Thu thập danh sách nhân vật: BẮT BUỘC map theo đúng thứ tự trong chosen
-    const allSprites = [...worldScene.crowdManager.sprites];
+    // Thu thập danh sách nhân vật: BẮT BUỘC map theo đúng thứ tự trong chosen (5A-06: getAllStreetSprites)
+    const allSprites = worldScene.crowdManager.getAllStreetSprites
+      ? worldScene.crowdManager.getAllStreetSprites()
+      : [...worldScene.crowdManager.sprites];
     const chosenIds = new Set(chosen.map((p) => p.id));
     const chosenSprites: PersonSprite[] = [];
 
@@ -641,14 +642,16 @@ export const auraDogMode: AuraDogModePlugin = {
     const lassoG = new Graphics();
     worldScene.ufoLayer.addChild(lassoG);
 
-    // 4V-07: Đồ họa Pháp Trận Thái Cực Mandala sau lưng Cụ Chó
+    // Đồ họa Pháp Trận Thái Cực Mandala sau lưng Cụ Chó
     const mandalaGfx = new Graphics();
-    mandalaGfx.zIndex = 300;
+    mandalaGfx.zIndex = CANVAS_LAYERS.MODE_UNDERLAY_FX;
     worldScene.ufoLayer.addChild(mandalaGfx);
 
     // 4. Diễn viên Cụ Chó phóng to đạt 40-50% chiều cao màn hình, co giãn theo actorScale
+    const currentSeason = SeasonThemeManager.getSeason() || (store.getState()?.config?.seasonTheme as SeasonThemeId) || 'spring';
     const dogActor = new AuraDogActor(DEFAULT_HEADWEAR_TYPE);
-    dogActor.zIndex = 350;
+    dogActor.setSeason(currentSeason);
+    dogActor.zIndex = CANVAS_LAYERS.MODE_MAIN_ACTOR;
     dogActor.setActorScale(actorScaleFactor);
 
     const baseFraction = 0.45;
@@ -666,7 +669,7 @@ export const auraDogMode: AuraDogModePlugin = {
     // 4C-11: Khởi tạo các Đài Sen Hoa Đào (Lotus Pedestals) cho từng nạn nhân chosen
     const lotusPedestals: LotusPedestalEffect[] = [];
     chosenSprites.forEach(() => {
-      const lotus = new LotusPedestalEffect();
+      const lotus = new LotusPedestalEffect(currentSeason);
       lotus.alpha = 0;
       worldScene.ufoLayer?.addChild(lotus);
       lotusPedestals.push(lotus);
@@ -684,10 +687,10 @@ export const auraDogMode: AuraDogModePlugin = {
     // Đội hình bệ hoa vòng cung chia đều
     const formationSlots = computeAuraDogFormationSlots(chosenSprites.length, stage.bounds);
 
-    // 4E-05, 4I-06 & 4K-10: Layer riêng biệt cho người bị bắt (zIndex = 600) nằm trên cả vignetteG (nền tối)
+    // Layer riêng biệt cho người bị bắt nằm trên cả vignetteG (nền tối)
     const elevatedVictimLayer = new Container();
     elevatedVictimLayer.label = 'aura-dog-elevated-victims';
-    elevatedVictimLayer.zIndex = 600;
+    elevatedVictimLayer.zIndex = CANVAS_LAYERS.MODE_CHOSEN_SPRITES;
     worldScene.ufoLayer.addChild(elevatedVictimLayer);
 
     // 4K-10: victimAuraBackGfx đặt ngay sau lưng nhân vật (hào quang linh khí)
@@ -706,13 +709,13 @@ export const auraDogMode: AuraDogModePlugin = {
     const victimSwirlFrontGfx = new Graphics();
     elevatedVictimLayer.addChild(victimSwirlFrontGfx);
 
-    // 4M-05 & 4M-06: Layer Overlay Ký Hiệu Toán Học TOKT & Hoa Anh Đào Oogway trên cùng (zIndex = 950000)
+    // Layer Overlay Ký Hiệu Toán Học TOKT & Hoa Anh Đào Oogway trên cùng
     const toktSakuraOverlay = new VictimToktAndSakuraOverlay();
     worldScene.ufoLayer.addChild(toktSakuraOverlay.container);
 
-    // 4V-07: Bão hoa anh đào & Cánh hoa cận cảnh lướt ngang màn hình (Intro & Outro, zIndex cao nhất)
+    // Bão hoa anh đào & Cánh hoa cận cảnh lướt ngang màn hình (Intro & Outro)
     const sakuraWindGfx = new Graphics();
-    sakuraWindGfx.zIndex = 999999;
+    sakuraWindGfx.zIndex = CANVAS_LAYERS.MODE_FOREGROUND_FX;
     worldScene.ufoLayer.addChild(sakuraWindGfx);
     worldScene.ufoLayer.sortableChildren = true;
 
@@ -780,9 +783,18 @@ export const auraDogMode: AuraDogModePlugin = {
             }
             s.root.tint = 0xffffff;
           });
-          actors.applyEffectToKind('npc', 'lift', { intensity: 0.35, direction: 1 });
+          // 5E-02 FIX: Đồng bộ 100% giữa NPC và Người chơi thật dưới mặt đất — tuyệt đối không để NPC bị lift/dangle!
+          actors.applyEffectToKind('npc', 'panic', { intensity: 1.0, direction: 1 });
           actors.applyEffectToKind('creature', 'freeze', { intensity: 1.0 });
           actors.applyEffectToKind('prop', 'freeze', { intensity: 1.0 });
+
+          // Toàn bộ bystanders (gồm cả NPC và người chơi thật chưa bị bắt) đồng nhất chạy né / panic dưới đất:
+          bystanders.forEach((s) => {
+            if (s.currentPose === 'dangle') {
+              s.resetPose();
+            }
+            s.setPanic(true);
+          });
 
           // 2. Đám đông ngơ ngác trầm trồ bái vọng Cụ qua Speech API
           if (captionsEnabled(ctx.config)) {
@@ -820,15 +832,15 @@ export const auraDogMode: AuraDogModePlugin = {
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
 
-          // 4W-04: Bão hoa anh đào 96 cánh quét qua toàn màn hình
+          // 4W-04: Bão hoa anh đào / lá / tuyết 96 hạt quét qua toàn màn hình theo mùa
           const windWipeProg = Math.min(1.0, t / 0.85);
-          drawCinematicSakuraWindWipe(sakuraWindGfx, windWipeProg, totalTime, stage.bounds, false);
+          drawCinematicSakuraWindWipe(sakuraWindGfx, windWipeProg, totalTime, stage.bounds, false, currentSeason);
 
           // 4W-04: Pháp trận Thái Cực Mandala nở bung phía sau lưng Cụ Chó trong 1150ms cuối
           const mandalaOpenRatio = 2150 / 3300;
           if (t >= mandalaOpenRatio) {
             const mandalaProg = (t - mandalaOpenRatio) / (1.0 - mandalaOpenRatio);
-            drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, ChoreoEase.easeOutCubic(mandalaProg), totalTime);
+            drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, ChoreoEase.easeOutCubic(mandalaProg), totalTime, currentSeason);
           } else {
             mandalaGfx.clear();
           }
@@ -843,6 +855,7 @@ export const auraDogMode: AuraDogModePlugin = {
       }, async () => {
         if (isAborted) return;
         activeTimeline = timelineArrive;
+        soundEffects.playSakuraFoliageWindSweepSfx(false);
         await timelineArrive.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
       });
 
@@ -1294,7 +1307,7 @@ export const auraDogMode: AuraDogModePlugin = {
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
           totalTime += dt * 0.016;
-          drawCinematicSakuraWindWipe(sakuraWindGfx, t, totalTime, stage.bounds, true);
+          drawCinematicSakuraWindWipe(sakuraWindGfx, t, totalTime, stage.bounds, true, currentSeason);
         },
       });
 
@@ -1306,6 +1319,7 @@ export const auraDogMode: AuraDogModePlugin = {
       }, async () => {
         if (isAborted) return;
         activeTimeline = timelineOutro;
+        soundEffects.playSakuraFoliageWindSweepSfx(true);
         await timelineOutro.play({ speed: 1.0, reducedEffects: ctx.config.reducedEffects });
       });
 
@@ -1330,6 +1344,9 @@ export const auraDogMode: AuraDogModePlugin = {
       auraDogMode.lastCapturedPersons = [...dogActor.capturedPersons];
       globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_done' } as any);
       await choreo.step('outro_done', { maxMs: 100 }, async () => {});
+      // 4Y-08: Phát âm thanh chúc mừng chiến thắng (claw_win + result_pop)
+      audio.play('claw_win');
+      audio.play('result_pop');
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       activeTimeline?.stop();
@@ -1383,6 +1400,9 @@ export const auraDogMode: AuraDogModePlugin = {
       });
 
       bystanders.forEach((s) => {
+        s.setPanic(false);
+        unlockPose(s);
+        s.resetPose();
         s.bubble?.restoreName();
         s.bubble?.setVisible(s.alive);
         if (s.built?.bodyContainer) {

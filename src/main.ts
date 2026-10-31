@@ -19,6 +19,7 @@ import { BUILD_INFO } from './core/build-info';
 import { bubbles } from './world/bubble-controller';
 import { bgmManager } from './audio/bgm-manager';
 import { setTributeBanner } from './world/neu-backdrop';
+import { applySeasonThemeToDOM, SeasonThemeManager } from './world/style/season-themes';
 
 async function bootstrap(): Promise<void> {
   console.log(
@@ -65,6 +66,11 @@ async function bootstrap(): Promise<void> {
 
       // Khởi tạo Nhạc Nền BGM tự động Fade-In khi vào web (Phase 4.K)
       bgmManager.init(state.config);
+
+      // 4Z-02: Áp dụng Season Theme vào DOM & cập nhật Canvas Scene ngay từ frame đầu tiên sau khi F5!
+      const initialSeason = SeasonThemeManager.getSavedSeason() || state.config.seasonTheme || 'spring';
+      SeasonThemeManager.applySeason(initialSeason, { immediate: true });
+      worldScene.updateSeasonTheme(initialSeason);
 
       // 4. Đồng bộ trạng thái loại bỏ / hồi sinh với đám đông
       const syncEliminated = () => {
@@ -117,6 +123,11 @@ async function bootstrap(): Promise<void> {
           setTributeBanner(Boolean(newCfg.showTributeBanner ?? newCfg.tributeBanner));
         }
 
+        if (newCfg.seasonTheme) {
+          applySeasonThemeToDOM(newCfg.seasonTheme);
+          worldScene.updateSeasonTheme(newCfg.seasonTheme);
+        }
+
         // Cập nhật actorScale nếu thay đổi
         if (newCfg.actorScale && newCfg.actorScale !== lastActorScale) {
           lastActorScale = newCfg.actorScale;
@@ -165,7 +176,7 @@ async function bootstrap(): Promise<void> {
           setTributeBanner(Boolean(ev.detail?.enabled));
         });
       }
-      setTributeBanner(Boolean(state.config.showTributeBanner ?? true));
+      setTributeBanner(Boolean(state.config.showTributeBanner ?? state.config.tributeBanner ?? false));
       globalEventBus.on('store:updated', () => {
         syncEliminated();
       });

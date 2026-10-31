@@ -7,12 +7,13 @@ export interface FaunaEntityState {
   actor: CreatureActor;
   baseY: number;
   direction: 1 | -1;
-  state: 'walk' | 'peck' | 'idle' | 'panic_flight';
+  state: 'walk' | 'peck' | 'idle' | 'panic_flight' | 'hopFlap';
   timer: number;
   peckPhase: number;
   flightAltitude: number;
   flightVelocityY: number;
   walkSpeed: number;
+  treeOriginX: number;
 }
 
 /**
@@ -50,10 +51,14 @@ export class NEUFaunaController {
     width: number,
     plazaTopY: number
   ): void {
+    const treeLeftX = width * 0.105;
+    const treeRightX = width * 0.895;
+
+    // 4Z-12: Khởi tạo bồ câu tụ tập quanh gốc cây anh đào vỉa hè
     const pigeonConfigs = [
-      { id: 'creature-pigeon-1', x: width * 0.48, yOffset: 34, scale: 0.72, variant: 0, dir: 1 as const },
-      { id: 'creature-pigeon-2', x: width * 0.51, yOffset: 46, scale: 0.70, variant: 1, dir: -1 as const },
-      { id: 'creature-pigeon-3', x: width * 0.54, yOffset: 38, scale: 0.68, variant: 2, dir: 1 as const },
+      { id: 'creature-pigeon-1', x: treeLeftX + 32, yOffset: 34, scale: 0.72, variant: 0, dir: 1 as const, treeOriginX: treeLeftX },
+      { id: 'creature-pigeon-2', x: treeLeftX - 26, yOffset: 46, scale: 0.70, variant: 1, dir: -1 as const, treeOriginX: treeLeftX },
+      { id: 'creature-pigeon-3', x: treeRightX - 34, yOffset: 38, scale: 0.68, variant: 2, dir: 1 as const, treeOriginX: treeRightX },
     ];
 
     for (const cfg of pigeonConfigs) {
@@ -82,6 +87,7 @@ export class NEUFaunaController {
         flightAltitude: 0,
         flightVelocityY: 0,
         walkSpeed: 0.45 + Math.random() * 0.25,
+        treeOriginX: cfg.treeOriginX,
       });
     }
   }
@@ -96,9 +102,13 @@ export class NEUFaunaController {
     width: number,
     plazaTopY: number
   ): void {
+    const treeLeftX = width * 0.105;
+    const treeRightX = width * 0.895;
+
+    // 4Z-12: Khởi tạo gà tụ tập quanh gốc cây kiếm mồi
     const chickenConfigs = [
-      { id: 'creature-chicken-rooster', x: width * 0.16, yOffset: 42, scale: 0.82, variant: 0, dir: 1 as const },
-      { id: 'creature-chicken-hen', x: width * 0.84, yOffset: 52, scale: 0.78, variant: 1, dir: -1 as const },
+      { id: 'creature-chicken-rooster', x: treeLeftX + 46, yOffset: 42, scale: 0.82, variant: 0, dir: 1 as const, treeOriginX: treeLeftX },
+      { id: 'creature-chicken-hen', x: treeRightX + 38, yOffset: 52, scale: 0.78, variant: 1, dir: -1 as const, treeOriginX: treeRightX },
     ];
 
     for (const cfg of chickenConfigs) {
@@ -127,19 +137,26 @@ export class NEUFaunaController {
         flightAltitude: 0,
         flightVelocityY: 0,
         walkSpeed: 0.38 + Math.random() * 0.2,
+        treeOriginX: cfg.treeOriginX,
       });
     }
   }
 
   /**
    * Cập nhật chuyển động từng frame (60fps / 120fps)
+   * 4Z-12: Hỗ trợ kiểm tra khoảng cách nhân vật gần kề (< 30px) để chim/gà vỗ cánh nhảy lùi
    */
-  public update(delta: number, width: number, isReducedEffects: boolean = false): void {
+  public update(
+    delta: number,
+    width: number,
+    isReducedEffects: boolean = false,
+    nearbyCharacters?: { x: number; y: number }[]
+  ): void {
     const bounds = stage.bounds;
     const minX = Math.max(bounds.xMin + 40, width * 0.12);
     const maxX = Math.min(bounds.xMax - 40, width * 0.88);
 
-    // 1. CẬP NHẬT ĐÀN BỒ CÂU (Mổ đất, đi lạch bạch, bay vút lên khi hoảng rồi sà xuống)
+    // 1. CẬP NHẬT ĐÀN BỒ CÂU (Mổ đất, đi lạch bạch quanh gốc cây, vỗ cánh nhảy né khi người đến gần)
     for (const p of this.pigeons) {
       const { actor } = p;
       const baseScale = Math.abs(actor.root.scale.y) || 0.7;
@@ -190,6 +207,46 @@ export class NEUFaunaController {
         continue;
       }
 
+      // 4Z-12: Khi có nhân vật đi sát lại gần (< 30px), bồ câu vỗ cánh nhảy lùi nhẹ sang bên cạnh
+      if (nearbyCharacters && nearbyCharacters.length > 0 && p.state !== 'hopFlap') {
+        for (const char of nearbyCharacters) {
+          const dist = Math.hypot(char.x - actor.x, (char.y || p.baseY) - actor.y);
+          if (dist < 30) {
+            p.direction = actor.x > char.x ? 1 : -1;
+            p.state = 'hopFlap';
+            p.timer = 0.6;
+            break;
+          }
+        }
+      }
+
+      if (p.state === 'hopFlap') {
+        p.timer -= delta * 0.016;
+        const hopProgress = Math.max(0, p.timer / 0.6);
+        const hopY = Math.sin(hopProgress * Math.PI) * 12;
+        actor.y = p.baseY - hopY;
+        actor.x += p.direction * 0.8 * delta;
+        if (actor.wings) {
+          const wingFlap = Math.sin(performance.now() * 0.04) * 0.8;
+          actor.wings[0]!.rotation = wingFlap;
+          if (actor.wings[1]) actor.wings[1].rotation = -wingFlap;
+        }
+        actor.root.scale.x = -p.direction * baseScale;
+        actor.root.x = actor.x;
+        actor.root.y = actor.y;
+        if (p.timer <= 0) {
+          actor.y = p.baseY;
+          actor.root.y = actor.y;
+          if (actor.wings) {
+            actor.wings[0]!.rotation = 0;
+            if (actor.wings[1]) actor.wings[1].rotation = 0;
+          }
+          p.state = 'peck';
+          p.timer = 1.2 + Math.random() * 1.5;
+        }
+        continue;
+      }
+
       // --- TRẠNG THÁI BÌNH THƯỜNG TRÊN MẶT ĐẤT ---
       p.timer -= delta * 0.016;
       if (p.timer <= 0) {
@@ -209,18 +266,23 @@ export class NEUFaunaController {
       }
 
       if (p.state === 'peck') {
-        // Mổ đất: Gật gù đầu mổ thóc trên mặt đất
+        // Mổ đất: Gật gù đầu mổ thóc trên mặt đất quanh gốc cây
         p.peckPhase += 0.18 * delta;
         const peckAngle = Math.max(0, Math.sin(p.peckPhase)) * 0.45;
         actor.headContainer.rotation = peckAngle;
         actor.headContainer.y = -9 + Math.max(0, Math.sin(p.peckPhase)) * 3;
       } else if (p.state === 'walk') {
-        // Đi lạch bạch: chân bước, đầu gật nhịp nhàng
+        // Đi lạch bạch quanh gốc cây
         actor.playWalk(delta * 1.2);
         actor.x += p.direction * p.walkSpeed * delta;
 
-        // Đảm bảo hướng nhìn cùng chiều vận tốc (Mục 1.5)
+        // Đảm bảo hướng nhìn cùng chiều vận tốc
         actor.root.scale.x = -p.direction * baseScale;
+
+        // 4Z-12: Giữ trong bán kính 25px - 55px quanh gốc cây
+        if (p.treeOriginX && Math.abs(actor.x - p.treeOriginX) > 55) {
+          p.direction = actor.x > p.treeOriginX ? -1 : 1;
+        }
 
         // Giữ trong biên sân khấu an toàn
         if (actor.x > maxX - 20) {
@@ -240,12 +302,43 @@ export class NEUFaunaController {
       }
     }
 
-    // 2. CẬP NHẬT ĐÀN GÀ (Gà trống, gà mái đi kiếm mồi quanh vỉa hè)
+    // 2. CẬP NHẬT ĐÀN GÀ (Gà trống, gà mái đi kiếm mồi quanh gốc cây vỉa hè)
     for (const c of this.chickens) {
       const { actor } = c;
       const baseScale = Math.abs(actor.root.scale.y) || 0.8;
 
       const isPanic = this.isPanicActive || actor.currentPose === 'panicRun' || actor.currentPose === 'flail';
+
+      // 4Z-12: Né nhân vật khi đến gần (< 30px)
+      if (nearbyCharacters && nearbyCharacters.length > 0 && c.state !== 'hopFlap') {
+        for (const char of nearbyCharacters) {
+          const dist = Math.hypot(char.x - actor.x, (char.y || c.baseY) - actor.y);
+          if (dist < 30) {
+            c.direction = actor.x > char.x ? 1 : -1;
+            c.state = 'hopFlap';
+            c.timer = 0.6;
+            break;
+          }
+        }
+      }
+
+      if (c.state === 'hopFlap') {
+        c.timer -= delta * 0.016;
+        const hopProgress = Math.max(0, c.timer / 0.6);
+        const hopY = Math.sin(hopProgress * Math.PI) * 10;
+        actor.y = c.baseY - hopY;
+        actor.x += c.direction * 0.7 * delta;
+        actor.root.scale.x = -c.direction * baseScale;
+        actor.root.x = actor.x;
+        actor.root.y = actor.y;
+        if (c.timer <= 0) {
+          actor.y = c.baseY;
+          actor.root.y = actor.y;
+          c.state = 'peck';
+          c.timer = 1.5 + Math.random() * 2.0;
+        }
+        continue;
+      }
 
       c.timer -= delta * 0.016;
       if (c.timer <= 0) {

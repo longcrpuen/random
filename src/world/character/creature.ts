@@ -1009,6 +1009,35 @@ export function buildCreature(
         }
         break;
 
+      case 'coverBoxers':
+      case 'holdSkirt':
+        // E thẹn, co rúm người lấy chân trước / cánh che bụng
+        parts.bodyContainer.position.set(baseBodyX, baseBodyY + 2.5);
+        parts.bodyContainer.rotation = 0.08;
+        parts.headContainer.position.set(baseHeadX, baseHeadY + 1.5);
+        parts.headContainer.rotation = -0.12;
+        if (parts.wings) {
+          parts.wings.forEach((w, idx) => (w.rotation = idx === 0 ? 0.6 : -0.6));
+        } else if (parts.legs.length >= 4) {
+          parts.legs[0]!.rotation = 0.75;
+          parts.legs[1]!.rotation = -0.75;
+          parts.legs[2]!.rotation = 0.2;
+          parts.legs[3]!.rotation = 0.2;
+        } else if (parts.legs.length >= 2) {
+          parts.legs[0]!.rotation = 0.3;
+          parts.legs[1]!.rotation = -0.3;
+        }
+        if (parts.tailContainer) parts.tailContainer.rotation = -0.35;
+        break;
+
+      case 'swim':
+        // Đạp chân bơi lội, thân nằm ngang nhẹ
+        parts.bodyContainer.position.set(baseBodyX, baseBodyY);
+        parts.bodyContainer.rotation = -0.15;
+        parts.headContainer.position.set(baseHeadX, baseHeadY - 1);
+        parts.headContainer.rotation = 0.1;
+        break;
+
       case 'flail':
       case 'panicRun':
         // Sẽ được diễn hoạt liên tục trong playFlail / playPanic

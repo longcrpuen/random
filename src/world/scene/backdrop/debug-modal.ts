@@ -144,9 +144,9 @@ export class BackdropDebugModal {
       width: 236px;
       max-width: 240px;
       max-height: calc(100vh - 28px);
-      background: rgba(255, 253, 249, 0.96);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(255, 253, 249, 0.98);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       border: 2px solid #6B3A5B;
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(107, 58, 91, 0.3);
@@ -610,8 +610,9 @@ export class BackdropDebugModal {
       left: 0;
       width: 100vw;
       height: 100vh;
-      background: rgba(40, 20, 35, 0.6);
-      backdrop-filter: blur(6px);
+      background: rgba(38, 18, 28, 0.58);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       z-index: 100000;
       display: flex;
       align-items: center;

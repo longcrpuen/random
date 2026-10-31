@@ -92,6 +92,14 @@ export class BackdropReactiveRegistry {
     this.registry.benches.push(bench);
   }
 
+  public getBenches(): Container[] {
+    return this.registry.benches;
+  }
+
+  public getTrees(): ReactiveTree[] {
+    return this.registry.trees;
+  }
+
   public getRegistry(): ReactiveBackdropRegistry {
     return this.registry;
   }

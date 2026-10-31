@@ -83,7 +83,7 @@ export class AirBubbleActor extends Container {
 
     this.shellGraphics.label = 'shellGraphics';
     this.popExplosionContainer.label = 'popExplosionContainer';
-    this.popExplosionContainer.zIndex = 9999;
+    this.popExplosionContainer.zIndex = 50;
     this.sortableChildren = true;
 
     // Thứ tự hiển thị phân lớp nghiêm ngặt:

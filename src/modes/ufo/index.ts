@@ -311,8 +311,10 @@ export const ufoMode: UFOPickMode = {
     ufo.root.visible = false;
     ufo.setShadowVisible(false);
 
-    // Thu thập danh sách nhân vật
-    const allSprites = [...worldScene.crowdManager.sprites];
+    // Thu thập danh sách nhân vật (5A-06: Gom 100% người chơi thật và NPC qua đường)
+    const allSprites = worldScene.crowdManager.getAllStreetSprites
+      ? worldScene.crowdManager.getAllStreetSprites()
+      : [...worldScene.crowdManager.sprites];
     const chosenIds = new Set(chosen.map((p) => p.id));
     const chosenSprites = allSprites.filter((s) => Boolean(s && s.root && !s.isFiller && chosenIds.has(s.id)));
     const remainingSprites = allSprites.filter((s) => Boolean(s && (s.isFiller || !chosenIds.has(s.id))));
@@ -1011,19 +1013,33 @@ export const ufoMode: UFOPickMode = {
             worldScene.toktMonument.liftLetterO(ufoHatchY + 20, Math.min(1, 0.45 + t * 0.55));
           }
 
-          // 2. NGƯỜI KHÔNG TRÚNG RƠI TIẾP ĐẤT AN TOÀN (C1: co gối bằng động tác thật)
+          // 2. NGƯỜI KHÔNG TRÚNG RƠI TIẾP ĐẤT AN TOÀN (5B-06: VẪN VÙNG VẪY/HOẢNG LOẠN LIÊN TỤC, KHÔNG ĐỨNG ĐƠ IDLE)
           const fallT = Math.min(1, t * 1.5);
           remainingSprites.forEach((sprite) => {
             if (!sprite.alive) return;
             sprite.applyLandingBounce(fallT);
+
+            const gender = sprite.person?.gender || sprite.built.config.gender;
+            const targetPose =
+              sprite.built.isCustomAvatar || sprite.built.creature
+                ? 'flail'
+                : gender === 'nam'
+                ? 'ufoMaleFlail'
+                : gender === 'nu'
+                ? 'ufoFemaleCover'
+                : 'flail';
+
+            sprite.setPose(targetPose, { lock: true, force: true, keepGag: true });
+            sprite.setPanic(true);
             sprite.updateDynamicPoseAnimation(dt);
 
-            if (fallT >= 0.7 && !sprite.isPanicking && sprite.calmingRunTimer <= 0) {
+            if (fallT >= 0.7) {
               sprite.setStrugglingFloating(false);
               sprite.setLevitationOffset(0);
-              sprite.clearPose();
-              sprite.startCalmingRun(2200);
-              speech.say(sprite.id, 'Hú hồn chim én!', { owner: 'ufo', ttl: 1800 });
+              if (sprite.calmingRunTimer <= 0) {
+                sprite.calmingRunTimer = 2200;
+                speech.say(sprite.id, 'Hú hồn chim én!', { owner: 'ufo', ttl: 1800 });
+              }
             }
           });
 
@@ -1070,29 +1086,41 @@ export const ufoMode: UFOPickMode = {
           // Reset camera về toàn cảnh ban đầu
           void camera.reset(0.4);
 
-          // Phục hồi môi trường nền và thoại
-          backdrop.resetAllEffects();
-          actors.resetAll();
-          speech.clearByOwner('ufo');
-
-          // BẢNG TÊN NGƯỜI KHÁC HIỆN LẠI
-          remainingSprites.forEach((sprite) => {
-            sprite.clearPose();
-            if (sprite.bubble) {
-              sprite.bubble.restoreName();
-              sprite.bubble.setVisible(sprite.alive);
-            }
-          });
+          // 5A-06: TUYỆT ĐỐI KHÔNG resetAll / clearPose ở đầu outro khi đĩa bay vẫn đang lơ lửng trên đầu!
+          // Toàn bộ đám đông dưới mặt đất (cả người chơi thật và NPC) tiếp tục duy trì trạng thái hoảng hốt / thở phào.
         },
       });
 
       let flyAwayTriggered = false;
       let outroCheerTriggered = false;
+      let outroFinishedTriggered = false;
       timeline.addTween({
         start: 'phase_outro',
         duration: durOutro,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
+          // 5B-06: Tiếp tục duy trì động tác vùng vẫy/hoảng loạn liên tục cho toàn bộ người dưới phố cho đến khi UFO bay khuất (ufo.y < -150)
+          const isUfoOffscreen = ufo.y < -150;
+          remainingSprites.forEach((sprite) => {
+            if (!sprite.alive) return;
+            if (!isUfoOffscreen) {
+              const gender = sprite.person?.gender || sprite.built.config.gender;
+              const targetPose =
+                sprite.built.isCustomAvatar || sprite.built.creature
+                  ? 'flail'
+                  : gender === 'nam'
+                  ? 'ufoMaleFlail'
+                  : gender === 'nu'
+                  ? 'ufoFemaleCover'
+                  : 'flail';
+              sprite.setPose(targetPose, { lock: true, force: true, keepGag: true });
+              sprite.setPanic(true);
+            } else {
+              sprite.unlockPose();
+            }
+            sprite.updateDynamicPoseAnimation(dt);
+          });
+
           // H5: Tia tắt dần, cửa đóng dần từ 1 -> 0 trong 0.35s đầu
           if (t < 0.35) {
             const closeT = t / 0.35;
@@ -1135,6 +1163,18 @@ export const ufoMode: UFOPickMode = {
             ufo.bodyContainer.scale.y = 1 + blastEase * 0.5;
             ufo.bodyContainer.scale.x = Math.max(0.45, 1 - blastEase * 0.35);
             ufo.root.alpha = Math.max(0, 1 - blastEase * 1.5);
+
+            // 5A-06: Chỉ khi đĩa bay đã phóng vút gần khuất khỏi tầm nhìn (blastT >= 0.85) mới phục hồi tên bảng
+            if (blastT >= 0.85 && !outroFinishedTriggered) {
+              outroFinishedTriggered = true;
+              speech.clearByOwner('ufo');
+              remainingSprites.forEach((sprite) => {
+                if (sprite.bubble) {
+                  sprite.bubble.restoreName();
+                  sprite.bubble.setVisible(sprite.alive);
+                }
+              });
+            }
           }
           ufo.update(dt, groundY, screenWidth);
         },
@@ -1204,6 +1244,13 @@ export const ufoMode: UFOPickMode = {
       actors.resetAll();
       speech.clearByOwner('ufo');
       bubbles.clearFocus();
+      remainingSprites.forEach((sprite) => {
+        if (!sprite || !sprite.root || sprite.root.destroyed) return;
+        sprite.clearPose();
+        sprite.setPanic(false);
+        sprite.isControlled = false;
+        sprite.isControlledByMode = false;
+      });
 
       propsStates.forEach((prop) => {
         prop.container.y = prop.baseY;

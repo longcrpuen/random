@@ -1,4 +1,5 @@
 import { Container, Graphics, type Text } from 'pixi.js';
+import { CANVAS_LAYERS } from '../../core/layer-registry';
 import { WORLD_COLORS } from '../../world/types';
 import type { Person } from '../../core/types';
 import { STROKE_COLOR } from '../../world/style/stylekit';
@@ -246,10 +247,10 @@ export class UFOActor {
     this.lightsLayer.zIndex = 9;
     this.hatchLayer.zIndex = 10;
 
-    // 4P-05: Layer thoại phi công nổi trên container với zIndex = 999 (vị trí 0, -76 phía trước vòm kính)
+    // Layer thoại phi công nổi trên container phía trước vòm kính
     this.pilotSpeechOverlay = new Container();
     this.pilotSpeechOverlay.label = 'pilotSpeechOverlay';
-    this.pilotSpeechOverlay.zIndex = 950;
+    this.pilotSpeechOverlay.zIndex = CANVAS_LAYERS.UFO_PILOT_OVERLAY;
     this.pilotSpeechOverlay.position.set(0, -76);
     this.root.sortableChildren = true;
     this.container.zIndex = 10;
@@ -904,7 +905,7 @@ export class UFOActor {
       .stroke({ width: 4.6, color: 0xFFE082 });
 
     this.pilotSpeechOverlay.position.set(0, -76);
-    this.pilotSpeechOverlay.zIndex = 999;
+    this.pilotSpeechOverlay.zIndex = CANVAS_LAYERS.UFO_PILOT_OVERLAY;
     this.pilotSpeechTextNode.position.set(0, -textH / 2);
     this.pilotSpeechOverlay.visible = true;
 

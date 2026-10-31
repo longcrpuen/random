@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Point, type Text } from 'pixi.js';
+import { CANVAS_LAYERS, DOM_Z_INDEX } from '../core/layer-registry';
 import { createSyncedPixiText } from './style/font-sync';
 import { WORLD_COLORS, type GroundEntityContainer } from './types';
 import {
@@ -13,6 +14,7 @@ import {
   createCherryBlossomBranch,
 } from './props';
 import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
+import { SeasonThemeManager } from './style/season-themes';
 import type { TOKTMonumentController } from './tokt-monument';
 import {
   backdrop,
@@ -56,6 +58,7 @@ import {
 } from './scene/pink-theme';
 import { SakuraPetalsSystem } from './scene/sakura-petals';
 import { NEUFaunaController } from './scene/neu-fauna';
+import { SeasonalSidewalkController } from './scene/seasonal-props';
 import { stage, setStageWorldSceneRef } from './stage';
 
 export { actors, speech, actorGallery, assertOnlySpawnedHumans };
@@ -93,21 +96,25 @@ export class WorldScene {
   public speechLayer = (() => {
     const c = new Container();
     c.label = 'speechLayer';
-    c.zIndex = 960000;
+    c.zIndex = CANVAS_LAYERS.SPEECH_LAYER_HIGH;
     c.sortableChildren = true;
     return c;
   })();
   public debugLayer = new Graphics();
+  public skyGradientGfx: Graphics | null = null;
+  public fgBranchLeft: Container | null = null;
+  public fgBranchRight: Container | null = null;
+  private branchSwayTime: number = 0;
   public capturedNameOverlayLayer = new Container();
   public get topmostCapturedNameLayer(): Container {
     return this.capturedNameOverlayLayer;
   }
 
-  // 4E-07 & 4E-10: Layer Tên Ưu Tiên Tuyệt Đối trên toàn bộ các Layer (zIndex = 9999999)
+  // Layer Tên Ưu Tiên Tuyệt Đối trên toàn bộ các Layer (CANVAS_LAYERS.TOPMOST_WINNER_PILL)
   public readonly topmostWinnerNameHUD = (() => {
     const c = new Container();
     c.label = 'topmost-winner-name-hud';
-    c.zIndex = 9999999; // ƯU TIÊN SỐ 1 TOÀN CỤC — Không một layer nào đè lên được!
+    c.zIndex = CANVAS_LAYERS.TOPMOST_WINNER_PILL;
     c.sortableChildren = true;
     return c;
   })();
@@ -115,7 +122,7 @@ export class WorldScene {
 
   public attachTopmostHUDToAppStage(appStage: Container): void {
     appStage.sortableChildren = true;
-    this.topmostWinnerNameHUD.zIndex = 9999999;
+    this.topmostWinnerNameHUD.zIndex = CANVAS_LAYERS.TOPMOST_WINNER_PILL;
     this.topmostWinnerNameHUD.sortableChildren = true;
     appStage.addChild(this.topmostWinnerNameHUD);
   }
@@ -317,6 +324,9 @@ export class WorldScene {
   // 4K-02: Khối biểu tượng chữ ký TOKT NEU ở chính giữa background
   public toktMonument: TOKTMonumentController | null = null;
 
+  // 4Z-04: Đạo cụ 4 mùa đặc trưng trên vỉa hè (Người tuyết NPC, Đống lá thu, Ô che nắng hè...)
+  public seasonalSidewalkCtrl: SeasonalSidewalkController | null = null;
+
   // Danh sách các vật thể đường phố (Cây, đèn, xe đạp, chó, thùng rác)
   public propsList: Container[] = [];
   public get propsLayer(): { children: Container[] } {
@@ -424,20 +434,20 @@ export class WorldScene {
     app.stage.addChild(this.ufoLayer);
     // 7. Lớp Debug Z-Order (Đường chân)
     app.stage.addChild(this.debugLayer);
-    // 7b. 4N-03: Lớp Bong Bóng Thoại Toàn Cảnh (Speech Layer zIndex = 960000, nổi trước ufoLayer)
+    // 7b. Lớp Bong Bóng Thoại Toàn Cảnh (Speech Layer CANVAS_LAYERS.TOPMOST_SPEECH_LAYER)
     this.speechLayer.label = 'speechLayer';
-    this.speechLayer.zIndex = 960000;
+    this.speechLayer.zIndex = CANVAS_LAYERS.SPEECH_LAYER_HIGH;
     app.stage.addChild(this.speechLayer);
     this.speech.setSpeechLayer(this.speechLayer);
 
-    // 8. Lớp Bảng Tên Người Bị Bắt (Topmost Layer toàn cảnh zIndex = 999999 theo 4B-07)
+    // 8. Lớp Bảng Tên Người Bị Bắt (Topmost Layer toàn cảnh CANVAS_LAYERS.CAPTURED_NAME_OVERLAY)
     this.capturedNameOverlayLayer.label = 'capturedNameOverlayLayer';
-    this.capturedNameOverlayLayer.zIndex = 999999;
+    this.capturedNameOverlayLayer.zIndex = CANVAS_LAYERS.CAPTURED_NAME_OVERLAY;
     app.stage.addChild(this.capturedNameOverlayLayer);
     this.crowdManager.capturedNameOverlayLayer = this.capturedNameOverlayLayer;
     PersonSprite.topmostCapturedNameLayer = this.capturedNameOverlayLayer;
 
-    // 4E-07: Gắn topmostWinnerNameHUD trực tiếp trên app.stage với zIndex = 9999999
+    // Gắn topmostWinnerNameHUD trực tiếp trên app.stage với CANVAS_LAYERS.TOPMOST_WINNER_PILL
     this.attachTopmostHUDToAppStage(app.stage);
 
     // Kết nối speech manager với crowdManager
@@ -581,6 +591,52 @@ export class WorldScene {
     }
   }
 
+  public updateSeasonTheme(themeId: any): void {
+    if (this.skyGradientGfx && typeof (this.skyGradientGfx as any).updateSeason === 'function') {
+      (this.skyGradientGfx as any).updateSeason(themeId);
+    }
+    if (this.sunBundle && typeof (this.sunBundle as any).updateSeason === 'function') {
+      (this.sunBundle as any).updateSeason(themeId);
+    }
+    if (this.fgBranchLeft && typeof (this.fgBranchLeft as any).updateSeason === 'function') {
+      (this.fgBranchLeft as any).updateSeason(themeId);
+    }
+    if (this.fgBranchRight && typeof (this.fgBranchRight as any).updateSeason === 'function') {
+      (this.fgBranchRight as any).updateSeason(themeId);
+    }
+    if (this.seasonalSidewalkCtrl) {
+      this.seasonalSidewalkCtrl.updateSeason(themeId);
+    }
+    for (const p of this.propsList) {
+      if (typeof (p as any).redrawCanopy === 'function') {
+        (p as any).redrawCanopy(themeId);
+      }
+      if (typeof (p as any).updateSeason === 'function') {
+        (p as any).updateSeason(themeId);
+      }
+    }
+    const neuCtrl = this.neuController as any;
+    if (neuCtrl?.backdropRegistry?.getTrees) {
+      const regTrees = neuCtrl.backdropRegistry.getTrees();
+      for (const t of regTrees) {
+        if (typeof (t.container as any)?.redrawCanopy === 'function') {
+          (t.container as any).redrawCanopy(themeId);
+        }
+      }
+    }
+    if (neuCtrl?.backdropRegistry?.getBenches) {
+      const regBenches = neuCtrl.backdropRegistry.getBenches();
+      for (const b of regBenches) {
+        if (typeof (b as any)?.updateSeason === 'function') {
+          (b as any).updateSeason(themeId);
+        }
+      }
+    }
+    if (this.neuController && typeof (this.neuController as any).updateSeason === 'function') {
+      (this.neuController as any).updateSeason(themeId);
+    }
+  }
+
   /**
    * Dựng cảnh nền: Mặt trời, mây, nhà xa, tiệm phố, vỉa hè, đồ vật
    */
@@ -599,12 +655,14 @@ export class WorldScene {
       this.sunBundle = null;
     }
 
-    // 1.1 Bầu trời gradient hồng đào - hồng phấn siêu rộng
-    const pinkSky = createPinkSkyGradient(width, height, plazaTopY);
+    // 1.1 Bầu trời gradient 4 mùa siêu rộng (4Z-03)
+    const activeSeason = SeasonThemeManager.getSeason();
+    const pinkSky = createPinkSkyGradient(width, height, plazaTopY, activeSeason);
+    this.skyGradientGfx = pinkSky;
     this.skyLayer.addChild(pinkSky);
 
-    // 1.2 Mặt trời hoạt hình nhấp nhô & tia sáng tỏa nắng
-    this.sunBundle = createAnimatedSun(width * 0.82, 85);
+    // 1.2 Mặt trời hoạt hình nhấp nhô & tia sáng tỏa nắng theo mùa (4Z-03)
+    this.sunBundle = createAnimatedSun(width * 0.82, 85, activeSeason);
     this.skyLayer.addChild(this.sunBundle.container);
 
     // 1.3 Đám mây trôi bồng bềnh êm ả
@@ -890,12 +948,13 @@ export class WorldScene {
       }
 
       // Tầng 1: Sát mép tiệm phố (xa) — Hoa anh đào bồng bềnh
-      const tree1 = createCherryBlossomTree(1.05, 'medium');
+      const currentSeason = SeasonThemeManager.getSeason();
+      const tree1 = createCherryBlossomTree(1.05, 'medium', currentSeason, 0);
       tree1.x = 40;
       tree1.y = plazaTopY + 12;
       assignEntity(tree1, () => tree1.y + 85 * 1.05, 'prop');
 
-      const tree2 = createCherryBlossomTree(1.02, 'young');
+      const tree2 = createCherryBlossomTree(1.02, 'young', currentSeason, 1);
       tree2.x = width - 65;
       tree2.y = plazaTopY + 15;
       assignEntity(tree2, () => tree2.y + 85 * 1.02, 'prop');
@@ -951,7 +1010,7 @@ export class WorldScene {
       this.dogDirection = 1;
       this.actors.register(dogActor);
 
-      const cherryTree = createCherryBlossomTree(1.05, 'bloom');
+      const cherryTree = createCherryBlossomTree(1.05, 'bloom', currentSeason, 2);
       cherryTree.x = width * 0.42;
       cherryTree.y = plazaTopY + 16;
       assignEntity(cherryTree, () => cherryTree.y + 85 * 1.05, 'prop');
@@ -999,20 +1058,24 @@ export class WorldScene {
     // 5.1 Cánh hoa anh đào rơi bồng bềnh liên tục
     this.foregroundLayer.addChild(this.sakuraPetals.container);
 
-    // 5.2 Cành cây anh đào tiền cảnh ở 2 góc ngoài (không che nhân vật trung tâm)
+    // 5.2 Cành cây tiền cảnh ở 2 góc ngoài (không che nhân vật trung tâm, đồng bộ 4 mùa)
     const baseScale = Math.min(1.0, Math.max(0.75, width / 1150));
-    const fgBranchLeft = createCherryBlossomBranch(baseScale * 1.12, false);
-    fgBranchLeft.position.set(0, 18);
-    this.foregroundLayer.addChild(fgBranchLeft);
+    this.fgBranchLeft = createCherryBlossomBranch(baseScale * 1.12, false, activeSeason);
+    this.fgBranchLeft.position.set(0, 18);
+    this.foregroundLayer.addChild(this.fgBranchLeft);
 
-    const fgBranchRight = createCherryBlossomBranch(baseScale * 1.12, true);
-    fgBranchRight.position.set(width, 18);
-    this.foregroundLayer.addChild(fgBranchRight);
+    this.fgBranchRight = createCherryBlossomBranch(baseScale * 1.12, true, activeSeason);
+    this.fgBranchRight.position.set(width, 18);
+    this.foregroundLayer.addChild(this.fgBranchRight);
 
     // 6. ĐÀN CHIM BỒ CÂU VÀ GÀ ĐẶC TRƯNG NEU (MỤC 3.4)
     if (this.faunaController) {
       this.faunaController.destroy();
       this.faunaController = null;
+    }
+    if (this.seasonalSidewalkCtrl) {
+      this.seasonalSidewalkCtrl.destroy();
+      this.seasonalSidewalkCtrl = null;
     }
     this.faunaController = new NEUFaunaController(
       this.actors,
@@ -1020,6 +1083,19 @@ export class WorldScene {
       this.crowdManager.charactersContainer,
       width,
       plazaTopY
+    );
+
+    // 7. ĐẠO CỤ 4 MÙA TRÊN VỈA HÈ (4Z-04: Người tuyết NPC, đống lá rụng, ô dù giải khát hè)
+    if (this.seasonalSidewalkCtrl) {
+      (this.seasonalSidewalkCtrl as any).destroy();
+      this.seasonalSidewalkCtrl = null;
+    }
+    this.seasonalSidewalkCtrl = new SeasonalSidewalkController(
+      this.crowdManager.charactersContainer,
+      width,
+      plazaTopY,
+      promenadeH,
+      assignEntity
     );
   }
 
@@ -1098,6 +1174,21 @@ export class WorldScene {
     const activeProfile = QUALITY_PROFILES[currentQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
     this.sakuraPetals.update(delta, width, height, windIntensity, isReduced, activeProfile.sakuraPetalsCount);
 
+    // 1c. Cập nhật đung đưa 2 cành cây góc màn hình theo gió (4Z-03)
+    this.branchSwayTime += 0.016 * delta;
+    const branchSway = Math.sin(this.branchSwayTime * 1.4) * 0.035;
+    if (this.fgBranchLeft) {
+      this.fgBranchLeft.rotation = branchSway;
+    }
+    if (this.fgBranchRight) {
+      this.fgBranchRight.rotation = -branchSway;
+    }
+
+    // 1d. Cập nhật đạo cụ 4 mùa trên vỉa hè (4Z-04: Người tuyết NPC vẫy tay, tung lá rụng thu, bướm xuân)
+    if (this.seasonalSidewalkCtrl) {
+      this.seasonalSidewalkCtrl.update(this.branchSwayTime, this.crowdManager.sprites);
+    }
+
     // 2. Cập nhật chim lượn
     this.birdPhase += 0.04 * delta;
     if (this.birdsGraphics) {
@@ -1144,9 +1235,9 @@ export class WorldScene {
       }
     }
 
-    // 3b. Cập nhật đàn chim bồ câu và đàn gà NEU (Mục 3.4)
+    // 3b. Cập nhật đàn chim bồ câu và đàn gà NEU quanh gốc cây (Mục 3.4 & 4Z-12)
     if (this.faunaController) {
-      this.faunaController.update(delta, width, isReduced);
+      this.faunaController.update(delta, width, isReduced, this.crowdManager.sprites);
     }
 
     // 4. Cập nhật đám đông (bước đi, bobbing, Y-sorting đường chân)
@@ -1234,7 +1325,7 @@ export class WorldScene {
           position: absolute;
           top: 12px;
           left: 12px;
-          z-index: 9999;
+          z-index: ${DOM_Z_INDEX.DEBUG_INSPECTOR_MODAL};
           background: rgba(220, 38, 38, 0.92);
           color: #ffffff;
           padding: 8px 14px;
@@ -1591,6 +1682,10 @@ export class WorldScene {
     if (this.faunaController) {
       this.faunaController.destroy();
       this.faunaController = null;
+    }
+    if (this.seasonalSidewalkCtrl) {
+      this.seasonalSidewalkCtrl.destroy();
+      this.seasonalSidewalkCtrl = null;
     }
     this.sakuraPetals.destroy();
     this.crowdManager.clear();

@@ -23,9 +23,11 @@ export type SfxName =
   | 'pelican_swoop'
   | 'pelican_gulp'
   | 'pelican_fart'
+  | 'pelican_shockwave_fart'
   | 'pelican_tokt_fart'
   | 'dog_aura'
   | 'dog_tap'
+  | 'sakura_wind'
   | 'aura_dog_pick'
   | 'aura_dog_ascend'
   | 'sack_pull'
@@ -133,7 +135,8 @@ class AudioStubManager implements AudioApi {
         soundEffects.playPelicanGulp();
         break;
       case 'pelican_fart':
-        soundEffects.playCartoonFartBlast();
+      case 'pelican_shockwave_fart':
+        soundEffects.playPelicanOnePieceShockwaveFart();
         break;
       case 'pelican_tokt_fart':
         soundEffects.playPelicanToktPinkMathFartSfx();
@@ -143,6 +146,9 @@ class AudioStubManager implements AudioApi {
         break;
       case 'dog_tap':
         soundEffects.playStaffTap();
+        break;
+      case 'sakura_wind':
+        soundEffects.playSakuraFoliageWindSweepSfx();
         break;
       case 'aura_dog_pick':
         soundEffects.playOogwayMysticPick(0, 1);

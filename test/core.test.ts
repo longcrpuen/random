@@ -1137,11 +1137,11 @@ describe('CHỐT CHẶN THỜI GIAN: modeBudget(N) & choreo.step & Engine Timeou
 });
 
 describe('CẤU HÌNH MỚI: actorScale, clawSpeed, cameraFocus, showTributeBanner', () => {
-  it('Cấu hình mặc định đúng chuẩn: actorScale="lon" (1.35), clawSpeed="cham" (0.6), cameraFocus=true, showTributeBanner=true', () => {
+  it('Cấu hình mặc định đúng chuẩn: actorScale="lon" (1.35), clawSpeed="cham" (0.6), cameraFocus=true, showTributeBanner=false (Phase 4Y)', () => {
     expect(DEFAULT_CONFIG.actorScale).toBe('lon');
     expect(DEFAULT_CONFIG.clawSpeed).toBe('cham');
     expect(DEFAULT_CONFIG.cameraFocus).toBe(true);
-    expect(DEFAULT_CONFIG.showTributeBanner).toBe(true);
+    expect(DEFAULT_CONFIG.showTributeBanner).toBe(false);
   });
 
   it('Hệ số tỉ lệ nhân vật và tốc độ càng: ACTOR_SCALE_VALUES & CLAW_SPEED_VALUES', () => {
@@ -1192,7 +1192,7 @@ describe('CẤU HÌNH MỚI: actorScale, clawSpeed, cameraFocus, showTributeBann
     expect(cfg2.actorScale).toBe('lon');
     expect(cfg2.clawSpeed).toBe('cham');
     expect(cfg2.cameraFocus).toBe(true);
-    expect(cfg2.showTributeBanner).toBe(true);
+    expect(cfg2.showTributeBanner).toBe(false);
   });
 
   it('store.updateConfig cập nhật cài đặt mới và phát sự kiện config:updated', () => {

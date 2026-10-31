@@ -49,7 +49,7 @@ export class ActorGalleryModal {
     modal.className = 'actor-gallery-modal-overlay';
     modal.style.cssText = `
       position: fixed; inset: 0; z-index: 99999;
-      background: rgba(86, 43, 70, 0.78); backdrop-filter: blur(4px);
+      background: rgba(38, 18, 28, 0.58); backdrop-filter: none; -webkit-backdrop-filter: none;
       display: flex; flex-direction: column;
       font-family: 'Nunito', -apple-system, sans-serif;
       color: #562B46;

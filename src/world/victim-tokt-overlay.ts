@@ -1,5 +1,8 @@
 import { Container, Graphics, type Text } from 'pixi.js';
 import { createSyncedMathPixiText } from './style/font-sync';
+import { getSeasonTheme, drawSeasonParticleShape } from './style/season-themes';
+import { store } from '../core/store';
+import { CANVAS_LAYERS } from '../core/layer-registry';
 
 /**
  * 4M-05 & 4M-06: Quản lý hiển thị Ký Hiệu Toán Học TOKT & Hoa Anh Đào Đẳng Cấp ở LAYER TRÊN CÙNG (zIndex = 950000):
@@ -20,7 +23,7 @@ export class VictimToktAndSakuraOverlay {
   constructor() {
     this.container.label = 'VictimToktAndSakuraOverlay';
     this.container.sortableChildren = true;
-    this.container.zIndex = 950000; // BẮT BUỘC NẰM TRÊN LAYER NGƯỜI ĐƯỢC BỐC!
+    this.container.zIndex = CANVAS_LAYERS.VICTIM_TOKT_OVERLAY;
 
     this.frontRibbonAndPetalsGfx.zIndex = 10;
     this.mathTextContainer.zIndex = 20;
@@ -126,8 +129,9 @@ export class VictimToktAndSakuraOverlay {
             });
         }
 
-        // 2. 18 Cánh Hoa Anh Đào Cỡ Lớn Sắc Nét (6.5px..9.5px, alpha = 0.85..0.95, có viền mảnh) xoáy quanh người:
-        const sakuraColors = [0xffe5ec, 0xffc2d1, 0xffb3c6, 0xff8fab, 0xf72585];
+        // 2. 18 Cánh Hoa / Hạt Hiệu Ứng Theo 4 Mùa (6.5px..9.5px, alpha = 0.85..0.95, có viền mảnh) xoáy quanh người:
+        const seasonTheme = getSeasonTheme(store.getState()?.config?.seasonTheme);
+        const seasonColors = seasonTheme.particlePalette;
         for (let p = 0; p < 18; p++) {
           const cycle = (elapsedSec * 0.58 + p / 18 + vIdx * 0.11) % 1;
           const angle = elapsedSec * 3.8 + p * ((Math.PI * 2) / 18) + cycle * 2.6;
@@ -138,17 +142,10 @@ export class VictimToktAndSakuraOverlay {
           // Né vùng bảng tên ngay trên đỉnh đầu:
           if (py < v.footY - 46 && Math.abs(px - v.x) < 52) continue;
 
-          const pSize = 4.6 + (p % 3) * 1.1; // Cánh hoa to rõ
-          const ca = Math.cos(angle * 0.8);
-          const sa = Math.sin(angle * 0.8);
-          const col = sakuraColors[p % sakuraColors.length]!;
+          const pSize = 4.6 + (p % 3) * 1.1; // Hạt to rõ
+          const col = seasonColors[p % seasonColors.length]!;
 
-          g.moveTo(px - ca * pSize, py - sa * pSize)
-            .quadraticCurveTo(px - sa * pSize * 0.72, py + ca * pSize * 0.72, px + ca * pSize, py + sa * pSize)
-            .quadraticCurveTo(px + sa * pSize * 0.72, py - ca * pSize * 0.72, px - ca * pSize, py - sa * pSize)
-            .closePath()
-            .fill({ color: col, alpha: 0.90 * alpha })
-            .stroke({ color: 0x6b3a5b, width: 1.3, alpha: 0.75 * alpha });
+          drawSeasonParticleShape(g, seasonTheme.particleShape, px, py, pSize, angle * 0.8, col, 0.90 * alpha);
         }
       }
     });

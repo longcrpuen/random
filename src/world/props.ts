@@ -3,6 +3,8 @@ import { WORLD_COLORS } from './types';
 import { StyleKit, STROKE_COLOR, strokeFor } from './style/stylekit';
 import { createAutoFitText } from './scene/backdrop/text-autofit';
 import { createSyncedPixiText } from './style/font-sync';
+import { getSeasonTheme, SeasonThemeManager, type SeasonThemeId } from './style/season-themes';
+import { globalEventBus } from '../core/event-bus';
 
 /**
  * PROPS — VẬT THỂ CẢNH QUAN ĐỒNG BỘ STYLEKIT (PHASE 3f)
@@ -369,6 +371,23 @@ export function createShopBuilding(
   signText.y = signY + signH / 2;
   c.addChild(signText);
 
+  // 4Z-04: Lớp tuyết đọng trên nóc nhà và mái hiên khi mùa đông
+  const snowRoofG = new Graphics();
+  snowRoofG.label = 'snowRoofG';
+  snowRoofG
+    .roundRect(-4, -6, width + 8, 12, 6)
+    .roundRect(-8, 22, width + 16, 9, 4.5)
+    .fill(0xffffff)
+    .stroke({ color: 0x90caf9, width: 1.5 });
+  c.addChild(snowRoofG);
+
+  const updateSeasonShop = (season?: SeasonThemeId) => {
+    const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
+    snowRoofG.visible = sId === 'winter';
+  };
+  (c as any).updateSeason = updateSeasonShop;
+  updateSeasonShop();
+
   return c;
 }
 
@@ -463,10 +482,26 @@ export function createStoneBench(scale: number = 1, inscription: string = 'NEU 1
       fill: WORLD_COLORS.textSubtle,
       fontWeight: '700',
     });
-    benchText.x = 0;
-    benchText.y = Math.round(backY + backH / 2);
+    benchText.x = Math.round(backX + backW / 2);
+    benchText.y = Math.round(backY + backH / 2 + 0.5 * scale);
     c.addChild(benchText);
   }
+
+  // 4Z-04: Lớp tuyết đọng trên lưng và mặt ghế đá khi mùa đông
+  const snowCapG = new Graphics();
+  snowCapG.label = 'snowCapG';
+  snowCapG
+    .roundRect(backX - 1 * scale, backY - 3 * scale, backW + 2 * scale, 6 * scale, 3 * scale)
+    .fill(0xffffff)
+    .stroke({ color: 0x90caf9, width: 1.2 * scale });
+  c.addChild(snowCapG);
+
+  const updateSeasonBench = (season?: SeasonThemeId) => {
+    const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
+    snowCapG.visible = sId === 'winter';
+  };
+  (c as any).updateSeason = updateSeasonBench;
+  updateSeasonBench();
 
   return c;
 }
@@ -635,7 +670,8 @@ export function createBanhMiCart(scale = 1): Container {
       const fitRatio = maxAllowedTextWidth / measuredWidth;
       signText.scale.set(fitRatio, fitRatio);
     }
-    signText.position.set(0, Math.round(11 * s));
+    const signboardCenterY = 2.8 * s + 16 * s / 2;
+    signText.position.set(0, Math.round(signboardCenterY + 0.5 * s));
     signText.resolution = 2;
     signText.roundPixels = true;
     c.addChild(signText);
@@ -705,6 +741,22 @@ export function createBanhMiCart(scale = 1): Container {
   }
   c.addChild(wheelsG);
 
+  // 4Z-04: Lớp tuyết đọng trên mái xe bánh mì que khi mùa đông
+  const snowRoofG = new Graphics();
+  snowRoofG.label = 'snowRoofG';
+  snowRoofG
+    .roundRect(-topW - 2 * s, roofTopY - 4.5 * s, topW * 2 + 4 * s, 6.5 * s, 3.2 * s)
+    .fill(0xffffff)
+    .stroke({ color: 0x90caf9, width: 1.2 * s });
+  c.addChild(snowRoofG);
+
+  const updateSeasonCart = (season?: SeasonThemeId) => {
+    const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
+    snowRoofG.visible = sId === 'winter';
+  };
+  (c as any).updateSeason = updateSeasonCart;
+  updateSeasonCart();
+
   return c;
 }
 
@@ -748,8 +800,8 @@ export function createBusStopSign(scale: number = 1): Container {
     fill: 0xffffff,
     fontWeight: '800',
   });
-  busLabel.x = 0;
-  busLabel.y = Math.round(boxY + 2 * scale + redH / 2);
+  busLabel.x = Math.round(boxX + boxW / 2);
+  busLabel.y = Math.round(boxY + 2 * scale + redH / 2 + 0.5 * scale);
   c.addChild(busLabel);
 
   // Chữ "207 GIẢI PHÓNG" auto-fit trên nền vàng bơ
@@ -761,8 +813,8 @@ export function createBusStopSign(scale: number = 1): Container {
     fill: STROKE_COLOR,
     fontWeight: '800',
   });
-  stopName.x = 0;
-  stopName.y = Math.round(boxY + redH + (boxH - redH) / 2);
+  stopName.x = Math.round(boxX + boxW / 2);
+  stopName.y = Math.round(boxY + redH + (boxH - redH) / 2 + 0.5 * scale);
   c.addChild(stopName);
 
   return c;
@@ -783,9 +835,9 @@ export function createStanfordSign(scale: number = 1): Container {
     .fill(0x7c493a)
     .stroke(inner);
 
-  // Biển hiệu gỗ bo tròn
-  const signW = 90 * scale;
-  const signH = 28 * scale;
+  // Biển hiệu gỗ bo tròn (mở rộng width 96*scale)
+  const signW = 96 * scale;
+  const signH = 26 * scale;
   const signX = -signW / 2;
   const signY = -56 * scale;
 
@@ -794,7 +846,7 @@ export function createStanfordSign(scale: number = 1): Container {
     .stroke(outer);
 
   // Cốc trà đá cute kế bên
-  g.circle(signX + 10 * scale, signY + signH / 2, 5.5 * scale)
+  g.circle(signX + 11 * scale, signY + signH / 2, 5.5 * scale)
     .fill(WORLD_COLORS.butter)
     .stroke(inner);
 
@@ -803,14 +855,15 @@ export function createStanfordSign(scale: number = 1): Container {
   // Chữ "Stanford Phố Vọng" căn chỉnh auto-fit hoàn hảo
   const signText = createAutoFitText('Stanford Phố Vọng', {
     maxWidth: signW - 24 * scale,
-    maxHeight: signH - 8 * scale,
-    initialFontSize: 9 * scale,
+    maxHeight: signH - 6 * scale,
+    initialFontSize: 9.5 * scale,
     minFontSize: 5 * scale,
+    fontFamily: '"Be Vietnam Pro", sans-serif',
     fill: STROKE_COLOR,
     fontWeight: '700',
   });
-  signText.x = 5 * scale;
-  signText.y = signY + signH / 2;
+  signText.x = Math.round(signX + 13 * scale + (signW - 15 * scale) / 2);
+  signText.y = Math.round(signY + signH / 2 + 0.5 * scale);
   c.addChild(signText);
 
   return c;
@@ -1253,16 +1306,22 @@ export type CherryBlossomVariant = 'bloom' | 'medium' | 'young';
  */
 export function createCherryBlossomTree(
   scale: number = 1,
-  variant: CherryBlossomVariant = 'medium'
+  variant: CherryBlossomVariant = 'medium',
+  seasonThemeId?: SeasonThemeId,
+  treeIndex: number = 0
 ): Container {
   const c = new Container();
   c.label = 'CherryBlossomTree';
   (c as any).treeVariant = variant;
+  const archetype = ((treeIndex % 3) + 3) % 3;
+  (c as any).treeArchetype = archetype;
+  (c as any).treeIndex = treeIndex;
+
   const s = scale;
   const outer = StyleKit.getOuterStrokeOptions(130 * s);
   const inner = StyleKit.getInnerStrokeOptions(130 * s);
 
-  // A. Bồn cây viền đá gọn gàng ngay dưới gốc (KHÔNG vẽ thêm bất kỳ chậu phụ nào bên cạnh!):
+  // A. Bồn cây viền đá gọn gàng ngay dưới gốc
   const planterG = new Graphics();
   planterG.label = 'planterG';
   planterG
@@ -1277,114 +1336,543 @@ export function createCherryBlossomTree(
     .fill(0x7F4F6A); // Lớp đất nâu tím trong bồn
   c.addChild(planterG);
 
-  // B. Thân gỗ & Cành cây VƯƠN CAO RÁO (Cao tới -68*s thay vì lùn tẹt -38*s như cũ!):
+  // B. Thân gỗ & Cành cây theo 3 Kiểu Dáng (Archetype 0, 1, 2)
   const trunkG = new Graphics();
   trunkG.label = 'trunkG';
-  trunkG
-    .moveTo(-7.5 * s, -2 * s)
-    .quadraticCurveTo(-5.5 * s, -36 * s, -4.5 * s, -68 * s)
-    .lineTo(4.5 * s, -68 * s)
-    .quadraticCurveTo(5.5 * s, -36 * s, 7.5 * s, -2 * s)
-    .closePath()
-    .fill(0x7F4F6A)
-    .stroke(outer);
 
-  // Hai nhánh cành vươn rộng nâng đỡ tán hoa ở độ cao -48*s .. -74*s:
-  trunkG
-    .moveTo(-3 * s, -48 * s)
-    .quadraticCurveTo(-18 * s, -60 * s, -26 * s, -72 * s)
-    .moveTo(3 * s, -50 * s)
-    .quadraticCurveTo(18 * s, -62 * s, 26 * s, -74 * s)
-    .stroke({ color: 0x6B3A5B, width: 5.5 * s, cap: 'round' });
+  if (archetype === 0) {
+    // Kiểu 1: Cổ thụ tán đa tầng bất đối xứng - thân có rễ nổi, 2 nhánh lệch tầng (nhánh trái vươn cao, phải thấp)
+    trunkG
+      .moveTo(-10 * s, 0)
+      .lineTo(-14 * s, 3 * s)
+      .moveTo(10 * s, 0)
+      .lineTo(14 * s, 3 * s)
+      .stroke({ color: 0x6B3A5B, width: 3.5 * s, cap: 'round' });
+
+    trunkG
+      .moveTo(-8.5 * s, -2 * s)
+      .quadraticCurveTo(-6.5 * s, -36 * s, -5 * s, -68 * s)
+      .lineTo(5 * s, -68 * s)
+      .quadraticCurveTo(6.5 * s, -36 * s, 8.5 * s, -2 * s)
+      .closePath()
+      .fill(0x7F4F6A)
+      .stroke(outer);
+
+    // Nhánh trái vươn cao lệch (-28*s, -76*s), nhánh phải thấp hơn (26*s, -64*s)
+    trunkG
+      .moveTo(-4 * s, -48 * s)
+      .quadraticCurveTo(-18 * s, -62 * s, -28 * s, -76 * s)
+      .moveTo(4 * s, -46 * s)
+      .quadraticCurveTo(16 * s, -54 * s, 26 * s, -64 * s)
+      .stroke({ color: 0x6B3A5B, width: 5.5 * s, cap: 'round' });
+  } else if (archetype === 1) {
+    // Kiểu 2: Cây công viên tán tròn đôi thanh thoát - thân chạc chữ Y thanh mảnh
+    trunkG
+      .moveTo(-7 * s, -2 * s)
+      .quadraticCurveTo(-5 * s, -30 * s, -12 * s, -66 * s)
+      .lineTo(-7 * s, -66 * s)
+      .lineTo(0, -44 * s)
+      .lineTo(7 * s, -66 * s)
+      .lineTo(12 * s, -66 * s)
+      .quadraticCurveTo(5 * s, -30 * s, 7 * s, -2 * s)
+      .closePath()
+      .fill(0x7F4F6A)
+      .stroke(outer);
+
+    // Nhánh phụ nhỏ chìa sang hông phải nâng chùm lá con
+    trunkG
+      .moveTo(8 * s, -52 * s)
+      .quadraticCurveTo(20 * s, -58 * s, 28 * s, -66 * s)
+      .stroke({ color: 0x6B3A5B, width: 4.0 * s, cap: 'round' });
+  } else {
+    // Kiểu 3: Cây tán tháp ngân hạnh / bách tùng cổ điển - thân thẳng vươn cao thanh lịch
+    trunkG
+      .moveTo(-7 * s, -2 * s)
+      .lineTo(-3.5 * s, -82 * s)
+      .lineTo(3.5 * s, -82 * s)
+      .lineTo(7 * s, -2 * s)
+      .closePath()
+      .fill(0x7F4F6A)
+      .stroke(outer);
+
+    // Các nhánh chếch góc nhọn hướng lên nâng các tầng tháp
+    trunkG
+      .moveTo(-2 * s, -52 * s).lineTo(-18 * s, -66 * s)
+      .moveTo(2 * s, -54 * s).lineTo(18 * s, -68 * s)
+      .moveTo(-2 * s, -68 * s).lineTo(-14 * s, -82 * s)
+      .moveTo(2 * s, -70 * s).lineTo(14 * s, -84 * s)
+      .stroke({ color: 0x6B3A5B, width: 4.2 * s, cap: 'round' });
+  }
   c.addChild(trunkG);
 
-  // C. Tán Hoa Anh Đào 3 Tầng Bồng Bềnh ở độ cao -64*s đến -124*s (Cao thoáng trên đầu người!):
-  // 3 biến thể: bloom (xòe rộng nhất), medium (chuẩn), young (thon gọn)
+  // C. Tán Cây Đa Dạng theo 3 Kiểu Dáng và 4 Mùa (Xuân / Hạ / Thu / Đông)
   const spread = variant === 'bloom' ? 1.25 : variant === 'young' ? 0.78 : 1.0;
   const radiusMult = variant === 'bloom' ? 1.15 : variant === 'young' ? 0.82 : 1.0;
 
   const canopyG = new Graphics();
   canopyG.label = 'canopyG';
-  // Lớp tán sau màu hồng đậm vừa (#FF8FAB):
-  canopyG
-    .circle(-30 * s * spread, -76 * s, 24 * s * radiusMult)
-    .circle(30 * s * spread, -76 * s, 24 * s * radiusMult)
-    .circle(0 * s, -98 * s, 28 * s * radiusMult)
-    .fill(WORLD_COLORS.accentPink)
-    .stroke(outer);
+  c.addChild(canopyG);
 
-  // Lớp tán chính màu hồng phấn (#FFB3C6):
-  canopyG
-    .circle(-18 * s * spread, -84 * s, 25 * s * radiusMult)
-    .circle(18 * s * spread, -84 * s, 25 * s * radiusMult)
-    .circle(0 * s, -74 * s, 24 * s * radiusMult)
-    .fill(0xFFB3C6)
-    .stroke(outer);
+  const renderCanopy = (themeId?: SeasonThemeId) => {
+    canopyG.clear();
+    const resolvedThemeId =
+      themeId ||
+      (typeof SeasonThemeManager !== 'undefined'
+        ? SeasonThemeManager.getSeason()
+        : 'spring');
+    const currentTheme = getSeasonTheme(resolvedThemeId);
+    const [backCol, mainCol, topCol] = currentTheme.treeCanopyColors;
 
-  // Lớp đỉnh tán sáng hồng sương mai (#FFE5EC):
-  canopyG
-    .circle(-10 * s * spread, -96 * s, 16 * s * radiusMult)
-    .circle(12 * s * spread, -94 * s, 15 * s * radiusMult)
-    .fill(0xFFE5EC);
+    if (archetype === 0) {
+      // ===== KIỂU 1: CỔ THỤ TÁN ĐA TẦNG BẤT ĐỐI XỨNG =====
+      // 3 cụm mây lệch tầng: Trái cao (-24*s, -88*s), Phải thấp (26*s, -74*s), Đỉnh (-2*s, -106*s)
+      canopyG
+        .circle(-24 * s * spread, -88 * s, 25 * s * radiusMult)
+        .circle(26 * s * spread, -74 * s, 22 * s * radiusMult)
+        .circle(-2 * s, -106 * s, 28 * s * radiusMult)
+        .circle(0 * s, -84 * s, 24 * s * radiusMult)
+        .stroke({ color: 0x5D4037, width: 3.5 * s, join: 'round', cap: 'round' });
 
-  // Vài bông hoa anh đào xinh xắn điểm xuyết trên tán
-  const drawSakuraFlower = (x: number, y: number, r: number) => {
-    for (let a = 0; a < 5; a++) {
-      const angle = (a * Math.PI * 2) / 5 - Math.PI / 2;
-      const petX = x + Math.cos(angle) * (r * 0.52);
-      const petY = y + Math.sin(angle) * (r * 0.52);
-      canopyG.circle(petX, petY, r * 0.45).fill(0xFFE5EC);
+      // Lớp bóng tán dưới
+      canopyG
+        .circle(-24 * s * spread, -88 * s, 24.5 * s * radiusMult)
+        .circle(26 * s * spread, -74 * s, 21.5 * s * radiusMult)
+        .circle(-2 * s, -106 * s, 27.5 * s * radiusMult)
+        .fill(backCol);
+
+      // Lớp tán chính
+      canopyG
+        .circle(-16 * s * spread, -94 * s, 22 * s * radiusMult)
+        .circle(18 * s * spread, -80 * s, 20 * s * radiusMult)
+        .circle(0 * s, -90 * s, 23 * s * radiusMult)
+        .fill(mainCol);
+
+      // Vòm sáng trên
+      canopyG
+        .circle(-8 * s * spread, -106 * s, 16 * s * radiusMult)
+        .circle(10 * s * spread, -88 * s, 14 * s * radiusMult)
+        .circle(-20 * s * spread, -96 * s, 14 * s * radiusMult)
+        .fill(topCol);
+
+      // Điểm xuyết theo mùa
+      if (currentTheme.id === 'winter') {
+        // Tuyết phủ phồng dày trên đỉnh 3 tầng mây
+        canopyG
+          .ellipse(-24 * s * spread, -97 * s, 18 * s * radiusMult, 7.5 * s)
+          .ellipse(26 * s * spread, -82 * s, 16 * s * radiusMult, 6.5 * s)
+          .ellipse(-2 * s, -116 * s, 22 * s * radiusMult, 8.5 * s)
+          .fill(0xFFFFFF)
+          .stroke({ color: 0xBBDEFB, width: 2.0 * s });
+        // Nhũ băng
+        canopyG
+          .moveTo(-20 * s * spread, -76 * s).lineTo(-18 * s * spread, -66 * s).lineTo(-16 * s * spread, -76 * s).closePath().fill(0xE1F5FE)
+          .moveTo(22 * s * spread, -64 * s).lineTo(24 * s * spread, -55 * s).lineTo(26 * s * spread, -64 * s).closePath().fill(0xE1F5FE);
+      } else if (currentTheme.id === 'autumn') {
+        // Ombre lá phong cam cháy & đỏ phong
+        const drawAutumnLeaf = (x: number, y: number, r: number, col: number) => {
+          canopyG.circle(x, y, r).fill(col);
+          canopyG.circle(x - r * 0.5, y - r * 0.4, r * 0.6).fill(col);
+          canopyG.circle(x + r * 0.5, y - r * 0.4, r * 0.6).fill(col);
+        };
+        drawAutumnLeaf(-22 * s * spread, -92 * s, 4.5 * s, 0xD84315);
+        drawAutumnLeaf(24 * s * spread, -78 * s, 4.5 * s, 0xE65100);
+        drawAutumnLeaf(-2 * s, -110 * s, 5.0 * s, 0xFBC02D);
+        drawAutumnLeaf(8 * s * spread, -86 * s, 4.0 * s, 0xBF360C);
+      } else if (currentTheme.id === 'summer') {
+        // Chùm hoa Phượng Vĩ đỏ cam rực rỡ & Muồng hoàng yến
+        const drawPhoenix = (x: number, y: number) => {
+          canopyG.circle(x - 2.5 * s, y - 2 * s, 3.5 * s).circle(x + 2.5 * s, y - 2 * s, 3.5 * s).circle(x, y + 2 * s, 4 * s).fill(0xFF5252);
+          canopyG.circle(x, y, 2.2 * s).fill(0xFFD54F);
+        };
+        drawPhoenix(-22 * s * spread, -92 * s);
+        drawPhoenix(24 * s * spread, -78 * s);
+        drawPhoenix(-2 * s, -108 * s);
+        drawPhoenix(6 * s * spread, -86 * s);
+      } else {
+        // Mùa xuân: Hoa Sakura 5 cánh
+        const drawSakura = (x: number, y: number) => {
+          for (let a = 0; a < 5; a++) {
+            const angle = (a * Math.PI * 2) / 5 - Math.PI / 2;
+            canopyG.circle(x + Math.cos(angle) * 3 * s, y + Math.sin(angle) * 3 * s, 2.5 * s).fill(0xFFE5EC);
+          }
+          canopyG.circle(x, y, 2 * s).fill(WORLD_COLORS.butter);
+        };
+        drawSakura(-22 * s * spread, -92 * s);
+        drawSakura(24 * s * spread, -78 * s);
+        drawSakura(-2 * s, -108 * s);
+      }
+    } else if (archetype === 1) {
+      // ===== KIỂU 2: CÂY TÁN TRÒN ĐÔI THANH THOÁT =====
+      // 2 vòm tròn chồng nhẹ: Vòm dưới trái (-14*s, -82*s) & Vòm trên phải (16*s, -95*s) + chùm con (32*s, -76*s)
+      canopyG
+        .circle(-14 * s * spread, -82 * s, 26 * s * radiusMult)
+        .circle(16 * s * spread, -95 * s, 28 * s * radiusMult)
+        .circle(32 * s * spread, -76 * s, 16 * s * radiusMult)
+        .stroke({ color: 0x5D4037, width: 3.5 * s, join: 'round', cap: 'round' });
+
+      // Lớp bóng tán dưới
+      canopyG
+        .circle(-14 * s * spread, -82 * s, 25.5 * s * radiusMult)
+        .circle(16 * s * spread, -95 * s, 27.5 * s * radiusMult)
+        .circle(32 * s * spread, -76 * s, 15.5 * s * radiusMult)
+        .fill(backCol);
+
+      // Lớp tán chính
+      canopyG
+        .circle(-10 * s * spread, -86 * s, 23 * s * radiusMult)
+        .circle(14 * s * spread, -98 * s, 24 * s * radiusMult)
+        .circle(28 * s * spread, -78 * s, 13 * s * radiusMult)
+        .fill(mainCol);
+
+      // Vòm sáng trên hình chiếc lá nắng
+      canopyG
+        .circle(-6 * s * spread, -92 * s, 16 * s * radiusMult)
+        .circle(18 * s * spread, -104 * s, 17 * s * radiusMult)
+        .fill(topCol);
+
+      // Vệt sáng nắng hình chiếc lá (leaf highlight dappled strokes)
+      const drawLeafHighlight = (x: number, y: number, col: number) => {
+        canopyG
+          .moveTo(x - 4 * s, y)
+          .quadraticCurveTo(x, y - 3 * s, x + 4 * s, y)
+          .quadraticCurveTo(x, y + 3 * s, x - 4 * s, y)
+          .closePath()
+          .fill(col);
+      };
+      drawLeafHighlight(-12 * s * spread, -88 * s, topCol);
+      drawLeafHighlight(20 * s * spread, -102 * s, topCol);
+      drawLeafHighlight(8 * s * spread, -90 * s, topCol);
+
+      if (currentTheme.id === 'winter') {
+        canopyG
+          .ellipse(-14 * s * spread, -94 * s, 19 * s * radiusMult, 7.5 * s)
+          .ellipse(16 * s * spread, -107 * s, 21 * s * radiusMult, 8.5 * s)
+          .fill(0xFFFFFF)
+          .stroke({ color: 0xBBDEFB, width: 2.0 * s });
+      } else if (currentTheme.id === 'autumn') {
+        drawLeafHighlight(-16 * s * spread, -82 * s, 0xEF6C00);
+        drawLeafHighlight(18 * s * spread, -96 * s, 0xF9A825);
+        drawLeafHighlight(30 * s * spread, -76 * s, 0xD84315);
+      } else if (currentTheme.id === 'summer') {
+        drawLeafHighlight(-14 * s * spread, -82 * s, 0x81C784);
+        drawLeafHighlight(16 * s * spread, -96 * s, 0xAED581);
+      }
+    } else {
+      // ===== KIỂU 3: CÂY TÁN HÌNH NÓN / NGÂN HẠNH CỔ ĐIỂN =====
+      // 3 tầng nón tháp thuôn dài thanh lịch: Đế rộng, Tầng giữa, Đỉnh tháp
+      canopyG
+        .roundRect(-25 * s * spread, -76 * s, 50 * s * spread, 26 * s * radiusMult, 12 * s)
+        .roundRect(-19 * s * spread, -96 * s, 38 * s * spread, 24 * s * radiusMult, 10 * s)
+        .roundRect(-12 * s * spread, -116 * s, 24 * s * spread, 22 * s * radiusMult, 8 * s)
+        .stroke({ color: 0x5D4037, width: 3.5 * s, join: 'round', cap: 'round' });
+
+      // Lớp bóng tán dưới
+      canopyG
+        .roundRect(-24.5 * s * spread, -75.5 * s, 49 * s * spread, 25 * s * radiusMult, 11 * s)
+        .roundRect(-18.5 * s * spread, -95.5 * s, 37 * s * spread, 23 * s * radiusMult, 9 * s)
+        .roundRect(-11.5 * s * spread, -115.5 * s, 23 * s * spread, 21 * s * radiusMult, 7 * s)
+        .fill(backCol);
+
+      // Lớp tán chính
+      canopyG
+        .roundRect(-22 * s * spread, -78 * s, 44 * s * spread, 22 * s * radiusMult, 10 * s)
+        .roundRect(-16 * s * spread, -98 * s, 32 * s * spread, 20 * s * radiusMult, 8 * s)
+        .roundRect(-9 * s * spread, -118 * s, 18 * s * spread, 18 * s * radiusMult, 6 * s)
+        .fill(mainCol);
+
+      // Vòm sáng trên
+      canopyG
+        .roundRect(-16 * s * spread, -81 * s, 32 * s * spread, 12 * s * radiusMult, 6 * s)
+        .roundRect(-11 * s * spread, -101 * s, 22 * s * spread, 11 * s * radiusMult, 5 * s)
+        .roundRect(-6 * s * spread, -120 * s, 12 * s * spread, 10 * s * radiusMult, 4 * s)
+        .fill(topCol);
+
+      // Điểm xuyết chi tiết đặc trưng
+      if (currentTheme.id === 'winter') {
+        // Từng bậc lá thông phủ tuyết trắng
+        canopyG
+          .roundRect(-23 * s * spread, -80 * s, 46 * s * spread, 7 * s, 3.5 * s)
+          .roundRect(-17 * s * spread, -100 * s, 34 * s * spread, 6.5 * s, 3 * s)
+          .roundRect(-10 * s * spread, -120 * s, 20 * s * spread, 6 * s, 3 * s)
+          .fill(0xFFFFFF)
+          .stroke({ color: 0xBBDEFB, width: 1.8 * s });
+      } else if (currentTheme.id === 'autumn') {
+        // Lá quạt ngân hạnh vàng óng ả
+        const drawGinkgoLeaf = (x: number, y: number) => {
+          canopyG
+            .moveTo(x, y)
+            .quadraticCurveTo(x - 5 * s, y - 6 * s, x, y - 8 * s)
+            .quadraticCurveTo(x + 5 * s, y - 6 * s, x, y)
+            .closePath()
+            .fill(0xFFD54F);
+        };
+        drawGinkgoLeaf(-12 * s * spread, -74 * s);
+        drawGinkgoLeaf(10 * s * spread, -76 * s);
+        drawGinkgoLeaf(-8 * s * spread, -94 * s);
+        drawGinkgoLeaf(6 * s * spread, -96 * s);
+        drawGinkgoLeaf(0, -114 * s);
+      }
     }
-    canopyG.circle(x, y, r * 0.60).fill(WORLD_COLORS.accentLotus).stroke(inner);
-    canopyG.circle(x, y, r * 0.30).fill(WORLD_COLORS.butter);
   };
 
-  drawSakuraFlower(-16 * s * spread, -82 * s, 5.5 * s * radiusMult);
-  drawSakuraFlower(18 * s * spread, -86 * s, 6.0 * s * radiusMult);
-  drawSakuraFlower(0, -96 * s, 6.5 * s * radiusMult);
-
-  c.addChild(canopyG);
+  renderCanopy(seasonThemeId);
+  (c as any).redrawCanopy = renderCanopy;
   (c as any).getFootY = () => c.y + 3 * s;
+
+  // Tự động cập nhật tán lá khi có sự kiện chuyển mùa toàn cục
+  const unsub = globalEventBus.on('season:changed', (e: any) => {
+    if (e?.season) renderCanopy(e.season);
+  });
+  c.on('destroyed', unsub);
+
   return c;
 }
 
 /**
- * 23. CÀNH ANH ĐÀO TIỀN CẢNH (FOREGROUND CHERRY BLOSSOM BRANCH - MỤC 3.3)
- * Nhánh cây rủ từ mép góc trên màn hình tạo chiều sâu điện ảnh thơ mộng,
- * bố trí ở sát góc ngoài (trên trái hoặc trên phải), TUYỆT ĐỐI KHÔNG che nhân vật trung tâm.
+ * [5B-05]: Vẽ khóm dừa nhiệt đới bờ biển đẹp như tranh vẽ (3 tàu lá cong phiến bản rộng + chùm dừa + hoa dâm bụt)
  */
-export function createCherryBlossomBranch(scale: number = 1, flip: boolean = false): Container {
+export function drawSummerTropicalPalmCorner(
+  g: Graphics,
+  s: number = 1.0,
+  _inner?: { color: number; width: number }
+): void {
+  // 1. 3 Tàu lá dừa cong mềm mại tỏa ra 3 góc nghiêng 15°, 38°, 62°
+  const frondAngles = [0.26, 0.66, 1.08];
+  const frondLengths = [128 * s, 146 * s, 118 * s];
+
+  for (let fIdx = 0; fIdx < 3; fIdx++) {
+    const angle = frondAngles[fIdx]!;
+    const fLen = frondLengths[fIdx]!;
+
+    const midX = Math.cos(angle - 0.12) * (fLen * 0.55);
+    const midY = Math.sin(angle - 0.12) * (fLen * 0.55) + 12 * s;
+    const endX = Math.cos(angle) * fLen;
+    const endY = Math.sin(angle) * fLen + 28 * s;
+
+    // Sống lá dừa vuốt thon
+    g.moveTo(0, 0)
+      .quadraticCurveTo(midX, midY, endX, endY)
+      .stroke({ color: 0x4A2535, width: 4.8 * s, cap: 'round' });
+    g.moveTo(0, 0)
+      .quadraticCurveTo(midX, midY, endX, endY)
+      .stroke({ color: 0x8BC34A, width: 3.0 * s, cap: 'round' });
+
+    // Phiến lá bản rộng uốn cong mềm mại (curved tropical leaflets)
+    const leafletCount = 10;
+    for (let i = 2; i <= leafletCount; i++) {
+      const t = i / leafletCount;
+      const bx = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * midX + t * t * endX;
+      const by = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * midY + t * t * endY;
+
+      const leafLen = (18 + Math.sin(t * Math.PI) * 18) * s;
+      const leafAngle = angle + 0.45 + (t - 0.5) * 0.3;
+
+      const tipX = bx + Math.cos(leafAngle) * leafLen;
+      const tipY = by + Math.sin(leafAngle) * leafLen + 8 * s;
+
+      const cp1x = bx + Math.cos(leafAngle - 0.2) * (leafLen * 0.5);
+      const cp1y = by + Math.sin(leafAngle - 0.2) * (leafLen * 0.5);
+      const cp2x = bx + Math.cos(leafAngle + 0.2) * (leafLen * 0.5);
+      const cp2y = by + Math.sin(leafAngle + 0.2) * (leafLen * 0.5) + 3 * s;
+
+      g.moveTo(bx, by)
+        .bezierCurveTo(cp1x, cp1y, tipX, tipY - 2 * s, tipX, tipY)
+        .bezierCurveTo(cp2x, cp2y, bx + 2 * s, by + 2 * s, bx, by)
+        .closePath()
+        .fill(i % 2 === 0 ? 0x2E7D32 : 0x43A047)
+        .stroke({ color: 0x4A2535, width: 1.2 * s, join: 'round' });
+    }
+  }
+
+  // 2. Chùm 3 quả dừa xiêm tròn đầy ở ngay góc cuống lá
+  const drawPlumpCoconut = (cx: number, cy: number, r: number) => {
+    g.ellipse(cx, cy, r * 1.15, r * 0.95)
+      .fill(0xAED581)
+      .stroke({ color: 0x4A2535, width: 1.8 * s });
+    g.ellipse(cx - r * 0.3, cy - r * 0.3, r * 0.45, r * 0.25)
+      .fill(0xFDD835);
+    g.circle(cx + r * 0.4, cy - r * 0.2, 1.8 * s)
+      .fill(0x5D4037);
+  };
+  drawPlumpCoconut(20 * s, 18 * s, 8.5 * s);
+  drawPlumpCoconut(32 * s, 24 * s, 9.5 * s);
+  drawPlumpCoconut(22 * s, 32 * s, 8.0 * s);
+
+  // 3. Hai bông hoa Dâm Bụt & Hoa Sứ Nhiệt Đới
+  // Bông 1: Hoa Dâm Bụt đỏ cam cánh xòe
+  const hx = 42 * s;
+  const hy = 16 * s;
+  for (let a = 0; a < 5; a++) {
+    const ang = (a * 2 * Math.PI) / 5;
+    const px = hx + Math.cos(ang) * 9 * s;
+    const py = hy + Math.sin(ang) * 9 * s;
+    g.circle(px, py, 6 * s).fill(0xFF5252).stroke({ color: 0x4A2535, width: 1.2 * s });
+  }
+  g.circle(hx, hy, 4.5 * s).fill(0xFF7043);
+  g.moveTo(hx, hy)
+    .lineTo(hx + 14 * s, hy - 6 * s)
+    .stroke({ color: 0xFFD54F, width: 2.2 * s, cap: 'round' });
+  g.circle(hx + 14 * s, hy - 6 * s, 2 * s).fill(0xE91E63);
+
+  // Bông 2: Hoa Sứ Nhiệt Đới (Plumeria) cánh trắng nhụy vàng
+  const px = 14 * s;
+  const py = 44 * s;
+  for (let a = 0; a < 5; a++) {
+    const ang = (a * 2 * Math.PI) / 5 - 0.3;
+    const fx = px + Math.cos(ang) * 8 * s;
+    const fy = py + Math.sin(ang) * 8 * s;
+    g.ellipse(fx, fy, 6 * s, 4 * s).fill(0xFFFFFF).stroke({ color: 0x4A2535, width: 1.1 * s });
+  }
+  g.circle(px, py, 4 * s).fill(0xFBC02D);
+}
+
+/**
+ * 23. CÀNH CÂY TIỀN CẢNH ĐỒNG BỘ 4 MÙA (4Z-03)
+ * Thay thế hoàn toàn 3 quả bóng tròn cũ bằng tác phẩm cành cây nghệ thuật đung đưa theo gió:
+ * - 🌸 Xuân: Cành gỗ nâu uốn lượn điểm hoa Sakura 5 cánh có khấc chữ V, nhụy vàng hồng và nụ hoa nhỏ
+ * - ☀️ Hạ: Tàu lá dừa xẻ phiến cong mềm mại đung đưa trong nắng gió hè + chùm quả dừa non
+ * - 🍂 Thu: Cành phong đỏ 5 thùy đỏ cam + lá ngân hạnh vàng hình quạt óng ả
+ * - ❄️ Đông: Cành thông tuyết phủ dày phồng trắng tuyết + quả thông nâu & nhũ băng lấp lánh
+ */
+export function createCherryBlossomBranch(
+  scale: number = 1,
+  flip: boolean = false,
+  initialSeason: SeasonThemeId = 'spring'
+): Container {
   const c = new Container();
   c.label = 'CherryBlossomForegroundBranch';
   const g = new Graphics();
-  const h = 100 * scale;
-  const outer = StyleKit.getOuterStrokeOptions(h);
-  const inner = StyleKit.getInnerStrokeOptions(h);
-
-  // Cành gỗ nâu sẫm vươn từ mép ngoài
-  g.moveTo(0, 0)
-    .quadraticCurveTo(40 * scale, 15 * scale, 90 * scale, 45 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 2 * scale });
-  g.moveTo(45 * scale, 18 * scale)
-    .quadraticCurveTo(65 * scale, 5 * scale, 85 * scale, 12 * scale)
-    .stroke({ ...outer, width: strokeFor(h, false) + 1 * scale });
-
-  // Tán lá hồng rủ xuống (token theo E2)
-  g.circle(85 * scale, 35 * scale, 24 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-  g.circle(110 * scale, 48 * scale, 20 * scale).fill(WORLD_COLORS.coralHover).stroke(outer);
-  g.circle(70 * scale, 15 * scale, 18 * scale).fill(WORLD_COLORS.accentPink).stroke(outer);
-
-  // Hoa anh đào nở rộ trên cành
-  g.circle(75 * scale, 32 * scale, 6 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
-  g.circle(75 * scale, 32 * scale, 2.5 * scale).fill(WORLD_COLORS.butter);
-
-  g.circle(100 * scale, 42 * scale, 6.5 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
-  g.circle(100 * scale, 42 * scale, 2.5 * scale).fill(WORLD_COLORS.butter);
-
-  g.circle(58 * scale, 12 * scale, 5 * scale).fill(WORLD_COLORS.accentLotus).stroke(inner);
-  g.circle(58 * scale, 12 * scale, 2 * scale).fill(WORLD_COLORS.butter);
-
   c.addChild(g);
+
+  const s = scale;
+  const inner = { color: 0x6B3A5B, width: 1.2 * s };
+
+  const renderSeasonalBranch = (season: SeasonThemeId = 'spring') => {
+    g.clear();
+
+    if (season === 'spring') {
+      // 🌸 MÙA XUÂN: CÀNH HOA ANH ĐÀO SAKURA NGHỆ THUẬT
+      g.moveTo(0, 0)
+        .bezierCurveTo(35 * s, 12 * s, 70 * s, 26 * s, 105 * s, 48 * s)
+        .stroke({ color: 0x5D4037, width: 5.5 * s, cap: 'round' });
+      g.moveTo(48 * s, 18 * s)
+        .quadraticCurveTo(70 * s, 8 * s, 92 * s, 14 * s)
+        .stroke({ color: 0x5D4037, width: 3.8 * s, cap: 'round' });
+      g.moveTo(76 * s, 32 * s)
+        .quadraticCurveTo(90 * s, 44 * s, 108 * s, 62 * s)
+        .stroke({ color: 0x5D4037, width: 3.0 * s, cap: 'round' });
+      g.moveTo(25 * s, 8 * s)
+        .quadraticCurveTo(32 * s, 0 * s, 44 * s, 4 * s)
+        .stroke({ color: 0x5D4037, width: 2.2 * s, cap: 'round' });
+
+      const drawSakuraBlossom = (cx: number, cy: number, r: number, angleOffset: number = 0) => {
+        for (let i = 0; i < 5; i++) {
+          const a = angleOffset + (i * 2 * Math.PI) / 5 - Math.PI / 2;
+          const pDist = r * 0.72;
+          const px = cx + Math.cos(a) * pDist;
+          const py = cy + Math.sin(a) * pDist;
+          g.ellipse(px, py, r * 0.52, r * 0.38)
+            .fill(0xFFE5EC)
+            .stroke({ color: 0xF72585, width: 1.1 * s, alpha: 0.7 });
+        }
+        g.circle(cx, cy, r * 0.38).fill(0xF72585);
+        g.circle(cx, cy, r * 0.20).fill(0xFFE082);
+      };
+
+      drawSakuraBlossom(46 * s, 12 * s, 9.5 * s, 0.2);
+      drawSakuraBlossom(82 * s, 18 * s, 10.5 * s, 0.7);
+      drawSakuraBlossom(78 * s, 36 * s, 11.5 * s, -0.4);
+      drawSakuraBlossom(104 * s, 48 * s, 10.0 * s, 0.5);
+      drawSakuraBlossom(108 * s, 64 * s, 8.5 * s, -0.2);
+      drawSakuraBlossom(38 * s, 4 * s, 7.5 * s, 0.9);
+
+      g.circle(96 * s, 12 * s, 3.8 * s).fill(0xF72585).stroke(inner);
+      g.circle(115 * s, 68 * s, 3.5 * s).fill(0xF72585).stroke(inner);
+    } else if (season === 'summer') {
+      // ☀️ MÙA HẠ: KHÓM DỪA NHIỆT ĐỚI BỜ BIỂN & HOA DÂM BỤT (5B-05)
+      drawSummerTropicalPalmCorner(g, s, inner);
+    } else if (season === 'autumn') {
+      // 🍂 MÙA THU: CÀNH PHONG ĐỎ & LÁ NGÂN HẠNH VÀNG HÌNH QUẠT
+      g.moveTo(0, 0)
+        .bezierCurveTo(40 * s, 14 * s, 75 * s, 28 * s, 110 * s, 54 * s)
+        .stroke({ color: 0x5D4037, width: 4.8 * s, cap: 'round' });
+      g.moveTo(50 * s, 20 * s)
+        .quadraticCurveTo(72 * s, 12 * s, 96 * s, 18 * s)
+        .stroke({ color: 0x5D4037, width: 3.2 * s, cap: 'round' });
+
+      const drawMapleLeaf = (cx: number, cy: number, size: number, color: number) => {
+        g.moveTo(cx, cy)
+          .lineTo(cx - size * 0.5, cy - size * 0.4)
+          .lineTo(cx - size * 0.75, cy - size * 0.1)
+          .lineTo(cx - size * 0.35, cy + size * 0.2)
+          .lineTo(cx, cy - size * 0.9)
+          .lineTo(cx + size * 0.35, cy + size * 0.2)
+          .lineTo(cx + size * 0.75, cy - size * 0.1)
+          .lineTo(cx + size * 0.5, cy - size * 0.4)
+          .closePath()
+          .fill(color)
+          .stroke({ color: 0x5D4037, width: 1.4 * s });
+      };
+
+      const drawGinkgoLeaf = (cx: number, cy: number, r: number) => {
+        g.moveTo(cx, cy)
+          .arc(cx, cy, r, -Math.PI * 0.75, -Math.PI * 0.25)
+          .closePath()
+          .fill(0xFDD835)
+          .stroke({ color: 0xEF6C00, width: 1.2 * s });
+      };
+
+      drawMapleLeaf(45 * s, 16 * s, 14 * s, 0xD84315);
+      drawMapleLeaf(80 * s, 24 * s, 16 * s, 0xBF360C);
+      drawMapleLeaf(105 * s, 52 * s, 15 * s, 0xE65100);
+      drawMapleLeaf(72 * s, 42 * s, 13 * s, 0xEF6C00);
+
+      drawGinkgoLeaf(62 * s, 12 * s, 11 * s);
+      drawGinkgoLeaf(96 * s, 34 * s, 12 * s);
+      drawGinkgoLeaf(32 * s, 6 * s, 9.5 * s);
+    } else {
+      // ❄️ MÙA ĐÔNG: CÀNH THÔNG PHỦ TUYẾT DÀY & QUẢ THÔNG
+      g.moveTo(0, 0)
+        .bezierCurveTo(40 * s, 12 * s, 75 * s, 26 * s, 112 * s, 46 * s)
+        .stroke({ color: 0x4E342E, width: 5.2 * s, cap: 'round' });
+      g.moveTo(48 * s, 18 * s)
+        .quadraticCurveTo(70 * s, 8 * s, 94 * s, 12 * s)
+        .stroke({ color: 0x4E342E, width: 3.5 * s, cap: 'round' });
+
+      const drawPineCluster = (cx: number, cy: number, r: number) => {
+        g.ellipse(cx, cy + 4 * s, r, r * 0.65).fill(0x1B5E20).stroke({ color: 0x0D3311, width: 1.5 * s });
+      };
+      drawPineCluster(42 * s, 16 * s, 16 * s);
+      drawPineCluster(76 * s, 26 * s, 18 * s);
+      drawPineCluster(106 * s, 44 * s, 16 * s);
+      drawPineCluster(84 * s, 12 * s, 14 * s);
+
+      const drawSnowCap = (cx: number, cy: number, rx: number, ry: number) => {
+        g.ellipse(cx, cy - 3 * s, rx, ry)
+          .fill(0xFFFFFF)
+          .stroke({ color: 0xBBDEFB, width: 1.8 * s });
+        g.circle(cx - rx * 0.35, cy - 3 * s, ry * 0.6).fill(0xFFFFFF);
+        g.circle(cx + rx * 0.35, cy - 3 * s, ry * 0.55).fill(0xFFFFFF);
+      };
+      drawSnowCap(42 * s, 12 * s, 16 * s, 6 * s);
+      drawSnowCap(76 * s, 22 * s, 18 * s, 7 * s);
+      drawSnowCap(106 * s, 40 * s, 16 * s, 6 * s);
+      drawSnowCap(84 * s, 8 * s, 14 * s, 5.5 * s);
+
+      const drawPinecone = (cx: number, cy: number, r: number) => {
+        g.ellipse(cx, cy, r * 0.6, r).fill(0x5D4037).stroke({ color: 0x3E2723, width: 1.2 * s });
+      };
+      drawPinecone(56 * s, 28 * s, 6 * s);
+      drawPinecone(92 * s, 36 * s, 7 * s);
+
+      g.moveTo(76 * s, 34 * s).lineTo(74 * s, 44 * s).lineTo(78 * s, 34 * s).closePath().fill(0xE1F5FE);
+      g.moveTo(106 * s, 50 * s).lineTo(104 * s, 62 * s).lineTo(108 * s, 50 * s).closePath().fill(0xE1F5FE);
+    }
+  };
+
+  renderSeasonalBranch(initialSeason);
+  (c as any).updateSeason = renderSeasonalBranch;
+
   if (flip) {
     c.scale.x = -1;
   }

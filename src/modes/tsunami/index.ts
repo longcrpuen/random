@@ -20,6 +20,7 @@ import type { PersonSprite } from '../../world/person-sprite';
 import { assertTargetIsChosen } from '../../core/engine';
 import { captionsEnabled, getPanicLine } from '../../core/quips';
 import { store } from '../../core/store';
+import { CANVAS_LAYERS } from '../../core/layer-registry';
 
 export { computeBubbleLayout, type BubbleSlot };
 export { TsunamiWaterSplash, TsunamiDizzyStars } from './landing-effect';
@@ -230,11 +231,22 @@ export const tsunamiMode: TsunamiPickMode = {
 
     const reducedEffects = ctx.config.reducedEffects ?? false;
 
-    // Thu thập danh sách nhân vật
-    const allSprites = [...worldScene.crowdManager.sprites];
+    // Thu thập danh sách nhân vật (5A-06: getAllStreetSprites)
+    const allSprites = worldScene.crowdManager.getAllStreetSprites
+      ? worldScene.crowdManager.getAllStreetSprites()
+      : [...worldScene.crowdManager.sprites];
     const chosenIds = new Set(chosen.map((p) => p.id));
     const chosenSprites = allSprites.filter((s) => !s.isFiller && chosenIds.has(s.id));
     const nonChosenSprites = allSprites.filter((s) => s.isFiller || !chosenIds.has(s.id));
+
+    // [4Y-11 FIX]: KHÓA CHẶT VÀ XÓA SẠCH MỌI BOX CHAT / BONG BÓNG THOẠI CỦA NHỮNG NGƯỜI ĐƯỢC CHỌN (chosen)!
+    // Tuyệt đối không để người được chọn (dù bốc 1 người hay nhiều người) phát thoại làm lộ kết quả!
+    for (const victim of chosenSprites) {
+      victim.isSpeechBlocked = true;
+      victim.clearSpeechBubble?.();
+      speech.clearForActor?.(victim.id);
+      stage.hideWinnerNamePill?.(victim.id);
+    }
 
     // Lưu lại vị trí ban đầu của mọi người để phục hồi sạch sẽ sau khi nước rút
     const initialPositions = new Map<
@@ -385,9 +397,10 @@ export const tsunamiMode: TsunamiPickMode = {
             }
           });
 
-          // 4. Thoại qua Speech API chuẩn mực
-          const speaker = chosenSprites[0] || allSprites[0];
-          if (speaker && captionsEnabled(ctx.config)) {
+          // 4. Thoại qua Speech API chuẩn mực: CHỈ người ngoài danh sách chosen (bystanders) mới được nói!
+          const bystanders = allSprites.filter((s) => !chosenIds.has(s.id));
+          if (captionsEnabled(ctx.config) && bystanders.length > 0) {
+            const speaker = bystanders[Math.floor(Math.random() * bystanders.length)]!;
             const panicLine =
               getPanicLine('tsunami', ctx.config) || 'Ủa nước ở đâu rỉ ra từ cống vậy nè?!';
             speech.say(speaker.id, panicLine, {
@@ -663,7 +676,7 @@ export const tsunamiMode: TsunamiPickMode = {
       // GIAI ĐOẠN 2: 880ms, nước rút từ 0.76 xuống 0.16 trong suốt quá trình bóng nổ & người rơi
       const timeStage2 = timeDrainStart + durStage1;
       const fxLayer = new Graphics();
-      fxLayer.zIndex = 98000;
+      fxLayer.zIndex = CANVAS_LAYERS.MODE_FOREGROUND_FX;
       worldScene.ufoLayer.addChild(fxLayer);
       bubbleFxLayers.push(fxLayer);
 
@@ -918,6 +931,9 @@ export const tsunamiMode: TsunamiPickMode = {
         }
       );
 
+      // 4Y-08: Phát âm thanh chúc mừng chiến thắng (claw_win + result_pop)
+      audio.play('claw_win');
+      audio.play('result_pop');
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       // Dọn dẹp an toàn tuyệt đối mọi tài nguyên theo hợp đồng

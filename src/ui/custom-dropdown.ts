@@ -10,6 +10,7 @@
  */
 
 import { icons } from './icons';
+import { DOM_Z_INDEX } from '../core/layer-registry';
 
 export interface DropdownOption {
   value: string;
@@ -187,8 +188,11 @@ export class CustomDropdown {
     // Va chạm: Nếu ở dưới không đủ chỗ hoặc trigger nằm ở 35% đáy màn hình -> bung lên trên (drop-up)
     const shouldDropUp = spaceBelow < menuHeight + 12 || triggerRect.bottom > viewportHeight * 0.65;
 
+    const inElevatedModal = this.trigger.closest?.('.modal, .list-modal, .settings-modal, .result-modal, [role="dialog"], .member-row');
+    const zIndex = inElevatedModal ? 750 : DOM_Z_INDEX.DROPDOWN_POPOVER;
+
     this.menu.style.position = 'fixed';
-    this.menu.style.zIndex = '9999';
+    this.menu.style.zIndex = String(zIndex);
 
     if (shouldDropUp && spaceAbove > 80) {
       this.menu.style.top = 'auto';
@@ -217,7 +221,13 @@ export class CustomDropdown {
     if (this.isOpen) return;
     this.isOpen = true;
     this.root.classList.add('is-open');
+    this.root.classList.add('open');
     this.root.setAttribute('aria-expanded', 'true');
+    this.root.setAttribute('data-open', 'true');
+    const row = this.trigger.closest?.('.member-row');
+    if (row) {
+      row.classList.add('dropdown-active');
+    }
     this.focusedIndex = this.options.findIndex((o) => o.value === this.selectedValue);
 
     // Gắn vào body (Portal)
@@ -259,7 +269,13 @@ export class CustomDropdown {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.root.classList.remove('is-open');
+    this.root.classList.remove('open');
     this.root.setAttribute('aria-expanded', 'false');
+    this.root.removeAttribute('data-open');
+    const row = this.trigger.closest?.('.member-row');
+    if (row) {
+      row.classList.remove('dropdown-active');
+    }
 
     this.menu.style.display = 'none';
     if (this.menu.parentElement) {

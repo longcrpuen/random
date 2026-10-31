@@ -1,7 +1,13 @@
 import { Container, Graphics } from 'pixi.js';
+import {
+  SeasonThemeManager,
+  getSeasonTheme,
+  drawSeasonParticleShape,
+  type SeasonThemeId,
+} from '../../world/style/season-themes';
 
 /**
- * Dữ liệu của một cánh hoa đào trong cơn lốc Oogway
+ * Dữ liệu của một cánh hoa / chiếc lá / bông tuyết trong cơn lốc Oogway
  */
 export interface PeachPetalItem {
   sprite: Graphics;
@@ -26,9 +32,9 @@ export const PEACH_COLORS = [
 ];
 
 /**
- * Hiệu ứng Lốc Xoáy Cánh Hoa Đào Oogway (Oogway Peach Blossom Vortex) — Phase 4.A (4A-14)
+ * Hiệu ứng Lốc Xoáy Oogway Đa Mùa (Oogway Seasonal Vortex) — Phase 4.A & 4.Z (4Z-07)
  * - Tái hiện phân cảnh Đại sư Oogway đắc đạo (Kung Fu Panda 2008)
- * - 50–65 cánh hoa đào vector bầu dục có khía chữ V ở đỉnh
+ * - 50–65 hạt theo mùa (Xuân: Hoa đào, Hạ: Lá xanh, Thu: Phong đỏ/ngân hạnh, Đông: Bông tuyết)
  * - Xoắn ốc trụ 3D (helical vortex) lượn quanh thân Cụ Chó (trước ngực và sau lưng)
  */
 export class OogwayPeachVortex {
@@ -38,9 +44,11 @@ export class OogwayPeachVortex {
 
   public petals: PeachPetalItem[] = [];
   public readonly petalCount: number = 58; // 50–65 cánh hoa theo spec
+  public currentSeason: SeasonThemeId = 'spring';
 
-  constructor(count: number = 58) {
+  constructor(count: number = 58, season?: SeasonThemeId) {
     this.petalCount = Math.max(50, Math.min(65, count));
+    this.currentSeason = season || SeasonThemeManager.getSeason();
     this.rootContainer.label = 'OogwayPeachVortex';
     this.backContainer.label = 'Vortex_BackLayer';
     this.frontContainer.label = 'Vortex_FrontLayer';
@@ -51,33 +59,53 @@ export class OogwayPeachVortex {
     this.initPetals();
   }
 
+  public setSeason(seasonId: SeasonThemeId): void {
+    if (this.currentSeason === seasonId && this.petals.length > 0) return;
+    this.currentSeason = seasonId;
+    this.initPetals();
+  }
+
   private initPetals(): void {
+    // Xóa các hạt cũ nếu có
+    this.backContainer.removeChildren();
+    this.frontContainer.removeChildren();
+    this.petals.forEach((p) => p.sprite.destroy());
+    this.petals = [];
+
+    const theme = getSeasonTheme(this.currentSeason);
+    const palette = theme.particlePalette || PEACH_COLORS;
+
     const strokeOptions = {
       width: 1.0,
-      color: 0x9c6a8b, // Hồng mận nhạt 0x9C6A8B (strokeAlpha = 0.35 cho cánh hoa huyền ảo - 4B-05)
+      color: 0x6B3A5B,
       alpha: 0.35,
       join: 'round' as const,
       cap: 'round' as const,
     };
 
     for (let i = 0; i < this.petalCount; i++) {
-      const color = PEACH_COLORS[i % PEACH_COLORS.length]!;
+      const color = palette[i % palette.length]!;
       const baseAlpha = 0.32 + Math.random() * 0.30; // 0.32 .. 0.62
       const g = new Graphics();
 
-      // Vẽ hình cánh hoa đào bầu dục có khía chữ V nhỏ ở đầu cánh (notched sakura petal)
-      g.poly([
-        0, 8,      // Đáy cánh hoa nhọn nhẹ
-        -5.5, 1,   // Bụng trái bầu tròn
-        -4.5, -6,  // Vai trái
-        -2, -8.5,  // Đỉnh thùy trái
-        0, -6,     // Khía chữ V ở đỉnh
-        2, -8.5,   // Đỉnh thùy phải
-        4.5, -6,   // Vai phải
-        5.5, 1,    // Bụng phải bầu tròn
-      ])
-        .fill(color)
-        .stroke(strokeOptions);
+      if (theme.particleShape === 'sakura') {
+        // Vẽ hình cánh hoa đào bầu dục có khía chữ V nhỏ ở đầu cánh (notched sakura petal)
+        g.poly([
+          0, 8,      // Đáy cánh hoa nhọn nhẹ
+          -5.5, 1,   // Bụng trái bầu tròn
+          -4.5, -6,  // Vai trái
+          -2, -8.5,  // Đỉnh thùy trái
+          0, -6,     // Khía chữ V ở đỉnh
+          2, -8.5,   // Đỉnh thùy phải
+          4.5, -6,   // Vai phải
+          5.5, 1,    // Bụng phải bầu tròn
+        ])
+          .fill(color)
+          .stroke(strokeOptions);
+      } else {
+        // Vẽ hình dáng hạt theo mùa (Hạ: lá xanh, Thu: lá phong, Đông: bông tuyết)
+        drawSeasonParticleShape(g, theme.particleShape, 0, 0, 8.5, 0, color, 1.0, 0x6B3A5B);
+      }
 
       // Tham số xoắn ốc phân bố đều
       const fraction = i / this.petalCount;
@@ -105,7 +133,7 @@ export class OogwayPeachVortex {
   }
 
   /**
-   * Cập nhật chuyển động xoắn ốc 3D của các cánh hoa quanh tâm Cụ Chó
+   * Cập nhật chuyển động xoắn ốc 3D của các cánh hoa/lá/tuyết quanh tâm Cụ Chó
    * @param dt Thời gian delta (giây)
    * @param elapsed Tổng thời gian đã trôi qua (giây)
    * @param dogX Tọa độ X của tâm Cụ Chó (mặc định 0 nếu nằm trong container Cụ Chó)

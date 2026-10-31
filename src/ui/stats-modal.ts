@@ -1,6 +1,7 @@
 import { store } from '../core/store';
 import { PickEngine } from '../core/engine';
 import type { Person, PickResult } from '../core/types';
+import { DOM_Z_INDEX } from '../core/layer-registry';
 
 export class PickStatsModal {
   private backdrop: HTMLElement | null = null;
@@ -9,6 +10,10 @@ export class PickStatsModal {
 
   public show(): void {
     this.close();
+
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('modal-open');
+    }
 
     const backdrop = document.createElement('div');
     backdrop.id = 'pick-stats-modal';
@@ -19,9 +24,10 @@ export class PickStatsModal {
       left: 0;
       width: 100vw;
       height: 100vh;
-      background: rgba(43, 18, 36, 0.65);
-      backdrop-filter: blur(4px);
-      z-index: 99999;
+      background: rgba(38, 18, 28, 0.58);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      z-index: ${DOM_Z_INDEX.MODAL_BACKDROP};
       display: flex;
       align-items: center;
       justify-content: center;
@@ -39,6 +45,9 @@ export class PickStatsModal {
   }
 
   public close(): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('modal-open');
+    }
     if (this.backdrop && this.backdrop.parentElement) {
       this.backdrop.parentElement.removeChild(this.backdrop);
     }

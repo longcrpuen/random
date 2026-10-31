@@ -1,5 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_COLORS } from '../types';
+import { getSeasonTheme, drawSeasonParticleShape } from '../style/season-themes';
+import { store } from '../../core/store';
 
 /**
  * HỆ THỐNG HẠT CÁNH HOA ANH ĐÀO RƠI NHẸ (SAKURA PETALS SYSTEM - MỤC 3.3)
@@ -105,16 +107,22 @@ export class SakuraPetalsSystem {
         continue;
       }
 
-      // Màu cánh hoa theo chủng loại
-      let petalColor: number = WORLD_COLORS.accentPink;
-      if (cType === 1) petalColor = WORLD_COLORS.accentLotus;
-      if (cType === 2) petalColor = 0xffccd5;
+      // Màu hạt / cánh hoa / lá / tuyết theo 4 Mùa
+      const currentTheme = getSeasonTheme(store.getState()?.config?.seasonTheme);
+      const palette = currentTheme.particlePalette;
+      const petalColor = palette[cType % palette.length] ?? WORLD_COLORS.accentPink;
 
-      // Vẽ cánh hoa hình oval uốn lượn phong cách StyleKit
-      this.graphics
-        .ellipse(px, py, s * 1.3, s * 0.75)
-        .fill({ color: petalColor, alpha: a })
-        .stroke({ width: 0.9, color: WORLD_COLORS.strokePlum, alpha: a * 0.5 });
+      // Vẽ hình hạt theo hình dạng 4 Mùa
+      drawSeasonParticleShape(
+        this.graphics,
+        currentTheme.particleShape,
+        px,
+        py,
+        s * 1.3,
+        this.rot[i] ?? 0,
+        petalColor,
+        a
+      );
     }
   }
 

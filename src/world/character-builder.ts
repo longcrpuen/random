@@ -17,6 +17,7 @@ export const PERSON_LAYERS = {
   UNDERWEAR: 40,
   TORSO: 45,
   PELVIS: 48,
+  BOTTOMS: 50,
   SHIRT_HEM: 52,
   NEAR_PANT_LEG: 58,
   NEAR_LEG: 60,
@@ -31,8 +32,8 @@ export const CHARACTER_Z_LAYERS = {
   BACK_ARM: 20,
   BACK_LEG: 30,
   LEGS: 30,
-  FRONT_LEG: 38,
-  UNDERWEAR: 40,
+  FRONT_LEG: 34,
+  UNDERWEAR: 44,
   BOTTOMS: 50,
   TORSO: 60,
   FRONT_ARM: 70,
@@ -122,6 +123,9 @@ export interface BuiltCharacter {
   backHairContainer: Container;
   leftArm: Container;
   rightArm: Container;
+  leftForearm?: Container;
+  rightForearm?: Container;
+  phoneGfx?: Graphics;
   frontArm?: Container;
   backArm?: Container;
   leftLeg: Container;
@@ -1605,6 +1609,7 @@ export function buildCharacter(
   bodyContainer.addChild(shirtHemContainer);
 
   // --- HAI TAY (ARMS) — 4H-01: Khớp vai đặt tại (±10.2, ARM_Y = -10.0) sát mép vai torso ---
+  // 4Z-09: Cánh tay 2 khúc (Upper Arm + Forearm) cử động mượt mà, gập cẳng tay tự nhiên
   const leftArm = new Container();
   const rightArm = new Container();
   leftArm.position.set(-10.2, ARM_Y);
@@ -1613,21 +1618,58 @@ export function buildCharacter(
   leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
   rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
 
-  const drawArm = (arm: Container, isLeft: boolean) => {
-    const g = new Graphics();
-    g.roundRect(isLeft ? -4 : 0, 0, 5, 8, 2)
+  const leftForearm = new Container();
+  const rightForearm = new Container();
+  const phoneGfx = new Graphics();
+
+  const drawArticulatedArm = (arm: Container, forearm: Container, isLeft: boolean) => {
+    // 1. Cánh tay trên (Upper Arm): từ vai xuống khuỷu tay
+    const upperGfx = new Graphics();
+    upperGfx.roundRect(isLeft ? -4 : 0, 0, 5, 8, 2)
       .fill(config.shirtColor)
       .stroke(strokeThick);
-    g.roundRect(isLeft ? -4 : 0, 8, 4.5, 12, 2)
+    upperGfx.roundRect(isLeft ? -4 : 0, 8, 4.5, 2.5, 1)
       .fill(config.skinColor)
       .stroke(strokeThick);
-    g.circle(isLeft ? -2 : 2, 21, 3.5)
+    arm.addChild(upperGfx);
+
+    // 2. Cẳng tay dưới (Forearm): khớp khuỷu tay đặt tại y = 9.5
+    forearm.position.set(0, 9.5);
+    const forearmGfx = new Graphics();
+    forearmGfx.roundRect(isLeft ? -4 : 0, 0, 4.5, 10.5, 2)
       .fill(config.skinColor)
       .stroke(strokeThick);
-    arm.addChild(g);
+    forearmGfx.circle(isLeft ? -2 : 2, 11.5, 3.5)
+      .fill(config.skinColor)
+      .stroke(strokeThick);
+    forearm.addChild(forearmGfx);
+    arm.addChild(forearm);
   };
-  drawArm(leftArm, true);
-  drawArm(rightArm, false);
+
+  drawArticulatedArm(leftArm, leftForearm, true);
+  drawArticulatedArm(rightArm, rightForearm, false);
+
+  // 5A-07: Gắn điện thoại vào đúng bàn tay cẳng tay phải (Forearm)
+  // Điện thoại dựng nghiêng nhẹ hướng vào mặt (~-16°), màn hình sáng dịu, bàn tay tròn ôm mép dưới
+  phoneGfx.position.set(2, 11.5);
+  phoneGfx.rotation = -0.28; // ~-16° nghiêng nhẹ hướng lên mắt nhân vật
+  // Thân máy / viền tối
+  phoneGfx.roundRect(-3.7, -10.5, 7.5, 12.5, 2.2)
+    .fill(0x37474F)
+    .stroke({ width: 1.2, color: 0x263238 });
+  // Màn hình sáng dịu cyan/pastel
+  phoneGfx.roundRect(-2.7, -9.5, 5.5, 8.5, 1.2)
+    .fill(0xE0F7FA);
+  // Vệt phản chiếu ánh sáng màn hình
+  phoneGfx.circle(0, -5, 3.5)
+    .fill({ color: 0xFFFFFF, alpha: 0.25 });
+  // Bàn tay tròn nhỏ ôm mép dưới điện thoại
+  phoneGfx.circle(0, 1.0, 2.6)
+    .fill(config.skinColor)
+    .stroke({ width: 1.5, color: 0x4A2535 });
+  phoneGfx.visible = false;
+  rightForearm.addChild(phoneGfx);
+
   bodyContainer.addChild(leftArm, rightArm);
 
   // --- ĐẦU & KHUÔN MẶT (4H-01: HEAD & FACE - TÂM ĐẦU TẠI (0, HEAD_Y = -26.0)) ---
@@ -1709,6 +1751,9 @@ export function buildCharacter(
     backHairContainer,
     leftArm,
     rightArm,
+    leftForearm,
+    rightForearm,
+    phoneGfx,
     leftLeg,
     rightLeg,
     leftPantLeg,
@@ -1826,8 +1871,13 @@ export function renderPortrait(person: Person, size: number = 96): Container {
  * Xuất ảnh chân dung dạng data URL (SVG vector) dùng cho thẻ HTML <img> hoặc popup kết quả
  */
 export function renderPortraitDataUrl(person: Person, size: number = 96): string {
-  if (person.avatar && person.avatar.trim().length > 0) {
-    return person.avatar;
+  const customOrAvatar = person.customAvatar || person.avatar || person.avatarUrl;
+  if (customOrAvatar && customOrAvatar.trim().length > 0) {
+    return customOrAvatar;
+  }
+  if (person.presetId && person.presetId !== 'default') {
+    const preset = getPresetById(person.presetId);
+    if (preset) return preset.previewSvg;
   }
 
   const seed = getPersonSeed(person);

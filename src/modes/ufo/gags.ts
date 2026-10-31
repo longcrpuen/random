@@ -178,7 +178,7 @@ export class UFOGagManager {
         const detachedPants = sprite.detachPants(colorToken);
         if (detachedPants) {
           sprite.setPose?.('ufoMaleFlail', { keepGag: true, lock: true, force: true });
-          detachedPants.zIndex = 9000;
+          detachedPants.zIndex = 10;
           this.flyingPropsContainer.sortableChildren = true;
           this.flyingPropsContainer.addChild(detachedPants);
           this.flyingProps.push({
@@ -258,7 +258,7 @@ export class UFOGagManager {
         prop.container.y += (targetY - prop.container.y) * Math.min(1, 0.25 * delta * 60);
         prop.container.rotation = Math.sin(time * 8 + idx) * 0.55;
         prop.container.scale.set(Math.max(0.45, 0.85 - Math.min(0.35, time * 0.05)));
-        prop.container.zIndex = 9000;
+        prop.container.zIndex = 10;
         if (!victim.root.visible || victim.isCaptured === false) {
           prop.targetSprite = undefined;
         }

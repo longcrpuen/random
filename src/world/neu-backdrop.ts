@@ -40,6 +40,8 @@ import {
   createCherryBlossomTree,
 } from './props';
 import { createTOKTSignatureMonument, type TOKTMonumentController } from './tokt-monument';
+import { SeasonThemeManager, type SeasonThemeId } from './style/season-themes';
+import { createDreamyPoeticHorizon, type DreamyPoeticHorizonController } from './scene/dreamy-horizon';
 
 /**
  * HẰNG SỐ DẤU ẤN VĂN HÓA & LỊCH SỬ ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU)
@@ -54,7 +56,7 @@ export const TRIBUTE_TEXT = 'Chúc mừng 20/10';
 /**
  * Biến toàn cục và hàm chuyển đổi Băng rôn Tri ân 20/10
  */
-let _tributeBannerActive: boolean = true;
+let _tributeBannerActive: boolean = false;
 let _tributeBannerContainerRef: Container | null = null;
 let _toktCelebrationRef: Container | null = null;
 
@@ -65,7 +67,8 @@ export function isTributeBannerActive(): boolean {
 export function registerToktCelebrationRef(c: Container | null): void {
   _toktCelebrationRef = c;
   if (_toktCelebrationRef) {
-    _toktCelebrationRef.visible = _tributeBannerActive;
+    const isTokt = typeof store !== 'undefined' ? Boolean(store.getState()?.config?.toktMode) : true;
+    _toktCelebrationRef.visible = Boolean(_tributeBannerActive && isTokt);
   }
 }
 
@@ -75,7 +78,7 @@ export function setTributeBanner(active: boolean): void {
     _tributeBannerContainerRef.visible = active;
   }
   if (_toktCelebrationRef) {
-    _toktCelebrationRef.visible = active;
+    _toktCelebrationRef.visible = Boolean(active);
   }
   if (typeof window !== 'undefined' && window.dispatchEvent) {
     window.dispatchEvent(new CustomEvent('tribute-banner:changed', { detail: { active } }));
@@ -212,15 +215,25 @@ export const campusHierarchyState: NEUCampusHierarchyState = {
 let activeNeuCampusRoot: Container | null = null;
 let activeToaA2Root: Container | null = null;
 let activeNhaVanHoaRoot: Container | null = null;
+let activeNvhForecourt: Container | null = null;
+let activeA2Forecourt: Container | null = null;
+let activeDreamyHorizonController: DreamyPoeticHorizonController | null = null;
+let activeSkylineRedraw: (() => void) | null = null;
 
 export function registerCampusHierarchyRoots(
   campusRoot: Container | null,
   toaA2Root: Container | null,
-  nhaVanHoaRoot: Container | null
+  nhaVanHoaRoot: Container | null,
+  nvhForecourt: Container | null = null,
+  a2Forecourt: Container | null = null,
+  dreamyHorizon: DreamyPoeticHorizonController | null = null
 ): void {
   activeNeuCampusRoot = campusRoot;
   activeToaA2Root = toaA2Root;
   activeNhaVanHoaRoot = nhaVanHoaRoot;
+  activeNvhForecourt = nvhForecourt;
+  activeA2Forecourt = a2Forecourt;
+  activeDreamyHorizonController = dreamyHorizon;
   syncCampusHierarchyVisibility();
 }
 
@@ -235,6 +248,22 @@ export function syncCampusHierarchyVisibility(): void {
   }
   if (activeNhaVanHoaRoot) {
     activeNhaVanHoaRoot.visible = isMasterOn && campusHierarchyState.nhaVanHoaEnabled;
+  }
+  if (activeNvhForecourt) {
+    activeNvhForecourt.visible = isMasterOn && campusHierarchyState.nhaVanHoaEnabled;
+  }
+  if (activeA2Forecourt) {
+    activeA2Forecourt.visible = isMasterOn && campusHierarchyState.toaA2Enabled;
+  }
+  if (activeDreamyHorizonController) {
+    activeDreamyHorizonController.syncVisibility(
+      isMasterOn,
+      campusHierarchyState.nhaVanHoaEnabled,
+      campusHierarchyState.toaA2Enabled
+    );
+  }
+  if (activeSkylineRedraw) {
+    activeSkylineRedraw();
   }
 
   for (const [k, v] of Object.entries(campusHierarchyState.a2Details)) {
@@ -913,7 +942,7 @@ export function createToaA2(scale: number = 1): Container {
 
   // 4I-02: campusCherryTree ẩn hoàn toàn khỏi view để không bay lơ lửng ngang tầng 4 Tòa A2,
   // nhưng bảo toàn cấu trúc layerTrees cho các module tham chiếu:
-  const campusCherryTree = createCherryBlossomTree(scale * 0.92, 'young');
+  const campusCherryTree = createCherryBlossomTree(scale * 0.92, 'young', undefined, 6);
   campusCherryTree.label = 'campusCherryTree';
   campusCherryTree.visible = false;
   campusCherryTree.renderable = false;
@@ -1032,9 +1061,9 @@ export function createStanfordPhoVongStall(scale: number = 1): Container {
   }
   g.roundRect(-awW / 2, -50 * scale, awW, awH, 4 * scale).stroke(outer);
 
-  // Biển hiệu gỗ "Stanford Phố Vọng"
-  const signW = 86 * scale;
-  const signH = 22 * scale;
+  // Biển hiệu gỗ "Stanford Phố Vọng" (mở rộng width: 96*scale, height: 20*scale)
+  const signW = 96 * scale;
+  const signH = 20 * scale;
   const signX = -signW / 2;
   const signY = -22 * scale;
 
@@ -1064,17 +1093,18 @@ export function createStanfordPhoVongStall(scale: number = 1): Container {
 
   c.addChild(g);
 
-  // Chữ trên biển hiệu dùng Text Auto-Fit
+  // Chữ trên biển hiệu dùng Text Auto-Fit căn chính giữa tâm
   const signText = createAutoFitText(STANFORD_SIGN_TEXT, {
     maxWidth: signW - 10 * scale,
     maxHeight: signH - 4 * scale,
-    initialFontSize: 8.5 * scale,
+    initialFontSize: 9.5 * scale,
     minFontSize: 5 * scale,
+    fontFamily: '"Be Vietnam Pro", sans-serif',
     fill: STROKE_COLOR,
     fontWeight: '700',
   });
-  signText.x = 0;
-  signText.y = Math.round(signY + signH / 2);
+  signText.x = Math.round(signX + signW / 2);
+  signText.y = Math.round(signY + signH / 2 + 0.5 * scale);
   c.addChild(signText);
 
   backdropRegistry.registerLandmark('stanfordStall', c);
@@ -1111,8 +1141,19 @@ export function createBusStopShelter(scale: number = 1): Container {
     .fill(WORLD_COLORS.mint)
     .stroke(outer);
 
-  // Vách kính sau trong suốt
-  g.roundRect(14 * scale, 4 * scale, w - 28 * scale, h - 24 * scale, 4 * scale)
+  // 4Z-13: Khung pano / bảng tên trạm xe buýt viền gọn gàng ngay dưới mái che
+  const panelW = w - 24 * scale;
+  const panelH = 15 * scale;
+  const panelX = 12 * scale;
+  const panelY = 5 * scale;
+  g.roundRect(panelX, panelY, panelW, panelH, 3.5 * scale)
+    .fill(WORLD_COLORS.surfaceCard)
+    .stroke(inner);
+
+  // Vách kính sau trong suốt (bắt đầu dưới bảng tên)
+  const glassY = panelY + panelH + 2 * scale;
+  const glassH = h - glassY - 6 * scale;
+  g.roundRect(14 * scale, glassY, w - 28 * scale, glassH, 4 * scale)
     .fill({ color: 0xffffff, alpha: 0.6 })
     .stroke(inner);
 
@@ -1123,16 +1164,17 @@ export function createBusStopShelter(scale: number = 1): Container {
 
   // Biển tròn cắm bên cạnh trạm xe buýt
   const poleX = w + 12 * scale;
-  g.rect(poleX - 2 * scale, -24 * scale, 4 * scale, h + 24 * scale).fill(STROKE_COLOR);
-  g.circle(poleX, -24 * scale, 15 * scale)
+  const signCircleY = -24 * scale;
+  g.rect(poleX - 2 * scale, signCircleY, 4 * scale, h - signCircleY).fill(STROKE_COLOR);
+  g.circle(poleX, signCircleY, 15 * scale)
     .fill(WORLD_COLORS.butter)
     .stroke(outer);
-  g.circle(poleX, -24 * scale, 12 * scale)
+  g.circle(poleX, signCircleY, 12 * scale)
     .fill(WORLD_COLORS.dangerSoft);
 
   c.addChild(g);
 
-  // Auto-fit text "207" trên biển tròn
+  // Auto-fit text "207" trên biển tròn: căn chính giữa tâm hình tròn + 0.5px
   const busText = createAutoFitText('207', {
     maxWidth: 20 * scale,
     maxHeight: 18 * scale,
@@ -1141,20 +1183,37 @@ export function createBusStopShelter(scale: number = 1): Container {
     fontWeight: '800',
   });
   busText.x = Math.round(poleX);
-  busText.y = Math.round(-24 * scale);
+  busText.y = Math.round(signCircleY + 0.5 * scale);
   c.addChild(busText);
 
-  // Auto-fit text "207 GIẢI PHÓNG" trên nóc trạm
+  // Auto-fit text "207 GIẢI PHÓNG" chính giữa pano bảng tên trạm
   const stopText = createAutoFitText(NEU_BUS_STOP_TEXT, {
-    maxWidth: w - 30 * scale,
-    maxHeight: 12 * scale,
-    initialFontSize: 7.5 * scale,
+    maxWidth: panelW - 10 * scale,
+    maxHeight: panelH - 3 * scale,
+    initialFontSize: 8.0 * scale,
+    minFontSize: 5 * scale,
     fill: STROKE_COLOR,
-    fontWeight: '700',
+    fontWeight: '800',
   });
-  stopText.x = Math.round(w / 2);
-  stopText.y = Math.round(16 * scale);
+  stopText.x = Math.round(panelX + panelW / 2);
+  stopText.y = Math.round(panelY + panelH / 2 + 0.5 * scale);
   c.addChild(stopText);
+
+  // 4Z-04: Lớp tuyết đọng trên mái trạm xe buýt 207 khi mùa đông
+  const snowRoofG = new Graphics();
+  snowRoofG.label = 'snowRoofG';
+  snowRoofG
+    .roundRect(-2 * scale, -13 * scale, w + 4 * scale, 7 * scale, 3.5 * scale)
+    .fill(0xffffff)
+    .stroke({ color: 0x90caf9, width: 1.2 * scale });
+  c.addChild(snowRoofG);
+
+  const updateSeasonBusStop = (season?: SeasonThemeId) => {
+    const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
+    snowRoofG.visible = sId === 'winter';
+  };
+  (c as any).updateSeason = updateSeasonBusStop;
+  updateSeasonBusStop();
 
   backdropRegistry.registerLandmark('busStop', c);
   return c;
@@ -1165,35 +1224,80 @@ export function createBusStopShelter(scale: number = 1): Container {
  */
 export function createDistantHanoiSkyline(width: number, plazaTopY: number): Container {
   const c = new Container();
+  c.label = 'distantHanoiSkyline';
   const g = new Graphics();
-  const inner = StyleKit.getInnerStrokeOptions(60);
-
-  const houseW = 85;
-  // Bao phủ cực đại từ -500 đến ít nhất 4500px, đảm bảo 21:9 và 32:9 không bao giờ hở mảng trắng
-  const startX = -500;
-  const endX = Math.max(width + 600, 4500);
-  const totalSpan = endX - startX;
-  const numBlocks = Math.ceil(totalSpan / houseW) + 2;
-
-  for (let i = 0; i < numBlocks; i++) {
-    const hx = startX + i * houseW;
-    const hHeight = 55 + ((i * 37) % 50);
-    const hColor = i % 2 === 0 ? 0xf7ede6 : 0xf2ded6;
-
-    // Khối nhà cao tầng xa mờ
-    g.roundRect(hx, plazaTopY - 105 - hHeight, houseW - 10, hHeight + 45, 5)
-      .fill(hColor)
-      .stroke(inner);
-
-    // Mái hoặc ăng-ten nhỏ
-    if (i % 2 === 1) {
-      g.moveTo(hx + houseW / 2, plazaTopY - 105 - hHeight)
-        .lineTo(hx + houseW / 2, plazaTopY - 117 - hHeight)
-        .stroke(inner);
-    }
-  }
-
   c.addChild(g);
+
+  const redrawSkyline = () => {
+    g.clear();
+    const isMasterOn = campusHierarchyState.bgNeuEnabled;
+    const isHallAOn = isMasterOn && campusHierarchyState.nhaVanHoaEnabled;
+    const isA2On = isMasterOn && campusHierarchyState.toaA2Enabled;
+
+    const inner = StyleKit.getInnerStrokeOptions(60);
+    const houseW = 85;
+    const startX = -500;
+    const endX = Math.max(width + 600, 4500);
+
+    // 5A-04: Nếu cả 2 công trình NEU đều ẩn (bgNeu === false):
+    // Thay thế toàn bộ các khối chữ nhật thô cứng bằng Dải Núi Mờ Sương & Biển Mây Đa Lớp
+    if (!isHallAOn && !isA2On) {
+      // 1. Dãy núi mờ sương (Pastel Misty Horizon Hills)
+      const mountainH = 65;
+      g.moveTo(startX, plazaTopY - 105)
+        .bezierCurveTo(startX + 300, plazaTopY - 105 - mountainH, startX + 700, plazaTopY - 80 - mountainH, startX + 1100, plazaTopY - 105);
+      for (let mx = startX + 1100; mx < endX; mx += 800) {
+        g.bezierCurveTo(mx + 250, plazaTopY - 105 - mountainH * 0.9, mx + 550, plazaTopY - 95 - mountainH * 1.1, mx + 800, plazaTopY - 105);
+      }
+      g.lineTo(endX, plazaTopY - 50)
+        .lineTo(startX, plazaTopY - 50)
+        .closePath()
+        .fill({ color: 0xe8eaf6, alpha: 0.75 })
+        .stroke({ color: 0xc5cae9, width: 1.5 });
+
+      // 2. Biển mây bồng bềnh chân trời (Cloud Sea)
+      g.moveTo(startX, plazaTopY - 90);
+      for (let cx = startX; cx < endX; cx += 220) {
+        g.bezierCurveTo(cx + 60, plazaTopY - 108, cx + 160, plazaTopY - 108, cx + 220, plazaTopY - 90);
+      }
+      g.lineTo(endX, plazaTopY - 50)
+        .lineTo(startX, plazaTopY - 50)
+        .closePath()
+        .fill({ color: 0xfdf7f4, alpha: 0.85 })
+        .stroke({ color: 0xf3e5f5, width: 1.2 });
+
+      return;
+    }
+
+    // 5A-04: Khi có ít nhất 1 tòa nhà NEU bật:
+    // Vẽ các khối nhà cao tầng xa mờ, nhưng KHÔNG vẽ đè lên vùng Tháp Đồng Hồ (x < width * 0.36 khi Hall A ẩn)
+    // hay Đảo Mây / Cầu Tàu (x > width * 0.64 khi A2 ẩn)
+    const totalSpan = endX - startX;
+    const numBlocks = Math.ceil(totalSpan / houseW) + 2;
+
+    for (let i = 0; i < numBlocks; i++) {
+      const hx = startX + i * houseW;
+      if (!isHallAOn && hx < width * 0.36) continue;
+      if (!isA2On && hx > width * 0.64) continue;
+
+      const hHeight = 55 + ((i * 37) % 50);
+      const hColor = i % 2 === 0 ? 0xf7ede6 : 0xf2ded6;
+
+      g.roundRect(hx, plazaTopY - 105 - hHeight, houseW - 10, hHeight + 45, 5)
+        .fill(hColor)
+        .stroke(inner);
+
+      if (i % 2 === 1) {
+        g.moveTo(hx + houseW / 2, plazaTopY - 105 - hHeight)
+          .lineTo(hx + houseW / 2, plazaTopY - 117 - hHeight)
+          .stroke(inner);
+      }
+    }
+  };
+
+  activeSkylineRedraw = redrawSkyline;
+  redrawSkyline();
+
   c.alpha = 0.78;
   c.isRenderGroup = true;
   return c;
@@ -1251,6 +1355,7 @@ export class NEUBackdropController {
 
   public lakeRipples: Graphics | null = null;
   public ripplePhase: number = 0;
+  public dreamyHorizon: DreamyPoeticHorizonController | null = null;
 
   public studentSprites: { container: Container; baseFootY: number; bobPhase: number; strollSpeed: number }[] = [];
 
@@ -1259,12 +1364,14 @@ export class NEUBackdropController {
     busBaseY?: number;
     lakeRipples?: Graphics;
     students?: Container[];
+    dreamyHorizon?: DreamyPoeticHorizonController;
   }) {
     if (options.bus) {
       this.bus = options.bus;
       this.busBaseY = options.busBaseY ?? options.bus.y;
     }
     if (options.lakeRipples) this.lakeRipples = options.lakeRipples;
+    if (options.dreamyHorizon) this.dreamyHorizon = options.dreamyHorizon;
     if (options.students) {
       this.studentSprites = options.students.map((st, idx) => ({
         container: st,
@@ -1344,12 +1451,31 @@ export class NEUBackdropController {
         st.container.scale.x = Math.abs(st.container.scale.x);
       }
     }
+
+    // 4. Chân Trời Mộng Mơ (Dreamy Poetic Horizon khi ẩn công trình)
+    if (this.dreamyHorizon && this.dreamyHorizon.container.visible) {
+      this.dreamyHorizon.update(dt);
+    }
+  }
+
+  public updateSeason(season?: SeasonThemeId): void {
+    const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
+    if (this.dreamyHorizon) {
+      this.dreamyHorizon.updateSeason(sId);
+    }
+    const regTrees = backdropRegistry.getTrees();
+    for (const t of regTrees) {
+      if (typeof (t.container as any)?.redrawCanopy === 'function') {
+        (t.container as any).redrawCanopy(sId);
+      }
+    }
   }
 
   public destroy(): void {
     this.bus = null;
     this.lakeRipples = null;
     this.studentSprites = [];
+    this.dreamyHorizon = null;
     backdropRegistry.clear();
   }
 }
@@ -1363,6 +1489,7 @@ export interface NEUBackdropBuildResult {
   farSidewalkTreesLayer?: Container;
   toktMonument?: TOKTMonumentController;
   controller: NEUBackdropController;
+  dreamyHorizon?: DreamyPoeticHorizonController;
   pinkOverlay?: Container;
   sidewalkBounds?: Map<string, { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number }>;
   buildingMetrics?: {
@@ -1411,34 +1538,53 @@ export function createForecourtPlaza(
     g.moveTo(-40, jy).lineTo(width + 40, jy).stroke({ width: 1, color: 0xd8cbbe });
   }
 
-  // 2. Bóng đổ chân công trình (Ambient Contact Shadow)
-  g.ellipse(nhaVanHoaX + nhaVanHoaW * 0.5, forecourtTopY + 2, nhaVanHoaW * 0.52, 5 * baseScale)
-    .fill({ color: 0x562b46, alpha: 0.22 });
-  g.ellipse(toaA2X + toaA2W * 0.5, forecourtTopY + 2, toaA2W * 0.52, 6 * baseScale)
+  // 4Z-14: BÓNG ĐỔ & BẬC THỀM & BỒN HOA CỦA NHÀ VĂN HÓA (HỘI TRƯỜNG A)
+  // Tách vào container riêng để chỉ hiển thị khi bgNeu && showHallA
+  const nvhForecourt = new Container();
+  nvhForecourt.label = 'nvhForecourt';
+
+  const nvhG = new Graphics();
+  // Bóng đổ chân Hội trường A (Ambient Contact Shadow)
+  nvhG.ellipse(nhaVanHoaX + nhaVanHoaW * 0.5, forecourtTopY + 2, nhaVanHoaW * 0.52, 5 * baseScale)
     .fill({ color: 0x562b46, alpha: 0.22 });
 
-  // 3. Bậc thềm tam cấp sân trước Nhà Văn hóa (vươn xuống sân)
+  // Bậc thềm tam cấp sân trước Nhà Văn hóa (vươn xuống sân)
   const nvhSteps = 3;
   for (let s = 0; s < nvhSteps; s++) {
     const stepW = nhaVanHoaW * 0.7 + s * 14 * baseScale;
     const stepH = 4 * baseScale;
     const sx = nhaVanHoaX + (nhaVanHoaW - stepW) / 2;
     const sy = forecourtTopY + s * stepH;
-    g.roundRect(sx, sy, stepW, stepH + 1.5 * baseScale, 2 * baseScale)
+    nvhG.roundRect(sx, sy, stepW, stepH + 1.5 * baseScale, 2 * baseScale)
       .fill(s % 2 === 0 ? 0xb57052 : 0xc78265)
       .stroke({ width: 1.2 * baseScale, color: STROKE_COLOR });
   }
+  nvhForecourt.addChild(nvhG);
 
-  // 4. Bồn hoa thấp hai bên sân trước Nhà Văn hóa
+  // Bồn hoa thấp hai bên sân trước Nhà Văn hóa
   const fb1 = createFlowerBed(75 * baseScale, baseScale * 0.85);
   fb1.x = nhaVanHoaX + 10 * baseScale;
   fb1.y = forecourtTopY + plazaH * 0.40;
-  c.addChild(fb1);
+  nvhForecourt.addChild(fb1);
 
   const fb2 = createFlowerBed(75 * baseScale, baseScale * 0.85);
   fb2.x = nhaVanHoaX + nhaVanHoaW - 85 * baseScale;
   fb2.y = forecourtTopY + plazaH * 0.40;
-  c.addChild(fb2);
+  nvhForecourt.addChild(fb2);
+
+  c.addChild(nvhForecourt);
+
+  // 4Z-14: BÓNG ĐỔ CỦA TÒA NHÀ A2
+  // Tách vào container riêng để chỉ hiển thị khi bgNeu && showA2Tower
+  const a2Forecourt = new Container();
+  a2Forecourt.label = 'a2Forecourt';
+
+  const a2G = new Graphics();
+  a2G.ellipse(toaA2X + toaA2W * 0.5, forecourtTopY + 2, toaA2W * 0.52, 6 * baseScale)
+    .fill({ color: 0x562b46, alpha: 0.22 });
+  a2Forecourt.addChild(a2G);
+
+  c.addChild(a2Forecourt);
 
   // 5. Cột đá và hàng rào thấp trang trí ven sân trước
   const postSpacing = 38 * baseScale;
@@ -1467,6 +1613,8 @@ export function createForecourtPlaza(
   }
 
   c.addChildAt(g, 0);
+  (c as any).nvhForecourt = nvhForecourt;
+  (c as any).a2Forecourt = a2Forecourt;
   return c;
 }
 
@@ -1532,12 +1680,30 @@ export function buildNEUBackdropLayers(
     a2Width
   );
 
+  // 4Z-14: Cảnh quan Chân Trời Mộng Mơ (Dreamy Poetic Horizon) khi ẩn công trình NEU
+  const dreamyHorizon = createDreamyPoeticHorizon(
+    width,
+    height,
+    targetBuildingBottom,
+    baseScale,
+    nhaVanHoa.x + nvhW * 0.5,
+    toaA2.x + a2Width * 0.5
+  );
+
   // 4V-10: CẤP 1 (Root) Quần thể kiến trúc NEU
   nearLandmarks.push(forecourt);
   nearLandmarks.push(nhaVanHoa);
   nearLandmarks.push(toaA2);
+  nearLandmarks.push(dreamyHorizon.container);
 
-  registerCampusHierarchyRoots(null, toaA2, nhaVanHoa);
+  registerCampusHierarchyRoots(
+    null,
+    toaA2,
+    nhaVanHoa,
+    (forecourt as any).nvhForecourt,
+    (forecourt as any).a2Forecourt,
+    dreamyHorizon
+  );
 
   const initialNeuBgOn = store.getState()?.config?.neuBgOn;
   if (initialNeuBgOn === false) {
@@ -1572,8 +1738,11 @@ export function buildNEUBackdropLayers(
   const bench2 = createStoneBench(baseScale * 0.98, 'NEU 1956');
   const teaStand = createTeaStand(baseScale * 0.95);
 
+  // 4Z-12: Xóa bỏ hoàn toàn vật thể "cốc kem" (chậu hoa sứ 3 viên tròn hồng-vàng) cạnh gốc cây
   const pot1 = createFlowerPot(baseScale * 0.95);
-  // 4L-04 & 4L-10: Xóa bỏ chậu cây nhỏ thừa cạnh gốc cây (Ẩn khỏi view, nhưng bảo toàn slot ID cho phase3i-l2)
+  pot1.label = 'prop-pot-left';
+  pot1.visible = false;
+  pot1.renderable = false;
   const pot2 = createFlowerPot(baseScale * 0.95);
   pot2.label = 'prop-pot-right';
   pot2.visible = false;
@@ -1681,8 +1850,19 @@ export function buildNEUBackdropLayers(
     { id: 'far-cherry-tree-4', xRatio: 0.83, scale: 0.94, variant: 'bloom' as const },
   ];
 
-  for (const ft of farTreesConfig) {
-    const tree = createCherryBlossomTree(ft.scale * baseScale, ft.variant);
+  const currentSeason =
+    typeof SeasonThemeManager !== 'undefined'
+      ? SeasonThemeManager.getSeason()
+      : 'spring';
+
+  for (let idx = 0; idx < farTreesConfig.length; idx++) {
+    const ft = farTreesConfig[idx]!;
+    const tree = createCherryBlossomTree(
+      ft.scale * baseScale,
+      ft.variant,
+      currentSeason,
+      idx
+    );
     tree.label = ft.id;
     (tree as any).treeScale = ft.scale;
     tree.position.set(Math.round(width * ft.xRatio), farTreeBaseY);
@@ -1725,8 +1905,14 @@ export function buildNEUBackdropLayers(
     { xRatio: 0.895, scale: 1.08 },
   ];
 
-  for (const nt of nearSidewalkTreesConfig) {
-    const nearTree = createCherryBlossomTree(nt.scale * baseScale);
+  for (let idx = 0; idx < nearSidewalkTreesConfig.length; idx++) {
+    const nt = nearSidewalkTreesConfig[idx]!;
+    const nearTree = createCherryBlossomTree(
+      nt.scale * baseScale,
+      'bloom',
+      currentSeason,
+      4 + idx
+    );
     nearTree.position.set(Math.round(width * nt.xRatio), nearSidewalkTreeY);
     propsLayer.addChild(nearTree);
     assignEntity(nearTree, () => nearSidewalkTreeY + 46 * (nt.scale * baseScale), 'prop');
@@ -1766,6 +1952,7 @@ export function buildNEUBackdropLayers(
     busBaseY: cuteBus.y,
     lakeRipples,
     students: [],
+    dreamyHorizon,
   });
 
   // 4K-02: Đài biểu tượng chữ ký "T O K T" Toán Kinh Tế NEU ở chính giữa background
@@ -1782,6 +1969,7 @@ export function buildNEUBackdropLayers(
     farSidewalkTreesLayer,
     toktMonument,
     controller,
+    dreamyHorizon,
     pinkOverlay,
     sidewalkBounds: slotResult.allocatedBounds,
     buildingMetrics: {

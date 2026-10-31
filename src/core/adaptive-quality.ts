@@ -2,9 +2,71 @@ import { store } from './store';
 import { globalEventBus } from './event-bus';
 import type { QualityLevel } from './types';
 
+/**
+ * 4Y-01: Ngưỡng FPS Tự Động Chọn Đồ Họa (Auto Quality Threshold >= 60 FPS)
+ * Phải đạt từ 60 FPS trở lên mới phù hợp với mức đồ họa hiện tại!
+ */
+export const AUTO_QUALITY_MIN_FPS = 60;
+
+export type GraphicsQualityTier = 'high' | 'medium' | 'low';
+
+export class AutoQualityGovernor {
+  private currentTier: GraphicsQualityTier = 'high';
+  private below60StreakCount = 0;
+  private lastStepDownTimeMs = 0;
+
+  public evaluateFpsWindow(
+    smoothedFps: number,
+    isAutoMode: boolean,
+    nowMs = performance.now(),
+    onStepDown?: (nextTier: GraphicsQualityTier) => void
+  ): GraphicsQualityTier {
+    if (!isAutoMode) return this.currentTier;
+    if (typeof document !== 'undefined' && document.hidden) return this.currentTier;
+
+    // [4Y-01 FIX]: Nếu FPS trung bình nhỏ hơn 60 FPS (ngưỡng an toàn 59.5 FPS):
+    if (smoothedFps < 59.5) {
+      this.below60StreakCount += 1;
+      // Nếu tụt dưới 60 FPS liên tiếp trong 2 cửa sổ đo (~1.5s) và cách lần hạ trước >= 2s:
+      if (this.below60StreakCount >= 2 && nowMs - this.lastStepDownTimeMs >= 2000) {
+        this.below60StreakCount = 0;
+        this.lastStepDownTimeMs = nowMs;
+        if (this.currentTier === 'high') {
+          this.currentTier = 'medium';
+          onStepDown?.('medium');
+        } else if (this.currentTier === 'medium') {
+          this.currentTier = 'low';
+          onStepDown?.('low');
+        }
+      }
+    } else {
+      // Đạt >= 60 FPS -> Phù hợp với mức đồ họa hiện tại, reset bộ đếm cảnh báo:
+      this.below60StreakCount = 0;
+    }
+
+    return this.currentTier;
+  }
+
+  public reset(): void {
+    this.currentTier = 'high';
+    this.below60StreakCount = 0;
+    this.lastStepDownTimeMs = 0;
+  }
+
+  public getCurrentTier(): GraphicsQualityTier {
+    return this.currentTier;
+  }
+
+  public setCurrentTier(tier: GraphicsQualityTier): void {
+    this.currentTier = tier;
+  }
+}
+
+export const qualityGovernor = new AutoQualityGovernor();
+
 export interface AdaptiveQualityConfig {
-  fpsThreshold: number; // Ngưỡng FPS cảnh báo (mặc định 45)
-  durationSeconds: number; // Thời gian duy trì dưới ngưỡng trước khi hạ chất lượng (mặc định 2s)
+  fpsThreshold: number; // Ngưỡng FPS cảnh báo (mặc định 60 theo 4Y-01)
+  durationSeconds: number; // Thời gian duy trì dưới ngưỡng trước khi hạ chất lượng (mặc định 1.5s - 2s)
 }
 
 export interface QualityProfile {
@@ -60,8 +122,8 @@ export class AdaptiveQualityController {
   private readonly durationMs: number;
 
   constructor(opts?: Partial<AdaptiveQualityConfig>) {
-    this.threshold = opts?.fpsThreshold ?? 45;
-    this.durationMs = (opts?.durationSeconds ?? 2) * 1000;
+    this.threshold = opts?.fpsThreshold ?? AUTO_QUALITY_MIN_FPS;
+    this.durationMs = (opts?.durationSeconds ?? 1.5) * 1000;
 
     // Lắng nghe khi người dùng chủ động đổi cài đặt để không ép ghi đè
     globalEventBus.on('config:updated', (payload) => {

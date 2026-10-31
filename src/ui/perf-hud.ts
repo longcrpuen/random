@@ -1,5 +1,6 @@
 import { perfStats } from '../core/perf-stats';
 import { worldScene } from '../world/scene';
+import { DOM_Z_INDEX } from '../core/layer-registry';
 
 export class PerfHUD {
   private hudElement: HTMLElement | null = null;
@@ -22,7 +23,7 @@ export class PerfHUD {
         position: fixed;
         bottom: 14px;
         left: 14px;
-        z-index: 99999;
+        z-index: ${DOM_Z_INDEX.DEBUG_INSPECTOR_MODAL};
         background: rgba(107, 58, 91, 0.94);
         border: 2px solid #6B3A5B;
         border-radius: 12px;

@@ -49,6 +49,9 @@ export interface RigBoneAngles {
   // Góc xương tay & lớp Z
   leftArmRot: number;
   rightArmRot: number;
+  leftForearmRot?: number;
+  rightForearmRot?: number;
+  renderPhone?: boolean;
   armLayerLeft: 'front' | 'back';
   armLayerRight: 'front' | 'back';
 

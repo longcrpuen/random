@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { isTributeBannerActive } from './neu-backdrop';
 import { createSyncedPixiText, createSyncedMathPixiText } from './style/font-sync';
+import { store } from '../core/store';
 
 export interface FloatingMathSymbol {
   container: Container;
@@ -570,10 +571,15 @@ export class TOKTMonumentController {
     const dt = delta * 0.05;
     this.animPhase += dt;
 
-    // 4N-04: Cập nhật hiệu ứng mừng 20/10 lơ lửng quanh phần TOKT
+    // 4Y-04: Cụm ruy-băng và hoa/trái tim/hộp quà mừng 20/10 CHỈ hiển thị khi cả toktMode === true VÀ tributeBanner === true
     if (this.oct20CelebrationFX) {
-      this.oct20CelebrationFX.container.visible = isTributeBannerActive();
-      this.oct20CelebrationFX.update(this.animPhase);
+      const isTokt = typeof store !== 'undefined' ? Boolean(store.getState()?.config?.toktMode) : true;
+      const is2010 = isTributeBannerActive();
+      const shouldShow2010 = Boolean(isTokt && is2010);
+      this.oct20CelebrationFX.container.visible = shouldShow2010;
+      if (shouldShow2010) {
+        this.oct20CelebrationFX.update(this.animPhase);
+      }
     }
 
     // Hiệu ứng bồng bềnh của các ký hiệu Toán học

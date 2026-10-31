@@ -5,7 +5,7 @@ export class BGMManager {
   private tracks: BGMTrack[] = [...BGM_TRACKS];
   private currentTrackId: string = DEFAULT_BGM_TRACK_ID;
   private isEnabled: boolean = true;
-  private volume: number = 0.35;
+  private volume: number = 0.15;
   private audioElement: HTMLAudioElement | null = null;
   private audioCtx: AudioContext | null = null;
   private masterGain: GainNode | null = null;

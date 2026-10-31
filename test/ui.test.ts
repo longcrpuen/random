@@ -1276,7 +1276,13 @@ describe('PHASE 3e — Giao diện UI & Tương Tác Toàn Diện', () => {
       it('bật / tắt Băng rôn tri ân 20/10 (showTributeBanner) bằng switch-toggle', () => {
         const tributeCheck = host.querySelector('#check-tribute-banner') as any;
         expect(tributeCheck).not.toBeNull();
-        expect(tributeCheck.checked).toBe(true); // Mặc định bật
+        expect(Boolean(tributeCheck.checked)).toBe(false); // 4Y-04: Mặc định tắt (false)
+
+        tributeCheck.checked = true;
+        tributeCheck.onchange?.();
+
+        expect(localStorage.getItem('ai_bi_hut_tribute_banner')).toBe('true');
+        expect(store.getState().config.showTributeBanner).toBe(true);
 
         tributeCheck.checked = false;
         tributeCheck.onchange?.();

@@ -4,6 +4,7 @@ import { exportResultToCanvas } from './export-canvas';
 import { renderPortraitDataUrl } from '../world/character-builder';
 import { captionsEnabled } from '../core/quips';
 import { icons } from './icons';
+import { audio } from '../audio/api';
 
 export type ResultDisplayScale = 'single';
 
@@ -24,6 +25,7 @@ export class ResultModal {
   private resizeObserver: ResizeObserver | null = null;
   private resizeDebounce: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeClose?: () => void;
+  private lastFanfareTimeMs: number = 0;
 
   constructor(container: HTMLElement, callbacks: ResultModalCallbacks) {
     this.container = container;
@@ -46,6 +48,9 @@ export class ResultModal {
   }
 
   public show(result: PickResult): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('modal-open');
+    }
     if (this.resizeDebounce) {
       clearTimeout(this.resizeDebounce);
       this.resizeDebounce = null;
@@ -56,6 +61,18 @@ export class ResultModal {
     this.render();
     globalEventBus.emit('modal:result:show', { result });
     globalEventBus.emit('modal:result:visibility', { visible: true });
+
+    // 4Y-08: Bảo hiểm phát âm thanh chúc mừng chiến thắng (claw_win + result_pop) có chống trùng lặp:
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastFanfareTimeMs > 300) {
+      this.lastFanfareTimeMs = nowMs;
+      try {
+        audio.play('claw_win');
+        audio.play('result_pop');
+      } catch {
+        // ignore audio failure
+      }
+    }
 
     // Lắng nghe phím tắt Space & Escape khi modal mở
     if (typeof window !== 'undefined') {
@@ -95,6 +112,9 @@ export class ResultModal {
   }
 
   public close(): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('modal-open');
+    }
     this.isOpen = false;
     this.isChipVisible = false;
     this.clearAutoCollapse();

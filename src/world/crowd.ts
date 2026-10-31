@@ -229,6 +229,13 @@ export class CrowdManager {
   public capturedNameOverlayLayer: Container | null = null;
   public sprites: PersonSprite[] = [];
 
+  /**
+   * 5A-06: Trả về toàn bộ danh sách nhân vật trên phố (bao gồm cả người chơi thật và NPC qua đường)
+   */
+  public getAllStreetSprites(): PersonSprite[] {
+    return [...this.sprites];
+  }
+
   public sidewalkYMin: number = 320;
   public sidewalkYMax: number = 660;
   public screenWidth: number = 1200;

@@ -71,6 +71,9 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
   let leftArmRot = 0;
   let rightArmRot = 0;
+  let leftForearmRot = 0;
+  let rightForearmRot = 0;
+  let renderPhone = false;
   let armLayerLeft: 'front' | 'back' = 'front';
   let armLayerRight: 'front' | 'back' = 'back';
 
@@ -152,11 +155,14 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'holdSkirt': {
-      // NỮ (4B-03): 2 tay đưa xuống che/ghì váy quần (cả 2 tay đều ở layer trên zIndex = 80 đè trước váy)
+      // NỮ (4B-03 & 4Z-09): 2 tay đưa xuống che/ghì váy quần (cả 2 tay đều ở layer trên zIndex = 80 đè trước váy)
       armLayerLeft = 'front';
       armLayerRight = 'front';
       leftArmRot = -0.55 + Math.sin(armPhase * 1.4) * 0.08;
       rightArmRot = 0.55 - Math.sin(armPhase * 1.4) * 0.08;
+      leftForearmRot = 0.15;
+      rightForearmRot = -0.15;
+      renderPhone = false;
 
       // Hai chân khép nhẹ nép vào nhau
       leftLegRot = -0.12 + Math.sin(legPhase * 1.4) * 0.04;
@@ -183,11 +189,14 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     }
 
     case 'coverBoxers': {
-      // NAM: 2 tay che quần đùi chấm bi (1 trước thân z=70, 1 sau thân z=20), hơi khom người ngượng ngùng
+      // NAM (4Z-09): 2 tay che quần đùi chấm bi (1 trước thân z=70, 1 sau thân z=20), hơi khom người ngượng ngùng
       armLayerLeft = 'back';   // Tay sau
       armLayerRight = 'front'; // Tay trước
       leftArmRot = 0.96 - Math.sin(armPhase * 1.8) * 0.06;
       rightArmRot = -0.96 + Math.sin(armPhase * 1.8) * 0.06;
+      leftForearmRot = -0.15;
+      rightForearmRot = 0.15;
+      renderPhone = false;
 
       // Chân khép nép lúng túng
       leftLegRot = Math.sin(legPhase * 2.0) * 0.32 + 0.12;
@@ -399,10 +408,23 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         skirtSway = 0;
         skirtSkew = 0;
         skirtScaleY = 1.0;
-        // Trạng thái nghỉ: hai tay buông xuôi tự nhiên sát thân (±0.10 rad)
-        leftArmRot = 0.08;
-        rightArmRot = -0.08;
-        headRot = Math.sin(ctx.phase * 2) * 0.15;
+        if (ctx.isPhoneCalling) {
+          armLayerRight = 'front';
+          rightArmRot = 0.52; // Cánh tay trên chếch nhẹ cạnh sườn (+30°)
+          rightForearmRot = -2.15; // Cẳng tay gập ngược lên ngực/mặt (-123°) => handY < elbowY
+          renderPhone = true;
+          leftArmRot = 0.12;
+          leftForearmRot = 0.18;
+          headRot = 0.08;
+        } else {
+          // Trạng thái nghỉ: hai tay buông xuôi tự nhiên sát thân (±0.10 rad)
+          leftArmRot = 0.08;
+          rightArmRot = -0.08;
+          leftForearmRot = 0;
+          rightForearmRot = 0;
+          renderPhone = false;
+          headRot = Math.sin(ctx.phase * 2) * 0.15;
+        }
         bodyRot = 0;
         bodyY = 0;
         customRot = 0;
@@ -427,14 +449,21 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         skirtScaleY = 1.0;
 
         if (ctx.isPhoneCalling) {
-          rightArmRot = -2.1;
-          leftArmRot = Math.sin(legPhase) * 0.28;
-          headRot = 0.12;
+          armLayerRight = 'front';
+          rightArmRot = 0.52; // Cánh tay trên chếch nhẹ ra trước (+30°)
+          rightForearmRot = -2.15; // Cẳng tay gập lên ngực/mặt (-123°) => handY < elbowY
+          renderPhone = true;
+          leftArmRot = Math.sin(legPhase) * 0.22;
+          leftForearmRot = 0.18;
+          headRot = 0.08;
         } else {
           // Hai tay đung đưa ngược pha với chân cùng phía:
           const armSwing = Math.sin(legPhase) * 0.28;
           leftArmRot = -armSwing;
           rightArmRot = armSwing;
+          leftForearmRot = 0;
+          rightForearmRot = 0;
+          renderPhone = false;
           headRot = 0;
         }
 
@@ -467,6 +496,9 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     skirtScaleY,
     leftArmRot,
     rightArmRot,
+    leftForearmRot,
+    rightForearmRot,
+    renderPhone,
     armLayerLeft,
     armLayerRight,
     headRot,
@@ -477,6 +509,87 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
     customScaleX,
     customScaleY,
   };
+}
+
+/**
+ * [4Z-09]: Máy Trạng Thái Ưu Tiên Cánh Tay 2 Khúc (ArmPoseStateMachine)
+ * Tuyệt đối không để hành động mâu thuẫn hay đè lên nhau.
+ */
+export class ArmPoseStateMachine {
+  public static evaluate(
+    pose: PoseType,
+    isPhoneCalling: boolean,
+    isPanicking: boolean = false,
+    isCaptured: boolean = false
+  ): {
+    renderPhone: boolean;
+    leftUpperAngle: number;
+    leftForearmAngle: number;
+    rightUpperAngle: number;
+    rightForearmAngle: number;
+  } {
+    // Mức Ưu Tiên 1: Khẩn cấp / Bị bắt / Gag / Hoảng loạn -> CẤT ĐIỆN THOẠI (renderPhone = false)
+    const isEmergency =
+      isCaptured ||
+      isPanicking ||
+      pose === 'holdSkirt' ||
+      pose === 'coverBoxers' ||
+      pose === 'dangle' ||
+      pose === 'flail' ||
+      pose === 'swim' ||
+      pose === 'panicRun' ||
+      pose === 'armsUp' ||
+      pose === 'ufoMaleFlail' ||
+      pose === 'ufoFemaleCover';
+
+    if (isEmergency) {
+      if (pose === 'holdSkirt') {
+        return {
+          renderPhone: false,
+          leftUpperAngle: -0.55,
+          leftForearmAngle: 0.15,
+          rightUpperAngle: 0.55,
+          rightForearmAngle: -0.15,
+        };
+      }
+      if (pose === 'coverBoxers') {
+        return {
+          renderPhone: false,
+          leftUpperAngle: 0.96,
+          leftForearmAngle: -0.15,
+          rightUpperAngle: -0.96,
+          rightForearmAngle: 0.15,
+        };
+      }
+      return {
+        renderPhone: false,
+        leftUpperAngle: 0,
+        leftForearmAngle: 0,
+        rightUpperAngle: 0,
+        rightForearmAngle: 0,
+      };
+    }
+
+    // Mức Ưu Tiên 2: Trạng thái Cầm Điện Thoại (4Z-09: gập khuỷu tay 2 khúc chuẩn xác)
+    if (isPhoneCalling) {
+      return {
+        renderPhone: true,
+        leftUpperAngle: 0,
+        leftForearmAngle: 0,
+        rightUpperAngle: 0.44,
+        rightForearmAngle: -1.13,
+      };
+    }
+
+    // Mức Ưu Tiên 3: Bình thường
+    return {
+      renderPhone: false,
+      leftUpperAngle: 0,
+      leftForearmAngle: 0,
+      rightUpperAngle: 0,
+      rightForearmAngle: 0,
+    };
+  }
 }
 
 /**
@@ -494,8 +607,8 @@ export function comparePoseWithIdle(pose: PoseType, phase: number = 0.8): {
   const poseAngles = solvePoseAngles(pose, { phase });
 
   const armDiff = Math.max(
-    Math.abs(poseAngles.leftArmRot - idleAngles.leftArmRot),
-    Math.abs(poseAngles.rightArmRot - idleAngles.rightArmRot)
+    Math.abs(poseAngles.leftArmRot - idleAngles.leftArmRot) + Math.abs((poseAngles.leftForearmRot ?? 0) - (idleAngles.leftForearmRot ?? 0)),
+    Math.abs(poseAngles.rightArmRot - idleAngles.rightArmRot) + Math.abs((poseAngles.rightForearmRot ?? 0) - (idleAngles.rightForearmRot ?? 0))
   );
   const legDiff = Math.max(
     Math.abs(poseAngles.leftLegRot - idleAngles.leftLegRot),

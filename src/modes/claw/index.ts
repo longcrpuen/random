@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { CANVAS_LAYERS } from '../../core/layer-registry';
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { worldScene, backdrop } from '../../world/scene';
@@ -404,6 +405,7 @@ export async function runVoidCosmicIntroPhase(
   // Chạy Pha 0 Intro (2050ms * dramaFactor):
   const introDurationMs = Math.round(2050 * dramaFactor);
   audio.play('ufo_arrive');
+  soundEffects.playVoidGalaxyImpactPortalOpen();
   worldScene.shake(320, 5);
   backdrop.setEffect('shake', { intensity: 0.45, duration: 0.35 });
 
@@ -713,8 +715,10 @@ export const clawMode: PickMode = {
     backdrop.setEffect('tint', { color: 0xffb7b2, intensity: 0.65 });
     backdrop.setEffect('lightRays', { intensity: 0.7, color: 0xffe082 });
 
-    // 3. Tìm hoặc ánh xạ sprite tương ứng cho từng người được chọn
-    const allSprites = [...worldScene.crowdManager.sprites];
+    // 3. Tìm hoặc ánh xạ sprite tương ứng cho từng người được chọn (5A-06: getAllStreetSprites)
+    const allSprites = worldScene.crowdManager.getAllStreetSprites
+      ? worldScene.crowdManager.getAllStreetSprites()
+      : [...worldScene.crowdManager.sprites];
     const chosenWithSprites: { sprite: PersonSprite; person: Person }[] = [];
     for (const p of chosen) {
       let sp = allSprites.find((s) => s.id === p.id || (s.person && s.person.id === p.id));
@@ -760,7 +764,7 @@ export const clawMode: PickMode = {
 
     const capturedVictimsFrontLayer = new Container();
     capturedVictimsFrontLayer.label = 'capturedVictimsFrontLayer';
-    capturedVictimsFrontLayer.zIndex = 60; // LAYER PHÍA TRƯỚC: Người được gắp!
+    capturedVictimsFrontLayer.zIndex = CANVAS_LAYERS.PELICAN_CAPTURED_LAYER; // capturedVictimsFrontLayer.zIndex = 850000
 
     worldScene.ufoLayer.addChild(clawAndPortalBackLayer, capturedVictimsFrontLayer);
     worldScene.ufoLayer.sortChildren();
@@ -809,6 +813,7 @@ export const clawMode: PickMode = {
       );
 
       audio.play('ufo_arrive');
+      soundEffects.playVoidGalaxyImpactPortalOpen();
       actors.applyEffectToKind('person', 'panic', { intensity: 0.8 });
       actors.applyEffectToKind('creature', 'panic', { intensity: 0.85 });
       if (captionsEnabled(ctx.config)) {
@@ -855,6 +860,7 @@ export const clawMode: PickMode = {
             if (!slot.dropSoundPlayed) {
               slot.dropSoundPlayed = true;
               audio.play('claw_drop');
+              soundEffects.playVoidClawChainLaunchAndPull();
             }
             const downT = (elapsedMs - tl.clawDropStartMs) / Math.max(1, tl.clawDropDurMs);
             const currentY = slot.portalY + (slot.targetY - 12 - slot.portalY) * downT;
@@ -1048,10 +1054,11 @@ export const clawMode: PickMode = {
       // Rút người & ký hiệu toán chui ngược vào cổng, khép sập toàn bộ Cổng Con + Đại Cổng Mẹ,
       // đồng thời phóng 8 tia sấm sét Hư Không zíc-zắc + vết chém tia chớp ngang trước khi hiện kết quả!
       outroLightningGfx = new Graphics();
-      outroLightningGfx.zIndex = 960000; // Nổi rõ trên cùng khi đóng cổng!
+      outroLightningGfx.zIndex = CANVAS_LAYERS.CLAW_OUTRO_LIGHTNING; // outroLightningGfx.zIndex = 960000: Nổi rõ trên cùng khi đóng cổng!
       worldScene.ufoLayer.addChild(outroLightningGfx);
 
       soundEffects.playVoidPortalCollapseLightningSfx();
+      soundEffects.playVoidPortalCollapseSlam();
       soundEffects.playUfoFlyAway();
       if (typeof (camera as any).shake === 'function') {
         (camera as any).shake(5, 260);

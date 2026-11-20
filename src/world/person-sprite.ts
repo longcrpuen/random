@@ -1700,14 +1700,21 @@ export class PersonSprite implements Actor {
   /**
    * Hiệu ứng "bay màu" dễ thương hoạt hình khi bị loại (star-burst + poof)
    */
+  private destroyed = false;
+  private poofRafId: number | null = null;
+  private poofContainer: Container | null = null;
+
   public playBayMauEffect(): void {
+    if (this.destroyed || !this.root || this.root.destroyed) return;
     this.alive = false;
     if (this.bubble) {
       this.bubble.setVisible(false);
     }
 
     // Tạo chùm sao lấp lánh nổ nhẹ xung quanh
+    this.cancelPoof();
     const poofContainer = new Container();
+    this.poofContainer = poofContainer;
     poofContainer.position.set(this.root.x, this.root.y - 25);
     if (this.root.parent) {
       this.root.parent.addChild(poofContainer);
@@ -1744,6 +1751,8 @@ export class PersonSprite implements Actor {
     const startTime = performance.now();
 
     const animatePoof = (now: number) => {
+      this.poofRafId = null;
+      if (this.destroyed || !this.root || this.root.destroyed) return;
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
 
@@ -1761,7 +1770,7 @@ export class PersonSprite implements Actor {
       }
 
       if (t < 1) {
-        requestAnimationFrame(animatePoof);
+        this.poofRafId = requestAnimationFrame(animatePoof);
       } else {
         this.root.visible = false;
         this.root.alpha = 1;
@@ -1770,13 +1779,30 @@ export class PersonSprite implements Actor {
           poofContainer.parent.removeChild(poofContainer);
         }
         poofContainer.destroy({ children: true });
+        if (this.poofContainer === poofContainer) this.poofContainer = null;
       }
     };
 
-    requestAnimationFrame(animatePoof);
+    this.poofRafId = requestAnimationFrame(animatePoof);
+  }
+
+  private cancelPoof(): void {
+    if (this.poofRafId !== null) {
+      cancelAnimationFrame(this.poofRafId);
+      this.poofRafId = null;
+    }
+    if (this.poofContainer) {
+      if (!this.poofContainer.destroyed) {
+        this.poofContainer.parent?.removeChild(this.poofContainer);
+        this.poofContainer.destroy({ children: true });
+      }
+      this.poofContainer = null;
+    }
   }
 
   public destroy(): void {
+    this.destroyed = true;
+    this.cancelPoof();
     if (this.bubble) {
       this.bubble.destroy();
       this.bubble = null;

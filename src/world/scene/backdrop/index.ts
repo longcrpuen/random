@@ -24,7 +24,6 @@ export type {
 
 export {
   BackdropDebugModal,
-  backdropDebugModal,
 } from './debug-modal';
 
 export { ParallaxShaker } from './parallax-shaker';

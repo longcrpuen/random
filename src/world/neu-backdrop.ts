@@ -78,7 +78,8 @@ export function setTributeBanner(active: boolean): void {
     _tributeBannerContainerRef.visible = active;
   }
   if (_toktCelebrationRef) {
-    _toktCelebrationRef.visible = Boolean(active);
+    const isTokt = typeof store !== 'undefined' ? Boolean(store.getState()?.config?.toktMode) : true;
+    _toktCelebrationRef.visible = Boolean(active && isTokt);
   }
   if (typeof window !== 'undefined' && window.dispatchEvent) {
     window.dispatchEvent(new CustomEvent('tribute-banner:changed', { detail: { active } }));
@@ -195,12 +196,6 @@ export const campusHierarchyState: NEUCampusHierarchyState = {
     lakeAndReflection: true,
     trees: true,
     neuSign: true,
-    a2_shadow: true,
-    a2_mainBody: true,
-    a2_glassBridge: true,
-    a2_roofSign: true,
-    a2_entrance: true,
-    a2_treesLights: true,
   },
   nvhDetails: {
     nvh_shadow: true,
@@ -317,7 +312,9 @@ export function setBuildingDetailLayerVisible(
   visible: boolean
 ): void {
   if (building === 'toaA2') {
-    campusHierarchyState.a2Details[detailKey] = visible;
+    // AUDIT-03: ánh xạ alias ở đầu vào setter sang khóa chuẩn.
+    const canonicalKeys = A2_KEY_MAP[detailKey] || [detailKey];
+    for (const ck of canonicalKeys) campusHierarchyState.a2Details[ck] = visible;
     const a2Keys = ['towerBase', 'cylindricalTower', 'greenGlass', 'stepsLobby', 'lakeAndReflection', 'trees', 'neuSign'];
     campusHierarchyState.toaA2Enabled = a2Keys.some((k) => campusHierarchyState.a2Details[k]);
   } else {

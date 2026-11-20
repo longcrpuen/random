@@ -8,7 +8,6 @@ import {
 } from './a2-layers';
 import {
   isTributeBannerActive,
-  setTributeBanner,
   NHA_VAN_HOA_LAYER_MANIFEST,
   getCampusHierarchyState,
   setBgNeuMasterVisible,
@@ -32,6 +31,19 @@ export class BackdropDebugModal {
   public isOpen: boolean = false;
   public isCollapsed: boolean = false;
 
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    // Phím tắt chính: Ctrl + Shift + B (Backdrop)
+    if (e.ctrlKey && e.shiftKey && (e.key === 'B' || e.key === 'b')) {
+      e.preventDefault();
+      this.toggle();
+    }
+    // Phím tắt phụ tương thích ngược: F6
+    else if (e.key === 'F6') {
+      e.preventDefault();
+      this.toggle();
+    }
+  };
+
   constructor() {
     this.bindKeyboardShortcut();
     this.exposeDevHelpers();
@@ -40,18 +52,7 @@ export class BackdropDebugModal {
   private bindKeyboardShortcut(): void {
     if (typeof window === 'undefined') return;
 
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
-      // Phím tắt chính: Ctrl + Shift + B (Backdrop)
-      if (e.ctrlKey && e.shiftKey && (e.key === 'B' || e.key === 'b')) {
-        e.preventDefault();
-        this.toggle();
-      }
-      // Phím tắt phụ tương thích ngược: F6
-      else if (e.key === 'F6') {
-        e.preventDefault();
-        this.toggle();
-      }
-    });
+    window.addEventListener('keydown', this.handleKeyDown);
   }
 
   private exposeDevHelpers(): void {
@@ -329,7 +330,7 @@ export class BackdropDebugModal {
             🌸 Tri Ân Phụ Nữ 20/10
           </div>
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px;">
-            <input type="checkbox" id="check-tribute-banner" ${tributeChecked ? 'checked' : ''} style="accent-color: #D81B60; cursor: pointer;">
+            <input type="checkbox" id="debug-check-tribute-banner" ${tributeChecked ? 'checked' : ''} style="accent-color: #D81B60; cursor: pointer;">
             <span>Băng rôn "Chúc mừng 20/10"</span>
           </label>
         </div>
@@ -530,10 +531,10 @@ export class BackdropDebugModal {
     });
 
     // Toggle Băng rôn 20/10
-    const tributeCheck = this.panelElement.querySelector('#check-tribute-banner') as HTMLInputElement | null;
+    const tributeCheck = this.panelElement.querySelector('#debug-check-tribute-banner') as HTMLInputElement | null;
     tributeCheck?.addEventListener('change', (e) => {
       const checked = (e.target as HTMLInputElement).checked;
-      setTributeBanner(checked);
+      store.updateConfig({ tributeBanner: checked });
     });
 
     // Toggle Reduced Effects
@@ -738,6 +739,9 @@ export class BackdropDebugModal {
   }
 
   public destroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleKeyDown);
+    }
     this.close();
     if (this.panelElement) {
       this.panelElement.remove();
@@ -754,4 +758,3 @@ export class BackdropDebugModal {
   }
 }
 
-export const backdropDebugModal = new BackdropDebugModal();

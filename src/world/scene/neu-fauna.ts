@@ -390,6 +390,12 @@ export class NEUFaunaController {
   }
 
   public destroy(): void {
+    for (const entity of [...this.pigeons, ...this.chickens]) {
+      const root = entity.actor?.root;
+      if (!root || root.destroyed) continue;
+      root.parent?.removeChild(root);
+      root.destroy({ children: true });
+    }
     this.pigeons = [];
     this.chickens = [];
   }

@@ -393,6 +393,11 @@ export class AppStore {
       if (raw) {
         cfg = sanitizeConfig(JSON.parse(raw));
       }
+      // AUDIT-07: migration âm lượng BGM 1 lần duy nhất lúc khởi tạo store (sanitizeConfig giữ thuần).
+      if (!localStorage.getItem('bgmVol15Migrated_v4y')) {
+        localStorage.setItem('bgmVol15Migrated_v4y', 'true');
+        if (cfg.bgmVolume === 0.5 || cfg.bgmVolume === 0.35) cfg.bgmVolume = 0.15;
+      }
       const seasonCache =
         localStorage.getItem('ai_bi_hut_season_theme_v2') ||
         localStorage.getItem('ai_bi_hut_season_theme');
@@ -721,6 +726,17 @@ export class AppStore {
     } else if (mergedPatch.picksPerRound !== undefined && mergedPatch.pickCount === undefined) {
       mergedPatch.pickCount = mergedPatch.picksPerRound;
     }
+
+    // AUDIT-02: quy alias về khóa chuẩn 	ributeBanner trước khi merge vào prevCfg.
+    const aliasPatch = mergedPatch as Record<string, unknown>;
+    for (const k of ['tributeBanner', 'showTributeBanner', 'oct20BannerOn']) {
+      if (typeof aliasPatch[k] === 'boolean') {
+        aliasPatch.tributeBanner = aliasPatch[k];
+        break;
+      }
+    }
+    delete aliasPatch.showTributeBanner;
+    delete aliasPatch.oct20BannerOn;
 
     const prevCfg = this.state.config;
     const nextCfg = sanitizeConfig({ ...prevCfg, ...mergedPatch });

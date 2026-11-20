@@ -250,6 +250,8 @@ export class BGMManager {
     this.stopSynthLoop();
     if (this.audioElement) {
       try {
+        this.audioElement.onerror = null;
+        this.audioElement.onended = null;
         this.audioElement.pause();
         this.audioElement.src = '';
       } catch {
@@ -462,6 +464,7 @@ export class BGMManager {
   }
 
   private playSynthTrack(preset: 'neu-lofi' | 'tokt-upbeat' | 'sakura-musicbox', withFadeIn: boolean): void {
+    if (!this.isEnabled) return;
     const ctx = this.ensureAudioContext();
     if (!ctx || !this.masterGain) return;
 
@@ -498,6 +501,7 @@ export class BGMManager {
     this.stopSynthLoop();
     this.synthInterval = window.setInterval(() => {
       if (!this.isPlaying || !this.audioCtx || !this.masterGain) return;
+      if (this.audioCtx.state !== 'running') return;
 
       if (preset === 'neu-lofi') {
         // Đánh hợp âm êm dịu mỗi 4 nhịp (bar)

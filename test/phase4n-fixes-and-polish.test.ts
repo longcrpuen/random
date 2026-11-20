@@ -154,6 +154,8 @@ describe('PHASE 4.N MASTER — Comprehensive Fixes & Creative Polish Test Suite'
     it('setTributeBanner đồng bộ cả băng rôn Hội trường A và hiệu ứng mừng 20/10 TOKT', () => {
       const monument = new TOKTSignatureMonument();
       registerToktCelebrationRef(monument.oct20CelebrationFX.container);
+      // AUDIT-02: hiệu ứng TOKT chỉ hiện khi toktMode bật
+      store.updateConfig({ toktMode: true });
       setTributeBanner(true);
       expect(monument.oct20CelebrationFX.container.visible).toBe(true);
 

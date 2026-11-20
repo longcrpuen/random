@@ -241,27 +241,12 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     customMinMale,
     customMinFemale,
     bgmOn: typeof raw.bgmOn === 'boolean' ? raw.bgmOn : (DEFAULT_CONFIG.bgmOn ?? true),
-    bgmVolume: (() => {
-      let vol = typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
-        ? Math.max(0, Math.min(1, raw.bgmVolume))
-        : 0.15;
-      if (typeof localStorage !== 'undefined') {
-        try {
-          if (!localStorage.getItem('bgmVol15Migrated_v4y')) {
-            localStorage.setItem('bgmVol15Migrated_v4y', 'true');
-            if (vol === 0.5 || vol === 0.35) {
-              vol = 0.15;
-            }
-          }
-        } catch {
-          // ignore
-        }
-      }
-      return vol;
-    })(),
+    bgmVolume: typeof raw.bgmVolume === 'number' && Number.isFinite(raw.bgmVolume)
+      ? Math.max(0, Math.min(1, raw.bgmVolume))
+      : 0.15,
     bgmTrackId: (() => {
       const rawTrack = typeof raw.bgmTrackId === 'string' ? raw.bgmTrackId.trim() : '';
-      return rawTrack && BGM_TRACKS.some((t) => t.id === rawTrack) ? rawTrack : DEFAULT_BGM_TRACK_ID;
+      return rawTrack && (rawTrack.startsWith('custom-') || BGM_TRACKS.some((t) => t.id === rawTrack)) ? rawTrack : DEFAULT_BGM_TRACK_ID;
     })(),
     toktMode: typeof raw.toktMode === 'boolean' ? raw.toktMode : (DEFAULT_CONFIG.toktMode ?? false),
     neuBgOn: typeof raw.neuBgOn === 'boolean' ? raw.neuBgOn : (DEFAULT_CONFIG.neuBgOn ?? true),

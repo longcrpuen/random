@@ -452,6 +452,8 @@ export class BottomUpSeasonalSurgeFX {
   public currentSeason: SeasonThemeId = 'spring';
 
   private startTime: number = 0;
+  private lastTickTime: number = 0;
+  private lastUpdateDtSec: number = 0.016;
   private duration: number = 1300; // 1.3s theo spec 5D-01
   private rafId: number | null = null;
 
@@ -569,7 +571,10 @@ export class BottomUpSeasonalSurgeFX {
 
     this.currentSeason = season;
     this.isActiveSurge = true;
-    this.startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this.startTime = now;
+    this.lastTickTime = now;
+    this.lastUpdateDtSec = 0.016;
     this.elapsed = 0;
     this.progress = 0;
 
@@ -688,13 +693,17 @@ export class BottomUpSeasonalSurgeFX {
       return;
     }
 
+    const rawDtSec = (now - this.lastTickTime) / 1000;
+    this.lastTickTime = now;
+    const dtSec = Number.isFinite(rawDtSec) && rawDtSec > 0 ? Math.min(0.1, rawDtSec) : 0.016;
+    this.lastUpdateDtSec = dtSec;
     this.elapsed = now - this.startTime;
     this.progress = Math.min(1.0, this.elapsed / this.duration);
 
     const screenW = typeof window !== 'undefined' ? window.innerWidth || 1920 : 1920;
     const screenH = typeof window !== 'undefined' ? window.innerHeight || 1080 : 1080;
 
-    this.renderToContext(ctx, screenW, screenH, this.elapsed);
+    this.renderToContext(ctx, screenW, screenH, this.elapsed, dtSec);
 
     // Kiểm tra hoàn thành toàn bộ hoạt ảnh
     const ringsDone = this.thumbRings.every((r) => !r.active);
@@ -714,7 +723,8 @@ export class BottomUpSeasonalSurgeFX {
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    elapsedMs: number
+    elapsedMs: number,
+    dtSec: number = this.lastUpdateDtSec
   ): void {
     ctx.clearRect(0, 0, width, height);
 
@@ -848,21 +858,22 @@ export class BottomUpSeasonalSurgeFX {
       ctx.restore();
     }
 
-    // 4. VẼ 24 HẠT BONG BÓNG & HOA LÁ NỞ BUNG TẠI NÚT TRƯỢT (5D-02)
-    const dtSec = 0.016; // Bước nhảy xấp xỉ
+    // 4. VẼ 24 HẠT BONG BÓNG & HOA LÁ NỞ BUNG TẠI NÚT TRƯỢT (5D-02 & AUDIT-41: dùng dtSec thực tế thay vì cứng 0.016)
+    const stepDtSec = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(0.1, dtSec) : 0.016;
+    const decay = Math.pow(0.94, stepDtSec / 0.016);
     for (const p of this.thumbBurstParticles) {
       if (!p.active) continue;
-      p.elapsedMs += dtSec * 1000;
+      p.elapsedMs += stepDtSec * 1000;
       if (p.elapsedMs >= p.lifeMs) {
         p.active = false;
         continue;
       }
 
-      p.x += p.vx * dtSec;
-      p.y += p.vy * dtSec;
-      p.vx *= 0.94;
-      p.vy *= 0.94;
-      p.rotation += p.rotSpeed * dtSec;
+      p.x += p.vx * stepDtSec;
+      p.y += p.vy * stepDtSec;
+      p.vx *= decay;
+      p.vy *= decay;
+      p.rotation += p.rotSpeed * stepDtSec;
 
       const lifeProgress = p.elapsedMs / p.lifeMs;
       const alpha = Math.max(0, 1 - lifeProgress);
@@ -925,9 +936,13 @@ export class BottomUpSeasonalSurgeFX {
   // --------------------------------------------------------------------------
   public update(dt: number): void {
     if (!this.isActiveSurge) return;
-    this.elapsed += dt * 1000;
+    const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0.016;
+    this.lastUpdateDtSec = safeDt;
+    this.elapsed += safeDt * 1000;
     this.progress = Math.min(1.0, this.elapsed / this.duration);
-    if (this.elapsed >= 1000 || this.progress >= 1.0) {
+    const hasThumbFX = this.thumbRings.some((r) => r.active) || this.thumbBurstParticles.some((p) => p.active);
+    const targetEndMs = hasThumbFX ? this.duration : 1000;
+    if (this.elapsed >= targetEndMs || this.progress >= 1.0) {
       this.finishSurge();
     }
   }
@@ -936,7 +951,7 @@ export class BottomUpSeasonalSurgeFX {
     if (!this.isActiveSurge) return;
     ctx.shadowBlur = 0;
     ctx.filter = 'none';
-    this.renderToContext(ctx, width, height, this.elapsed);
+    this.renderToContext(ctx, width, height, this.elapsed, this.lastUpdateDtSec);
   }
 
   public isActive(): boolean {

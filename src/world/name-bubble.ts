@@ -36,6 +36,30 @@ export function formatPersonName(rawName: string, maxLength: number = 14): strin
   return cfg.displayName.slice(0, maxLength - 1).trimEnd() + '…';
 }
 
+const activeNameBubbles = new Set<NameBubble>();
+let bubbleRefreshHooksInstalled = false;
+
+function ensureBubbleRefreshHooks(): void {
+  if (bubbleRefreshHooksInstalled || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  bubbleRefreshHooksInstalled = true;
+
+  const refreshAllBubbles = () => {
+    for (const b of Array.from(activeNameBubbles)) {
+      if (!b || !b.root || (b.root as any).destroyed) {
+        activeNameBubbles.delete(b);
+        continue;
+      }
+      b.invalidateLayoutCache();
+    }
+  };
+
+  window.addEventListener('fonts:ready', refreshAllBubbles);
+  window.addEventListener('resize', refreshAllBubbles);
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(refreshAllBubbles).catch(() => {});
+  }
+}
+
 export class NameBubble {
   public root: Container;
   private bgGraphics: Graphics;
@@ -47,9 +71,12 @@ export class NameBubble {
   private lastDrawnState: { text: string; isHighlighted: boolean } | null = null;
 
   constructor(fullName: string) {
+    ensureBubbleRefreshHooks();
     this.root = new Container();
     this.root.cullable = true;
-    this.root.isRenderGroup = true;
+    // AUDIT-42: Tắt isRenderGroup trên từng NameBubble để không xé batch thành 30-70 GPU render group
+    this.root.isRenderGroup = false;
+    activeNameBubbles.add(this);
     this.originalName = normalizeVietnameseText(fullName);
 
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
@@ -264,10 +291,44 @@ export class NameBubble {
   }
 
   public setText(name: string): void {
-    this.originalName = name;
+    this.originalName = normalizeVietnameseText(name);
+    this.cachedTextWidth = 0;
+    this.lastDrawnState = null;
     if (this.textNode) {
-      this.textNode.text = name;
+      const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
+      this.originalFontSize = fontSize;
+      this.textNode.text = displayName;
+      if (this.textNode.style) {
+        this.textNode.style.fontSize = fontSize;
+      }
       this.recomputeTextWidth();
+      this.drawBubble(false);
+    }
+  }
+
+  /**
+   * AUDIT-42: Xóa cache cachedTextWidth & lastDrawnState và cập nhật lại resolution khi web font tải xong hoặc đổi DPR
+   */
+  public invalidateLayoutCache(): void {
+    if (!this.root || (this.root as any).destroyed) return;
+    const wasHighlighted = this.lastDrawnState?.isHighlighted ?? false;
+    this.cachedTextWidth = 0;
+    this.lastDrawnState = null;
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
+    const nextRes = Math.max(2, Math.min(3, dpr * 1.5));
+    if (this.textNode && !(this.textNode as any).destroyed) {
+      this.textNode.resolution = nextRes;
+    }
+    if (this.speechTextNode && !(this.speechTextNode as any).destroyed) {
+      this.speechTextNode.resolution = nextRes;
+    }
+    this.recomputeTextWidth();
+    if (this.isCapturedWinner) {
+      this.drawWinnerBubble();
+    } else if (this.isCowPilotSpeech) {
+      this.drawCowPilotBubble();
+    } else {
+      this.drawBubble(wasHighlighted);
     }
   }
 
@@ -523,6 +584,7 @@ export class NameBubble {
   }
 
   public destroy(): void {
+    activeNameBubbles.delete(this);
     if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.zoomRafId);
       this.zoomRafId = null;

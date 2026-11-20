@@ -1,4 +1,5 @@
 import './ui/index.css';
+import { UPDATE_PRIORITY } from 'pixi.js';
 import { worldScene } from './world/scene';
 import { modeRegistry } from './modes/registry';
 import { placeholderMode } from './modes/placeholder';
@@ -189,26 +190,41 @@ async function bootstrap(): Promise<void> {
         overlay.init();
       }
 
-      // 6. Bộ đếm FPS mượt mà & Đo lường hiệu năng
+      // AUDIT-39: Lắng nghe 'quality:adaptive-changed' để hạ renderer.resolution/DPR thực tế
+      globalEventBus.on('quality:adaptive-changed', () => {
+        worldScene.applyGraphicsQualityConfig(store.getState().config);
+      });
+
+      // 6. Bộ đếm FPS mượt mà & Đo lường hiệu năng (AUDIT-38: beginFrame ở HIGH trước render, endFrame ở UTILITY sau render)
       let lastTime = performance.now();
       let frames = 0;
-      app.ticker.add(() => {
-        perfStats.beginFrame();
-        frames++;
-        const now = performance.now();
-        if (now - lastTime >= 500) {
-          const fps = (frames * 1000) / (now - lastTime);
-          overlay?.updateFPS(fps);
-          const isVisible = typeof document !== 'undefined' ? !document.hidden : true;
-          const adaptRes = adaptiveQuality.reportFPS(fps, isVisible);
-          if (adaptRes.triggered && adaptRes.message && overlay) {
-            overlay.showToast(adaptRes.message);
+      app.ticker.add(
+        () => {
+          perfStats.beginFrame();
+          frames++;
+          const now = performance.now();
+          if (now - lastTime >= 500) {
+            const fps = (frames * 1000) / (now - lastTime);
+            overlay?.updateFPS(fps);
+            const isVisible = typeof document !== 'undefined' ? !document.hidden : true;
+            const adaptRes = adaptiveQuality.reportFPS(fps, isVisible);
+            if (adaptRes.triggered && adaptRes.message && overlay) {
+              overlay.showToast(adaptRes.message);
+            }
+            frames = 0;
+            lastTime = now;
           }
-          frames = 0;
-          lastTime = now;
-        }
-        perfStats.endFrame();
-      });
+        },
+        undefined,
+        UPDATE_PRIORITY.HIGH
+      );
+      app.ticker.add(
+        () => {
+          perfStats.endFrame();
+        },
+        undefined,
+        UPDATE_PRIORITY.UTILITY
+      );
       if (typeof window !== 'undefined') {
         (window as unknown as { __TEST_BRIDGE__?: unknown }).__TEST_BRIDGE__ = {
           store,

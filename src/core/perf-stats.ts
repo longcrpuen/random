@@ -17,6 +17,8 @@ export interface PerfStatsSnapshot {
   resolution: number;
 }
 
+export const WEBGL_DRAW_HOOKED_SYMBOL = Symbol.for('__AI_BI_HUT_WEBGL_DRAW_HOOKED__');
+
 /**
  * Bộ thu thập chỉ số hiệu năng thời gian thực (Zero-Overhead Performance Stats)
  * Đếm chính xác số Draw Calls từ WebGL, đo Frame Time và tính p95 trong ring buffer 120 frame.
@@ -59,45 +61,57 @@ export class PerfStatsTracker {
 
   /**
    * Hook WebGL rendering context để đếm chính xác số draw call mỗi frame
+   * AUDIT-38: Thêm cờ Symbol/boolean trên prototype chống bọc đúp nếu được gọi lại
    */
-  private hookWebGL(): void {
+  public hookWebGL(): void {
     if (this.isHooked || typeof window === 'undefined') return;
 
     try {
       const hookContext = (proto: any) => {
-        if (!proto) return;
+        if (!proto || proto[WEBGL_DRAW_HOOKED_SYMBOL] || proto.__drawCallHookInstalled) return;
         const origDrawElements = proto.drawElements;
         const origDrawArrays = proto.drawArrays;
         const origDrawElementsInstanced = proto.drawElementsInstanced;
         const origDrawArraysInstanced = proto.drawArraysInstanced;
 
-        if (origDrawElements) {
-          proto.drawElements = function (...args: any[]) {
+        if (origDrawElements && !origDrawElements.__isPerfWrapped) {
+          const wrappedDrawElements: any = function (this: any, ...args: any[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawElements.apply(this, args);
           };
+          wrappedDrawElements.__isPerfWrapped = true;
+          proto.drawElements = wrappedDrawElements;
         }
 
-        if (origDrawArrays) {
-          proto.drawArrays = function (...args: any[]) {
+        if (origDrawArrays && !origDrawArrays.__isPerfWrapped) {
+          const wrappedDrawArrays: any = function (this: any, ...args: any[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawArrays.apply(this, args);
           };
+          wrappedDrawArrays.__isPerfWrapped = true;
+          proto.drawArrays = wrappedDrawArrays;
         }
 
-        if (origDrawElementsInstanced) {
-          proto.drawElementsInstanced = function (...args: any[]) {
+        if (origDrawElementsInstanced && !origDrawElementsInstanced.__isPerfWrapped) {
+          const wrappedDrawElementsInstanced: any = function (this: any, ...args: any[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawElementsInstanced.apply(this, args);
           };
+          wrappedDrawElementsInstanced.__isPerfWrapped = true;
+          proto.drawElementsInstanced = wrappedDrawElementsInstanced;
         }
 
-        if (origDrawArraysInstanced) {
-          proto.drawArraysInstanced = function (...args: any[]) {
+        if (origDrawArraysInstanced && !origDrawArraysInstanced.__isPerfWrapped) {
+          const wrappedDrawArraysInstanced: any = function (this: any, ...args: any[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawArraysInstanced.apply(this, args);
           };
+          wrappedDrawArraysInstanced.__isPerfWrapped = true;
+          proto.drawArraysInstanced = wrappedDrawArraysInstanced;
         }
+
+        proto[WEBGL_DRAW_HOOKED_SYMBOL] = true;
+        proto.__drawCallHookInstalled = true;
       };
 
       if (typeof WebGLRenderingContext !== 'undefined') {

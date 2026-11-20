@@ -7,6 +7,7 @@ export class WindSystem {
   public container = new Container();
   private graphics = new Graphics();
   private active: boolean = false;
+  private isReset: boolean = true;
   private intensity: number = 0;
   private duration: number = 0;
   private elapsed: number = 0;
@@ -41,6 +42,7 @@ export class WindSystem {
 
   public trigger(intensity: number = 1.0, duration: number = 0): void {
     this.active = true;
+    this.isReset = false;
     this.intensity = Math.max(0.1, Math.min(1.0, intensity));
     this.duration = Math.max(0, duration);
     this.elapsed = 0;
@@ -83,7 +85,9 @@ export class WindSystem {
 
   public update(delta: number, width: number, height: number): void {
     if (!this.active) {
-      this.resetReactiveObjects();
+      if (!this.isReset) {
+        this.resetReactiveObjects();
+      }
       return;
     }
 
@@ -100,6 +104,13 @@ export class WindSystem {
     }
 
     const effectiveIntensity = this.intensity * decay;
+    if (effectiveIntensity <= 0.001) {
+      if (!this.isReset) {
+        this.resetReactiveObjects();
+      }
+      return;
+    }
+    this.isReset = false;
     this.phase += delta * 0.08 * (1 + effectiveIntensity * 2);
 
     // 1. Tác động lên cây cối trong khu trường NEU & vỉa hè
@@ -167,6 +178,8 @@ export class WindSystem {
   }
 
   private resetReactiveObjects(): void {
+    if (this.isReset) return;
+    this.isReset = true;
     const reg = backdropRegistry.getRegistry();
     for (const tree of reg.trees) {
       tree.container.rotation = tree.baseRotation;

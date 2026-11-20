@@ -8,6 +8,8 @@
  */
 
 import { store } from '../core/store';
+import { globalEventBus } from '../core/event-bus';
+import { adaptiveQuality, QUALITY_PROFILES } from '../core/adaptive-quality';
 import type { Config } from '../core/types';
 
 // ============================================================================
@@ -223,6 +225,7 @@ export class StageManager {
   private _resizeListeners: Set<(layout: StageLayout) => void> = new Set();
   private _keydownHandler: ((e: KeyboardEvent) => void) | null = null;
   private _fullscreenHandler: (() => void) | null = null;
+  private _adaptiveQualityUnsub: (() => void) | null = null;
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private _styleElement: HTMLStyleElement | null = null;
 
@@ -560,14 +563,16 @@ export class StageManager {
 
       // Lắng nghe sự kiện fullscreenchange
       this._fullscreenHandler = () => {
-        const isFs = Boolean(document.fullscreenElement);
+        const isFs = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
         if (isFs !== this._isPresentation) {
           this._isPresentation = isFs;
           this.applyPresentationStyles(isFs);
           this.updateLayout(true);
         }
       };
-      document.addEventListener('fullscreenchange', this._fullscreenHandler);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('fullscreenchange', this._fullscreenHandler);
+      }
 
       // Lắng nghe phím P và F11
       this._keydownHandler = (e: KeyboardEvent) => {
@@ -589,8 +594,32 @@ export class StageManager {
       window.addEventListener('keydown', this._keydownHandler);
     }
 
+    // AUDIT-39: Lắng nghe 'quality:adaptive-changed' để hạ renderer.resolution/DPR thực tế
+    if (this._adaptiveQualityUnsub) {
+      this._adaptiveQualityUnsub();
+    }
+    this._adaptiveQualityUnsub = globalEventBus.on('quality:adaptive-changed', (payload) => {
+      this.applyAdaptiveQualityResolution(payload.level);
+    });
+
     // Cập nhật bố cục ngay lần đầu
     this.updateLayout(true);
+  }
+
+  public applyAdaptiveQualityResolution(level?: string): void {
+    if (!this._pixiApp?.renderer) return;
+    const effLevel = level || adaptiveQuality.getAutoEffectiveLevel();
+    const profile = QUALITY_PROFILES[effLevel as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const nextRes = Math.min(dpr, profile.maxDpr);
+    if (this._pixiApp.renderer.resolution !== nextRes) {
+      this._pixiApp.renderer.resolution = nextRes;
+      if (typeof this._pixiApp.renderer.resize === 'function') {
+        const w = this._pixiApp.screen?.width ?? this._layout.viewportWidth;
+        const h = this._pixiApp.screen?.height ?? this._layout.viewportHeight;
+        this._pixiApp.renderer.resize(w, h);
+      }
+    }
   }
 
   /**
@@ -608,13 +637,19 @@ export class StageManager {
         this._keydownHandler = null;
       }
       if (this._fullscreenHandler) {
-        document.removeEventListener('fullscreenchange', this._fullscreenHandler);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('fullscreenchange', this._fullscreenHandler);
+        }
         this._fullscreenHandler = null;
       }
     }
     if (this._debounceTimer) {
       clearTimeout(this._debounceTimer);
       this._debounceTimer = null;
+    }
+    if (this._adaptiveQualityUnsub) {
+      this._adaptiveQualityUnsub();
+      this._adaptiveQualityUnsub = null;
     }
     if (this._styleElement && this._styleElement.parentNode) {
       this._styleElement.parentNode.removeChild(this._styleElement);
@@ -639,11 +674,13 @@ export class StageManager {
     let vpH = LOGICAL_HEIGHT;
 
     if (this._container) {
-      vpW = this._container.clientWidth || this._container.offsetWidth || window.innerWidth;
-      vpH = this._container.clientHeight || this._container.offsetHeight || window.innerHeight;
+      const winW = typeof window !== 'undefined' ? window.innerWidth : LOGICAL_WIDTH;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : LOGICAL_HEIGHT;
+      vpW = this._container.clientWidth || this._container.offsetWidth || winW || LOGICAL_WIDTH;
+      vpH = this._container.clientHeight || this._container.offsetHeight || winH || LOGICAL_HEIGHT;
     } else if (typeof window !== 'undefined') {
-      vpW = window.innerWidth;
-      vpH = window.innerHeight;
+      vpW = window.innerWidth || LOGICAL_WIDTH;
+      vpH = window.innerHeight || LOGICAL_HEIGHT;
     }
 
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;

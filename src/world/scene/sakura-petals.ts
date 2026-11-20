@@ -61,9 +61,9 @@ export class SakuraPetalsSystem {
   }
 
   /**
-   * Cập nhật chuyển động và render cánh hoa rơi
+   * Bước vật lý 120Hz: chỉ cập nhật vị trí và góc xoay của cánh hoa (0 thao tác vẽ Graphics)
    */
-  public update(
+  public stepPhysics(
     delta: number,
     width: number,
     height: number,
@@ -78,7 +78,6 @@ export class SakuraPetalsSystem {
     // Hạ tần số/số lượng hạt xuống tối thiểu khi popup kết quả đang mở theo F3
     const count = this.isThrottled ? 4 : (reducedEffects ? 8 : Math.min(this.maxParticles, targetParticleCount ?? 48));
     this.activeParticleCount = count;
-    this.graphics.clear();
 
     const windBoost = windIntensity * 4.2; // Gió thổi cuốn cánh hoa bay nhanh
 
@@ -97,25 +96,38 @@ export class SakuraPetalsSystem {
 
       const px = this.posX[i]!;
       const py = this.posY[i]!;
-      const s = this.size[i]!;
-      const a = this.alpha[i]!;
-      const cType = this.colorType[i]!;
 
       // Nếu bay ra khỏi cạnh phải hoặc rơi chạm đáy
       if (px > width + 80 || py > height + 20) {
         this.resetParticle(i, width, height, false);
-        continue;
       }
+    }
+  }
 
-      // Màu hạt / cánh hoa / lá / tuyết theo 4 Mùa
-      const currentTheme = getSeasonTheme(store.getState()?.config?.seasonTheme);
-      const palette = currentTheme.particlePalette;
+  /**
+   * Vẽ cánh hoa 1 lần mỗi render frame (AUDIT-41: đọc seasonTheme 1 lần trước vòng lặp)
+   */
+  public render(): void {
+    const count = this.activeParticleCount;
+    this.graphics.clear();
+    if (count <= 0) return;
+
+    // AUDIT-41: Đọc seasonTheme 1 lần duy nhất trước vòng lặp thay vì 80 lần bên trong
+    const currentTheme = getSeasonTheme(store.getState()?.config?.seasonTheme);
+    const palette = currentTheme.particlePalette;
+    const shape = currentTheme.particleShape;
+
+    for (let i = 0; i < count; i++) {
+      const px = this.posX[i]!;
+      const py = this.posY[i]!;
+      const s = this.size[i]!;
+      const a = this.alpha[i]!;
+      const cType = this.colorType[i]!;
       const petalColor = palette[cType % palette.length] ?? WORLD_COLORS.accentPink;
 
-      // Vẽ hình hạt theo hình dạng 4 Mùa
       drawSeasonParticleShape(
         this.graphics,
-        currentTheme.particleShape,
+        shape,
         px,
         py,
         s * 1.3,
@@ -124,6 +136,21 @@ export class SakuraPetalsSystem {
         a
       );
     }
+  }
+
+  /**
+   * Cập nhật chuyển động và render cánh hoa rơi (giữ tương thích khi gọi trực tiếp)
+   */
+  public update(
+    delta: number,
+    width: number,
+    height: number,
+    windIntensity: number = 0,
+    reducedEffects: boolean = false,
+    targetParticleCount?: number
+  ): void {
+    this.stepPhysics(delta, width, height, windIntensity, reducedEffects, targetParticleCount);
+    this.render();
   }
 
   public destroy(): void {

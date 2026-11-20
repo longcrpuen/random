@@ -128,12 +128,21 @@ export const NHA_VAN_HOA_LAYER_MANIFEST: readonly NhaVanHoaLayerManifestItem[] =
 ];
 
 export class NhaVanHoaLayerManager {
-  public readonly rootContainer = new Container();
+  public rootContainer = new Container();
   private layers = new Map<string, Container>();
 
   public clear(): void {
     this.layers.clear();
-    this.rootContainer.removeChildren();
+    if ((this.rootContainer as any).destroyed) {
+      this.rootContainer = new Container();
+    } else {
+      const oldChildren = this.rootContainer.removeChildren();
+      for (const c of oldChildren) {
+        if (c && !(c as any).destroyed) {
+          c.destroy({ children: true });
+        }
+      }
+    }
   }
 
   public registerLayer(id: string, container: Container): void {
@@ -213,6 +222,7 @@ let activeNhaVanHoaRoot: Container | null = null;
 let activeNvhForecourt: Container | null = null;
 let activeA2Forecourt: Container | null = null;
 let activeDreamyHorizonController: DreamyPoeticHorizonController | null = null;
+let activeLakeRipplesRef: Graphics | null = null;
 let activeSkylineRedraw: (() => void) | null = null;
 
 export function registerCampusHierarchyRoots(
@@ -221,7 +231,8 @@ export function registerCampusHierarchyRoots(
   nhaVanHoaRoot: Container | null,
   nvhForecourt: Container | null = null,
   a2Forecourt: Container | null = null,
-  dreamyHorizon: DreamyPoeticHorizonController | null = null
+  dreamyHorizon: DreamyPoeticHorizonController | null = null,
+  lakeRipples: Graphics | null = null
 ): void {
   activeNeuCampusRoot = campusRoot;
   activeToaA2Root = toaA2Root;
@@ -229,6 +240,7 @@ export function registerCampusHierarchyRoots(
   activeNvhForecourt = nvhForecourt;
   activeA2Forecourt = a2Forecourt;
   activeDreamyHorizonController = dreamyHorizon;
+  activeLakeRipplesRef = lakeRipples;
   syncCampusHierarchyVisibility();
 }
 
@@ -249,6 +261,12 @@ export function syncCampusHierarchyVisibility(): void {
   }
   if (activeA2Forecourt) {
     activeA2Forecourt.visible = isMasterOn && campusHierarchyState.toaA2Enabled;
+  }
+  if (activeLakeRipplesRef) {
+    activeLakeRipplesRef.visible =
+      isMasterOn &&
+      campusHierarchyState.toaA2Enabled &&
+      campusHierarchyState.a2Details.lakeAndReflection !== false;
   }
   if (activeDreamyHorizonController) {
     activeDreamyHorizonController.syncVisibility(
@@ -587,7 +605,18 @@ export function createNhaVanHoa(scale: number = 1): Container {
   const numFlags = 12;
   const flagSpan = (w - 30 * scale) / numFlags;
 
+  let lastWindStrength = -1;
+  let lastWindPhase = -1;
+
   const renderBunting = (windStrength: number = 0, phase: number = 0) => {
+    if (windStrength === 0 && lastWindStrength === 0) {
+      return;
+    }
+    if (Math.abs(windStrength - lastWindStrength) < 0.001 && Math.abs(phase - lastWindPhase) < 0.001) {
+      return;
+    }
+    lastWindStrength = windStrength;
+    lastWindPhase = phase;
     buntingG.clear();
     const sagBase = 11 * scale;
     const windLift = Math.sin(phase * 3.5) * 6 * scale * windStrength;
@@ -618,14 +647,24 @@ export function createNhaVanHoa(scale: number = 1): Container {
   layerBunting.addChild(buntingG);
   nhaVanHoaLayerManager.registerLayer('nvh_buntingFlags', layerBunting);
   root.addChild(layerBunting);
+  (root as any).buntingContainer = layerBunting;
 
   backdropRegistry.registerBunting({
     setWind: (windStrength, phase) => {
+      if (Math.abs(windStrength) <= 0.001) {
+        if (lastWindStrength !== 0) {
+          renderBunting(0, 0);
+          bannerContainer.rotation = 0;
+          tributeBannerContainer.rotation = 0;
+        }
+        return;
+      }
       renderBunting(windStrength, phase);
       bannerContainer.rotation = Math.sin(phase * 2.2) * 0.035 * windStrength;
       tributeBannerContainer.rotation = Math.cos(phase * 2.0) * 0.04 * windStrength;
     },
     reset: () => {
+      if (lastWindStrength === 0) return;
       renderBunting(0, 0);
       bannerContainer.rotation = 0;
       tributeBannerContainer.rotation = 0;
@@ -1407,29 +1446,36 @@ export class NEUBackdropController {
       }
     }
 
-    // 2. Gợn sóng lăn tăn hồ nước Tòa A2
+    // 2. Gợn sóng lăn tăn hồ nước Tòa A2 (AUDIT-41: bỏ qua khi hồ/Tòa A2 đang ẩn và vẽ đúng cao độ mặt hồ 28px)
     if (this.lakeRipples) {
-      this.ripplePhase += 0.04 * delta;
-      this.lakeRipples.clear();
+      const lakeVisible =
+        campusHierarchyState.bgNeuEnabled &&
+        campusHierarchyState.toaA2Enabled &&
+        campusHierarchyState.a2Details.lakeAndReflection !== false;
+      this.lakeRipples.visible = lakeVisible;
+      if (lakeVisible) {
+        this.ripplePhase += 0.04 * delta;
+        this.lakeRipples.clear();
 
-      const rx1 = 80 + Math.sin(this.ripplePhase) * 15;
-      const rx2 = 200 + Math.cos(this.ripplePhase * 0.8) * 20;
-      const rx3 = 280 + Math.sin(this.ripplePhase * 1.2) * 14;
+        const rx1 = 45 + Math.sin(this.ripplePhase) * 12;
+        const rx2 = 135 + Math.cos(this.ripplePhase * 0.8) * 16;
+        const rx3 = 210 + Math.sin(this.ripplePhase * 1.2) * 12;
 
-      this.lakeRipples
-        .moveTo(rx1, 22)
-        .lineTo(rx1 + 32, 22)
-        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.65 });
+        this.lakeRipples
+          .moveTo(rx1, 8)
+          .lineTo(rx1 + 26, 8)
+          .stroke({ width: 1.5, color: 0xffffff, alpha: 0.65 });
 
-      this.lakeRipples
-        .moveTo(rx2, 38)
-        .lineTo(rx2 + 42, 38)
-        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.65 });
+        this.lakeRipples
+          .moveTo(rx2, 14)
+          .lineTo(rx2 + 34, 14)
+          .stroke({ width: 1.5, color: 0xffffff, alpha: 0.65 });
 
-      this.lakeRipples
-        .moveTo(rx3, 50)
-        .lineTo(rx3 + 28, 50)
-        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.65 });
+        this.lakeRipples
+          .moveTo(rx3, 19)
+          .lineTo(rx3 + 22, 19)
+          .stroke({ width: 1.5, color: 0xffffff, alpha: 0.65 });
+      }
     }
 
     // 3. Sinh viên dạo bước trong khuôn viên
@@ -1656,6 +1702,17 @@ export function buildNEUBackdropLayers(
   const nvhLocalBottom = 210 * nvhScale;
   nhaVanHoa.y = targetBuildingBottom - nvhLocalBottom;
 
+  // AUDIT-37: Tách container cờ dây ra ngoài nhaVanHoa (cùng cấp phía trên trong nearShopsLayer)
+  // để khi gió thổi vẽ lại cờ dây không làm bust cache nhaVanHoa.isRenderGroup
+  const nvhBuntingLayer = nhaVanHoaLayerManager.getLayer('nvh_buntingFlags');
+  if (nvhBuntingLayer) {
+    if (nvhBuntingLayer.parent === nhaVanHoa) {
+      nhaVanHoa.removeChild(nvhBuntingLayer);
+    }
+    nvhBuntingLayer.x = nhaVanHoa.x;
+    nvhBuntingLayer.y = nhaVanHoa.y;
+  }
+
   // 2. TÒA THẾ KỶ A2 (Phân 7 lớp chuẩn manifest, tích hợp hồ nước, phản chiếu và cây ven hồ)
   const a2Scale = baseScale * 0.75;
   const toaA2 = createToaA2(a2Scale);
@@ -1687,10 +1744,23 @@ export function buildNEUBackdropLayers(
     toaA2.x + a2Width * 0.5
   );
 
+  // AUDIT-41: Di chuyển lakeRipples ra ngoài toaA2 (đặt cùng cấp phía trên trong nearShopsLayer)
+  // xuống đúng cao độ mặt hồ để không cắt ngang cửa kính A2 và không phá cache toaA2.isRenderGroup
+  const lakeLayer = toaA2LayerManager.getLayer('lakeAndReflection');
+  const lakeChild = lakeLayer?.children[0];
+  const lakeRipples = new Graphics();
+  lakeRipples.label = 'a2_lakeRipples';
+  lakeRipples.x = toaA2.x + (lakeChild?.x ?? 10 * a2Scale);
+  lakeRipples.y = toaA2.y + (lakeChild?.y ?? 254 * a2Scale);
+
   // 4V-10: CẤP 1 (Root) Quần thể kiến trúc NEU
   nearLandmarks.push(forecourt);
   nearLandmarks.push(nhaVanHoa);
+  if (nvhBuntingLayer) {
+    nearLandmarks.push(nvhBuntingLayer);
+  }
   nearLandmarks.push(toaA2);
+  nearLandmarks.push(lakeRipples);
   nearLandmarks.push(dreamyHorizon.container);
 
   registerCampusHierarchyRoots(
@@ -1699,19 +1769,13 @@ export function buildNEUBackdropLayers(
     nhaVanHoa,
     (forecourt as any).nvhForecourt,
     (forecourt as any).a2Forecourt,
-    dreamyHorizon
+    dreamyHorizon,
+    lakeRipples
   );
 
   const initialNeuBgOn = store.getState()?.config?.neuBgOn;
   if (initialNeuBgOn === false) {
     setBgNeuMasterVisible(false);
-  }
-
-  // Lấy hồ nước và gợn sóng từ lớp 5 của Tòa A2 để controller cập nhật
-  const lakeLayer = toaA2LayerManager.getLayer('lakeAndReflection');
-  const lakeRipples = new Graphics();
-  if (lakeLayer) {
-    lakeLayer.addChild(lakeRipples);
   }
 
   // 3. XE BUÝT CUTE CHẠY NGANG ĐƯỜNG GIẢI PHÓNG (Chạy trên lòng đường, sau vỉa hè/cột/cây/người)

@@ -636,10 +636,10 @@ export class UFOActor {
   }
 
   /**
-   * Cập nhật đĩa bay mỗi frame
+   * Cập nhật đĩa bay mỗi frame (AUDIT-40: dt tính bằng giây dtSec, không chia 1000)
    */
   public update(dt: number, screenHeight: number = 720, screenWidth: number = 1200): void {
-    const delta = dt / 1000;
+    const delta = dt;
     this.time += delta;
     this.lightPhase += delta * 2;
 
@@ -648,7 +648,8 @@ export class UFOActor {
 
     // Kích thước co giãn responsive: 30-34% bề rộng vùng nhìn thấy
     if (this.customScale !== undefined) {
-      this.bodyContainer.scale.set(this.customScale);
+      this.root.scale.set(this.customScale);
+      this.bodyContainer.scale.set(1);
     } else {
       const targetWidth = screenWidth * 0.32;
       const responsiveScale = Math.min(2.5, Math.max(0.48, targetWidth / UFOActor.BASE_WIDTH));
@@ -691,7 +692,7 @@ export class UFOActor {
   public hatchPoint(): { x: number; y: number } {
     return {
       x: this.x,
-      y: this.y + 58 * this.bodyContainer.scale.y,
+      y: this.y + 58 * this.root.scale.y * this.bodyContainer.scale.y,
     };
   }
 
@@ -699,21 +700,21 @@ export class UFOActor {
    * Bề rộng hiệu dụng thực tế của UFO
    */
   public getEffectiveWidth(): number {
-    return UFOActor.BASE_WIDTH * this.bodyContainer.scale.x;
+    return UFOActor.BASE_WIDTH * this.root.scale.x * this.bodyContainer.scale.x;
   }
 
   /**
    * Tọa độ Y thế giới của đỉnh ăng-ten
    */
   public getAntennaTipWorldY(): number {
-    return this.y - 158 * this.bodyContainer.scale.y;
+    return this.y - 158 * this.root.scale.y * this.bodyContainer.scale.y;
   }
 
   /**
    * Hộp bao toàn bộ UFO (bounding box)
    */
   public getUfoBounds(): { minX: number; maxX: number; minY: number; maxY: number } {
-    const scale = this.bodyContainer.scale.x;
+    const scale = this.root.scale.x * this.bodyContainer.scale.x;
     const halfW = (UFOActor.BASE_WIDTH / 2) * scale;
     return {
       minX: this.x - halfW,
@@ -942,8 +943,10 @@ export interface BuildUfoOptions {
 export function buildUfo(options?: BuildUfoOptions): UFOActor {
   const ufo = new UFOActor();
   if (options?.scale !== undefined) {
+    // AUDIT-40: Bỏ nhân bình phương scale (đặt ufo.root.scale = options.scale, còn bodyContainer.scale giữ 1)
     ufo.root.scale.set(options.scale);
     ufo.customScale = options.scale;
+    ufo.bodyContainer.scale.set(1);
   }
   if (options?.initialMood) {
     ufo.pilot.setMood(options.initialMood);

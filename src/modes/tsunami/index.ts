@@ -466,8 +466,9 @@ export const tsunamiMode: TsunamiPickMode = {
         duration: durB,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          // 1. Nước trào dâng từ đáy lên với 4 tầng sin và viền bọt kem
-          risingWater.updateWaterLevel(t, screenWidth, screenHeight, dt);
+          // 1. Nước trào dâng từ đáy lên với 4 tầng sin và viền bọt kem (AUDIT-40: quy đổi dtSec * 60 sang frame unit)
+          const dtFrames = dt * 60;
+          risingWater.updateWaterLevel(t, screenWidth, screenHeight, dtFrames);
 
           // 2. Lực nổi: Mọi actor bị nhấc bồng bềnh qua Actor Registry
           actors.applyEffectToAll('float', {
@@ -561,8 +562,9 @@ export const tsunamiMode: TsunamiPickMode = {
         duration: durC,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          // 1. Cập nhật môi trường dưới nước
-          underwater.update(dt, screenWidth, screenHeight);
+          const dtFrames = dt * 60;
+          // 1. Cập nhật môi trường dưới nước (AUDIT-40: quy đổi dtSec * 60 sang frame unit)
+          underwater.update(dtFrames, screenWidth, screenHeight);
 
           // 2. Người KHÔNG trúng trôi nổi mềm mại ở lớp sau
           nonChosenSprites.forEach((sprite, idx) => {
@@ -575,7 +577,7 @@ export const tsunamiMode: TsunamiPickMode = {
           // 3. Người TRÚNG: Bong bóng nổi từ vỉa hè lên và tản ra vị trí layout slots
           bubbleActors.forEach((bubble) => {
             bubble.setFlightProgress(t);
-            bubble.updatePhysics(dt);
+            bubble.updatePhysics(dtFrames);
           });
 
           // 4F-11 & 4G-09: Giữ bảng tên to rõ WinnerNamePill rực rỡ và giải va chạm chống đè chữ

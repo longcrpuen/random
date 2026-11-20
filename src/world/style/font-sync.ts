@@ -51,6 +51,13 @@ export function refreshAllRegisteredPixiTexts(): void {
       // ignore headless
     }
   }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new CustomEvent('fonts:ready'));
+    } catch {
+      // ignore headless
+    }
+  }
 }
 
 function ensureFontReadyHook(): void {

@@ -95,9 +95,10 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
 
       if (isTransparentPng) {
         // 1. Ảnh PNG trong suốt: Thêm viền trắng sticker bao quanh hình thể
-        ctx.shadowColor = 'rgba(107, 58, 91, 0.2)'; // Bóng đổ mận đậm
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetY = 3;
+        // AUDIT-41: Bỏ shadowBlur = 4 thừa trước vòng lặp 29 lượt drawImage() vì ngay sau đó bị source-in tô trắng đè lên
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
 
         // Vẽ lớp viền trắng dày bằng cách dịch chuyển 8 hướng
         const strokeWidth = 3;

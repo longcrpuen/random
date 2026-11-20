@@ -304,4 +304,8 @@ export class PortalClawActor extends Container {
       .circle(cableX + spread - 8, clawCenterY + reach + 4, 3)
       .fill({ color: 0xFF8FAB });
   }
+
+  public override destroy(options?: any): void {
+    super.destroy(options ?? { children: true });
+  }
 }

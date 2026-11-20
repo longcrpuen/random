@@ -1246,7 +1246,15 @@ export function buildCustomImageRig(dataUrl: string = '', _shoeColor?: number): 
     img.crossOrigin = 'anonymous';
     const applyLoadedImage = () => {
       try {
+        // AUDIT-42: Kiểm tra sprite/container đã bị destroy trước khi tạo Texture.from(img)
+        if ((photoSprite as any).destroyed || (container as any).destroyed) {
+          return;
+        }
         const tex = Texture.from(img);
+        if ((photoSprite as any).destroyed || (container as any).destroyed) {
+          tex.destroy(true);
+          return;
+        }
         (tex.source as any)?.update?.();
         photoSprite.texture = tex;
 
@@ -1733,15 +1741,23 @@ export function buildCharacter(
   }
 
   const setArmLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
-    leftArm.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
-    rightArm.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
-    bodyContainer.sortChildren();
+    const nextL = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
+    const nextR = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_ARM : CHARACTER_Z_LAYERS.BACK_ARM;
+    if (leftArm.zIndex !== nextL || rightArm.zIndex !== nextR) {
+      leftArm.zIndex = nextL;
+      rightArm.zIndex = nextR;
+      bodyContainer.sortChildren();
+    }
   };
 
   const setLegLayers = (left: 'front' | 'back', right: 'front' | 'back') => {
-    leftLeg.zIndex = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
-    rightLeg.zIndex = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
-    bodyContainer.sortChildren();
+    const nextL = left === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
+    const nextR = right === 'front' ? CHARACTER_Z_LAYERS.FRONT_LEG : CHARACTER_Z_LAYERS.BACK_LEG;
+    if (leftLeg.zIndex !== nextL || rightLeg.zIndex !== nextR) {
+      leftLeg.zIndex = nextL;
+      rightLeg.zIndex = nextR;
+      bodyContainer.sortChildren();
+    }
   };
 
   const built: BuiltCharacter = {

@@ -1,12 +1,19 @@
 import { store } from './store';
 import { globalEventBus } from './event-bus';
+import { getDetectedRefreshRate } from './display-refresh-rate';
 import type { QualityLevel } from './types';
 
 /**
  * 4Y-01: Ngưỡng FPS Tự Động Chọn Đồ Họa (Auto Quality Threshold >= 60 FPS)
- * Phải đạt từ 60 FPS trở lên mới phù hợp với mức đồ họa hiện tại!
+ * AUDIT-39: AdaptiveQualityController sử dụng getEffectiveDowngradeFpsThreshold(targetHz) kèm hysteresis
+ * để màn hình 60Hz mượt (58.5-60 FPS) không bị tụt nhầm xuống 'thap' sau 4.5s.
  */
 export const AUTO_QUALITY_MIN_FPS = 60;
+
+export function getEffectiveDowngradeFpsThreshold(targetHz: number = getDetectedRefreshRate()): number {
+  const safeHz = Number.isFinite(targetHz) && targetHz > 0 ? targetHz : 60;
+  return Math.min(54, safeHz * 0.85);
+}
 
 export type GraphicsQualityTier = 'high' | 'medium' | 'low';
 
@@ -118,11 +125,11 @@ export class AdaptiveQualityController {
   private userManuallyToggled: boolean = false;
   private hasAutoDowngraded: boolean = false;
   private autoEffectiveLevel: 'toi_da' | 'cao' | 'vua' | 'thap' = 'toi_da'; // Mặc định tự động hướng lên Tối đa
-  private readonly threshold: number;
+  private readonly customThreshold?: number;
   private readonly durationMs: number;
 
   constructor(opts?: Partial<AdaptiveQualityConfig>) {
-    this.threshold = opts?.fpsThreshold ?? AUTO_QUALITY_MIN_FPS;
+    this.customThreshold = opts?.fpsThreshold;
     this.durationMs = (opts?.durationSeconds ?? 1.5) * 1000;
 
     // Lắng nghe khi người dùng chủ động đổi cài đặt để không ép ghi đè
@@ -170,9 +177,11 @@ export class AdaptiveQualityController {
     }
 
     const now = performance.now();
+    const effectiveThreshold = this.customThreshold ?? getEffectiveDowngradeFpsThreshold();
+    const recoveryThreshold = effectiveThreshold + 2.5; // Hysteresis band (+2.5 FPS)
 
-    // 1. Hạ chất lượng khi FPS tụt liên tục dưới ngưỡng (< 45 FPS trong 2 giây)
-    if (fps < this.threshold && fps > 5) {
+    // 1. Hạ chất lượng khi FPS tụt liên tục dưới ngưỡng kèm hysteresis
+    if (fps < effectiveThreshold && fps > 5) {
       if (this.lowFpsStartTime === null) {
         this.lowFpsStartTime = now;
       } else if (now - this.lowFpsStartTime >= this.durationMs) {
@@ -203,7 +212,7 @@ export class AdaptiveQualityController {
           };
         }
       }
-    } else {
+    } else if (fps >= recoveryThreshold || fps <= 5) {
       this.lowFpsStartTime = null;
     }
 

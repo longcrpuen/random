@@ -18,6 +18,41 @@ export interface AutoFitTextOptions {
   displayScale?: number;
 }
 
+interface TrackedAutoFitEntry {
+  textNode: Text;
+  maxWidth: number;
+  maxHeight: number;
+  initialFontSize: number;
+  minFontSize: number;
+  displayScale: number;
+  customResolution?: number;
+}
+
+const trackedAutoFitTexts = new Set<TrackedAutoFitEntry>();
+let autoFitHooksInstalled = false;
+
+function ensureAutoFitRefreshHooks(): void {
+  if (autoFitHooksInstalled || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  autoFitHooksInstalled = true;
+
+  const refreshAllAutoFit = () => {
+    for (const entry of Array.from(trackedAutoFitTexts)) {
+      if (!entry.textNode || (entry.textNode as any).destroyed) {
+        trackedAutoFitTexts.delete(entry);
+        continue;
+      }
+      entry.textNode.resolution = entry.customResolution ?? getEffectiveTextResolution(entry.displayScale);
+      fitTextToBox(entry.textNode, entry.maxWidth, entry.maxHeight, entry.initialFontSize, entry.minFontSize);
+    }
+  };
+
+  window.addEventListener('fonts:ready', refreshAllAutoFit);
+  window.addEventListener('resize', refreshAllAutoFit);
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(refreshAllAutoFit).catch(() => {});
+  }
+}
+
 /**
  * Tính toán độ phân giải Text tối ưu dựa trên devicePixelRatio x tỉ lệ hiển thị (Mục 2.4).
  * Đảm bảo độ sắc nét vượt trội ở 1080p, 4K (dpr >= 2) và zoom trình duyệt 125% (dpr = 1.25),
@@ -90,6 +125,21 @@ export function createAutoFitText(
 
   textNode.anchor.set(anchorX, anchorY);
   fitTextToBox(textNode, maxWidth, maxHeight, initialFontSize, minFontSize);
+
+  ensureAutoFitRefreshHooks();
+  const entry: TrackedAutoFitEntry = {
+    textNode,
+    maxWidth,
+    maxHeight,
+    initialFontSize,
+    minFontSize,
+    displayScale,
+    customResolution: resolution,
+  };
+  trackedAutoFitTexts.add(entry);
+  textNode.once?.('destroyed', () => {
+    trackedAutoFitTexts.delete(entry);
+  });
 
   return textNode;
 }

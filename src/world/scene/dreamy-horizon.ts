@@ -376,8 +376,6 @@ export function createDreamyPoeticHorizon(
     .bezierCurveTo(islW * 0.27, 28 * s, islW * 0.19, 58 * s, islW * 0.25, 86 * s)
     .stroke({ color: 0xffffff, width: 1.8 * s, alpha: 0.95, cap: 'round' });
 
-  floatingIsland.addChild(islandG);
-
   // Cối xay gió nhỏ trên đảo (Windmill)
   const windmillContainer = new Container();
   windmillContainer.position.set(16 * s, -6 * s);

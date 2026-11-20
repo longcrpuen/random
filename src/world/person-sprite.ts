@@ -1331,43 +1331,64 @@ export class PersonSprite implements Actor {
     }
     this.built.bodyContainer.sortableChildren = true;
 
+    let nextLeftArmZ: number;
+    let nextRightArmZ: number;
+    let nextLeftLegZ: number = this.built.leftLeg.zIndex;
+    let nextRightLegZ: number = this.built.rightLeg.zIndex;
+    let nextLeftPantZ: number | undefined = this.built.leftPantLeg?.zIndex;
+    let nextRightPantZ: number | undefined = this.built.rightPantLeg?.zIndex;
+
     if (this.isPanicking) {
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
-      this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
+      nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextLeftLegZ = CHARACTER_Z_LAYERS.FRONT_LEG;
+      nextRightLegZ = CHARACTER_Z_LAYERS.BACK_LEG;
     } else if (this.currentPose === 'holdSkirt' || this.femaleHoldingSkirt) {
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
     } else if (this.currentPose === 'coverBoxers' || this.maleGagPose) {
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextLeftArmZ = CHARACTER_Z_LAYERS.BACK_ARM;
+      nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
     } else if (this.currentPose === 'flail' || this.isStrugglingFloating) {
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
     } else {
       // 4D-8: Đối xứng gương hoàn toàn giữa đi trái và đi phải (sai lệch điểm ảnh < 4%).
-      // Trong hệ tọa độ rig, leftArm là chi gần (NEAR_ARM = 70), rightArm là chi xa (FAR_ARM = 20).
-      // Khi built.root.scale.x lật dấu (-1), toàn bộ hình học được lật ngang hoàn hảo.
-      // Giữ nguyên thứ tự NEAR ở layer trước, FAR ở layer sau đảm bảo:
-      // - Đi sang phải: tay gần ở trước thân, tay xa ở sau thân
-      // - Đi sang trái: tay gần ở trước thân, tay xa ở sau thân
-      // - Đối xứng gương 100% giữa 2 chiều.
-      this.built.leftArm.zIndex = CHARACTER_Z_LAYERS.FRONT_ARM;
-      this.built.rightArm.zIndex = CHARACTER_Z_LAYERS.BACK_ARM;
+      nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextRightArmZ = CHARACTER_Z_LAYERS.BACK_ARM;
 
       if (this.built.config.gender === 'nu' || this.built.config.bottomType === 'skirt') {
-        this.built.leftLeg.zIndex = CHARACTER_Z_LAYERS.BACK_LEG;
-        this.built.rightLeg.zIndex = CHARACTER_Z_LAYERS.FRONT_LEG;
+        nextLeftLegZ = CHARACTER_Z_LAYERS.BACK_LEG;
+        nextRightLegZ = CHARACTER_Z_LAYERS.FRONT_LEG;
       } else {
-        this.built.leftLeg.zIndex = PERSON_LAYERS.NEAR_LEG;
-        this.built.rightLeg.zIndex = PERSON_LAYERS.FAR_LEG;
-        if (this.built.leftPantLeg) this.built.leftPantLeg.zIndex = PERSON_LAYERS.NEAR_PANT_LEG;
-        if (this.built.rightPantLeg) this.built.rightPantLeg.zIndex = PERSON_LAYERS.FAR_PANT_LEG;
+        nextLeftLegZ = PERSON_LAYERS.NEAR_LEG;
+        nextRightLegZ = PERSON_LAYERS.FAR_LEG;
+        nextLeftPantZ = PERSON_LAYERS.NEAR_PANT_LEG;
+        nextRightPantZ = PERSON_LAYERS.FAR_PANT_LEG;
       }
     }
 
-    this.built.bodyContainer.sortChildren();
+    const changed =
+      this.built.leftArm.zIndex !== nextLeftArmZ ||
+      this.built.rightArm.zIndex !== nextRightArmZ ||
+      this.built.leftLeg.zIndex !== nextLeftLegZ ||
+      this.built.rightLeg.zIndex !== nextRightLegZ ||
+      (this.built.leftPantLeg !== undefined && this.built.leftPantLeg.zIndex !== nextLeftPantZ) ||
+      (this.built.rightPantLeg !== undefined && this.built.rightPantLeg.zIndex !== nextRightPantZ);
+
+    if (changed) {
+      this.built.leftArm.zIndex = nextLeftArmZ;
+      this.built.rightArm.zIndex = nextRightArmZ;
+      this.built.leftLeg.zIndex = nextLeftLegZ;
+      this.built.rightLeg.zIndex = nextRightLegZ;
+      if (this.built.leftPantLeg && nextLeftPantZ !== undefined) {
+        this.built.leftPantLeg.zIndex = nextLeftPantZ;
+      }
+      if (this.built.rightPantLeg && nextRightPantZ !== undefined) {
+        this.built.rightPantLeg.zIndex = nextRightPantZ;
+      }
+      this.built.bodyContainer.sortChildren();
+    }
   }
 
   public get vx(): number {

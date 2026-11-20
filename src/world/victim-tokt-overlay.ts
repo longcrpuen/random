@@ -12,7 +12,6 @@ import { CANVAS_LAYERS } from '../core/layer-registry';
  */
 export class VictimToktAndSakuraOverlay {
   public readonly container = new Container();
-  public readonly backGlowGfx = new Graphics();
   public readonly frontRibbonAndPetalsGfx = new Graphics();
   public readonly mathTextContainer = new Container();
   private mathPool: Text[] = [];

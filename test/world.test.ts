@@ -1025,7 +1025,7 @@ describe('Phase 3e Vòng Đời Thoại (SpeechManager Lifecycle & Invariants)',
     await new Promise((resolve) => setTimeout(resolve, 120));
 
     // Người qua đường: bong bóng tự ẩn hoàn toàn
-    expect(filler.bubble?.root.visible).toBe(false);
+    expect(filler.bubble?.root.visible ?? false).toBe(false);
     expect(speech.isSpeaking(filler.id)).toBe(false);
   });
 

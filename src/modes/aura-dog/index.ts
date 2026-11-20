@@ -817,7 +817,7 @@ export const auraDogMode: AuraDogModePlugin = {
         duration: dur1,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
+          totalTime += dt;
 
           // Cảnh mờ tối dần
           vignetteG.alpha = Math.min(0.55, t * 0.55);
@@ -892,7 +892,7 @@ export const auraDogMode: AuraDogModePlugin = {
         duration: dur2,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
+          totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
           drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
@@ -1066,7 +1066,7 @@ export const auraDogMode: AuraDogModePlugin = {
         duration: dur3,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
+          totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
           drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
@@ -1173,7 +1173,7 @@ export const auraDogMode: AuraDogModePlugin = {
         duration: dur4,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
+          totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
           drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, Math.max(0, 1.0 - t * 1.5), totalTime);
@@ -1301,7 +1301,7 @@ export const auraDogMode: AuraDogModePlugin = {
         duration: dur5,
         ease: ChoreoEase.linear,
         onUpdate: (t, _eased, dt) => {
-          totalTime += dt * 0.016;
+          totalTime += dt;
           drawCinematicSakuraWindWipe(sakuraWindGfx, t, totalTime, stage.bounds, true, currentSeason);
         },
       });

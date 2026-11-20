@@ -67,6 +67,29 @@ export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptio
 export type BackdropTheme = 'neu' | 'street';
 
 /**
+ * AUDIT-42: Dọn sạch các con trong Container và gọi .destroy({ children: true })
+ * trên từng child để không rò rỉ geometry/buffer trên GPU.
+ * Bỏ qua các child cần bảo toàn (ví dụ sakuraPetals.container hoặc PersonSprite.root).
+ */
+export function clearContainer(c: Container | null | undefined, preserveSet?: Set<Container>): void {
+  if (!c || (c as any).destroyed) return;
+  const children = c.removeChildren();
+  for (const child of children) {
+    if (!child || (child as any).destroyed) continue;
+    if (preserveSet?.has(child as Container)) continue;
+    try {
+      child.destroy({ children: true });
+    } catch {
+      try {
+        child.destroy();
+      } catch {
+        // ignore in mock test environment
+      }
+    }
+  }
+}
+
+/**
  * Quản lý toàn bộ thế giới phố đi bộ hoạt hình với 5 lớp Parallax và CrowdManager
  */
 export class WorldScene {
@@ -357,6 +380,7 @@ export class WorldScene {
   private invariantFrameCounter: number = 0;
   private isDebugLayerClean: boolean = false;
   private configUnsub: (() => void) | null = null;
+  private adaptiveQualityUnsub: (() => void) | null = null;
   private resultVisibilityUnsub: (() => void) | null = null;
   private anomalyOverlayElement: HTMLElement | null = null;
   private isResultModalVisible: boolean = false;
@@ -556,6 +580,11 @@ export class WorldScene {
       }
     });
 
+    // AUDIT-39: Lắng nghe 'quality:adaptive-changed' để hạ renderer.resolution/DPR thực tế
+    this.adaptiveQualityUnsub = globalEventBus.on('quality:adaptive-changed', () => {
+      this.applyGraphicsQualityConfig(store.getState().config);
+    });
+
     return app;
   }
 
@@ -654,12 +683,12 @@ export class WorldScene {
     const groundY = plazaTopY + 80;
 
     // 1. SKY LAYER (BẦU TRỜI TONE HỒNG & MẶT TRỜI HOẠT HÌNH - MỤC 3.2)
-    this.skyLayer.removeChildren();
     this.clouds = [];
     if (this.sunBundle) {
       this.sunBundle.destroy();
       this.sunBundle = null;
     }
+    clearContainer(this.skyLayer);
 
     // 1.1 Bầu trời gradient 4 mùa siêu rộng (4Z-03)
     const activeSeason = SeasonThemeManager.getSeason();
@@ -691,7 +720,7 @@ export class WorldScene {
     this.skyLayer.addChild(this.birdsGraphics);
 
     // 1.5 Lớp phủ màu hồng ấm điện ảnh toàn cảnh (Color Grade ấm hồng)
-    this.colorGradeLayer.removeChildren();
+    clearContainer(this.colorGradeLayer);
     const colorGrade = createWarmPinkColorGrade(width, height);
     this.colorGradeLayer.addChild(colorGrade);
 
@@ -701,11 +730,12 @@ export class WorldScene {
       this.neuController = null;
     }
 
-    this.farHousesLayer.removeChildren();
-    this.nearShopsLayer.removeChildren();
-    this.roadLayer.removeChildren();
-    this.streetLayer.removeChildren();
-    this.foregroundLayer.removeChildren();
+    const preservedForeground = new Set<Container>([this.sakuraPetals.container]);
+    clearContainer(this.farHousesLayer);
+    clearContainer(this.nearShopsLayer);
+    clearContainer(this.roadLayer);
+    clearContainer(this.streetLayer);
+    clearContainer(this.foregroundLayer, preservedForeground);
 
     // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching và culling (Mục 5.3)
     this.farHousesLayer.isRenderGroup = true;
@@ -1059,7 +1089,7 @@ export class WorldScene {
     assertOnlySpawnedHumans(this.crowdManager);
 
     // 5. TIỀN CẢNH (FOREGROUND LAYER — MỤC 3.3): Cành hoa anh đào rủ 2 góc & Cánh hoa rơi
-    this.foregroundLayer.removeChildren();
+    clearContainer(this.foregroundLayer, new Set<Container>([this.sakuraPetals.container]));
 
     // 5.1 Cánh hoa anh đào rơi bồng bềnh liên tục
     this.foregroundLayer.addChild(this.sakuraPetals.container);
@@ -1106,11 +1136,13 @@ export class WorldScene {
   }
 
   private logicAccumulator = 0;
+  private isInsideStepFrame = false;
   public static readonly FIXED_LOGIC_STEP = 0.5; // Bước logic cố định 120Hz (base 60fps = 0.5)
 
   /**
-   * Tách logic 120Hz khỏi render qua time accumulator (Mục 5.1)
-   * Chạy bước logic cố định 120Hz mượt mà độc lập với tần số quét của màn hình
+   * Tách logic 120Hz khỏi render qua time accumulator (Mục 5.1 & AUDIT-41)
+   * Chạy bước logic cố định 120Hz mượt mà độc lập với tần số quét của màn hình,
+   * sau đó chỉ thực hiện vẽ nặng (birdsGraphics, 80 cánh hoa) đúng 1 lần mỗi render frame.
    */
   public stepFrame(rawDelta: number): void {
     const FIXED_STEP = WorldScene.FIXED_LOGIC_STEP;
@@ -1118,15 +1150,53 @@ export class WorldScene {
     this.logicAccumulator += clampedDelta;
 
     let subSteps = 0;
-    while (this.logicAccumulator >= FIXED_STEP && subSteps < 6) {
-      this.update(FIXED_STEP);
-      this.logicAccumulator -= FIXED_STEP;
-      subSteps++;
+    this.isInsideStepFrame = true;
+    try {
+      while (this.logicAccumulator >= FIXED_STEP && subSteps < 6) {
+        this.update(FIXED_STEP);
+        this.logicAccumulator -= FIXED_STEP;
+        subSteps++;
+      }
+    } finally {
+      this.isInsideStepFrame = false;
     }
 
     if (this.logicAccumulator > FIXED_STEP) {
       this.logicAccumulator = 0;
     }
+
+    if (subSteps > 0) {
+      this.renderFrameVisuals();
+    }
+  }
+
+  /**
+   * AUDIT-41: Vẽ các phần tử đồ họa nặng (đàn chim trời, 80 cánh hoa rơi) đúng 1 lần mỗi render frame
+   */
+  private renderFrameVisuals(): void {
+    if (!this.app) return;
+    const width = this.app.screen.width;
+    this.sakuraPetals.render();
+    this.renderBirds(width);
+  }
+
+  private renderBirds(width: number): void {
+    if (!this.birdsGraphics) return;
+    this.birdsGraphics.clear();
+    const bx = ((this.birdPhase * 30) % (width + 200)) - 100;
+    const by = 80 + Math.sin(this.birdPhase) * 15;
+
+    const drawBird = (x: number, y: number) => {
+      this.birdsGraphics!
+        .moveTo(x - 8, y)
+        .quadraticCurveTo(x - 4, y - 6, x, y)
+        .quadraticCurveTo(x + 4, y - 6, x + 8, y)
+        .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
+    };
+
+    drawBird(bx, by);
+    drawBird(bx - 22, by + 12);
+    drawBird(bx + 18, by + 8);
   }
 
   /**
@@ -1173,12 +1243,16 @@ export class WorldScene {
       }
     }
 
-    // 1b. Cập nhật cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3 & 5.2)
+    // 1b. Cập nhật cánh hoa anh đào rơi nhẹ & lay theo gió (Mục 3.3 & 5.2 & AUDIT-41)
     const windIntensity = windOpt ? (windOpt.intensity ?? 1.0) : 0;
     const configQ = store.getState()?.config?.qualityLevel ?? 'auto';
     const currentQ = configQ === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : configQ;
     const activeProfile = QUALITY_PROFILES[currentQ as keyof typeof QUALITY_PROFILES] || QUALITY_PROFILES.cao;
-    this.sakuraPetals.update(delta, width, height, windIntensity, isReduced, activeProfile.sakuraPetalsCount);
+    if (this.isInsideStepFrame) {
+      this.sakuraPetals.stepPhysics(delta, width, height, windIntensity, isReduced, activeProfile.sakuraPetalsCount);
+    } else {
+      this.sakuraPetals.update(delta, width, height, windIntensity, isReduced, activeProfile.sakuraPetalsCount);
+    }
 
     // 1c. Cập nhật đung đưa 2 cành cây góc màn hình theo gió (4Z-03)
     this.branchSwayTime += 0.016 * delta;
@@ -1195,24 +1269,10 @@ export class WorldScene {
       this.seasonalSidewalkCtrl.update(this.branchSwayTime, this.crowdManager.sprites);
     }
 
-    // 2. Cập nhật chim lượn
+    // 2. Cập nhật chim lượn (AUDIT-41: chỉ vẽ 1 lần mỗi render frame khi chạy qua stepFrame)
     this.birdPhase += 0.04 * delta;
-    if (this.birdsGraphics) {
-      this.birdsGraphics.clear();
-      const bx = ((this.birdPhase * 30) % (width + 200)) - 100;
-      const by = 80 + Math.sin(this.birdPhase) * 15;
-
-      const drawBird = (x: number, y: number) => {
-        this.birdsGraphics!
-          .moveTo(x - 8, y)
-          .quadraticCurveTo(x - 4, y - 6, x, y)
-          .quadraticCurveTo(x + 4, y - 6, x + 8, y)
-          .stroke({ width: 2, color: WORLD_COLORS.strokePlum });
-      };
-
-      drawBird(bx, by);
-      drawBird(bx - 22, by + 12);
-      drawBird(bx + 18, by + 8);
+    if (!this.isInsideStepFrame) {
+      this.renderBirds(width);
     }
 
     // 3. Cập nhật chú chó lon ton trên làn riêng sát vỉa hè
@@ -1438,8 +1498,13 @@ export class WorldScene {
     if (this.app) {
       this.app.stage.position.set(0, 0);
     }
-    this.ufoLayer.removeChildren();
-    this.capturedNameOverlayLayer.removeChildren();
+    const preservedSpriteRoots = new Set<Container>();
+    for (const sp of this.crowdManager.sprites) {
+      if (sp.root) preservedSpriteRoots.add(sp.root);
+      if (sp.bubble?.root) preservedSpriteRoots.add(sp.bubble.root);
+    }
+    clearContainer(this.ufoLayer, preservedSpriteRoots);
+    clearContainer(this.capturedNameOverlayLayer, preservedSpriteRoots);
     this.clearAllWinnerNamePills();
     if (res.clean) {
       this.clearSceneViolations();
@@ -1450,7 +1515,7 @@ export class WorldScene {
   }
 
   /**
-   * Phục hồi và dựng lại toàn bộ cảnh quan (Mục 1.4)
+   * Phục hồi và dựng lại toàn bộ cảnh quan (Mục 1.4 & AUDIT-42)
    */
   public rebuildScene(): void {
     if (!this.app) return;
@@ -1459,6 +1524,11 @@ export class WorldScene {
     this.app.stage.alpha = 1;
     this.app.stage.position.set(0, 0);
     this.app.stage.scale.set(1, 1);
+
+    // AUDIT-42: Dọn sạch colorGradeLayer và topmostWinnerNameHUD khi rebuildScene
+    clearContainer(this.colorGradeLayer);
+    this.clearAllWinnerNamePills();
+    clearContainer(this.topmostWinnerNameHUD);
 
     // Đảm bảo đủ các lớp trong stage theo đúng thứ tự manifest
     const requiredLayers: Container[] = [
@@ -1471,10 +1541,12 @@ export class WorldScene {
       this.crowdManager.charactersContainer,
       this.crowdManager.bubblesContainer,
       this.foregroundLayer,
+      this.colorGradeLayer,
       this.ufoLayer,
       this.debugLayer,
       this.speechLayer,
       this.capturedNameOverlayLayer,
+      this.topmostWinnerNameHUD,
     ];
 
     for (const layer of requiredLayers) {
@@ -1656,6 +1728,10 @@ export class WorldScene {
     if (this.configUnsub) {
       this.configUnsub();
       this.configUnsub = null;
+    }
+    if (this.adaptiveQualityUnsub) {
+      this.adaptiveQualityUnsub();
+      this.adaptiveQualityUnsub = null;
     }
     if (this.resultVisibilityUnsub) {
       this.resultVisibilityUnsub();

@@ -350,6 +350,7 @@ export const ufoMode: UFOPickMode = {
     worldScene.ufoLayer.addChild(beam.root);
     worldScene.ufoLayer.addChild(highlightManager.root);
     worldScene.ufoLayer.addChild(suctionContainer);
+    worldScene.ufoLayer.addChild(suctionMaskG);
     worldScene.ufoLayer.addChild(ufo.root);
 
     // 4M-05: Ký Hiệu Toán Học TOKT Nổi Rõ Trên Layer Trước Mặt Người Được Bốc (zIndex = 950000)
@@ -1157,6 +1158,7 @@ export const ufoMode: UFOPickMode = {
           if (t < 0.30) {
             // Giữ nhịp 450ms để người xem thấy rõ các nạn nhân đang ở trong khoang đĩa bay cùng chú bò (4A-04)
             ufo.y = ufoTargetY + Math.sin((t / 0.30) * Math.PI) * 8;
+            ufo.update(dt, groundY, screenWidth);
           } else {
             if (!flyAwayTriggered) {
               flyAwayTriggered = true;
@@ -1171,9 +1173,12 @@ export const ufoMode: UFOPickMode = {
             const blastT = (t - 0.30) / 0.70;
             const blastEase = Math.pow(blastT, 3);
             ufo.y = ufoTargetY - blastEase * 950;
-            // UFO rocket stretch khi phóng vút lên trời
-            ufo.bodyContainer.scale.y = 1 + blastEase * 0.5;
-            ufo.bodyContainer.scale.x = Math.max(0.45, 1 - blastEase * 0.35);
+            // AUDIT-40: Gọi ufo.update trước rồi áp hiệu ứng giãn outro sau để không bị ghi đè scale
+            ufo.update(dt, groundY, screenWidth);
+            const baseScaleX = ufo.bodyContainer.scale.x;
+            const baseScaleY = ufo.bodyContainer.scale.y;
+            ufo.bodyContainer.scale.y = baseScaleY * (1 + blastEase * 0.5);
+            ufo.bodyContainer.scale.x = baseScaleX * Math.max(0.45, 1 - blastEase * 0.35);
             ufo.root.alpha = Math.max(0, 1 - blastEase * 1.5);
 
             // 5A-06: Chỉ khi đĩa bay đã phóng vút gần khuất khỏi tầm nhìn (blastT >= 0.85) mới phục hồi tên bảng
@@ -1188,7 +1193,6 @@ export const ufoMode: UFOPickMode = {
               });
             }
           }
-          ufo.update(dt, groundY, screenWidth);
         },
       });
 

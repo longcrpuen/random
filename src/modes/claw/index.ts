@@ -640,7 +640,7 @@ export const clawMode: PickMode = {
       activeVoidIntroLayer = null;
     }
     for (const pa of activePortalClaws) {
-      pa.destroy();
+      pa.destroy({ children: true });
     }
     activePortalClaws = [];
     stage.clearAllWinnerNamePills();
@@ -1126,6 +1126,7 @@ export const clawMode: PickMode = {
         for (const slot of portalSlots) {
           slot.showcaseActor.openScale = openRemain;
           slot.showcaseActor.alpha = openRemain;
+          slot.showcaseActor.renderClaw(elapsedSec);
         }
 
         // 3. Vẽ hiệu ứng Sấm Sét Hư Không "Soẹt Soẹt" rạch ngang các cổng đang đóng:
@@ -1167,21 +1168,8 @@ export const clawMode: PickMode = {
         activeVoidIntroLayer = null;
       }
       for (const slot of portalSlots) {
-        slot.actor.destroy();
-        slot.showcaseActor.destroy();
-      }
-      if (isCurrent) {
-        activePortalClaws = [];
-        stage.clearAllWinnerNamePills();
-      }
-      clawAndPortalBackLayer.destroy({ children: true });
-      capturedVictimsFrontLayer.destroy({ children: false });
-      if (isCurrent) {
-        worldScene.ufoLayer.removeChildren();
-        speech.clearByOwner('claw');
-        backdrop.resetAllEffects();
-        actors.resetAll();
-        activeAbortController = null;
+        slot.actor.destroy({ children: true });
+        slot.showcaseActor.destroy({ children: true });
       }
       for (const item of chosenWithSprites) {
         if (isCurrent && item.sprite.root && !item.sprite.root.destroyed) {
@@ -1198,6 +1186,24 @@ export const clawMode: PickMode = {
             item.sprite.root.scale.set(1, 1);
           }
         }
+      }
+      if (isCurrent) {
+        activePortalClaws = [];
+        stage.clearAllWinnerNamePills();
+      }
+      clawAndPortalBackLayer.destroy({ children: true });
+      capturedVictimsFrontLayer.destroy({ children: false });
+      if (isCurrent) {
+        const children = worldScene.ufoLayer.removeChildren();
+        for (const c of children) {
+          if (c && !(c as any).destroyed) {
+            c.destroy({ children: true });
+          }
+        }
+        speech.clearByOwner('claw');
+        backdrop.resetAllEffects();
+        actors.resetAll();
+        activeAbortController = null;
       }
       try {
         await camera.reset(0.2);

@@ -7,6 +7,7 @@ import { DEFAULT_MODE_WEIGHTS, getModeWeight, isModeDisabled, isModeEnabled } fr
 import { getActiveTimelineCount, getActiveTweensCount, stopAllTimelines } from './choreo';
 import { modeRegistry } from '../modes/registry';
 import { showSurpriseRoulette } from '../ui/surprise-roulette';
+import { audio } from '../audio/api';
 import { ModeShuffleBag } from './shuffle-bag';
 
 export interface ModePickStat {
@@ -563,9 +564,19 @@ export class Engine {
     const hardCeiling = isCustomBudget ? options.budgetMs! : Math.max(90000, calculateHardCeiling(chosen.length), modeBudgetMs);
 
     // Bắt đầu theo dõi tiến triển toàn cục
-    const unsubWildcard = globalEventBus.onAny(() => {
+    // AUDIT-24: ufo:beam-pulse bắn 60Hz không được tính là tiến triển (vô hiệu hóa stall watchdog)
+    const unsubWildcard = globalEventBus.onAny((event) => {
+      if ((event as string) === 'ufo:beam-pulse') return;
       lastProgressTime = Date.now();
     });
+    let timedOut = false;
+    const safeStopAudio = () => {
+      try {
+        audio.stopAll();
+      } catch (e) {
+        console.warn('[Engine] audio.stopAll lỗi:', e);
+      }
+    };
 
     let watchdogTimer: ReturnType<typeof setInterval> | null = null;
     let abortReason: string | null = null;
@@ -591,6 +602,7 @@ export class Engine {
             } catch (err) {
               console.warn('[PickEngine] Lỗi preActionHook:', err);
             }
+            if (timedOut) return;
           }
 
           if (options?.customRunner) {
@@ -608,7 +620,9 @@ export class Engine {
                 eligibleModes,
                 container,
               });
+              if (timedOut) return;
             }
+            if (timedOut) return;
             await selectedMode.run(ctx, chosen);
           }
         } catch (modeErr) {
@@ -623,6 +637,7 @@ export class Engine {
             console.error('[Engine] Lỗi trong mode.abort sau ngoại lệ:', abortErr);
           }
           stopAllTimelines();
+          safeStopAudio();
           if (cleanupHandler) {
             try {
               cleanupHandler(errReason);
@@ -646,17 +661,20 @@ export class Engine {
 
           if (isCustomBudget) {
             if (totalElapsed >= hardCeiling) {
+              timedOut = true;
               abortReason = `TIMEOUT: Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá ngân sách ${hardCeiling}ms cho ${chosen.length} người.`;
               resolve('TIMEOUT');
             }
           } else {
             // 1. Kiểm tra stall: không có tiến triển trong NO_PROGRESS_THRESHOLD_MS (8s)
             if (stallDuration >= NO_PROGRESS_THRESHOLD_MS) {
+              timedOut = true;
               abortReason = `TIMEOUT (STALL): Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) không có tiến triển trong ${stallDuration}ms (ngưỡng ${NO_PROGRESS_THRESHOLD_MS}ms).`;
               resolve('TIMEOUT');
             }
             // 2. Kiểm tra trần cứng: totalElapsed >= hardCeiling (ước lượng x 3)
             else if (totalElapsed >= hardCeiling) {
+              timedOut = true;
               abortReason = `TIMEOUT (HARD_CEILING): Hoạt cảnh "${selectedMode.name}" (${selectedMode.id}) vượt quá trần cứng thời gian ${hardCeiling}ms (ước lượng x3) cho ${chosen.length} người.`;
               resolve('TIMEOUT');
             }
@@ -694,6 +712,7 @@ export class Engine {
 
         // 2. Dừng khẩn cấp toàn bộ các timelines hoạt ảnh đang chạy để chống rò rỉ tickers/tweens
         stopAllTimelines();
+        safeStopAudio();
 
         // 3. Ép kết thúc: gọi cleanupHandler nếu đã đăng ký (đưa diễn viên về trạng thái cuối, dọn hiệu ứng nền)
         if (cleanupHandler) {
@@ -738,6 +757,9 @@ export class Engine {
         store.eliminatePersons(chosen.map((p) => p.id));
       }
 
+      // AUDIT-24: tắt cờ isRunning TRƯỚC khi phát sự kiện kết thúc để UI/bubble-focus không bị chặn
+      safeStopAudio();
+      store.setIsRunning(false);
       globalEventBus.emit('pick:completed', { result });
       globalEventBus.emit('round:end', { round, result });
 
@@ -749,6 +771,7 @@ export class Engine {
         watchdogTimer = null;
       }
       unsubWildcard();
+      safeStopAudio();
       store.setIsRunning(false);
     }
   }

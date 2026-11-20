@@ -96,6 +96,8 @@ export class PersonSprite implements Actor {
   private panicFlipTimer: number = 1.2;
   private pauseTimer: number = 0;
   private isPaused: boolean = false;
+  /** AUDIT-27: tốc độ đi bộ mặc định theo personality, dùng để khôi phục sau mỗi lượt */
+  private defaultSpeed: number = 1.0;
   private isPhoneCalling: boolean = false;
   public alive: boolean = true;
   public seed: number = 0;
@@ -203,7 +205,7 @@ export class PersonSprite implements Actor {
     const totalScale = Math.max(1, (this.baseScale ?? 1) * (this.actorScaleMultiplier ?? 1.35));
     // Nếu là skin ảnh custom (khung 82x82 đặt đáy ở y=44 -> đỉnh ảnh ở y = -38 * totalScale):
     // Nếu là nhân vật Chibi (HEAD_Y = -26, vòm tóc lên tới y = -44 -> nhân totalScale 1.35x là ~ -60px):
-    const localHeadTopY = (this.built as any)?.customImageRig
+    const localHeadTopY = this.built?.customRig
       ? -46 * totalScale
       : -48 * totalScale;
 
@@ -552,39 +554,52 @@ export class PersonSprite implements Actor {
    * Đảm bảo khi `removeAfterPick === false`, các nhân vật vừa trúng giải hoặc vừa hoảng loạn
    * sẽ lập tức quay lại đi bộ bình thường trên vỉa hè, hiển thị rõ ràng, mặc lại đủ trang phục và phát thoại bình thường!
    */
-  public resetAfterRoundCleanup(restorePos?: { x: number; y: number }): void {
+  public hardResetToIdle(): void {
     this.isCaptured = false;
     this.isControlledByMode = false;
     this.isControlled = false;
     this.isPanicking = false;
     this.isStrugglingFloating = false;
     this.isSpeechBlocked = false;
+    this.isPaused = false;
+    this.calmingRunTimer = 0;
+    this.speed = this.defaultSpeed;
+    this.baseY = this.y;
 
     this.setFloatingOffset(0, 0, 1, 1);
+    // AUDIT-27: mặc lại quần/váy TRƯỚC khi clearPose (clearPose -> resetPose đọc trạng thái bottoms)
     this.restoreOuterBottomsAfterRound();
     this.unlockPose();
-    this.resetPose();
+    this.clearPose();
     this.clearClothingGag();
 
-    this.root.visible = true;
+    // Giữ nguyên visible theo alive (không làm hiện lại người đã loại)
+    this.root.visible = this.alive;
     this.root.alpha = 1;
     this.root.rotation = 0;
     this.root.scale.set(1, 1);
     this.root.tint = 0xffffff;
+    if (this.built?.bodyContainer) {
+      this.built.bodyContainer.tint = 0xffffff;
+    }
 
     if (this.built?.root) {
       this.built.root.y = 0;
       this.built.root.rotation = 0;
     }
+  }
+
+  public resetAfterRoundCleanup(restorePos?: { x: number; y: number }): void {
+    this.hardResetToIdle();
 
     if (this.nameBubble) {
       this.nameBubble.setHighlightedWinnerStyle(false);
       this.nameBubble.restoreName();
       this.nameBubble.root.renderable = true;
-      this.nameBubble.root.visible = true;
+      this.nameBubble.root.visible = this.alive;
       this.nameBubble.root.alpha = 1;
       this.nameBubble.root.scale.set(1, 1);
-      this.nameBubble.setVisible(true);
+      this.nameBubble.setVisible(this.alive);
     }
 
     stage.hideWinnerNamePill(this.person?.id || this.id);
@@ -597,6 +612,7 @@ export class PersonSprite implements Actor {
       this.y = Math.max(296, Math.min(784, Number.isFinite(this.y) ? this.y : 520));
     }
 
+    this.baseY = this.y;
     this.root.position.set(this.x, this.y);
     if (this.speed < 0.05) {
       this.speed = 0.45;
@@ -813,6 +829,7 @@ export class PersonSprite implements Actor {
         break;
     }
 
+    this.defaultSpeed = this.speed;
     this.walkPhase = (seed * 1.7) % (Math.PI * 2);
     this.animPhase = (seed * 2.3) % (Math.PI * 2);
     this.panicFlipTimer = 1.2 + ((seed * 19) % 100) / 100;
@@ -911,11 +928,19 @@ export class PersonSprite implements Actor {
           c.setPose?.(effectivePose);
           c.playFlail(delta);
         }
-      } else if ((this.built as any).customImageRig) {
-        (this.built as any).customImageRig.playFlail(delta);
+      } else if (this.built.customRig) {
+        // AUDIT-25: sửa lỗi gõ nhầm tên rig thành customRig (nhân vật ảnh tự tải)
+        const rigPose = this.currentPose;
+        if (rigPose === 'dangle') {
+          this.built.customRig.playDangle(delta);
+        } else {
+          this.built.customRig.playFlail(delta);
+        }
       } else {
         this.updateDynamicPoseAnimation(delta);
       }
+      // AUDIT-25: nhánh return sớm vẫn phải áp dụng floating / landingBounce
+      this.applyFloatTransform();
       this.syncTopmostCapturedNamePosition();
       return; // BẮT BUỘC RETURN NGAY LẬP TỨC!
     }
@@ -1388,6 +1413,25 @@ export class PersonSprite implements Actor {
    * Thiết lập tọa độ và xoay khi bị hút bay lơ lửng
    * Tuân thủ quy tắc C1 (Phase 3h): Cấm bóp méo nhân vật, tỉ lệ scale X và Y luôn bằng nhau
    */
+  /** AUDIT-25: áp dụng offset/xoay/scale bay lơ lửng cho root (dùng cả ở nhánh return sớm của update) */
+  private applyFloatTransform(): void {
+    if (!this.built?.root) return;
+    const root = this.built.root;
+    root.y = this.floatOffsetY;
+    root.rotation = this.floatRotation;
+    const sign = Math.sign(root.scale.x) || (this.direction >= 0 ? 1 : -1);
+    const baseS = Math.max(1e-6, this.baseScale * this.actorScaleMultiplier);
+    const curS = Math.abs(root.scale.x);
+    // Chỉ nhân scale bay khi người dùng thực sự đặt (tránh làm méo scale của creature)
+    if (this.floatScaleX !== 1 || this.floatScaleY !== 1) {
+      root.scale.x = sign * baseS * this.floatScaleX;
+      root.scale.y = baseS * this.floatScaleY;
+    } else if (curS === 0) {
+      root.scale.x = sign * baseS;
+      root.scale.y = baseS;
+    }
+  }
+
   public setFloating(yOffset: number, rot: number, sx: number = 1, sy: number = sx): void {
     this.isControlled = true;
     this.floatOffsetY = yOffset;

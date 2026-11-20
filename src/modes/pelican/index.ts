@@ -442,6 +442,26 @@ export class CartoonStarPuffEffect extends Container {
 
 /** Bộ điều khiển hủy an toàn cho Pelican Mode */
 let activeAbortController: ((reason?: string) => void) | null = null;
+/** AUDIT-17: token của lượt hiện hành; lượt cũ (token lệch) không được dọn đè lượt mới */
+let pelicanRunToken = 0;
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(id);
+      resolve();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 /**
  * 4P-04: Bộ chạy frame không thể bị ngắt sớm (Zero-Crash Frame Loop), bọc try/catch từng tick
@@ -485,6 +505,11 @@ export const pelicanMode: PickMode = {
       activeAbortController(reason);
       activeAbortController = null;
     }
+    try {
+      worldScene.crowdManager?.resetAll?.();
+    } catch {
+      // an toàn trong môi trường mock test
+    }
   },
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
@@ -493,6 +518,10 @@ export const pelicanMode: PickMode = {
       assertTargetIsChosen(p.id, chosen);
     }
 
+    // AUDIT-17: AbortController + runToken riêng cho từng lượt
+    const ac = new AbortController();
+    const myToken = ++pelicanRunToken;
+    const isCurrentRun = () => myToken === pelicanRunToken;
     let isAborted = false;
     let resolveActiveRun: (() => void) | null = null;
     let activeTimeline: ChoreoTimeline | null = null;
@@ -500,6 +529,7 @@ export const pelicanMode: PickMode = {
     activeAbortController = (_reason) => {
       void _reason;
       isAborted = true;
+      ac.abort();
       if (activeTimeline) {
         activeTimeline.stop();
       }
@@ -526,12 +556,12 @@ export const pelicanMode: PickMode = {
 
           ctx.reportProgress?.('intro', 0.2);
           ctx.reportProgress?.('bay_vao', 0.2);
-          await new Promise((r) => setTimeout(r, 20));
+          await abortableSleep(20, ac.signal);
           if (isAborted) return;
 
           ctx.reportProgress?.('action', 0.5);
           ctx.reportProgress?.('ngoam_nguoi', 0.5);
-          await new Promise((r) => setTimeout(r, 20));
+          await abortableSleep(20, ac.signal);
           if (isAborted) return;
 
           if (ctx.config.cameraFocus !== false) {
@@ -545,7 +575,7 @@ export const pelicanMode: PickMode = {
 
           ctx.reportProgress?.('outro', 0.85);
           ctx.reportProgress?.('ia_ra', 0.8);
-          await new Promise((r) => setTimeout(r, 20));
+          await abortableSleep(20, ac.signal);
           if (isAborted) return;
 
           await camera.reset({ duration: 0.05 }).catch(() => {});
@@ -557,9 +587,11 @@ export const pelicanMode: PickMode = {
         } finally {
           backdrop.resetEffect('wind');
           backdrop.resetEffect('shake');
-          worldScene.actors.resetAll();
-          speech.clearByOwner('pelican');
-          activeAbortController = null;
+          if (isCurrentRun()) {
+            worldScene.actors.resetAll();
+            speech.clearByOwner('pelican');
+            activeAbortController = null;
+          }
         }
       })().finally(() => {
         resolve();
@@ -803,7 +835,7 @@ export const pelicanMode: PickMode = {
           pelican.y = entryStartY + (entryTarget.y - entryStartY) * eased + Math.sin(eased * Math.PI * 2) * 16;
           setPelicanUnifiedScale(pelican, 1.0, 1.0, 1);
           pelican.updateFlight?.(0.016);
-        });
+        }, ac.signal);
 
         if (isAborted) return;
 
@@ -932,7 +964,7 @@ export const pelicanMode: PickMode = {
             stage.syncWinnerNamePillPosition(slot.victim);
           }
           stage.resolveWinnerPillCollisions();
-        });
+        }, ac.signal);
 
         if (isAborted) return;
 
@@ -1044,7 +1076,7 @@ export const pelicanMode: PickMode = {
               isToktMode
             );
           }
-        });
+        }, ac.signal);
 
         if (isAborted) return;
         ctx.reportProgress?.('pelican_mega_fart', 0.75);
@@ -1095,7 +1127,7 @@ export const pelicanMode: PickMode = {
             }
           }
           stage.resolveWinnerPillCollisions();
-        });
+        }, ac.signal);
 
         // ==============================================================
         // BƯỚC 5: PHA 4 — BỒ NÔNG VỖ CÁNH BAY VÚT KHỎI MÀN HÌNH RỒI MỚI HIỆN KẾT QUẢ (4Q-02)
@@ -1108,6 +1140,7 @@ export const pelicanMode: PickMode = {
         const flyExitTargetY = -140;
 
         audio.play('pelican_swoop');
+        if (isAborted) return;
         await runUninterruptiblePelicanPhase(durPhase4Ms, (elapsedMs) => {
           const p = Math.min(1, elapsedMs / durPhase4Ms);
           const accel = p * p * (2.2 * p - 1.2);
@@ -1121,7 +1154,7 @@ export const pelicanMode: PickMode = {
           pelican.x = flyExitStartX + (flyExitTargetX - flyExitStartX) * Math.max(0, accel);
           pelican.y = flyExitStartY + (flyExitTargetY - flyExitStartY) * (p * p);
           pelican.rotation = exitDir * -0.22 * p;
-        });
+        }, ac.signal);
 
         pelican.visible = false;
 
@@ -1141,7 +1174,8 @@ export const pelicanMode: PickMode = {
       } finally {
         timeline.stop();
         activeTimeline = null;
-        activeAbortController = null;
+        const isCurrent = isCurrentRun();
+        if (isCurrent) activeAbortController = null;
 
         // Dọn dẹp hiệu ứng phụ
         dizzyEffects.forEach((d) => {
@@ -1202,12 +1236,14 @@ export const pelicanMode: PickMode = {
           }
         });
 
-        backdrop.resetEffect('wind');
-        backdrop.resetEffect('shake');
-        worldScene.actors.resetAll();
-        speech.clearByOwner('pelican');
-        stage.clearAllWinnerNamePills();
-        camera.reset(0.1).catch(() => {});
+        if (isCurrent) {
+          backdrop.resetEffect('wind');
+          backdrop.resetEffect('shake');
+          worldScene.actors.resetAll();
+          speech.clearByOwner('pelican');
+          stage.clearAllWinnerNamePills();
+          camera.reset(0.1).catch(() => {});
+        }
       }
     })().finally(() => {
       resolve();

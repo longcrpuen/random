@@ -1222,7 +1222,8 @@ export class CrowdManager {
       }
 
       // 3. Đưa mọi nhân vật về trạng thái đi bộ bình thường, dọn sạch gags & poses
-      sprite.resetPose();
+      // AUDIT-27: dọn sạch 100% cờ khóa (captured/controlled/speech/paused/speed/tint/...)
+      sprite.hardResetToIdle();
       sprite.setPanic(false);
       sprite.setStrugglingFloating(false);
       sprite.setSkirtHoldingReaction(false);

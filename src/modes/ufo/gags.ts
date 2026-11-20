@@ -174,8 +174,9 @@ export class UFOGagManager {
         const colorToken = this.DOT_COLORS[maleCount % this.DOT_COLORS.length]!;
         maleCount++;
 
-        sprite.stripOuterBottomsForRound?.();
+        // AUDIT-27: detachPants() PHẢI chạy trước stripOuterBottomsForRound() (nếu không luôn trả null)
         const detachedPants = sprite.detachPants(colorToken);
+        sprite.stripOuterBottomsForRound?.();
         if (detachedPants) {
           sprite.setPose?.('ufoMaleFlail', { keepGag: true, lock: true, force: true });
           detachedPants.zIndex = 10;

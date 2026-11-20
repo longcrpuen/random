@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { PickMode, PickModeContext } from '../types';
 import type { Person } from '../../core/types';
 import { assertTargetIsChosen } from '../../core/engine';
-import { captionsEnabled, getPanicLine } from '../../core/quips';
+import { captionsEnabled } from '../../core/quips';
 import { worldScene, actors, speech, backdrop } from '../../world/scene';
 import { soundEffects } from '../../audio/sound-effects';
 import { audio } from '../../audio/api';
@@ -499,6 +499,8 @@ export interface AuraDogModePlugin extends PickMode {
 
 let activeTimeline: ChoreoTimeline | null = null;
 let isAborted = false;
+/** AUDIT-23: token lượt hiện hành - finally của lượt cũ không được dọn đè lượt mới */
+let auraRunToken = 0;
 let currentChosenSprites: PersonSprite[] = [];
 let cleanupFn: (() => void) | null = null;
 
@@ -539,15 +541,13 @@ export const auraDogMode: AuraDogModePlugin = {
     backdrop.resetAllEffects();
     speech.clearByOwner('aura-dog');
     actors.resetAll();
+    // AUDIT-27: dọn đồng nhất cho cả Player lẫn NPC
     currentChosenSprites.forEach((s) => {
-      unlockPose(s);
-      s.resetPose();
+      s.hardResetToIdle();
       s.bubble?.restoreName();
       s.bubble?.setVisible(s.alive);
-      if (s.built?.bodyContainer) {
-        s.built.bodyContainer.tint = 0xffffff;
-      }
     });
+    worldScene.crowdManager?.resetAll?.();
     if (cleanupFn) {
       try {
         cleanupFn();
@@ -560,6 +560,8 @@ export const auraDogMode: AuraDogModePlugin = {
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
     isAborted = false;
+    const myToken = ++auraRunToken;
+    const isCurrentRun = () => myToken === auraRunToken;
 
     // 1. Kiểm tra xác nhận nhân vật mục tiêu theo ID bằng dev assertion
     for (const p of chosen) {
@@ -881,14 +883,7 @@ export const auraDogMode: AuraDogModePlugin = {
         visual: () => {
           ctx.reportProgress?.('action', 0.40);
 
-          if (captionsEnabled(ctx.config)) {
-            chosenSprites.slice(0, 3).forEach((sprite, idx) => {
-              const line =
-                getPanicLine('dog', ctx.config) ||
-                AURA_DOG_VICTIM_QUIPS[(idx + ctx.round) % AURA_DOG_VICTIM_QUIPS.length]!;
-              speech.say(sprite.id, line, { owner: 'aura-dog', ttl: 2600 });
-            });
-          }
+          // AUDIT-27: KHÔNG speech.say trên chosenSprites ở đây (làm lộ người thắng sớm trước khi bị bắt)
         },
       });
 
@@ -1349,25 +1344,30 @@ export const auraDogMode: AuraDogModePlugin = {
       audio.play('result_pop');
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
-      activeTimeline?.stop();
-      activeTimeline = null;
+      // AUDIT-23: lượt cũ bị hủy (đã có lượt mới) không được dọn trạng thái toàn cục
+      const isCurrent = isCurrentRun();
+      if (isCurrent) {
+        activeTimeline?.stop();
+        activeTimeline = null;
 
-      // 1. Phục hồi sạch toàn bộ hiệu ứng nền
-      backdrop.resetAllEffects();
+        // 1. Phục hồi sạch toàn bộ hiệu ứng nền
+        backdrop.resetAllEffects();
 
-      // 2. Thu hồi sạch sẽ toàn bộ câu thoại của Cụ Chó và chú cún nhỏ (triệt tiêu rò rỉ INVALID_BUBBLE)
-      speech.clearByOwner('aura-dog');
+        // 2. Thu hồi sạch sẽ toàn bộ câu thoại của Cụ Chó và chú cún nhỏ (triệt tiêu rò rỉ INVALID_BUBBLE)
+        speech.clearByOwner('aura-dog');
 
-      // 3. Phục hồi toàn bộ diễn viên trong Actor Registry
-      actors.resetAll();
+        // 3. Phục hồi toàn bộ diễn viên trong Actor Registry
+        actors.resetAll();
 
-      // 4. Reset camera về vị trí toàn cảnh
-      if (ctx.config.cameraFocus !== false) {
-        camera.reset(0);
+        // 4. Reset camera về vị trí toàn cảnh
+        if (ctx.config.cameraFocus !== false) {
+          camera.reset(0);
+        }
       }
 
       // 5. Phục hồi nguyên trạng thái và mở khóa pose của nhân vật
       chosenSprites.forEach((s) => {
+        if (!isCurrent) return;
         const origParent = originalParents.get(s.id);
         if (origParent && s.root.parent !== origParent) {
           origParent.addChild(s.root);
@@ -1400,9 +1400,9 @@ export const auraDogMode: AuraDogModePlugin = {
       });
 
       bystanders.forEach((s) => {
+        if (!isCurrent) return;
         s.setPanic(false);
-        unlockPose(s);
-        s.resetPose();
+        s.hardResetToIdle();
         s.bubble?.restoreName();
         s.bubble?.setVisible(s.alive);
         if (s.built?.bodyContainer) {
@@ -1411,7 +1411,7 @@ export const auraDogMode: AuraDogModePlugin = {
       });
 
       // Dọn dẹp tài nguyên
-      if (cleanupFn) {
+      if (isCurrent && cleanupFn) {
         cleanupFn();
         cleanupFn = null;
       }

@@ -50,6 +50,8 @@ export const PANIC_QUIPS = [
 
 let activeUfoActor: UFOActor | null = null;
 let activeAbortHandler: ((reason?: string) => void) | null = null;
+/** AUDIT-23: token lượt hiện hành - finally của lượt cũ không được dọn đè lượt mới */
+let ufoRunToken = 0;
 
 /**
  * Đánh giá điểm trên đường cong Bezier bậc 3 (Cubic Bezier curve)
@@ -377,21 +379,24 @@ export const ufoMode: UFOPickMode = {
     let runningTime = 0;
     const swallowedVictims = new Set<string>();
     let isAborted = false;
+    const myToken = ++ufoRunToken;
+    const isCurrentRun = () => myToken === ufoRunToken;
     const isToktMode = Boolean(ctx.config?.toktMode || store.getState()?.config?.toktMode);
 
     // Thiết lập Abort Handler cho engine chốt chặn thời gian
-    activeAbortHandler = (reason?: string) => {
+    const myAbortHandler = (reason?: string) => {
       if (isAborted) return;
       isAborted = true;
       timeline.cancel();
       audio.stop('ufo_beam_loop');
       void camera.reset(0.2);
       allSprites.forEach((s) => {
-        s.clearPose();
-        s.restoreOuterBottomsAfterRound();
+        // AUDIT-27: dọn đồng nhất cho cả Player lẫn NPC (restoreOuterBottoms TRƯỚC clearPose)
+        s.hardResetToIdle();
         s.setLevitationOffset(0);
       });
       chosenSprites.forEach((s) => {
+        s.hardResetToIdle();
         s.isControlled = false;
         if (s.built?.shadow) s.built.shadow.visible = true;
       });
@@ -406,6 +411,7 @@ export const ufoMode: UFOPickMode = {
       }
       console.warn(`[UFOMode] Aborted do: ${reason || 'engine budget timeout'}`);
     };
+    activeAbortHandler = myAbortHandler;
 
     try {
       // =========================================================================
@@ -622,8 +628,14 @@ export const ufoMode: UFOPickMode = {
               allSprites.forEach((sprite) => {
                 if (!sprite.alive) return;
                 const gender = sprite.person?.gender || sprite.built.config.gender;
-                sprite.stripOuterBottomsForRound();
-                if (sprite.built.isCustomAvatar || sprite.built.creature) {
+                // AUDIT-27: chỉ tụt quần khi clothingGagAllowed !== false; detachPants() do gagManager đảm nhiệm
+                const clothingGagOn = ctx.config.clothingGagAllowed !== false;
+                const maleGagTarget = gender === 'nam' && !sprite.built.isCustomAvatar && !sprite.built.creature;
+                // nam: để gagManager.detachPants() chạy trước khi strip (tránh trả về null)
+                if (clothingGagOn && !maleGagTarget) {
+                  sprite.stripOuterBottomsForRound();
+                }
+                if (sprite.built.isCustomAvatar || sprite.built.creature || !clothingGagOn) {
                   sprite.setPose('flail', { lock: true, force: true });
                 } else if (gender === 'nam') {
                   sprite.setPose('ufoMaleFlail', { lock: true, force: true });
@@ -1199,12 +1211,14 @@ export const ufoMode: UFOPickMode = {
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       // Dọn dẹp an toàn các đối tượng diễn xuất
-      activeAbortHandler = null;
+      // AUDIT-23: lượt cũ bị hủy (đã có lượt mới) chỉ dọn đối tượng cục bộ, không đụng trạng thái toàn cục
+      const isCurrent = isCurrentRun();
+      if (activeAbortHandler === myAbortHandler) activeAbortHandler = null;
       audio.stop('ufo_beam_loop');
       timeline.cancel();
 
       // Reset camera
-      void camera.reset(0.2);
+      if (isCurrent) void camera.reset(0.2);
 
       // Hủy đăng ký Bò Phi Công khỏi SpeechManager
       speech.unregisterExternalSpeaker(ufo.pilot.id);
@@ -1233,18 +1247,21 @@ export const ufoMode: UFOPickMode = {
         suctionMaskG.destroy();
       }
 
-      worldScene.ufoLayer.removeChildren();
+      if (isCurrent) worldScene.ufoLayer.removeChildren();
       beam.destroy();
       ufo.destroy();
       gagManager.destroy();
-      activeUfoActor = null;
+      if (isCurrent) activeUfoActor = null;
 
       // Đưa môi trường nền, thoại và diễn viên về bình thường
-      backdrop.resetAllEffects();
-      actors.resetAll();
-      speech.clearByOwner('ufo');
-      bubbles.clearFocus();
+      if (isCurrent) {
+        backdrop.resetAllEffects();
+        actors.resetAll();
+        speech.clearByOwner('ufo');
+        bubbles.clearFocus();
+      }
       remainingSprites.forEach((sprite) => {
+        if (!isCurrent) return;
         if (!sprite || !sprite.root || sprite.root.destroyed) return;
         sprite.clearPose();
         sprite.setPanic(false);
@@ -1258,7 +1275,7 @@ export const ufoMode: UFOPickMode = {
       });
 
       chosenSprites.forEach((sprite) => {
-        if (sprite && sprite.root && !sprite.root.destroyed) {
+        if (isCurrent && sprite && sprite.root && !sprite.root.destroyed) {
           if (worldScene.crowdManager?.charactersContainer) {
             worldScene.crowdManager.charactersContainer.addChild(sprite.root);
           }
@@ -1281,9 +1298,8 @@ export const ufoMode: UFOPickMode = {
       });
 
       allSprites.forEach((sprite) => {
-        if (sprite && !sprite.root?.destroyed) {
-          sprite.clearPose();
-          sprite.restoreOuterBottomsAfterRound();
+        if (isCurrent && sprite && !sprite.root?.destroyed) {
+          sprite.hardResetToIdle();
           sprite.setLevitationOffset(0);
           if (typeof sprite.clearClothingGag === 'function') {
             sprite.clearClothingGag();
@@ -1291,7 +1307,7 @@ export const ufoMode: UFOPickMode = {
         }
       });
 
-      if (worldScene.toktMonument) {
+      if (isCurrent && worldScene.toktMonument) {
         worldScene.toktMonument.resetLetterO();
       }
     }

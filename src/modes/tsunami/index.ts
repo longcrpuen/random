@@ -72,6 +72,8 @@ export function computeTsunamiBubbleSlot(
 
 let activeTimeline: ChoreoTimeline | null = null;
 let isAborted: boolean = false;
+/** AUDIT-23: token lượt hiện hành - finally của lượt cũ không được dọn đè lượt mới */
+let tsunamiRunToken = 0;
 
 /**
  * Chế độ bốc thăm Sóng Thần (Tsunami Mode — Phase 3f)
@@ -153,6 +155,8 @@ export const tsunamiMode: TsunamiPickMode = {
     }
     backdrop.resetAllEffects();
     actors.resetAll();
+    // AUDIT-27: dọn đồng nhất cờ khóa cho cả Player lẫn NPC (giữ visible theo alive)
+    worldScene.crowdManager?.resetAll?.();
     speech.clearByOwner('tsunami');
     stage.clearAllWinnerNamePills();
     camera.reset(0.2).catch(() => {});
@@ -168,6 +172,8 @@ export const tsunamiMode: TsunamiPickMode = {
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
     isAborted = false;
+    const myToken = ++tsunamiRunToken;
+    const isCurrentRun = () => myToken === tsunamiRunToken;
 
     // 0. DEV ASSERTION KIỂM TRA CHOSEN LIST BAN ĐẦU
     for (const p of chosen) {
@@ -937,16 +943,19 @@ export const tsunamiMode: TsunamiPickMode = {
       ctx.reportProgress?.('hoan_tat', 1.0);
     } finally {
       // Dọn dẹp an toàn tuyệt đối mọi tài nguyên theo hợp đồng
-      activeTimeline = null;
-      audio.stop('underwater_loop');
+      const isCurrent = isCurrentRun();
+      if (activeTimeline === timeline) activeTimeline = null;
       timeline.cancel();
 
-      // Dọn sạch hiệu ứng nền, camera và thu hồi câu thoại
-      backdrop.resetAllEffects();
-      speech.clearByOwner('tsunami');
-      stage.clearAllWinnerNamePills();
-      actors.resetAll();
-      camera.reset(0.2).catch(() => {});
+      // Dọn sạch hiệu ứng nền, camera và thu hồi câu thoại (chỉ lượt hiện hành)
+      if (isCurrent) {
+        audio.stop('underwater_loop');
+        backdrop.resetAllEffects();
+        speech.clearByOwner('tsunami');
+        stage.clearAllWinnerNamePills();
+        actors.resetAll();
+        camera.reset(0.2).catch(() => {});
+      }
 
       // Dọn dẹp splash effects
       for (const splash of splashEffects) {
@@ -983,7 +992,7 @@ export const tsunamiMode: TsunamiPickMode = {
       underwater.destroy();
 
       // Phục hồi nguyên trạng mọi sprite
-      if (worldScene.crowdManager) {
+      if (isCurrent && worldScene.crowdManager) {
         for (const s of worldScene.crowdManager.sprites) {
           const orig = initialPositions.get(s);
           if (orig) {

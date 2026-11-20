@@ -68,6 +68,8 @@ export class SpeechManager {
   }
 
   private extraBubbles = new Map<string, NameBubble>();
+  /** AUDIT-26: bong bóng thoại tạm thời của NPC filler (không gắn vĩnh viễn vào sprite.bubble) */
+  private tempFillerBubbles = new Set<string>();
   private externalSpeakers = new Map<string, { id: string; root: Container; name?: string; headOffset?: number; offsetX?: number }>();
 
   public registerExternalSpeaker(speaker: { id: string; root: Container; name?: string; headOffset?: number; offsetX?: number }): void {
@@ -131,6 +133,7 @@ export class SpeechManager {
       // 4a. Nhân vật người (có tên hoặc filler)
       if (!sprite.bubble && sprite.isFiller) {
         sprite.bubble = new NameBubble('');
+        this.tempFillerBubbles.add(personId);
         if (this.crowdManagerRef) {
           this.crowdManagerRef.bubblesContainer.addChild(sprite.bubble.root);
         }
@@ -244,7 +247,15 @@ export class SpeechManager {
         if (sprite.bubble) {
           sprite.bubble.setVisible(false);
           sprite.bubble.root.visible = false;
+          if (this.tempFillerBubbles.has(personId)) {
+            // AUDIT-26: gỡ bong bóng tạm khỏi NPC filler sau khi thoại tắt
+            const tmp = sprite.bubble;
+            sprite.bubble = null;
+            tmp.root.removeFromParent();
+            tmp.destroy();
+          }
         }
+        this.tempFillerBubbles.delete(personId);
       } else {
         if (sprite.bubble) {
           if (bubbles.hasFocus() && bubbles.isFocused(personId)) {

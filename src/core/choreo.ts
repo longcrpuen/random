@@ -309,8 +309,20 @@ export class ChoreoTimeline {
    * Chạy timeline như một Promise duy nhất đến khi hoàn tất mọi hoạt ảnh & âm thanh.
    * Đảm bảo mode kết thúc chuẩn xác, không còn timer/tween rò rỉ.
    */
+  private resolvePlay: (() => void) | null = null;
+
   public play(options?: { speed?: number; reducedEffects?: boolean }): Promise<void> {
-    return new Promise((resolve) => {
+    // Nếu play() cũ còn treo, giải phóng trước khi bắt đầu lượt mới
+    this.resolvePlay?.();
+    return new Promise((resolveOuter) => {
+      let settled = false;
+      const resolve = () => {
+        if (settled) return;
+        settled = true;
+        if (this.resolvePlay === resolve) this.resolvePlay = null;
+        resolveOuter();
+      };
+      this.resolvePlay = resolve;
       this.reset();
       this.isRunning = true;
       this.isCancelled = false;
@@ -386,6 +398,9 @@ export class ChoreoTimeline {
       this.timerId = null;
     }
     runningTimelines.delete(this);
+    const rp = this.resolvePlay;
+    this.resolvePlay = null;
+    rp?.();
   }
 
   /**

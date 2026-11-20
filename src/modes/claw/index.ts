@@ -206,17 +206,23 @@ import { runSafeAnimationPhase } from '../../core/choreo';
 
 function runPhase(
   durationMs: number,
-  onFrame: (t: number, elapsedSec: number) => void
+  onFrame: (t: number, elapsedSec: number) => void,
+  signal?: AbortSignal
 ): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
   if (durationMs <= 0) {
     onFrame(1, 0);
     return Promise.resolve();
   }
-  return runSafeAnimationPhase(durationMs, (elapsedMs, elapsedSec) => {
-    if (isAborted) return;
-    const t = Math.min(1, elapsedMs / Math.max(1, durationMs));
-    onFrame(t, elapsedSec);
-  });
+  return runSafeAnimationPhase(
+    durationMs,
+    (elapsedMs, elapsedSec) => {
+      if (signal?.aborted) return;
+      const t = Math.min(1, elapsedMs / Math.max(1, durationMs));
+      onFrame(t, elapsedSec);
+    },
+    signal
+  );
 }
 
 // Quản lý biến trạng thái đang chạy phục vụ abort() khẩn cấp
@@ -232,7 +238,9 @@ export interface VoidIntroContainer extends Container {
 
 let activePortalClaws: PortalClawActor[] = [];
 let activeVoidIntroLayer: VoidIntroContainer | null = null;
-let isAborted = false;
+// AUDIT-17: mỗi lượt có AbortController + runToken riêng, lượt cũ không bao giờ sống lại khi lượt mới bắt đầu
+let activeAbortController: AbortController | null = null;
+let runToken = 0;
 
 /**
  * 4V-03, 4W-02 & 4W-03: Pha 0 — Đại Cảnh Intro Vũ Trụ & Khe Nứt Hư Không (Cosmic Void Intro)
@@ -242,7 +250,8 @@ let isAborted = false;
 export async function runVoidCosmicIntroPhase(
   ctx: PickModeContext,
   parentContainer: Container,
-  dramaFactor = 1.0
+  dramaFactor = 1.0,
+  signal?: AbortSignal
 ): Promise<VoidIntroContainer> {
   const introLayer = new Container() as VoidIntroContainer;
   introLayer.label = 'voidCosmicIntroLayer';
@@ -410,7 +419,7 @@ export async function runVoidCosmicIntroPhase(
   backdrop.setEffect('shake', { intensity: 0.45, duration: 0.35 });
 
   await runSafeAnimationPhase(introDurationMs, (elapsedMs, elapsedSec) => {
-    if (isAborted) return;
+    if (signal?.aborted) return;
     const p = Math.min(1, elapsedMs / Math.max(1, introDurationMs));
     backdrop.setEffect('dim', { intensity: Math.min(0.68, p * 0.85) });
 
@@ -503,7 +512,7 @@ export async function runVoidCosmicIntroPhase(
       item.node.scale.set(Math.min(1, 0.3 + localT * 0.7));
       item.node.rotation = Math.sin(elapsedSec * 1.8 + item.floatPhase) * 0.28;
     }
-  });
+  }, signal);
 
   starAndBoltGfx.clear();
   return introLayer;
@@ -624,7 +633,8 @@ export const clawMode: PickMode = {
    */
   abort(_reason?: string): void {
     void _reason;
-    isAborted = true;
+    activeAbortController?.abort();
+    activeAbortController = null;
     if (activeVoidIntroLayer) {
       activeVoidIntroLayer.destroy({ children: true });
       activeVoidIntroLayer = null;
@@ -661,6 +671,8 @@ export const clawMode: PickMode = {
     speech.clearByOwner('claw');
     backdrop.resetAllEffects();
     actors.resetAll();
+    // AUDIT-27: dọn đồng nhất cờ khóa cho cả Player lẫn NPC
+    worldScene.crowdManager?.resetAll?.();
     camera.reset(0.2);
   },
 
@@ -669,7 +681,11 @@ export const clawMode: PickMode = {
   },
 
   async run(ctx: PickModeContext, chosen: Person[]): Promise<void> {
-    isAborted = false;
+    activeAbortController?.abort();
+    const ac = new AbortController();
+    activeAbortController = ac;
+    const myToken = ++runToken;
+    const isCurrentRun = () => myToken === runToken;
     const app = worldScene.getApp();
 
     // 1. Đọc cấu hình clawSpeed, actorScale, cameraFocus từ ctx.config hoặc store
@@ -752,8 +768,8 @@ export const clawMode: PickMode = {
     // 4V-03: Pha 0 — Đại Cảnh Intro Vũ Trụ & Khe Nứt Hư Không (2050ms)
     if (!ctx.config.reducedEffects) {
       ctx.reportProgress?.('void_cosmic_intro', 0.08);
-      activeVoidIntroLayer = await runVoidCosmicIntroPhase(ctx, worldScene.ufoLayer, durationFactor);
-      if (isAborted) return;
+      activeVoidIntroLayer = await runVoidCosmicIntroPhase(ctx, worldScene.ufoLayer, durationFactor, ac.signal);
+      if (ac.signal.aborted) return;
     }
 
     // 4O-05: Khởi tạo 2 Layer riêng biệt để CÀI GẮP LUÔN NẰM PHÍA SAU NGƯỜI ĐƯỢC GẮP:
@@ -966,9 +982,9 @@ export const clawMode: PickMode = {
           }
         }
         stage.resolveWinnerPillCollisions();
-      });
+      }, ac.signal);
 
-      if (isAborted) return;
+      if (ac.signal.aborted) return;
 
       // 4P-02: CHỐT CHẶN BẮT BUỘC: Đảm bảo 100% người được gắp đã ở đúng tọa độ căn chỉnh hàng ngang (showcaseX, showcaseY)
       for (let i = 0; i < portalSlots.length; i++) {
@@ -1045,9 +1061,9 @@ export const clawMode: PickMode = {
           stage.syncWinnerNamePillPosition(slot.victim);
         }
         stage.resolveWinnerPillCollisions();
-      });
+      }, ac.signal);
 
-      if (isAborted) return;
+      if (ac.signal.aborted) return;
       ctx.reportProgress?.('portal_warp_out', 0.90);
 
       // [4X-03]: Pha Outro Đóng Cổng Hư Không (1150ms * dramaFactor)
@@ -1126,7 +1142,7 @@ export const clawMode: PickMode = {
 
         // Làm sáng dần bầu trời trở lại:
         backdrop.setEffect('dim', { intensity: 0.68 * (1 - collapseT) });
-      });
+      }, ac.signal);
 
       if (outroLightningGfx?.parent) {
         outroLightningGfx.parent.removeChild(outroLightningGfx);
@@ -1144,7 +1160,9 @@ export const clawMode: PickMode = {
         outroLightningGfx.destroy();
         outroLightningGfx = null;
       }
-      if (activeVoidIntroLayer && !activeVoidIntroLayer.destroyed) {
+      // AUDIT-17: chỉ lượt hiện hành mới được dọn trạng thái toàn cục (lượt cũ đã bị abort() dọn rồi)
+      const isCurrent = isCurrentRun();
+      if (isCurrent && activeVoidIntroLayer && !activeVoidIntroLayer.destroyed) {
         activeVoidIntroLayer.destroy({ children: true });
         activeVoidIntroLayer = null;
       }
@@ -1152,16 +1170,21 @@ export const clawMode: PickMode = {
         slot.actor.destroy();
         slot.showcaseActor.destroy();
       }
-      activePortalClaws = [];
-      stage.clearAllWinnerNamePills();
+      if (isCurrent) {
+        activePortalClaws = [];
+        stage.clearAllWinnerNamePills();
+      }
       clawAndPortalBackLayer.destroy({ children: true });
       capturedVictimsFrontLayer.destroy({ children: false });
-      worldScene.ufoLayer.removeChildren();
-      speech.clearByOwner('claw');
-      backdrop.resetAllEffects();
-      actors.resetAll();
+      if (isCurrent) {
+        worldScene.ufoLayer.removeChildren();
+        speech.clearByOwner('claw');
+        backdrop.resetAllEffects();
+        actors.resetAll();
+        activeAbortController = null;
+      }
       for (const item of chosenWithSprites) {
-        if (item.sprite.root && !item.sprite.root.destroyed) {
+        if (isCurrent && item.sprite.root && !item.sprite.root.destroyed) {
           worldScene.crowdManager?.charactersContainer?.addChild(item.sprite.root);
           if (typeof item.sprite.resetAfterRoundCleanup === 'function') {
             item.sprite.resetAfterRoundCleanup();

@@ -519,12 +519,18 @@ export class WorldScene {
       document.addEventListener('fullscreenchange', this.resizeHandler);
     }
     // Lắng nghe sự kiện kết thúc lượt bốc để resetAll() dọn dẹp cảnh tự động
-    this.roundEndListener = () => {
+    // AUDIT-24: pick:completed + round:end phát liên tiếp -> chỉ resetAll() một lần
+    let resetDoneThisTick = false;
+    const resetOnce = () => {
+      if (resetDoneThisTick) return;
+      resetDoneThisTick = true;
+      queueMicrotask(() => {
+        resetDoneThisTick = false;
+      });
       this.resetAll();
     };
-    this.pickCompletedListener = () => {
-      this.resetAll();
-    };
+    this.roundEndListener = resetOnce;
+    this.pickCompletedListener = resetOnce;
     globalEventBus.on('round:end', this.roundEndListener);
     globalEventBus.on('pick:completed', this.pickCompletedListener);
 

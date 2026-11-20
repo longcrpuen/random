@@ -864,17 +864,34 @@ export class PelicanActor extends Container {
     this.pouchJiggle = 1.0;
   }
 
+  private snatchTossTimerId: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed: boolean = false;
+
   /**
    * Kích hoạt hiệu ứng hất đầu tung mục tiêu lên trời (4N-08)
    */
   public triggerSnatchAndTossPulse(): void {
     this.triggerPouchJiggle();
     this.neckHeadContainer.rotation = -0.32;
-    setTimeout(() => {
+    if (this.snatchTossTimerId !== null) {
+      clearTimeout(this.snatchTossTimerId);
+    }
+    this.snatchTossTimerId = setTimeout(() => {
+      this.snatchTossTimerId = null;
+      if (this.isDestroyed || this.destroyed || (this.neckHeadContainer as any)?.destroyed) return;
       if (Math.abs(this.neckHeadContainer.rotation - (-0.32)) < 0.01) {
         this.neckHeadContainer.rotation = 0;
       }
     }, 240);
+  }
+
+  public override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    this.isDestroyed = true;
+    if (this.snatchTossTimerId !== null) {
+      clearTimeout(this.snatchTossTimerId);
+      this.snatchTossTimerId = null;
+    }
+    super.destroy(options);
   }
 
   /**

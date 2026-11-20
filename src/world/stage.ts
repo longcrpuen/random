@@ -573,25 +573,6 @@ export class StageManager {
       if (typeof document !== 'undefined') {
         document.addEventListener('fullscreenchange', this._fullscreenHandler);
       }
-
-      // Lắng nghe phím P và F11
-      this._keydownHandler = (e: KeyboardEvent) => {
-        const target = e.target as HTMLElement | null;
-        const isInput =
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable);
-
-        if (isInput) return;
-
-        if (e.key === 'p' || e.key === 'P') {
-          e.preventDefault();
-          this.togglePresentation();
-        }
-      };
-      window.addEventListener('keydown', this._keydownHandler);
     }
 
     // AUDIT-39: Lắng nghe 'quality:adaptive-changed' để hạ renderer.resolution/DPR thực tế
@@ -748,7 +729,7 @@ export class StageManager {
     style.id = 'stage-pink-theme-styles';
     style.textContent = `
       .stage-pink-frame {
-        background-color: ${STAGE_COLORS.pinkLight} !important;
+        background-color: var(--color-bg-cream, ${STAGE_COLORS.pinkLight});
         box-sizing: border-box;
         border: none !important;
         margin: 0 !important;
@@ -758,7 +739,7 @@ export class StageManager {
         overflow: hidden !important;
         margin: 0 !important;
         padding: 0 !important;
-        background-color: ${STAGE_COLORS.pinkLight} !important;
+        background-color: var(--color-bg-cream, ${STAGE_COLORS.pinkLight});
       }
       body.presentation-mode .stage-container,
       body.presentation-mode #game-root,
@@ -788,8 +769,8 @@ export class StageManager {
     void _layout;
     if (!this._container) return;
 
-    // Thiết lập màu nền cho container, loại bỏ hoàn toàn viền thừa
-    this._container.style.backgroundColor = STAGE_COLORS.pinkLight;
+    // Thiết lập màu nền cho container theo biến mùa (--color-bg-cream), loại bỏ hoàn toàn viền thừa
+    this._container.style.backgroundColor = `var(--color-bg-cream, ${STAGE_COLORS.pinkLight})`;
     this._container.style.border = 'none';
     this._container.style.margin = '0';
     this._container.style.padding = '0';

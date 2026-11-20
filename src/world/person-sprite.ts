@@ -1325,9 +1325,16 @@ export class PersonSprite implements Actor {
   }
 
   public updateDirectionLayers(): void {
-    if (this.built?.isCustomAvatar || !this.built?.bodyContainer) return;
+    if (!this.built?.bodyContainer) return;
+    // AUDIT-31: Giữ dương scale.x cho lớp mặt/thân ảnh tự tải khi lật hướng thân
     if (this.built.bodyContainer.scale.x < 0) {
       this.built.bodyContainer.scale.x = Math.abs(this.built.bodyContainer.scale.x);
+    }
+    if (this.built.isCustomAvatar) {
+      if (this.built.avatarSprite && this.built.avatarSprite.scale.x < 0) {
+        this.built.avatarSprite.scale.x = Math.abs(this.built.avatarSprite.scale.x);
+      }
+      return;
     }
     this.built.bodyContainer.sortableChildren = true;
 

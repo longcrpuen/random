@@ -343,13 +343,38 @@ export class TractorBeam {
     this.root.alpha = this.beamAlpha;
   }
 
+  private fadeRafId: number | null = null;
+  private fadeTimerId: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed: boolean = false;
+
+  private clearFadeTimers(): void {
+    if (this.fadeRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.fadeRafId);
+      this.fadeRafId = null;
+    }
+    if (this.fadeTimerId !== null) {
+      clearTimeout(this.fadeTimerId);
+      this.fadeTimerId = null;
+    }
+  }
+
   public fadeOut(durationMs: number = 300): Promise<void> {
+    this.clearFadeTimers();
     return new Promise((resolve) => {
+      if (this.isDestroyed || (this.root as any).destroyed) {
+        resolve();
+        return;
+      }
       const startAlpha = this.beamAlpha;
       const startAperture = this.apertureOpenRatio;
       const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
       const step = () => {
+        if (this.isDestroyed || (this.root as any).destroyed) {
+          this.clearFadeTimers();
+          resolve();
+          return;
+        }
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const elapsed = now - startTime;
         const p = Math.min(1, elapsed / durationMs);
@@ -363,11 +388,12 @@ export class TractorBeam {
         if (p < 1) {
           const isTabHidden = typeof document !== 'undefined' && document.hidden === true;
           if (!isTabHidden && typeof requestAnimationFrame !== 'undefined') {
-            requestAnimationFrame(step);
+            this.fadeRafId = requestAnimationFrame(step);
           } else {
-            setTimeout(step, 32);
+            this.fadeTimerId = setTimeout(step, 32);
           }
         } else {
+          this.clearFadeTimers();
           this.beamAlpha = 0;
           this.apertureOpenRatio = 0;
           this.root.scale.set(1, 1);
@@ -381,6 +407,8 @@ export class TractorBeam {
   }
 
   public destroy(): void {
+    this.isDestroyed = true;
+    this.clearFadeTimers();
     this.root.destroy({ children: true });
   }
 }

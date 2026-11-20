@@ -364,8 +364,24 @@ export class CrowdManager {
 
             const startTime = performance.now();
             const durationMs = 350;
+            let rafId: number | null = null;
+
+            const cancelMove = () => {
+              if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+              this.ensureVisibleCancelFns.delete(cancelMove);
+              resolve();
+            };
+            this.ensureVisibleCancelFns.add(cancelMove);
 
             const step = () => {
+              if ((sprite as any).destroyed || (sprite.root as any)?.destroyed || !this.sprites.includes(sprite)) {
+                this.ensureVisibleCancelFns.delete(cancelMove);
+                resolve();
+                return;
+              }
               const now = performance.now();
               const progress = Math.min(1, (now - startTime) / durationMs);
               const ease = progress * (2 - progress);
@@ -385,8 +401,9 @@ export class CrowdManager {
 
               if (progress < 1) {
                 if (typeof requestAnimationFrame !== 'undefined') {
-                  requestAnimationFrame(step);
+                  rafId = requestAnimationFrame(step);
                 } else {
+                  this.ensureVisibleCancelFns.delete(cancelMove);
                   sprite.x = targetX;
                   sprite.y = targetY;
                   sprite.baseY = targetY;
@@ -396,6 +413,7 @@ export class CrowdManager {
                   resolve();
                 }
               } else {
+                this.ensureVisibleCancelFns.delete(cancelMove);
                 sprite.x = targetX;
                 sprite.y = targetY;
                 sprite.baseY = targetY;
@@ -415,6 +433,15 @@ export class CrowdManager {
     if (movePromises.length > 0) {
       await Promise.all(movePromises);
     }
+  }
+
+  private ensureVisibleCancelFns = new Set<() => void>();
+
+  private cancelPendingEnsureVisible(): void {
+    for (const fn of [...this.ensureVisibleCancelFns]) {
+      fn();
+    }
+    this.ensureVisibleCancelFns.clear();
   }
 
   public setActorScale(scale: ActorScaleSetting): void {
@@ -665,6 +692,7 @@ export class CrowdManager {
    * - Phóng to toàn bộ theo tỉ lệ actorScale ('vua' 1.0, 'lon' 1.35 mặc định, 'rat_lon' 1.7)
    */
   public updateSpriteDepth(sprite: PersonSprite): void {
+    if (sprite.isCaptured || sprite.isControlledByMode) return;
     const depthSpan = Math.max(1, this.sidewalkYMax - this.sidewalkYMin);
     const depthT = Math.min(1, Math.max(0, (sprite.y - this.sidewalkYMin) / depthSpan));
     const scale = (0.74 + depthT * 0.38) * this.actorScaleMultiplier;
@@ -765,7 +793,8 @@ export class CrowdManager {
         sprite.root.y = clamped.y;
       }
 
-      // Cập nhật scale chiều sâu theo làn đi hiện tại và actorScale
+      // Cập nhật scale chiều sâu theo làn đi hiện tại và actorScale (bỏ qua nếu đang bị bắt/điều khiển bởi mode - AUDIT-28)
+      if (sprite.isCaptured || sprite.isControlledByMode) continue;
       this.updateSpriteDepth(sprite);
     }
 
@@ -1192,6 +1221,7 @@ export class CrowdManager {
    * - Chỉ cho phép lượt sau khi cảnh hoàn toàn sạch sẽ
    */
   public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
+    this.cancelPendingEnsureVisible();
     this.clearAllSpeakingTokens();
 
     const state = store.getState();
@@ -1294,6 +1324,7 @@ export class CrowdManager {
   }
 
   public clear(): void {
+    this.cancelPendingEnsureVisible();
     for (const sprite of this.sprites) {
       actors.unregister(sprite.id);
       if (sprite.root.parent === this.charactersContainer) {

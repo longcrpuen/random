@@ -90,6 +90,9 @@ export class ResultModal {
   }
 
   public minimizeToChip(): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('modal-open');
+    }
     this.isOpen = false;
     this.isChipVisible = true;
     this.clearAutoCollapse();
@@ -101,6 +104,9 @@ export class ResultModal {
   }
 
   public expandFromChip(): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('modal-open');
+    }
     this.isOpen = true;
     this.isChipVisible = false;
     if (typeof window !== 'undefined') {

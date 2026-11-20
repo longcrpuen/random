@@ -57,13 +57,13 @@
   --z-floating-hud-decor: 10;
   --z-top-header-bar: 100;
   --z-bottom-control-dock: 110;
-  --z-dropdown-popover: 650;
-  --z-toast-notification: 300;
   --z-modal-backdrop: 400;
   --z-settings-modal: 410;
   --z-list-modal: 420;
-  --z-result-modal: 500;
+  --z-result-modal: 520;
   --z-debug-inspector-modal: 600;
+  --z-dropdown-popover: 650;
+  --z-toast-notification: 700;
 }
 
 /* ==========================================================================
@@ -744,7 +744,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 150;
+  z-index: var(--z-result-modal, 520);
   pointer-events: none;
   background: rgba(45, 15, 35, 0.45);
   animation: fadeIn 0.25s ease-out;
@@ -757,7 +757,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 150;
+  z-index: var(--z-result-modal, 520);
   pointer-events: none;
   background: rgba(45, 15, 35, 0.45);
   animation: fadeIn 0.25s ease-out;
@@ -854,7 +854,8 @@ body.presentation-mode .result-modal-overlay,
 .result-compact-body {
   display: grid;
   gap: 8px;
-  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: auto;
   flex: 1 1 auto;
   box-sizing: border-box;
   align-content: center;
@@ -4305,23 +4306,23 @@ body.presentation-mode .presentation-pick-bar,
   box-shadow: 0 2px 0 var(--color-stroke-plum) !important;
 }
 
-/* Giữ hiển thị Surprise Roulette và Result Modal trong Presentation Mode */
-body.presentation-mode .surprise-intro-banner,
-.presentation-mode .surprise-intro-banner {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  z-index: var(--z-result-modal, 500) !important;
+/* Giữ hiển thị Surprise Roulette và Result Modal trong Presentation Mode (nhưng không cưỡng ép khi có .hidden) */
+body.presentation-mode .surprise-intro-banner:not(.hidden),
+.presentation-mode .surprise-intro-banner:not(.hidden) {
+  display: flex;
+  visibility: visible;
+  opacity: 1;
+  z-index: var(--z-result-modal, 520);
 }
 
-body.presentation-mode .result-floating-overlay,
-.presentation-mode .result-floating-overlay,
-body.presentation-mode .result-modal,
-.presentation-mode .result-modal {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  z-index: var(--z-result-modal, 500) !important;
+body.presentation-mode .result-floating-overlay:not(.hidden),
+.presentation-mode .result-floating-overlay:not(.hidden),
+body.presentation-mode .result-modal:not(.hidden),
+.presentation-mode .result-modal:not(.hidden) {
+  display: flex;
+  visibility: visible;
+  opacity: 1;
+  z-index: var(--z-result-modal, 520);
 }
 
 /* 4S-04: Phóng to Result Compact Card đồng bộ theo --result-target-scale (1.22x) khi ở chế độ trình chiếu */

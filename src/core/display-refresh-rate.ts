@@ -58,8 +58,55 @@ export function detectDisplayRefreshRate(sampleCount: number = 30): Promise<numb
     const deltas: number[] = [];
     let lastTime = performance.now();
     let framesCollected = 0;
+    let rafId: number | null = null;
+    let settled = false;
+
+    const finalize = () => {
+      if (settled) return;
+      settled = true;
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+
+      let normalized = 60;
+      let rawHz = 60;
+      if (deltas.length > 0) {
+        // Tính trung vị (median) để loại bỏ các điểm giật đột biến
+        deltas.sort((a, b) => a - b);
+        const mid = Math.floor(deltas.length / 2);
+        const medianDelta =
+          deltas.length % 2 === 0
+            ? (deltas[mid - 1]! + deltas[mid]!) / 2
+            : deltas[mid]!;
+
+        rawHz = 1000 / medianDelta;
+        normalized = normalizeRefreshRate(rawHz);
+      }
+      cachedRefreshRate = normalized;
+
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, unknown>).__DISPLAY_REFRESH_RATE__ = normalized;
+      }
+
+      console.info(
+        `[TẦN SỐ QUÉT MÀN HÌNH] Phát hiện phần cứng: ~${Math.round(rawHz)} Hz -> Chuẩn hóa: ${normalized} Hz.`
+      );
+      resolve(normalized);
+    };
+
+    // AUDIT-21: Timeout dự phòng (~1500ms) để không treo RAF vô hạn khi mở tab ở nền
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      fallbackTimer = null;
+      finalize();
+    }, 1500);
 
     const measure = (now: number) => {
+      if (settled) return;
       const delta = now - lastTime;
       lastTime = now;
 
@@ -70,32 +117,13 @@ export function detectDisplayRefreshRate(sampleCount: number = 30): Promise<numb
       framesCollected++;
 
       if (deltas.length < sampleCount) {
-        requestAnimationFrame(measure);
+        rafId = requestAnimationFrame(measure);
       } else {
-        // Tính trung vị (median) để loại bỏ các điểm giật đột biến
-        deltas.sort((a, b) => a - b);
-        const mid = Math.floor(deltas.length / 2);
-        const medianDelta =
-          deltas.length % 2 === 0
-            ? (deltas[mid - 1]! + deltas[mid]!) / 2
-            : deltas[mid]!;
-
-        const rawHz = 1000 / medianDelta;
-        const normalized = normalizeRefreshRate(rawHz);
-        cachedRefreshRate = normalized;
-
-        if (typeof window !== 'undefined') {
-          (window as unknown as Record<string, unknown>).__DISPLAY_REFRESH_RATE__ = normalized;
-        }
-
-        console.info(
-          `[TẦN SỐ QUÉT MÀN HÌNH] Phát hiện phần cứng: ~${Math.round(rawHz)} Hz -> Chuẩn hóa: ${normalized} Hz.`
-        );
-        resolve(normalized);
+        finalize();
       }
     };
 
-    requestAnimationFrame(measure);
+    rafId = requestAnimationFrame(measure);
   });
 
   return detectionPromise;

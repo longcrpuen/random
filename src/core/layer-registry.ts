@@ -34,10 +34,10 @@ export const CANVAS_LAYERS = {
 
   // BAND 5: Hiệu ứng Chế độ Bốc (Mode Active Layer) (700 - 899)
   MODE_UNDERLAY_FX: 710,       // Bóng UFO, vòng tròn pháp thuật, mặt nước dâng lớp sau, đám mây rắm
+  PELICAN_FART_CLOUD: 735,     // Đám mây rắm Pelican nội bộ (Band 5)
   MODE_MAIN_ACTOR: 750,        // Đĩa bay UFO, Thân Bồ nông, Cụ Chó, Cổng Gắp Thú, Thân Sóng thần
   MODE_CHOSEN_SPRITES: 780,    // NGƯỜI ĐƯỢC CHỌN đang bị hút / gắp / ngậm / treo (Luôn nằm TRÊN thân Bồ nông/Cổng/Sóng!)
   MODE_FOREGROUND_FX: 820,     // Tia sét cổng gắp thú, bong bóng khí mặt trước, bão hoa/lá Cụ Chó
-  PELICAN_FART_CLOUD: 35,      // Đám mây rắm Pelican nội bộ
 
   // BAND 6: Khung Cảnh Tiền Cảnh (Foreground Framing) (900 - 999)
   FOREGROUND_BRANCHES: 920,    // 2 cành cây rủ ở góc trên trái & phải màn hình (Xuân, Hạ, Thu, Đông)
@@ -67,13 +67,13 @@ export const DOM_Z_INDEX = {
   FLOATING_HUD_DECOR: 10,      // Tuyết đọng / lá rụng trang trí trên mép thanh UI
   TOP_HEADER_BAR: 100,         // Thanh điều hướng trên cùng
   BOTTOM_CONTROL_DOCK: 110,    // Thanh điều khiển bốc ở dưới cùng
-  DROPDOWN_POPOVER: 650,       // Menu xổ xuống (Chọn chế độ, số người...) nổi trên mọi modal
-  TOAST_NOTIFICATION: 300,     // Thông báo nhỏ góc màn hình
   MODAL_BACKDROP: 400,         // Lớp nền mờ của Modal
   SETTINGS_MODAL: 410,         // Bảng Cài đặt
   LIST_MODAL: 420,             // Bảng Danh sách người chơi
-  RESULT_MODAL: 500,           // Bảng Thông báo người trúng thưởng
+  RESULT_MODAL: 520,           // Bảng Thông báo người trúng thưởng (> drawer-backdrop 200 & presentation-dock 500)
   DEBUG_INSPECTOR_MODAL: 600,  // Bảng Debug Nhân vật & Kiểm duyệt Layer
+  DROPDOWN_POPOVER: 650,       // Menu xổ xuống (Chọn chế độ, số người...) nổi trên mọi modal
+  TOAST_NOTIFICATION: 700,     // Thông báo nhỏ góc màn hình (nổi trên MODAL_BACKDROP & các modal)
 } as const;
 
 export type DomZIndexKey = keyof typeof DOM_Z_INDEX;

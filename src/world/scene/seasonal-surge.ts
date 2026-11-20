@@ -913,6 +913,9 @@ export class BottomUpSeasonalSurgeFX {
 
   public finishSurge(): void {
     this.isActiveSurge = false;
+    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.rafId);
+    }
     this.rafId = null; // BẮT BUỘC để lần trigger tiếp theo luôn khởi động lại rAF
 
     if (sharedCanvasEl) {

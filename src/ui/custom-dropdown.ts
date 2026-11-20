@@ -71,6 +71,7 @@ export class CustomDropdown {
     this.menu = document.createElement('div');
     this.menu.className = 'custom-dropdown-menu custom-dropdown-portal';
     this.menu.setAttribute('role', 'listbox');
+    (this.menu as any).__customDropdown = this;
     if (!this.menu.style) {
       (this.menu as unknown as { style: Record<string, string> }).style = {};
     }
@@ -390,7 +391,11 @@ export class CustomDropdown {
 
   public destroy(): void {
     this.close();
-    this.root.remove();
+    if (typeof this.root.remove === 'function') {
+      this.root.remove();
+    } else if (this.root.parentNode) {
+      this.root.parentNode.removeChild(this.root);
+    }
   }
 }
 

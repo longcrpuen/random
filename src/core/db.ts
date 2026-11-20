@@ -4,16 +4,20 @@ const STORE_NAME = 'avatars';
 
 // Bộ nhớ cache tạm thời trong RAM
 const memoryCache = new Map<string, string>();
+let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 /**
- * Mở kết nối IndexedDB một cách an toàn
+ * Mở kết nối IndexedDB một cách an toàn (Cache singleton Promise<IDBDatabase> - AUDIT-21)
  */
 function openDB(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') {
     return Promise.resolve(null);
   }
+  if (dbPromise) {
+    return dbPromise;
+  }
 
-  return new Promise((resolve) => {
+  dbPromise = new Promise((resolve) => {
     try {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
@@ -22,12 +26,25 @@ function openDB(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        const db = request.result;
+        if (db) {
+          db.onclose = () => {
+            dbPromise = null;
+          };
+        }
+        resolve(db);
+      };
+      request.onerror = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch {
+      dbPromise = null;
       resolve(null);
     }
   });
+  return dbPromise;
 }
 
 /**

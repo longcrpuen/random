@@ -14,6 +14,7 @@ export class WaterSystem {
   private duration = 0;
   private elapsed = 0;
   private phase = 0;
+  private baseYMap = new WeakMap<Container, number>();
 
   // 4H-12: Buffer Float32Array tiền phân bổ tái sử dụng cho đỉnh sóng (Zero-Allocation)
   private wavePolyBuffer = new Float32Array(1024);
@@ -159,21 +160,34 @@ export class WaterSystem {
   private applyBuoyancy(waterSurfaceY: number): void {
     const reg = backdropRegistry.getRegistry();
 
-    // 1. Xe buýt bồng bềnh nhấp nhô
+    // 1. Xe buýt bồng bềnh nhấp nhô (AUDIT-29: lưu baseY ban đầu trong WeakMap để không trôi tọa độ Y vĩnh viễn)
     if (reg.bus && reg.bus.visible) {
-      const busFootY = reg.bus.y + 20;
+      if (!this.baseYMap.has(reg.bus)) {
+        this.baseYMap.set(reg.bus, reg.bus.y);
+      }
+      const baseBusY = this.baseYMap.get(reg.bus)!;
+      const busFootY = baseBusY + 20;
       if (waterSurfaceY < busFootY) {
         const depth = busFootY - waterSurfaceY;
         const bob = Math.sin(this.phase * 2.5) * Math.min(8, depth * 0.25);
-        reg.bus.y += (bob - 0.5);
+        reg.bus.y = baseBusY + (bob - 0.5);
         reg.bus.rotation = Math.sin(this.phase * 1.8) * 0.04;
+      } else {
+        reg.bus.y = baseBusY;
+        reg.bus.rotation = 0;
       }
     }
 
-    // 2. Ghế đá & cây ngập nước rung nhẹ
+    // 2. Ghế đá & cây ngập nước rung nhẹ (AUDIT-29: tính quanh baseY gốc)
     for (const bench of reg.benches) {
-      if (waterSurfaceY < bench.y) {
-        bench.y += Math.sin(this.phase * 3.0 + bench.x) * 0.15;
+      if (!this.baseYMap.has(bench)) {
+        this.baseYMap.set(bench, bench.y);
+      }
+      const baseBenchY = this.baseYMap.get(bench)!;
+      if (waterSurfaceY < baseBenchY) {
+        bench.y = baseBenchY + Math.sin(this.phase * 3.0 + bench.x) * 0.15;
+      } else {
+        bench.y = baseBenchY;
       }
     }
   }
@@ -181,7 +195,15 @@ export class WaterSystem {
   private resetPropsBuoyancy(): void {
     const reg = backdropRegistry.getRegistry();
     if (reg.bus) {
+      if (this.baseYMap.has(reg.bus)) {
+        reg.bus.y = this.baseYMap.get(reg.bus)!;
+      }
       reg.bus.rotation = 0;
+    }
+    for (const bench of reg.benches) {
+      if (this.baseYMap.has(bench)) {
+        bench.y = this.baseYMap.get(bench)!;
+      }
     }
   }
 }

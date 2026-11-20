@@ -345,13 +345,16 @@ export class AtmosphereEffects {
 
   private renderBuildingGlow(_width: number, _height: number, intensity: number, isReduced: boolean): void {
     this.glowGraphics.clear();
+    // AUDIT-29: Không vẽ quầng sáng tòa nhà ma khi đã tắt nền NEU (neuBgOn = false)
+    const neuBgOn = store.getState()?.config?.neuBgOn !== false;
+    if (!neuBgOn) return;
     const reg = backdropRegistry.getRegistry();
     const pulse = 0.55 + Math.sin(this.glowPhase) * 0.35;
     const alpha = Math.min(0.9, pulse * intensity);
     const strokeWidth = isReduced ? 3 : 5;
 
     // Viền sáng quanh Nhà văn hóa
-    if (reg.nhaVanHoa) {
+    if (reg.nhaVanHoa && reg.nhaVanHoa.visible) {
       const nx = reg.nhaVanHoa.x;
       const ny = reg.nhaVanHoa.y;
       const nw = 340 * 0.95;
@@ -372,7 +375,7 @@ export class AtmosphereEffects {
     }
 
     // Viền sáng quanh Tòa A2
-    if (reg.toaA2) {
+    if (reg.toaA2 && reg.toaA2.visible) {
       const ax = reg.toaA2.x;
       const ay = reg.toaA2.y;
       const aw = 440 * 0.9;

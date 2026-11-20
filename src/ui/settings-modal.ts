@@ -207,13 +207,15 @@ export class SettingsModal {
     // Kiểm tra xem có ít nhất 1 mode đang bật hay không
     const hasAnyActiveMode = PickEngine.hasAnyModeEnabled(allModes, config.modeWeights);
 
-    // Helper lấy icon cho từng mode
+    // Helper lấy icon cho từng mode (AUDIT-45: hỗ trợ cả 'aura-dog' và 'tsunami')
     const getModeIcon = (id: string): string => {
       switch (id) {
         case 'surprise': return '🎲';
         case 'ufo': return '🛸';
+        case 'aura-dog':
         case 'dog': return '🐕';
         case 'claw': return '🏗️';
+        case 'tsunami': return '🌊';
         case 'banhmi': return '🥖';
         case 'pelican': return '🦤';
         case 'tokt': return '📐';

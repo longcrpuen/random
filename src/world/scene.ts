@@ -109,7 +109,7 @@ export class WorldScene {
   // Các lớp hiển thị theo thứ tự chiều sâu (Manifest 5 tầng không gian)
   public skyLayer = new Container();
   public farHousesLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
-  public nearShopsLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
+  public nearShopsLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true, sortableChildren: true });
   public roadLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
   public streetLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
   public foregroundLayer = Object.assign(new Container(), { isRenderGroup: true, cullable: true });
@@ -493,9 +493,9 @@ export class WorldScene {
       this.debugModal = new BackdropDebugModal();
     }
 
-    // Lắng nghe phím F4 (NEU/Phố) và F7 (Phòng trưng bày diễn viên)
+    // Lắng nghe phím Shift+F4 (NEU/Phố - tránh đúp phím F4 với StyleInspectorModal ở overlay.ts) và F7 (Phòng trưng bày diễn viên)
     this.keydownHandler = (e: KeyboardEvent) => {
-      if (e.key === 'F4') {
+      if (e.key === 'F4' && e.shiftKey) {
         const nextTheme = this.backdropTheme === 'neu' ? 'street' : 'neu';
         this.setBackdropTheme(nextTheme);
         console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
@@ -740,6 +740,7 @@ export class WorldScene {
     // Cache tĩnh các lớp nền thành RenderGroup tối ưu batching và culling (Mục 5.3)
     this.farHousesLayer.isRenderGroup = true;
     this.nearShopsLayer.isRenderGroup = true;
+    this.nearShopsLayer.sortableChildren = true;
     this.roadLayer.isRenderGroup = true;
     this.streetLayer.isRenderGroup = true;
     this.foregroundLayer.isRenderGroup = true;
@@ -1492,6 +1493,8 @@ export class WorldScene {
   public resetAll(): { clean: boolean; violations: SceneInvariantViolation[] } {
     this.speech.clearAll();
     this.actors.resetAll();
+    this.faunaController?.reset();
+    this.toktMonument?.reset();
     const res = this.crowdManager.resetAll();
     backdrop.resetAllEffects();
     this.shakeTimer = 0;
@@ -1643,8 +1646,10 @@ export class WorldScene {
         issues.push(`Lớp ${name} bị ẩn (visible = false)!`);
         needRepair = true;
       }
-      if (container.alpha < 0.99) {
-        issues.push(`Lớp ${name} có alpha ${container.alpha} (< 0.99)!`);
+      const minExpectedAlpha =
+        name === 'farHousesLayer' && this.backdropTheme === 'street' ? 0.8 : 0.99;
+      if (container.alpha < minExpectedAlpha) {
+        issues.push(`Lớp ${name} có alpha ${container.alpha} (< ${minExpectedAlpha})!`);
         needRepair = true;
       }
     }

@@ -42,6 +42,7 @@ import {
 import { createTOKTSignatureMonument, type TOKTMonumentController } from './tokt-monument';
 import { SeasonThemeManager, type SeasonThemeId } from './style/season-themes';
 import { createDreamyPoeticHorizon, type DreamyPoeticHorizonController } from './scene/dreamy-horizon';
+import { CANVAS_LAYERS } from '../core/layer-registry';
 
 /**
  * HẰNG SỐ DẤU ẤN VĂN HÓA & LỊCH SỬ ĐẠI HỌC KINH TẾ QUỐC DÂN (NEU)
@@ -59,6 +60,7 @@ export const TRIBUTE_TEXT = 'Chúc mừng 20/10';
 let _tributeBannerActive: boolean = false;
 let _tributeBannerContainerRef: Container | null = null;
 let _toktCelebrationRef: Container | null = null;
+let _warmPinkTributeOverlayRef: Container | null = null;
 
 export function isTributeBannerActive(): boolean {
   return _tributeBannerActive;
@@ -80,6 +82,12 @@ export function setTributeBanner(active: boolean): void {
   if (_toktCelebrationRef) {
     const isTokt = typeof store !== 'undefined' ? Boolean(store.getState()?.config?.toktMode) : true;
     _toktCelebrationRef.visible = Boolean(active && isTokt);
+  }
+  if (_warmPinkTributeOverlayRef) {
+    _warmPinkTributeOverlayRef.visible = active;
+    if (typeof (_warmPinkTributeOverlayRef as any).syncTributeVisibility === 'function') {
+      (_warmPinkTributeOverlayRef as any).syncTributeVisibility(active);
+    }
   }
   if (typeof window !== 'undefined' && window.dispatchEvent) {
     window.dispatchEvent(new CustomEvent('tribute-banner:changed', { detail: { active } }));
@@ -1344,36 +1352,50 @@ export function createDistantHanoiSkyline(width: number, plazaTopY: number): Con
  * Tạo tông màu hồng phấn nhẹ nhàng tinh tế phủ lên cảnh quan,
  * tôn vinh ngày 20/10 mà vẫn giữ nguyên màu vàng bơ của Hội trường A và kính xanh A2.
  */
-export function createWarmPinkTributeOverlay(width: number, height: number): Container {
+export function createWarmPinkTributeOverlay(
+  width: number,
+  height: number,
+  tributeActive: boolean = _tributeBannerActive || Boolean(store.getState()?.config?.tributeBanner)
+): Container {
   const c = new Container();
   c.label = 'WarmPinkTributeOverlay';
   const g = new Graphics();
+  c.addChild(g);
 
   // Mở rộng vô tận cho 21:9 và siêu rộng
   const minX = -600;
   const maxX = Math.max(width + 600, 4500);
   const w = maxX - minX;
 
-  // Lớp tint hồng kem ấm áp rất nhẹ
-  g.rect(minX, 0, w, height)
-    .fill({ color: 0xffeaf2, alpha: 0.07 });
+  const drawTributeHearts = (active: boolean) => {
+    g.clear();
+    c.visible = Boolean(active);
+    if (!active) return;
 
-  // Vài trái tim nhỏ xinh xắn bay bổng nhẹ nhàng trong không trung
-  const drawFloatingHeart = (x: number, y: number, s: number) => {
-    g.circle(x - 3 * s, y - 2 * s, 3 * s).fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
-    g.circle(x + 3 * s, y - 2 * s, 3 * s).fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
-    g.moveTo(x - 6 * s, y - 1 * s)
-      .lineTo(x, y + 6 * s)
-      .lineTo(x + 6 * s, y - 1 * s)
-      .fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
+    // Lớp tint hồng kem ấm áp rất nhẹ
+    g.rect(minX, 0, w, height)
+      .fill({ color: 0xffeaf2, alpha: 0.07 });
+
+    // Vài trái tim nhỏ xinh xắn bay bổng nhẹ nhàng trong không trung
+    const drawFloatingHeart = (x: number, y: number, s: number) => {
+      g.circle(x - 3 * s, y - 2 * s, 3 * s).fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
+      g.circle(x + 3 * s, y - 2 * s, 3 * s).fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
+      g.moveTo(x - 6 * s, y - 1 * s)
+        .lineTo(x, y + 6 * s)
+        .lineTo(x + 6 * s, y - 1 * s)
+        .fill({ color: WORLD_COLORS.accentLotus, alpha: 0.28 });
+    };
+
+    const heartStep = 320;
+    for (let x = minX + 80; x < maxX; x += heartStep) {
+      drawFloatingHeart(x, 140 + ((x * 13) % 180), 1.1);
+    }
   };
 
-  const heartStep = 320;
-  for (let x = minX + 80; x < maxX; x += heartStep) {
-    drawFloatingHeart(x, 140 + ((x * 13) % 180), 1.1);
-  }
+  (c as any).syncTributeVisibility = drawTributeHearts;
+  _warmPinkTributeOverlayRef = c;
+  drawTributeHearts(tributeActive);
 
-  c.addChild(g);
   return c;
 }
 
@@ -1753,7 +1775,15 @@ export function buildNEUBackdropLayers(
   lakeRipples.x = toaA2.x + (lakeChild?.x ?? 10 * a2Scale);
   lakeRipples.y = toaA2.y + (lakeChild?.y ?? 254 * a2Scale);
 
-  // 4V-10: CẤP 1 (Root) Quần thể kiến trúc NEU
+  // 4V-10: CẤP 1 (Root) Quần thể kiến trúc NEU (Gán zIndex theo CANVAS_LAYERS để dreamyHorizon zIndex=140 không đè lên Nhà Văn Hóa / Tòa A2)
+  forecourt.zIndex = CANVAS_LAYERS.NEU_BUILDING_SHADOWS;
+  nhaVanHoa.zIndex = CANVAS_LAYERS.NEU_HALL_A;
+  if (nvhBuntingLayer) {
+    nvhBuntingLayer.zIndex = CANVAS_LAYERS.NEU_HALL_A + 1;
+  }
+  toaA2.zIndex = CANVAS_LAYERS.NEU_A2_TOWER;
+  lakeRipples.zIndex = CANVAS_LAYERS.NEU_A2_TOWER + 1;
+
   nearLandmarks.push(forecourt);
   nearLandmarks.push(nhaVanHoa);
   if (nvhBuntingLayer) {

@@ -166,12 +166,6 @@ async function bootstrap(): Promise<void> {
           repopulateCrowd();
         }
       });
-      (globalEventBus as any).on('round:finished', () => {
-        if (pendingCrowdRepopulate) {
-          pendingCrowdRepopulate = false;
-          repopulateCrowd();
-        }
-      });
       if (typeof window !== 'undefined') {
         window.addEventListener('app:toggle-tribute-2010', (ev: any) => {
           setTributeBanner(Boolean(ev.detail?.enabled));

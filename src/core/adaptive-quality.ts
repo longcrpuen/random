@@ -125,26 +125,51 @@ export class AdaptiveQualityController {
   private userManuallyToggled: boolean = false;
   private hasAutoDowngraded: boolean = false;
   private autoEffectiveLevel: 'toi_da' | 'cao' | 'vua' | 'thap' = 'toi_da'; // Mặc định tự động hướng lên Tối đa
+  private lastQualityLevel: string | undefined;
+  private lastReducedEffects: boolean | undefined;
   private readonly customThreshold?: number;
   private readonly durationMs: number;
+
+  public get userLockedQuality(): boolean {
+    return this.userManuallyToggled;
+  }
+
+  public set userLockedQuality(val: boolean) {
+    this.userManuallyToggled = val;
+  }
 
   constructor(opts?: Partial<AdaptiveQualityConfig>) {
     this.customThreshold = opts?.fpsThreshold;
     this.durationMs = (opts?.durationSeconds ?? 1.5) * 1000;
+    const initCfg = store.getState()?.config;
+    this.lastQualityLevel = initCfg?.qualityLevel ?? (initCfg as any)?.quality;
+    this.lastReducedEffects = initCfg?.reducedEffects;
 
-    // Lắng nghe khi người dùng chủ động đổi cài đặt để không ép ghi đè
+    // Lắng nghe khi người dùng chủ động đổi cài đặt chất lượng để không ép ghi đè (AUDIT-30: bỏ qua khi chỉ đổi âm lượng/mùa)
     globalEventBus.on('config:updated', (payload) => {
-      const q = payload.config.qualityLevel;
-      if (q === 'auto') {
-        if (this.userManuallyToggled && !payload.config.reducedEffects) {
-          this.userManuallyToggled = false;
-          this.hasAutoDowngraded = false;
-        }
-      } else if (q === 'toi_da' || q === 'cao' || q === 'vua' || q === 'thap') {
-        this.userManuallyToggled = true;
+      const q = payload.config.qualityLevel ?? (payload.config as any).quality;
+      const red = payload.config.reducedEffects;
+      const qualityChanged = q !== this.lastQualityLevel;
+      const reducedChanged = red !== this.lastReducedEffects;
+      this.lastQualityLevel = q;
+      this.lastReducedEffects = red;
+
+      if (!qualityChanged && !reducedChanged) {
+        return;
       }
 
-      if (this.hasAutoDowngraded && !payload.config.reducedEffects && q !== 'thap') {
+      if (qualityChanged) {
+        if (q === 'auto') {
+          if (this.userManuallyToggled && !red) {
+            this.userManuallyToggled = false;
+            this.hasAutoDowngraded = false;
+          }
+        } else if (q === 'toi_da' || q === 'cao' || q === 'vua' || q === 'thap') {
+          this.userManuallyToggled = true;
+        }
+      }
+
+      if (reducedChanged && this.hasAutoDowngraded && !red && q !== 'thap') {
         this.userManuallyToggled = true;
       }
     });

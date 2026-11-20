@@ -153,8 +153,8 @@ export class NEUFaunaController {
     nearbyCharacters?: { x: number; y: number }[]
   ): void {
     const bounds = stage.bounds;
-    const minX = Math.max(bounds.xMin + 40, width * 0.12);
-    const maxX = Math.min(bounds.xMax - 40, width * 0.88);
+    const minX = Math.max(bounds.xMin + 20, width * 0.04);
+    const maxX = Math.min(bounds.xMax - 20, width * 0.96);
 
     // 1. CẬP NHẬT ĐÀN BỒ CÂU (Mổ đất, đi lạch bạch quanh gốc cây, vỗ cánh nhảy né khi người đến gần)
     for (const p of this.pigeons) {
@@ -387,6 +387,36 @@ export class NEUFaunaController {
    */
   public setPanic(panic: boolean): void {
     this.isPanicActive = panic;
+  }
+
+  /**
+   * AUDIT-29: Khôi phục trạng thái yên bình cho toàn bộ chim bồ câu & gà sau khi kết thúc/abort lượt bốc
+   */
+  public reset(): void {
+    this.isPanicActive = false;
+    for (const p of this.pigeons) {
+      p.state = 'idle';
+      p.flightAltitude = 0;
+      p.flightVelocityY = 0;
+      p.timer = 1.0;
+      p.actor.y = p.baseY;
+      p.actor.root.y = p.baseY;
+      if (p.actor.wings) {
+        p.actor.wings[0]!.rotation = 0;
+        if (p.actor.wings[1]) p.actor.wings[1].rotation = 0;
+      }
+      p.actor.resetPose?.();
+      (p.actor as any).reset?.();
+    }
+    for (const c of this.chickens) {
+      c.state = 'idle';
+      c.flightAltitude = 0;
+      c.timer = 1.0;
+      c.actor.y = c.baseY;
+      c.actor.root.y = c.baseY;
+      c.actor.resetPose?.();
+      (c.actor as any).reset?.();
+    }
   }
 
   public destroy(): void {

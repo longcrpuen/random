@@ -189,6 +189,7 @@ export class UIOverlay {
         if (this.styleInspectorModal.isOpen) {
           this.styleInspectorModal.close();
         } else {
+          this.closeAllModals();
           this.styleInspectorModal.show();
         }
         return;
@@ -199,6 +200,7 @@ export class UIOverlay {
         if (this.matrixModal.isOpen) {
           this.matrixModal.close();
         } else {
+          this.closeAllModals();
           this.matrixModal.show();
         }
         return;
@@ -298,7 +300,32 @@ export class UIOverlay {
     }
   }
 
+  /**
+   * AUDIT-20: Đóng toàn bộ modal đang mở trên #modal-host trước khi mở modal mới để tránh kẹt modalA.isOpen = true
+   */
+  public closeAllModals(): void {
+    if (this.listModal.isOpen) this.listModal.close();
+    if (this.settingsModal.isOpen) this.settingsModal.close();
+    if (this.resultModal.isOpen) this.resultModal.close();
+    if (this.matrixModal.isOpen) this.matrixModal.close();
+    if (this.styleInspectorModal.isOpen) this.styleInspectorModal.close();
+    if (this.layerAuditModal.isOpen) this.layerAuditModal.close();
+    if ((pickStatsModal as any).isOpen) pickStatsModal.close();
+  }
+
+  private destroyActiveDropdowns(): void {
+    this.picksDropdown?.destroy();
+    this.picksDropdown = null;
+    this.modeBottomDropdown?.destroy();
+    this.modeBottomDropdown = null;
+    this.conditionDropdown?.destroy();
+    this.conditionDropdown = null;
+    this.presentationModeDropdown?.destroy();
+    this.presentationModeDropdown = null;
+  }
+
   public destroy(): void {
+    this.destroyActiveDropdowns();
     if (typeof document !== 'undefined') {
       document.body.classList.remove('presentation-mode');
     }
@@ -368,11 +395,14 @@ export class UIOverlay {
       moreMenu.classList.remove('show');
     }
 
-    // 3. Đóng mọi custom dropdown portal còn sót trên document.body:
+    // 3. Đóng mọi custom dropdown portal còn sót trên document.body (gọi .close() để gỡ listener):
     if (typeof document !== 'undefined') {
       const openPortals = document.querySelectorAll('.custom-dropdown-portal');
       openPortals.forEach((p) => {
-        if (p && 'style' in p) {
+        const dd = (p as any).__customDropdown as CustomDropdown | undefined;
+        if (dd && typeof dd.close === 'function') {
+          dd.close();
+        } else if (p && 'style' in p) {
           (p as HTMLElement).style.display = 'none';
         }
       });
@@ -467,6 +497,7 @@ export class UIOverlay {
       const result = await engine.requestRound({ container: this.container });
       if (result) {
         this.lastResult = result;
+        this.closeAllModals();
         this.resultModal.show(result);
       }
     } catch (err) {
@@ -483,6 +514,7 @@ export class UIOverlay {
   }
 
   private render(): void {
+    this.destroyActiveDropdowns();
     const state = store.getState();
     const activeList = store.getActiveList();
     this.lastRenderedListId = activeList.id;
@@ -851,10 +883,20 @@ export class UIOverlay {
 
     // 1. Header events
     const openListBtn = document.getElementById('btn-open-list-modal');
-    if (openListBtn) openListBtn.onclick = () => this.listModal.open();
+    if (openListBtn) {
+      openListBtn.onclick = () => {
+        this.closeAllModals();
+        this.listModal.open();
+      };
+    }
 
     const openSettingsBtn = document.getElementById('btn-open-settings-modal');
-    if (openSettingsBtn) openSettingsBtn.onclick = () => this.settingsModal.open();
+    if (openSettingsBtn) {
+      openSettingsBtn.onclick = () => {
+        this.closeAllModals();
+        this.settingsModal.open();
+      };
+    }
 
     const togglePresBtn = document.getElementById('btn-toggle-presentation');
     if (togglePresBtn) {
@@ -898,6 +940,7 @@ export class UIOverlay {
     if (openStyleInspectorBtn) {
       openStyleInspectorBtn.onclick = () => {
         this.isDebugMenuOpen = false;
+        this.closeAllModals();
         this.styleInspectorModal.show();
       };
     }
@@ -906,6 +949,7 @@ export class UIOverlay {
     if (openLayerAuditBtn) {
       openLayerAuditBtn.onclick = () => {
         this.isDebugMenuOpen = false;
+        this.closeAllModals();
         this.layerAuditModal.show();
       };
     }
@@ -927,6 +971,7 @@ export class UIOverlay {
     if (openMatrixBtn) {
       openMatrixBtn.onclick = () => {
         this.isDebugMenuOpen = false;
+        this.closeAllModals();
         this.matrixModal.show();
       };
     }
@@ -1125,6 +1170,7 @@ export class UIOverlay {
     if (drawerManageBtn) {
       drawerManageBtn.onclick = () => {
         this.isSideDrawerOpen = false;
+        this.closeAllModals();
         this.listModal.open();
       };
     }
@@ -1413,6 +1459,7 @@ export class UIOverlay {
   }
 
   private showPickStatsModal(): void {
+    this.closeAllModals();
     pickStatsModal.show();
   }
 

@@ -176,6 +176,7 @@ export class NameBubble {
   public isCaptureZooming: boolean = false;
   private zoomRafId: number | null = null;
   private zoomTimeoutId: any = null;
+  private isDestroyed: boolean = false;
 
   public triggerCaptureNameZoom(durationMs: number = 1600): void {
     if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
@@ -186,6 +187,7 @@ export class NameBubble {
       clearTimeout(this.zoomTimeoutId);
       this.zoomTimeoutId = null;
     }
+    if (this.isDestroyed || (this.root as any)?.destroyed) return;
 
     this.isCapturedWinner = true;
     this.isCaptureZooming = true;
@@ -207,6 +209,10 @@ export class NameBubble {
     if (typeof performance !== 'undefined' && typeof requestAnimationFrame !== 'undefined') {
       const startTime = performance.now();
       const animLoop = () => {
+        if (this.isDestroyed || (this.root as any)?.destroyed) {
+          this.zoomRafId = null;
+          return;
+        }
         const now = performance.now();
         const elapsed = now - startTime;
 
@@ -270,6 +276,10 @@ export class NameBubble {
     const startAlpha = this.root.alpha;
 
     const dismissLoop = () => {
+      if (this.isDestroyed || (this.root as any)?.destroyed) {
+        this.zoomRafId = null;
+        return;
+      }
       const elapsed = performance.now() - startTime;
       const p = Math.min(1, elapsed / shrinkDurationMs);
       const s = startScale * (1 - p);
@@ -352,6 +362,8 @@ export class NameBubble {
   }
 
   private drawWinnerBubble(): void {
+    // AUDIT-31: Xóa cache lastDrawnState để sau lượt khi gọi drawBubble(false)/restoreName() không bị kẹt vĩnh viễn khung vàng
+    this.lastDrawnState = null;
     this.recomputeTextWidth();
     const textW = Math.max(54, this.cachedTextWidth + 24);
     const textH = 28;
@@ -552,6 +564,7 @@ export class NameBubble {
   public restoreName(): void {
     this.isCapturedWinner = false;
     this.isCowPilotSpeech = false;
+    this.lastDrawnState = null;
     this.hideCaptionText();
     const { displayName, fontSize } = getBubbleNameConfig(this.originalName);
     this.textNode.text = displayName;
@@ -584,6 +597,7 @@ export class NameBubble {
   }
 
   public destroy(): void {
+    this.isDestroyed = true;
     activeNameBubbles.delete(this);
     if (this.zoomRafId && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.zoomRafId);

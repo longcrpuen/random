@@ -40,18 +40,22 @@ export function drawVictimOogwayAuraAndMiniPetals(
   idx: number,
   auraProgress: number, // 0 -> 1 khi kích hoạt Aura
   toktMode: boolean = false,
-  frontGfx?: Graphics
+  frontGfx?: Graphics,
+  themeId?: SeasonThemeId
 ): void {
   if (auraProgress <= 0.01) return;
   const bodyCenterY = footY - 26;
   const pulse = 1 + Math.sin(elapsed * 4.5 + idx) * 0.06;
+  const currentThemeId = themeId || SeasonThemeManager.getSeason() || (store.getState()?.config?.seasonTheme as SeasonThemeId);
+  const seasonTheme = getSeasonTheme(currentThemeId);
+  const auraAccentColor = seasonTheme.particlePalette[2] || 0xFFB3C6;
 
-  // 1. Vầng hào quang linh khí thanh khiết Oogway (0xFFB3C6 & 0x98E4D6 - 0 ám vàng):
+  // 1. Vầng hào quang linh khí thanh khiết Oogway (đồng bộ theo mùa & 0x98E4D6 - 0 ám vàng):
   gfx.ellipse(cx, bodyCenterY, 32 * pulse * auraProgress, 46 * pulse * auraProgress)
-    .fill({ color: 0xFFB3C6, alpha: 0.16 * auraProgress });
+    .fill({ color: auraAccentColor, alpha: 0.16 * auraProgress });
   gfx.ellipse(cx, bodyCenterY, 24 * pulse * auraProgress, 36 * pulse * auraProgress)
     .fill({ color: 0x98E4D6, alpha: 0.18 * auraProgress })
-    .stroke({ color: 0xFFB3C6, width: 1.8, alpha: 0.50 * auraProgress });
+    .stroke({ color: auraAccentColor, width: 1.8, alpha: 0.50 * auraProgress });
 
   // 2. Vòng sóng linh khí nhỏ dưới bệ hoa:
   const ringR = (28 + ((elapsed * 24 + idx * 9) % 18)) * auraProgress;
@@ -895,7 +899,7 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
-          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime, currentSeason);
 
           // Cụ Chó nhấc cây trượng gỗ đào lên rồi gõ nhẹ "CỐC!" xuống
           if (t < 0.15) {
@@ -960,7 +964,7 @@ export const auraDogMode: AuraDogModePlugin = {
 
                 if (lotus) {
                   lotus.position.set(curX, curY + 28 * lassoScale);
-                  lotus.drawPedestal(totalTime, idx);
+                  lotus.drawPedestal(totalTime, idx, currentSeason);
                   lotus.alpha = Math.min(1.0, groundP * 1.5);
                 }
 
@@ -972,7 +976,8 @@ export const auraDogMode: AuraDogModePlugin = {
                   idx,
                   groundP * 0.75,
                   isToktMode,
-                  victimSwirlFrontGfx
+                  victimSwirlFrontGfx,
+                  currentSeason
                 );
 
                 activeOverlayVictims.push({
@@ -1002,7 +1007,7 @@ export const auraDogMode: AuraDogModePlugin = {
 
                 if (lotus) {
                   lotus.position.set(curX, curY + 28 * lassoScale);
-                  lotus.drawPedestal(totalTime, idx);
+                  lotus.drawPedestal(totalTime, idx, currentSeason);
                   lotus.alpha = 1.0;
                 }
 
@@ -1015,7 +1020,8 @@ export const auraDogMode: AuraDogModePlugin = {
                   idx,
                   auraStrength * 0.85,
                   isToktMode,
-                  victimSwirlFrontGfx
+                  victimSwirlFrontGfx,
+                  currentSeason
                 );
 
                 activeOverlayVictims.push({
@@ -1069,7 +1075,7 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
-          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, 1.0, totalTime, currentSeason);
 
           const auraProgress = ChoreoEase.easeOutCubic(Math.min(1, t * 1.3));
           victimAuraBackGfx.clear();
@@ -1095,7 +1101,7 @@ export const auraDogMode: AuraDogModePlugin = {
             const lotus = lotusPedestals[i];
             if (lotus) {
               lotus.position.set(slot.targetX, curY + 28 * lassoScale);
-              lotus.drawPedestal(totalTime, i);
+              lotus.drawPedestal(totalTime, i, currentSeason);
               lotus.alpha = 1.0;
             }
 
@@ -1107,7 +1113,8 @@ export const auraDogMode: AuraDogModePlugin = {
               i,
               auraProgress,
               isToktMode,
-              victimSwirlFrontGfx
+              victimSwirlFrontGfx,
+              currentSeason
             );
 
             activeOverlayVictims.push({
@@ -1176,7 +1183,7 @@ export const auraDogMode: AuraDogModePlugin = {
           totalTime += dt;
           dogActor.updateAura(totalTime);
           dogActor.updateHover(totalTime);
-          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, Math.max(0, 1.0 - t * 1.5), totalTime);
+          drawOogwayMysticMandala(mandalaGfx, dogActor.x, dogActor.y, Math.max(0, 1.0 - t * 1.5), totalTime, currentSeason);
 
           // Cụ Chó ở chính giữa bay vọt lên đầu tiên làm đỉnh chóp hình nón
           const dogAscendProg = ChoreoEase.easeInCubic(t);
@@ -1220,7 +1227,7 @@ export const auraDogMode: AuraDogModePlugin = {
             const lotus = lotusPedestals[i];
             if (lotus) {
               lotus.position.set(slot.targetX, curY + 28 * lassoScale);
-              lotus.drawPedestal(totalTime, i);
+              lotus.drawPedestal(totalTime, i, currentSeason);
               lotus.alpha = Math.max(0, 1 - ascendProg * 0.4);
             }
 
@@ -1241,7 +1248,8 @@ export const auraDogMode: AuraDogModePlugin = {
               i,
               Math.max(0, 1 - ascendProg * 0.5),
               isToktMode,
-              victimSwirlFrontGfx
+              victimSwirlFrontGfx,
+              currentSeason
             );
 
             if (ascendProg < 0.7) {

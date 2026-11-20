@@ -108,7 +108,7 @@ export function getActorFacing(actor: {
   const isCreature = Boolean(
     actor.isCreature ||
     actor.kind === 'creature' ||
-    (actor.built && (actor.built.creature || actor.built.isCustomAvatar))
+    (actor.built && actor.built.creature)
   );
 
   const scaleContainer = actor.built?.root || actor.root;

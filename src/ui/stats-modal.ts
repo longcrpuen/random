@@ -194,8 +194,8 @@ export class PickStatsModal {
         <div style="margin-top: 14px; padding: 14px; background: #FFFFFF; border: 2px dashed #2EC4B6; border-radius: 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="font-size: 13px; font-weight: 800; color: #2EC4B6;">📊 KẾT QUẢ MÔ PHỎNG 1.000 LƯỢT RNG</div>
-            <div style="font-size: 12px; color: #2B9348; font-weight: 700; background: #D8F3DC; padding: 3px 8px; border-radius: 8px;">
-              ✓ Phân Phối Chuẩn & Công Bằng
+            <div style="font-size: 12px; color: ${this.simSummary.isFair ? '#2B9348' : '#E63946'}; font-weight: 700; background: ${this.simSummary.isFair ? '#D8F3DC' : '#FFE3E3'}; padding: 3px 8px; border-radius: 8px;">
+              ${this.simSummary.isFair ? '✓ Phân Phối Chuẩn & Công Bằng' : '⚠ Phân Phối Lệch Trọng Số'}
             </div>
           </div>
           <div style="font-size: 12px; color: #666; margin-bottom: 10px;">

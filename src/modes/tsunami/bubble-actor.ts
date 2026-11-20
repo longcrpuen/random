@@ -519,8 +519,18 @@ export class AirBubbleActor extends Container {
     const startTime = performance.now();
     let impactTriggered = false;
 
+    if (this.popRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.popRafId);
+      this.popRafId = null;
+    }
+
     return new Promise<void>((resolve) => {
       const animate = (now: number) => {
+        if (this.isDestroyed || this.destroyed) {
+          this.popRafId = null;
+          resolve();
+          return;
+        }
         const elapsed = now - startTime;
 
         if (elapsed < swellDuration) {
@@ -691,13 +701,15 @@ export class AirBubbleActor extends Container {
 
         if (elapsed < totalDuration) {
           if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(animate);
+            this.popRafId = requestAnimationFrame(animate);
           } else {
+            this.popRafId = null;
             this.sparkleG.clear();
             onComplete?.();
             resolve();
           }
         } else {
+          this.popRafId = null;
           this.sparkleG.clear();
           onComplete?.();
           resolve();
@@ -705,7 +717,7 @@ export class AirBubbleActor extends Container {
       };
 
       if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(animate);
+        this.popRafId = requestAnimationFrame(animate);
       } else {
         this.sparkleG.clear();
         onComplete?.();
@@ -714,11 +726,19 @@ export class AirBubbleActor extends Container {
     });
   }
 
+  private popRafId: number | null = null;
+  private isDestroyed: boolean = false;
+
   public popExplosion(): Promise<void> {
     return this.pop();
   }
 
   public override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    this.isDestroyed = true;
+    if (this.popRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.popRafId);
+      this.popRafId = null;
+    }
     this.glowRimG.destroy();
     this.backG.destroy();
     this.frontG.destroy();

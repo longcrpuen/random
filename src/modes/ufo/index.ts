@@ -408,8 +408,9 @@ export const ufoMode: UFOPickMode = {
       speech.clearByOwner('ufo');
       speech.unregisterExternalSpeaker(ufo.pilot.id);
       if (worldScene.toktMonument) {
-        worldScene.toktMonument.resetLetterO();
+        worldScene.toktMonument.reset();
       }
+      worldScene.faunaController?.reset();
       console.warn(`[UFOMode] Aborted do: ${reason || 'engine budget timeout'}`);
     };
     activeAbortHandler = myAbortHandler;
@@ -765,6 +766,9 @@ export const ufoMode: UFOPickMode = {
             ufo.setHatchOpen(1.0);
           }
 
+          // 4L-09 & 4N-02 & AUDIT-30: Xóa thoại cũ TRƯỚC khi Bò Phi Công phát câu 'catch' để câu thoại không bị xóa ngay trong cùng frame
+          speech.clearByOwner('ufo');
+
           // Bò Phi Công reo mừng hoặc cười tít mắt
           ufo.pilot.setMood(Math.random() > 0.5 ? 'cheer' : 'laugh');
           audio.play('cow_moo');
@@ -773,9 +777,6 @@ export const ufoMode: UFOPickMode = {
           // Nền xung quanh tối nhẹ như đèn pha chiếu rọi
           backdrop.setEffect('dim', { intensity: 0.82 });
           backdrop.setEffect('lightRays', { intensity: 1.0, color: 0xffe082 });
-
-          // 4L-09 & 4N-02: Hút tuần tự đến ai mới bật Bảng Tên người đó (Zero-Spoiler Rule)
-          speech.clearByOwner('ufo');
 
           // 4M-02 & 4N-02: Đảm bảo chưa ai hiện tên khi mới mở tia sáng
           stage.clearAllWinnerNamePills();

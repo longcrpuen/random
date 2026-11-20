@@ -517,6 +517,16 @@ export class TOKTMonumentController {
   }
 
   /**
+   * AUDIT-29: Khôi phục đầy đủ chữ "O" và xóa vết nứt/bụi khi kết thúc hoặc abort lượt bốc
+   */
+  public reset(): void {
+    this.resetLetterO();
+    this.crackFadeTimer = 0;
+    this.cracksGfx.clear();
+    this.dustGfx.clear();
+  }
+
+  /**
    * Chữ "O" rơi thẳng xuống mặt đất nứt toác & bụi mù
    */
   public triggerGroundImpactCracks(onDone?: () => void): void {

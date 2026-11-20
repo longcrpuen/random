@@ -166,6 +166,15 @@ export function applySeasonThemeToDOM(themeId: SeasonThemeId = 'spring'): Season
     for (const [k, v] of Object.entries(theme.cssVars)) {
       root.style.setProperty(k, v);
     }
+    let metaThemeColor = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+    if (!metaThemeColor && document.head) {
+      metaThemeColor = document.createElement('meta');
+      metaThemeColor.setAttribute('name', 'theme-color');
+      document.head.appendChild(metaThemeColor);
+    }
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', theme.cssVars['--color-accent-pink'] || '#FF8FAB');
+    }
   }
   return theme;
 }

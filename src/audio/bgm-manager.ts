@@ -12,6 +12,7 @@ export class BGMManager {
   private synthInterval: number | null = null;
   private isPlaying: boolean = false;
   private unlocked: boolean = false;
+  private unlockBound: boolean = false;
   private fadeInterval: number | null = null;
 
   constructor() {
@@ -362,10 +363,12 @@ export class BGMManager {
   }
 
   private setupUserUnlock(): void {
-    if (typeof window === 'undefined' || typeof document === 'undefined' || this.unlocked) return;
+    if (typeof window === 'undefined' || typeof document === 'undefined' || this.unlocked || this.unlockBound) return;
+    this.unlockBound = true;
 
     const unlockHandler = () => {
       this.unlocked = true;
+      this.unlockBound = false;
 
       // 1. Kích hoạt lại WebAudio AudioContext nếu đang ở trạng thái suspended
       if (this.audioCtx && this.audioCtx.state === 'suspended') {

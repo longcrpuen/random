@@ -48,7 +48,7 @@ describe('Deep audit wave 2 (P0)', () => {
   it('AUDIT-24: engine kiểm tra timedOut, lọc ufo:beam-pulse, tắt âm và setIsRunning trước round:end', () => {
     const e = src('src/core/engine.ts');
     expect(e).toContain("'ufo:beam-pulse'");
-    expect(e).toMatch(/if \(timedOut\) return;\s*\n\s*await selectedMode\.run/);
+    expect(e).toMatch(/if \(timedOut \|\| userSkipped\) return;\s*\n\s*await selectedMode\.run/);
     expect(e).toContain('audio.stopAll()');
     expect(e.indexOf('store.setIsRunning(false);\n      globalEventBus.emit(\'pick:completed\'')).toBeGreaterThan(-1);
   });

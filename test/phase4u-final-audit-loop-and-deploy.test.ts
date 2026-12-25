@@ -183,7 +183,7 @@ describe('Phase 4.U Master: Final Pre-Deployment Audit', () => {
 
     it('public/sw.js tồn tại và chứa định danh cache prod mới nhất', () => {
       expect(fs.existsSync(swPath)).toBe(true);
-      expect(swContent).toContain('ai-bi-hut-v4u-prod');
+      expect(swContent).toContain('ai-bi-hut-__SW_BUILD_TOKEN__');
     });
 
     it('public/sw.js kích hoạt tức thì với skipWaiting và clients.claim', () => {

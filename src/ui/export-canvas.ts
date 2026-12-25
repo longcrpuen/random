@@ -49,6 +49,32 @@ function drawRoundRect(
 }
 
 /**
+ * Cắt ngắn văn bản kèm dấu ba chấm '…' để không bao giờ tràn khỏi độ rộng tối đa trên Canvas
+ */
+export function truncateCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (!text || maxWidth <= 0) return '';
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const ellipsis = '…';
+  const ellipsisWidth = ctx.measureText(ellipsis).width;
+  if (ellipsisWidth >= maxWidth) return '';
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (ctx.measureText(text.slice(0, mid)).width + ellipsisWidth <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low > 0 ? `${text.slice(0, low).trimEnd()}${ellipsis}` : ellipsis;
+}
+
+/**
  * Tải ảnh từ URL dạng Promise
  */
 function loadImage(url: string): Promise<HTMLImageElement | null> {
@@ -201,25 +227,35 @@ export async function exportResultToCanvas(result: PickResult): Promise<void> {
       ctx.fillText(icon, avatarX + avatarSize / 2, avatarY + avatarSize / 2);
     }
 
-    // Tên người trúng
+    // Tên người trúng & giới tính (cắt gọn để không tràn cạnh phải thẻ)
     const textStartX = avatarX + avatarSize + 22;
+    const textMaxWidth = Math.max(0, cardX + cardW - 24 - textStartX);
+    const genderLabel = person.gender === 'nu' ? 'Nữ' : person.gender === 'nam' ? 'Nam' : 'Khác';
+    const genderTag = `(${genderLabel})`;
+
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
+    ctx.font = '600 15px Nunito, sans-serif';
+    const genderTagWidth = ctx.measureText(genderTag).width;
+
     ctx.font = '700 28px "Baloo 2", cursive, sans-serif';
     ctx.fillStyle = '#6B3A5B';
-    ctx.fillText(person.name, textStartX, cardY + 16);
+    const nameMaxWidth = Math.max(0, textMaxWidth - genderTagWidth - 12);
+    const displayName = truncateCanvasText(ctx, person.name, nameMaxWidth);
+    const displayNameWidth = ctx.measureText(displayName).width;
+    ctx.fillText(displayName, textStartX, cardY + 16);
 
     // Giới tính tag
-    const genderLabel = person.gender === 'nu' ? 'Nữ' : person.gender === 'nam' ? 'Nam' : 'Khác';
     ctx.font = '600 15px Nunito, sans-serif';
     ctx.fillStyle = '#9C6A8B';
-    ctx.fillText(`(${genderLabel})`, textStartX + ctx.measureText(person.name).width + 12, cardY + 24);
+    ctx.fillText(genderTag, textStartX + displayNameWidth + 12, cardY + 24);
 
     // Câu quip hài hước
     const quip = result.quips[person.id] || 'Đã bị bắt cóc mất tiêu!';
     ctx.font = 'italic 500 19px Nunito, sans-serif';
     ctx.fillStyle = '#562B46';
-    ctx.fillText(`“${quip}”`, textStartX, cardY + 54);
+    const displayQuip = truncateCanvasText(ctx, `“${quip}”`, textMaxWidth);
+    ctx.fillText(displayQuip, textStartX, cardY + 54);
   }
 
   // Nếu vượt quá 8 người, hiện dòng chữ thu gọn
@@ -238,39 +274,40 @@ export async function exportResultToCanvas(result: PickResult): Promise<void> {
   ctx.textBaseline = 'bottom';
   ctx.fillText('✨ Ai Bị Hút? · Web Bốc Người Hoạt Hình Cho Nhóm Bạn', width / 2, height - 42);
 
-  // 6. XUẤT RA FILE HOẶC CHIA SẺ
-  canvas.toBlob(async (blob) => {
-    if (!blob) return;
+  // 6. XUẤT RA FILE HOẶC CHIA SẺ (chờ toBlob & quá trình tải/chia sẻ hoàn tất)
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((generatedBlob) => resolve(generatedBlob), 'image/png');
+  });
+  if (!blob) return;
 
-    const fileName = `ai-bi-hut-vong-${result.round}.png`;
-    const file = new File([blob], fileName, { type: 'image/png' });
+  const fileName = `ai-bi-hut-vong-${result.round}.png`;
+  const file = new File([blob], fileName, { type: 'image/png' });
 
-    // Hỗ trợ Web Share API trên điện thoại nếu khả dụng
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: `Ai Bị Hút? — Kết Quả Vòng ${result.round}`,
-          text: `Xem danh sách người trúng giải trong vòng ${result.round}!`,
-          files: [file],
-        });
-        return;
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          console.warn('Lỗi chia sẻ Web Share, chuyển sang tải file:', err);
-        } else if (err instanceof Error && err.name === 'AbortError') {
-          return; // Người dùng tự hủy share
-        }
+  // Hỗ trợ Web Share API trên điện thoại nếu khả dụng
+  if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        title: `Ai Bị Hút? — Kết Quả Vòng ${result.round}`,
+        text: `Xem danh sách người trúng giải trong vòng ${result.round}!`,
+        files: [file],
+      });
+      return;
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name !== 'AbortError') {
+        console.warn('Lỗi chia sẻ Web Share, chuyển sang tải file:', err);
+      } else if (err instanceof Error && err.name === 'AbortError') {
+        return; // Người dùng tự hủy share
       }
     }
+  }
 
-    // Tự động tải về máy
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  }, 'image/png');
+  // Tự động tải về máy
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

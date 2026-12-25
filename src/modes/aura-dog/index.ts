@@ -725,41 +725,45 @@ export const auraDogMode: AuraDogModePlugin = {
     worldScene.ufoLayer.addChild(sakuraWindGfx);
     worldScene.ufoLayer.sortableChildren = true;
 
-    cleanupFn = () => {
+    let localCleaned = false;
+    const myLocalCleanup = () => {
+      if (localCleaned) return;
+      localCleaned = true;
       chosenSprites.forEach((s) => {
         const p = originalParents.get(s.id);
-        if (p && s.root.parent !== p) {
+        if (p && s.root.parent === elevatedVictimLayer) {
           p.addChild(s.root);
         }
       });
       if (victimAuraBackGfx.parent) victimAuraBackGfx.parent.removeChild(victimAuraBackGfx);
-      victimAuraBackGfx.destroy();
+      if (!victimAuraBackGfx.destroyed) victimAuraBackGfx.destroy();
       if (victimSwirlFrontGfx.parent) victimSwirlFrontGfx.parent.removeChild(victimSwirlFrontGfx);
-      victimSwirlFrontGfx.destroy();
+      if (!victimSwirlFrontGfx.destroyed) victimSwirlFrontGfx.destroy();
       if (elevatedVictimLayer.parent) elevatedVictimLayer.parent.removeChild(elevatedVictimLayer);
-      elevatedVictimLayer.destroy({ children: false });
+      if (!elevatedVictimLayer.destroyed) elevatedVictimLayer.destroy({ children: false });
       if (toktSakuraOverlay.container.parent) {
         toktSakuraOverlay.container.parent.removeChild(toktSakuraOverlay.container);
       }
       toktSakuraOverlay.destroy();
       if (sakuraWindGfx.parent) sakuraWindGfx.parent.removeChild(sakuraWindGfx);
-      sakuraWindGfx.destroy();
+      if (!sakuraWindGfx.destroyed) sakuraWindGfx.destroy();
       if (mandalaGfx.parent) mandalaGfx.parent.removeChild(mandalaGfx);
-      mandalaGfx.destroy();
+      if (!mandalaGfx.destroyed) mandalaGfx.destroy();
       lotusPedestals.forEach((p) => {
         if (p.parent) p.parent.removeChild(p);
-        p.destroy({ children: true });
+        if (!p.destroyed) p.destroy({ children: true });
       });
       lotusPedestals.length = 0;
       if (dogActor.parent) dogActor.parent.removeChild(dogActor);
-      dogActor.destroy({ children: true });
+      if (!dogActor.destroyed) dogActor.destroy({ children: true });
       if (vignetteG.parent) vignetteG.parent.removeChild(vignetteG);
-      vignetteG.destroy();
+      if (!vignetteG.destroyed) vignetteG.destroy();
       if (vortexBeamG.parent) vortexBeamG.parent.removeChild(vortexBeamG);
-      vortexBeamG.destroy();
+      if (!vortexBeamG.destroyed) vortexBeamG.destroy();
       if (lassoG.parent) lassoG.parent.removeChild(lassoG);
-      lassoG.destroy();
+      if (!lassoG.destroyed) lassoG.destroy();
     };
+    cleanupFn = myLocalCleanup;
 
     let totalTime = 0;
     const isToktMode = Boolean(ctx.config.toktMode);
@@ -1418,9 +1422,9 @@ export const auraDogMode: AuraDogModePlugin = {
         }
       });
 
-      // Dọn dẹp tài nguyên
-      if (isCurrent && cleanupFn) {
-        cleanupFn();
+      // Dọn dẹp tài nguyên cục bộ của lượt này (luôn chạy kể cả khi bị lượt mới thay thế)
+      myLocalCleanup();
+      if (cleanupFn === myLocalCleanup) {
         cleanupFn = null;
       }
     }

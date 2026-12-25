@@ -6,6 +6,22 @@ export interface SurpriseRouletteOptions {
   eligibleModes: PickMode[];
   container?: HTMLElement;
   durationMs?: number;
+  signal?: AbortSignal;
+}
+
+function waitAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export const MODE_ICONS: Record<string, string> = {
@@ -23,7 +39,11 @@ export const MODE_ICONS: Record<string, string> = {
  * - Thời lượng ~1.8s, to rõ cho máy chiếu, âm thanh sinh động, hiện "Hôm nay là: ...!"
  */
 export async function showSurpriseRoulette(options: SurpriseRouletteOptions): Promise<void> {
-  const { selectedMode, eligibleModes, container, durationMs = 1800 } = options;
+  const { selectedMode, eligibleModes, container, durationMs = 1800, signal } = options;
+
+  if (signal?.aborted) {
+    return Promise.resolve();
+  }
 
   // Fallback an toàn cho môi trường test hoặc không có DOM
   if (typeof document === 'undefined') {
@@ -101,42 +121,48 @@ export async function showSurpriseRoulette(options: SurpriseRouletteOptions): Pr
   const scaleRatio = durationMs / (accumulated || 1);
   const normalizedDelays = delays.map((d) => Math.max(25, Math.round(d * scaleRatio)));
 
-  // Bắt đầu âm thanh dạo đầu hồi hộp
-  soundEffects.playSuspenseTension();
+  try {
+    // Bắt đầu âm thanh dạo đầu hồi hộp
+    if (signal?.aborted) return;
+    soundEffects.playSuspenseTension();
 
-  // Thực thi animation vòng quay
-  for (let idx = 0; idx < totalSteps; idx++) {
-    const currentMode = steps[idx]!;
-    const isFinalStep = idx === totalSteps - 1;
+    // Thực thi animation vòng quay
+    for (let idx = 0; idx < totalSteps; idx++) {
+      if (signal?.aborted) return;
+      const currentMode = steps[idx]!;
+      const isFinalStep = idx === totalSteps - 1;
 
-    iconSpan.textContent = MODE_ICONS[currentMode.id] || '';
+      iconSpan.textContent = MODE_ICONS[currentMode.id] || '';
 
-    if (isFinalStep) {
-      // Khi dừng lại ở mode đã chọn: Hiện to rõ "Hôm nay là: [Tên mode]!"
-      titleSpan.textContent = `Hôm nay là: ${currentMode.name}!`;
-      titleSpan.classList.add('surprise-revealed');
-      banner.classList.add('surprise-banner-locked');
+      if (isFinalStep) {
+        // Khi dừng lại ở mode đã chọn: Hiện to rõ "Hôm nay là: [Tên mode]!"
+        titleSpan.textContent = `Hôm nay là: ${currentMode.name}!`;
+        titleSpan.classList.add('surprise-revealed');
+        banner.classList.add('surprise-banner-locked');
 
-      // Phát âm thanh hân hoan chúc mừng
-      soundEffects.playFanfare();
-    } else {
-      titleSpan.textContent = currentMode.name;
-      // Phát âm thanh nhịp tick vòng quay tăng dần cao độ
-      soundEffects.playWheelTick(idx / totalSteps);
+        // Phát âm thanh hân hoan chúc mừng
+        soundEffects.playFanfare();
+      } else {
+        titleSpan.textContent = currentMode.name;
+        // Phát âm thanh nhịp tick vòng quay tăng dần cao độ
+        soundEffects.playWheelTick(idx / totalSteps);
+      }
+
+      await waitAbortable(normalizedDelays[idx] ?? 25, signal);
+      if (signal?.aborted) return;
     }
 
-    await new Promise((resolve) => setTimeout(resolve, normalizedDelays[idx]));
-  }
+    // Giữ lại 450ms để khán giả và máy chiếu đọc rõ chế độ đã chọn
+    await waitAbortable(450, signal);
+    if (signal?.aborted) return;
 
-  // Giữ lại 450ms để khán giả và máy chiếu đọc rõ chế độ đã chọn
-  await new Promise((resolve) => setTimeout(resolve, 450));
-
-  // Fade out mượt mà
-  banner.classList.add('fade-out');
-  await new Promise((resolve) => setTimeout(resolve, 250));
-
-  // Dọn dẹp DOM node
-  if (banner.parentElement) {
-    banner.parentElement.removeChild(banner);
+    // Fade out mượt mà
+    banner.classList.add('fade-out');
+    await waitAbortable(250, signal);
+  } finally {
+    // Dọn dẹp DOM node luôn chạy kể cả khi bị abort
+    if (banner.parentElement) {
+      banner.parentElement.removeChild(banner);
+    }
   }
 }

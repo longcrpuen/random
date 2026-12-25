@@ -13,6 +13,8 @@
 
 let cachedRefreshRate: number | null = null;
 let detectionPromise: Promise<number> | null = null;
+let highFpsStreak = 0;
+let peakObservedFps = 0;
 
 export interface RefreshRateReport {
   hz: number;
@@ -76,15 +78,12 @@ export function detectDisplayRefreshRate(sampleCount: number = 30): Promise<numb
       let normalized = 60;
       let rawHz = 60;
       if (deltas.length > 0) {
-        // Tính trung vị (median) để loại bỏ các điểm giật đột biến
+        // Dùng phân vị thứ 20 (p20) để bỏ qua các khung hình giật nặng lúc khởi động
         deltas.sort((a, b) => a - b);
-        const mid = Math.floor(deltas.length / 2);
-        const medianDelta =
-          deltas.length % 2 === 0
-            ? (deltas[mid - 1]! + deltas[mid]!) / 2
-            : deltas[mid]!;
+        const p20Index = Math.floor((deltas.length - 1) * 0.2);
+        const p20Delta = deltas[p20Index]!;
 
-        rawHz = 1000 / medianDelta;
+        rawHz = 1000 / p20Delta;
         normalized = normalizeRefreshRate(rawHz);
       }
       cachedRefreshRate = normalized;
@@ -137,11 +136,43 @@ export function getDetectedRefreshRate(): number {
 }
 
 /**
+ * Tự điều chỉnh tần số quét lên cao hơn nếu FPS thực tế liên tục vượt xa mốc đo lúc khởi động
+ * (chỉ nâng lên, không bao giờ hạ xuống khi giật lag).
+ */
+export function observeMeasuredFps(fps: number): number {
+  if (Number.isFinite(fps) && fps > 5 && cachedRefreshRate !== null) {
+    if (fps > cachedRefreshRate * 1.12) {
+      highFpsStreak += 1;
+      if (fps > peakObservedFps) {
+        peakObservedFps = fps;
+      }
+      if (highFpsStreak >= 3) {
+        const promoted = normalizeRefreshRate(peakObservedFps);
+        if (promoted > cachedRefreshRate) {
+          cachedRefreshRate = promoted;
+          if (typeof window !== 'undefined') {
+            (window as unknown as Record<string, unknown>).__DISPLAY_REFRESH_RATE__ = promoted;
+          }
+        }
+        highFpsStreak = 0;
+        peakObservedFps = 0;
+      }
+    } else {
+      highFpsStreak = 0;
+      peakObservedFps = 0;
+    }
+  }
+  return getDetectedRefreshRate();
+}
+
+/**
  * Đặt thủ công tần số quét (cho mục đích test/benchmark)
  */
 export function setDetectedRefreshRateForTesting(hz: number): void {
   cachedRefreshRate = hz;
   detectionPromise = null;
+  highFpsStreak = 0;
+  peakObservedFps = 0;
   if (typeof window !== 'undefined') {
     (window as unknown as Record<string, unknown>).__DISPLAY_REFRESH_RATE__ = hz;
   }
@@ -150,6 +181,8 @@ export function setDetectedRefreshRateForTesting(hz: number): void {
 export function resetRefreshRateDetectionForTesting(): void {
   cachedRefreshRate = null;
   detectionPromise = null;
+  highFpsStreak = 0;
+  peakObservedFps = 0;
 }
 
 /**

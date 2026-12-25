@@ -30,6 +30,7 @@ export class CharacterMatrixModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
   private app: Application | null = null;
+  private initToken: number = 0;
   private items: MatrixItem[] = [];
   private currentGender: 'all' | Gender | 'custom' = 'all';
   private currentState: MatrixState = 'walk';
@@ -63,12 +64,14 @@ export class CharacterMatrixModal {
 
   public show(): void {
     this.isOpen = true;
+    this.initToken++;
     this.render();
     this.initPixiMatrix();
   }
 
   public close(): void {
     this.isOpen = false;
+    this.initToken++;
     if (this.app) {
       this.app.destroy(true, { children: true });
       this.app = null;
@@ -190,6 +193,7 @@ export class CharacterMatrixModal {
     const holder = document.getElementById('pixi-matrix-holder');
     if (!holder) return;
 
+    const myToken = this.initToken;
     const app = new Application();
     await app.init({
       width: Math.min(940, holder.clientWidth || 920),
@@ -199,6 +203,11 @@ export class CharacterMatrixModal {
       resolution: window.devicePixelRatio || 1,
       autoDensity: true,
     });
+
+    if (!this.isOpen || myToken !== this.initToken) {
+      app.destroy(true, { children: true });
+      return;
+    }
 
     this.app = app;
     holder.appendChild(app.canvas);
@@ -215,7 +224,9 @@ export class CharacterMatrixModal {
   private rebuildMatrix(): void {
     if (!this.app) return;
     const stage = this.app.stage;
-    stage.removeChildren();
+    for (const c of stage.removeChildren()) {
+      c.destroy({ children: true });
+    }
     this.items = [];
 
     // Cập nhật lại class active cho các nút bấm

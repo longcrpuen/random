@@ -1,6 +1,6 @@
 import { store } from './store';
 import { globalEventBus } from './event-bus';
-import { getDetectedRefreshRate } from './display-refresh-rate';
+import { getDetectedRefreshRate, observeMeasuredFps } from './display-refresh-rate';
 import type { QualityLevel } from './types';
 
 /**
@@ -12,7 +12,10 @@ export const AUTO_QUALITY_MIN_FPS = 60;
 
 export function getEffectiveDowngradeFpsThreshold(targetHz: number = getDetectedRefreshRate()): number {
   const safeHz = Number.isFinite(targetHz) && targetHz > 0 ? targetHz : 60;
-  return Math.min(54, safeHz * 0.85);
+  if (safeHz <= 60) {
+    return Math.min(54, safeHz * 0.85);
+  }
+  return Math.round(Math.min(safeHz * 0.85, 115));
 }
 
 export type GraphicsQualityTier = 'high' | 'medium' | 'low';
@@ -202,6 +205,9 @@ export class AdaptiveQualityController {
     }
 
     const now = performance.now();
+    if (fps > 5) {
+      observeMeasuredFps(fps);
+    }
     const effectiveThreshold = this.customThreshold ?? getEffectiveDowngradeFpsThreshold();
     const recoveryThreshold = effectiveThreshold + 2.5; // Hysteresis band (+2.5 FPS)
 

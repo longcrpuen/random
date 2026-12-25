@@ -111,6 +111,7 @@ export class UIOverlay {
   private lastResult: PickResult | null = null;
   private keydownListener: ((e: KeyboardEvent) => void) | null = null;
   private fullscreenListener: (() => void) | null = null;
+  private unsubs: Array<() => void> = [];
 
   // Thuộc tính UI
   public isBottomBarCollapsed: boolean = false;
@@ -180,30 +181,46 @@ export class UIOverlay {
 
     this.render();
 
+    // Dọn dẹp subscription cũ nếu init() được gọi lại
+    for (const unsub of this.unsubs) {
+      unsub();
+    }
+    this.unsubs = [];
+
     // 4S-02: Cập nhật giao diện tại chỗ (Zero-DOM-Rebuild), KHÔNG gọi this.render() làm xóa trắng DOM!
-    store.subscribe(() => {
-      this.syncUIWithStateInPlace();
-    });
+    this.unsubs.push(
+      store.subscribe(() => {
+        this.syncUIWithStateInPlace();
+      })
+    );
 
     // Lắng nghe sự kiện đóng result modal từ Engine
-    globalEventBus.on('modal:result:close', () => {
-      this.resultModal.close();
-    });
+    this.unsubs.push(
+      globalEventBus.on('modal:result:close', () => {
+        this.resultModal.close();
+      })
+    );
 
     // Lắng nghe sự kiện lỗi từ Engine
-    globalEventBus.on('round:error', ({ message }) => {
-      this.showToast(message);
-    });
+    this.unsubs.push(
+      globalEventBus.on('round:error', ({ message }) => {
+        this.showToast(message);
+      })
+    );
 
     // Lắng nghe sự kiện hoạt cảnh: Ẩn UI khi diễn hoạt, Hiện lại khi xong
-    globalEventBus.on('round:start', () => {
-      this.hideUIForAnimation();
-    });
+    this.unsubs.push(
+      globalEventBus.on('round:start', () => {
+        this.hideUIForAnimation();
+      })
+    );
 
     // Lắng nghe round:end từ Engine hoặc tự phát khi kết thúc hoạt cảnh
-    globalEventBus.on('round:end', () => {
-      this.restoreUIAfterAnimation();
-    });
+    this.unsubs.push(
+      globalEventBus.on('round:end', () => {
+        this.restoreUIAfterAnimation();
+      })
+    );
 
     // Lắng nghe phím tắt Tab (HUD cycle), Space/Enter để bốc nhanh, P bật chế độ trình chiếu, F3/F4/F8 debug
     this.keydownListener = (e: KeyboardEvent) => {
@@ -422,6 +439,10 @@ export class UIOverlay {
   }
 
   public destroy(): void {
+    for (const unsub of this.unsubs) {
+      unsub();
+    }
+    this.unsubs = [];
     this.destroyActiveDropdowns();
     if (typeof document !== 'undefined') {
       document.body.classList.remove('presentation-mode');

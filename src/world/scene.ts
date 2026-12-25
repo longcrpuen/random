@@ -96,6 +96,8 @@ export class WorldScene {
   private app: Application | null = null;
   private container: HTMLElement | null = null;
   private resizeHandler: (() => void) | null = null;
+  private resizeTimerId: ReturnType<typeof setTimeout> | null = null;
+  private resizeRafId: number | null = null;
 
   // Actor Registry & Speech Manager
   public actors = actors;
@@ -530,13 +532,31 @@ export class WorldScene {
       this.stepFrame(delta);
     });
 
-    // Lắng nghe resize và fullscreenchange (Mốc A1)
+    // Lắng nghe resize và fullscreenchange (Mốc A1) với debounce 60ms + RAF coalescing
     this.resizeHandler = () => {
-      if (this.app) {
-        this.app.resize();
-        this.buildWorld();
-        this.crowdManager.reclampAllToStageBounds();
+      if (this.resizeTimerId !== null) {
+        clearTimeout(this.resizeTimerId);
       }
+      if (this.resizeRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.resizeRafId);
+        this.resizeRafId = null;
+      }
+      this.resizeTimerId = setTimeout(() => {
+        this.resizeTimerId = null;
+        const applyResize = () => {
+          this.resizeRafId = null;
+          if (this.app) {
+            this.app.resize();
+            this.buildWorld();
+            this.crowdManager.reclampAllToStageBounds();
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          this.resizeRafId = requestAnimationFrame(applyResize);
+        } else {
+          applyResize();
+        }
+      }, 60);
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.resizeHandler);
@@ -801,10 +821,16 @@ export class WorldScene {
     }
 
     for (const prop of this.propsList) {
-      if (prop.parent === this.crowdManager.charactersContainer) {
-        this.crowdManager.charactersContainer.removeChild(prop);
+      if (prop.parent) {
+        prop.parent.removeChild(prop);
       }
-      prop.destroy();
+      if (prop === this.dogProp) {
+        this.dogProp = null;
+        this.dogActor = null;
+      }
+      if (!prop.destroyed) {
+        prop.destroy({ children: true });
+      }
     }
     this.propsList = [];
 
@@ -909,7 +935,8 @@ export class WorldScene {
 
         if (isStudent) {
           // Tiêu hủy thực thể người lẻ loi, không đăng ký vào Actor Registry và không thêm vào cảnh
-          p.destroy();
+          if (p.parent) p.parent.removeChild(p);
+          if (!p.destroyed) p.destroy({ children: true });
           continue;
         }
 
@@ -1714,6 +1741,14 @@ export class WorldScene {
     if (this.keydownHandler) {
       window.removeEventListener('keydown', this.keydownHandler);
       this.keydownHandler = null;
+    }
+    if (this.resizeTimerId !== null) {
+      clearTimeout(this.resizeTimerId);
+      this.resizeTimerId = null;
+    }
+    if (this.resizeRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.resizeRafId);
+      this.resizeRafId = null;
     }
     if (this.resizeHandler) {
       if (typeof window !== 'undefined') {

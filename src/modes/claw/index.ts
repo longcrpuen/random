@@ -237,6 +237,7 @@ export interface VoidIntroContainer extends Container {
 }
 
 let activePortalClaws: PortalClawActor[] = [];
+let activeVictimSprites: PersonSprite[] = [];
 let activeVoidIntroLayer: VoidIntroContainer | null = null;
 // AUDIT-17: mỗi lượt có AbortController + runToken riêng, lượt cũ không bao giờ sống lại khi lượt mới bắt đầu
 let activeAbortController: AbortController | null = null;
@@ -636,11 +637,15 @@ export const clawMode: PickMode = {
     activeAbortController?.abort();
     activeAbortController = null;
     if (activeVoidIntroLayer) {
-      activeVoidIntroLayer.destroy({ children: true });
+      if (!(activeVoidIntroLayer as { destroyed?: boolean }).destroyed) {
+        activeVoidIntroLayer.destroy({ children: true });
+      }
       activeVoidIntroLayer = null;
     }
     for (const pa of activePortalClaws) {
-      pa.destroy({ children: true });
+      if (!pa.destroyed) {
+        pa.destroy({ children: true });
+      }
     }
     activePortalClaws = [];
     stage.clearAllWinnerNamePills();
@@ -665,8 +670,19 @@ export const clawMode: PickMode = {
       activeGagManager.destroy();
       activeGagManager = null;
     }
+    for (const sp of activeVictimSprites) {
+      if (sp.root && !sp.root.destroyed) {
+        worldScene.crowdManager?.charactersContainer?.addChild(sp.root);
+      }
+    }
+    activeVictimSprites = [];
     if (worldScene.ufoLayer) {
-      worldScene.ufoLayer.removeChildren();
+      const children = worldScene.ufoLayer.removeChildren();
+      for (const c of children) {
+        if (c && !(c as { destroyed?: boolean }).destroyed) {
+          c.destroy({ children: true });
+        }
+      }
     }
     speech.clearByOwner('claw');
     backdrop.resetAllEffects();
@@ -757,6 +773,7 @@ export const clawMode: PickMode = {
       ctx.reportProgress?.('hoan_tat', 1.0);
       return;
     }
+    activeVictimSprites = chosenWithSprites.map((item) => item.sprite);
 
     const durationFactor = ctx.config.reducedEffects ? 0.45 : 1.0;
     // 4W-03: Tăng thời gian treo ở cuối (suspendDuration = 850ms) kết hợp holdAfterAllAlignedMs (1750ms)
@@ -1168,8 +1185,8 @@ export const clawMode: PickMode = {
         activeVoidIntroLayer = null;
       }
       for (const slot of portalSlots) {
-        slot.actor.destroy({ children: true });
-        slot.showcaseActor.destroy({ children: true });
+        if (!slot.actor.destroyed) slot.actor.destroy({ children: true });
+        if (!slot.showcaseActor.destroyed) slot.showcaseActor.destroy({ children: true });
       }
       for (const item of chosenWithSprites) {
         if (isCurrent && item.sprite.root && !item.sprite.root.destroyed) {
@@ -1189,10 +1206,15 @@ export const clawMode: PickMode = {
       }
       if (isCurrent) {
         activePortalClaws = [];
+        activeVictimSprites = [];
         stage.clearAllWinnerNamePills();
       }
-      clawAndPortalBackLayer.destroy({ children: true });
-      capturedVictimsFrontLayer.destroy({ children: false });
+      if (!clawAndPortalBackLayer.destroyed) {
+        clawAndPortalBackLayer.destroy({ children: true });
+      }
+      if (!capturedVictimsFrontLayer.destroyed) {
+        capturedVictimsFrontLayer.destroy({ children: false });
+      }
       if (isCurrent) {
         const children = worldScene.ufoLayer.removeChildren();
         for (const c of children) {

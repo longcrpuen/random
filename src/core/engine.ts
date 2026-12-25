@@ -479,13 +479,13 @@ export class Engine {
    * 7. Kích hoạt mode hoạt cảnh và cập nhật store.setIsRunning(true).
    */
   public static async requestRound(options?: RequestRoundOptions): Promise<PickResult | null> {
-    // 1. Đóng popup kết quả hiện tại nếu có
-    globalEventBus.emit('modal:result:close', undefined);
-
-    // 2. Re-entrancy guard: Chặn bấm trùng / lượt đang diễn ra
+    // 1. Re-entrancy guard: Chặn bấm trùng / lượt đang diễn ra TRƯỚC khi phát modal:result:close
     if (store.getState().isRunning) {
       return null;
     }
+
+    // 2. Đóng popup kết quả hiện tại nếu có
+    globalEventBus.emit('modal:result:close', undefined);
 
     const state = store.getState();
 

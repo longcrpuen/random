@@ -834,21 +834,27 @@ export class BGMManager {
       // 2. Kích hoạt phát nhạc nền (un-mute & play) ngay khi có tương tác đầu tiên
       if (this.isEnabled) {
         if (this.audioElement) {
-          this.audioElement.muted = false;
-          this.audioElement.volume = this.volume;
-          if (this.audioElement.paused) {
-            this.audioElement
-              .play()
-              .then(() => {
-                this.isPlaying = true;
-                this.fadeIn(RESUME_FADE_IN_MS);
-              })
-              .catch(() => {
-                this.play(this.currentTrackId, true);
-              });
-          } else {
+          const alreadyAudiblyPlaying =
+            !this.audioElement.paused && !this.audioElement.muted && this.audioElement.volume > 0;
+          if (alreadyAudiblyPlaying) {
             this.isPlaying = true;
-            this.fadeIn(RESUME_FADE_IN_MS);
+          } else {
+            this.audioElement.muted = false;
+            this.audioElement.volume = this.volume;
+            if (this.audioElement.paused) {
+              this.audioElement
+                .play()
+                .then(() => {
+                  this.isPlaying = true;
+                  this.fadeIn(RESUME_FADE_IN_MS);
+                })
+                .catch(() => {
+                  this.play(this.currentTrackId, true);
+                });
+            } else {
+              this.isPlaying = true;
+              this.fadeIn(RESUME_FADE_IN_MS);
+            }
           }
         } else if (!this.isPlaying) {
           this.play(this.currentTrackId, true);

@@ -123,7 +123,12 @@ export class PersonSprite implements Actor {
     }
     if (personData && !isFiller) {
       this.person = personData as Person;
-      (this.person as unknown as { __sprite?: PersonSprite }).__sprite = this;
+      Object.defineProperty(this.person, '__sprite', {
+        value: this,
+        writable: true,
+        configurable: true,
+        enumerable: false,
+      });
     }
 
     // Thiết lập tỉ lệ diễn viên (Actor Scale) mặc định là 1.0, hỗ trợ setActorScale() khi cần

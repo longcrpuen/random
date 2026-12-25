@@ -12,6 +12,7 @@ import { deleteAvatar, getAvatar, saveAvatar } from './db';
 import {
   saveRosterState,
   loadRosterStateOnBoot,
+  normalizePersonForStorage,
   RosterStorage,
   KEY_SAVED_LISTS,
   KEY_ACTIVE_LIST_ID,
@@ -458,7 +459,23 @@ export class AppStore {
   private saveHistory(): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(this.state.history.slice(-50)));
+      const stripInline = (p: Person, idx: number): Person => {
+        const clean = normalizePersonForStorage(p, idx);
+        for (const key of ['avatar', 'customAvatar', 'avatarUrl'] as const) {
+          const val = clean[key];
+          if (typeof val === 'string' && val.trim().toLowerCase().startsWith('data:image/')) {
+            delete clean[key];
+          }
+        }
+        return clean;
+      };
+      const serializableHistory = this.state.history.slice(-50).map((entry) => ({
+        ...entry,
+        chosen: Array.isArray(entry.chosen)
+          ? entry.chosen.map((p, idx) => stripInline(p, idx))
+          : [],
+      }));
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(serializableHistory));
     } catch (e) {
       console.warn('Lỗi lưu lịch sử vào localStorage:', e);
     }

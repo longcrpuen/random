@@ -112,7 +112,7 @@ describe('PHASE 5.E Master Regression Suite (Tasks 5E-01 -> 5E-03)', () => {
       expect(storeAfterF5.getState().persons[0]?.alive).toBe(false);
     });
 
-    it('Test 3 — ConfigStore.save() không bao giờ xóa hay ghi đè savedLists trong localStorage', () => {
+    it('Test 3 — ConfigStore.save() không nhân bản savedLists vào config và giữ nguyên roster chuẩn trong localStorage', () => {
       const myStore = new AppStore();
       const customList = myStore.createList('Nhóm Công Ty', [
         { id: 'p-101', name: 'Sếp', gender: 'nam', weight: 1, alive: true },
@@ -123,22 +123,17 @@ describe('PHASE 5.E Master Regression Suite (Tasks 5E-01 -> 5E-03)', () => {
       (myStore as any).saveConfig();
       (myStore as any).saveConfig();
 
-      // Đọc trực tiếp từ STORAGE_KEY_CONFIG trong localStorage
+      // Wave 5B R1: STORAGE_KEY_CONFIG không được nhân bản savedLists
       const rawCfg = localStorage.getItem(STORAGE_KEY_CONFIG);
       expect(rawCfg).toBeTruthy();
       const parsedCfg = JSON.parse(rawCfg!);
-      expect(parsedCfg.savedLists).toBeDefined();
+      expect(parsedCfg.savedLists).toBeUndefined();
 
-      // Dữ liệu trong savedLists của config vẫn chứa Nhóm Công Ty
-      const savedListsArray = Array.isArray(parsedCfg.savedLists)
-        ? parsedCfg.savedLists
-        : Object.values(parsedCfg.savedLists);
-      expect(savedListsArray.some((l: any) => l.name === 'Nhóm Công Ty')).toBe(true);
-
-      // Khi F5, nhóm công ty vẫn là active
+      // Khi F5, nhóm công ty vẫn được khôi phục từ kho roster chuẩn và là active
       const boot = loadRosterStateOnBoot();
       expect(boot.activeListId).toBe(customList.id);
       expect(boot.currentPeople).toHaveLength(2);
+      expect(boot.lists.some((l) => l.name === 'Nhóm Công Ty')).toBe(true);
     });
 
     it('Test 4 — serializePersonsForQuickBulkEdit & parseQuickBulkEditText giữ nguyên cờ eliminated/alive', () => {

@@ -21,6 +21,15 @@ import { SeasonalHudOverlayManager } from '../src/ui/seasonal-hud-overlay';
 import { showSurpriseRoulette } from '../src/ui/surprise-roulette';
 import { exportResultToCanvas, truncateCanvasText } from '../src/ui/export-canvas';
 import { soundEffects } from '../src/audio/sound-effects';
+import { BGMManager } from '../src/audio/bgm-manager';
+import { PersonSprite } from '../src/world/person-sprite';
+import {
+  detectDisplayRefreshRate,
+  observeMeasuredFps,
+  resetRefreshRateDetectionForTesting,
+  setDetectedRefreshRateForTesting,
+} from '../src/core/display-refresh-rate';
+import { getEffectiveDowngradeFpsThreshold } from '../src/core/adaptive-quality';
 import type { NamedList, Person, PickMode, PickResult } from '../src/core/types';
 
 describe('Deep Audit Wave 5B Regressions', () => {
@@ -660,6 +669,119 @@ describe('Deep Audit Wave 5B Regressions', () => {
         URL.createObjectURL = origCreateObjectURL;
         URL.revokeObjectURL = origRevokeObjectURL;
       }
+    });
+  });
+
+  describe('Wave 5B.1 — Live preview hotfix regressions', () => {
+    it('H1: PersonSprite.__sprite is non-enumerable and saveHistory serializes without circular JSON or base64 avatars', () => {
+      const base64Avatar = 'data:image/png;base64,' + 'B'.repeat(256);
+      const person: Person = {
+        id: 'h1-p1',
+        name: 'Minh',
+        gender: 'nam',
+        weight: 1,
+        alive: true,
+        customAvatar: base64Avatar,
+        avatar: base64Avatar,
+      };
+      const sprite = new PersonSprite(person, false, 1, 1280);
+      const desc = Object.getOwnPropertyDescriptor(person, '__sprite');
+      expect(desc?.enumerable).toBe(false);
+      expect(Object.keys(person)).not.toContain('__sprite');
+      expect((person as unknown as { __sprite?: PersonSprite }).__sprite).toBe(sprite);
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const appStore = new AppStore();
+      const result: PickResult = {
+        round: 1,
+        modeId: 'ufo',
+        modeName: 'UFO',
+        chosen: [person],
+        quips: { 'h1-p1': 'Bay nào!' },
+        timestamp: Date.now(),
+      };
+      appStore.addHistory(result);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+      const rawHistory = localStorage.getItem('ai_bi_hut_history_v1') || '';
+      expect(rawHistory).toBeTruthy();
+      expect(rawHistory).not.toContain('data:image/');
+      const parsed = JSON.parse(rawHistory);
+      expect(parsed[0].chosen[0].id).toBe('h1-p1');
+      expect(parsed[0].chosen[0].customAvatar).toBeUndefined();
+      // In-memory history retains original person
+      expect(appStore.getState().history[0]?.chosen[0]?.customAvatar).toBe(base64Avatar);
+    });
+
+    it('H2: BGMManager unlockHandler does not fadeIn or dip volume when audio is already audibly playing', () => {
+      const bgm = new BGMManager();
+      const fakeAudio = {
+        paused: false,
+        muted: false,
+        volume: 0.65,
+        play: vi.fn().mockResolvedValue(undefined),
+      };
+      (bgm as unknown as { isEnabled: boolean }).isEnabled = true;
+      (bgm as unknown as { audioElement: unknown }).audioElement = fakeAudio;
+      const fadeInSpy = vi.spyOn(
+        bgm as unknown as { fadeIn: (ms: number) => void },
+        'fadeIn'
+      );
+
+      (bgm as unknown as { unlocked: boolean; unlockBound: boolean }).unlocked = false;
+      (bgm as unknown as { unlocked: boolean; unlockBound: boolean }).unlockBound = false;
+      (bgm as unknown as { setupUserUnlock: () => void }).setupUserUnlock();
+      const pointerHandlers = windowListeners.pointerdown || [];
+      expect(pointerHandlers.length).toBeGreaterThan(0);
+      pointerHandlers[pointerHandlers.length - 1]!(new Event('pointerdown'));
+
+      expect(fadeInSpy).not.toHaveBeenCalled();
+      expect(fakeAudio.volume).toBe(0.65);
+    });
+
+    it('H3: detectDisplayRefreshRate resists 40% boot-jank on 144Hz, observeMeasuredFps promotes 75 -> 144 without demoting', async () => {
+      resetRefreshRateDetectionForTesting();
+      const origRaf = globalThis.requestAnimationFrame;
+      const origCancelRaf = globalThis.cancelAnimationFrame;
+      const origNow = performance.now;
+      let t = 0;
+      let frameIdx = 0;
+      // 60% steady 144Hz frames (~6.94ms) + 40% slow boot-jank frames (~22ms)
+      const deltas = Array.from({ length: 32 }, (_, i) => (i % 5 < 2 ? 22 : 1000 / 144));
+
+      performance.now = () => t;
+      globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+        const dt = deltas[frameIdx] ?? 1000 / 144;
+        frameIdx += 1;
+        t += dt;
+        Promise.resolve().then(() => cb(t));
+        return frameIdx;
+      }) as typeof requestAnimationFrame;
+      globalThis.cancelAnimationFrame = (() => {}) as typeof cancelAnimationFrame;
+
+      try {
+        const hz = await detectDisplayRefreshRate(30);
+        expect(hz).toBe(144);
+      } finally {
+        globalThis.requestAnimationFrame = origRaf;
+        globalThis.cancelAnimationFrame = origCancelRaf;
+        performance.now = origNow;
+      }
+
+      setDetectedRefreshRateForTesting(75);
+      expect(observeMeasuredFps(138)).toBe(75);
+      expect(observeMeasuredFps(142)).toBe(75);
+      expect(observeMeasuredFps(144)).toBe(144);
+      // Never demotes downward on lag
+      expect(observeMeasuredFps(45)).toBe(144);
+      expect(observeMeasuredFps(40)).toBe(144);
+      expect(observeMeasuredFps(35)).toBe(144);
+    });
+
+    it('H3: getEffectiveDowngradeFpsThreshold scales for high-refresh displays while keeping 60Hz at 51', () => {
+      expect(getEffectiveDowngradeFpsThreshold(60)).toBe(51);
+      expect(getEffectiveDowngradeFpsThreshold(120)).toBe(102);
+      expect(getEffectiveDowngradeFpsThreshold(144)).toBe(115);
     });
   });
 });

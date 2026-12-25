@@ -812,7 +812,7 @@ export class SettingsModal {
             <span class="setting-desc">Tải file .mp3, .ogg hoặc .wav trực tiếp vào phiên chơi</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-bgm" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; background: #FFE082; color: #562B46; border: 1.5px solid #6B3A5B; cursor: pointer;">+ Thêm file nhạc (.mp3/.ogg)</button>
+            <button type="button" class="btn btn-secondary btn-sm btn-upload-bgm" id="btn-upload-bgm">+ Thêm file nhạc (.mp3/.ogg)</button>
             <input type="file" id="input-upload-bgm" accept="audio/*" style="display: none;" />
           </div>
         </div>

@@ -1661,7 +1661,7 @@ export function buildCharacter(
   // 5A-07: Gắn điện thoại vào đúng bàn tay cẳng tay phải (Forearm)
   // Điện thoại dựng nghiêng nhẹ hướng vào mặt (~-16°), màn hình sáng dịu, bàn tay tròn ôm mép dưới
   phoneGfx.position.set(2, 11.5);
-  phoneGfx.rotation = 2.85; // Upright next to ear, tilted -11° toward face (world: -3.05 + 2.85 = -0.20 rad)
+  phoneGfx.rotation = 3.17; // Upright beside ear, tilted -12.6° toward face (world: -3.39 + 3.17 = -0.22 rad)
   // Thân máy / viền tối
   phoneGfx.roundRect(-3.7, -10.5, 7.5, 12.5, 2.2)
     .fill(0x37474F)

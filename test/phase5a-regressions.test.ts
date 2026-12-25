@@ -190,13 +190,13 @@ describe('PHASE 5.A Master Regression Suite (Tasks 5A-01 -> 5A-07)', () => {
       });
 
       expect(anglesWalk.renderPhone).toBe(true);
-      expect(anglesWalk.rightArmRot).toBeLessThan(0); // Elbow clearly outside torso (-0.47 rad)
-      expect(anglesWalk.rightForearmRot).toBeLessThan(-2.0); // Forearm rises beside right ear (-2.58 rad)
+      expect(anglesWalk.rightArmRot).toBeLessThan(-0.8); // Upper arm sleeve opened outward (-1.05 rad)
+      expect(anglesWalk.rightForearmRot).toBeLessThan(-2.0); // Clean V-bend rising beside right ear (-2.34 rad)
 
-      // Total forearm angle in Y-down space: [-3.3, -2.5] rad => cos < 0 (handY < elbowY)
+      // Total forearm angle in Y-down space: [-3.6, -2.8] rad => cos < 0 (handY < elbowY)
       const totalArmAngle = anglesWalk.rightArmRot + (anglesWalk.rightForearmRot ?? 0);
-      expect(totalArmAngle).toBeGreaterThanOrEqual(-3.3);
-      expect(totalArmAngle).toBeLessThanOrEqual(-2.5);
+      expect(totalArmAngle).toBeGreaterThanOrEqual(-3.6);
+      expect(totalArmAngle).toBeLessThanOrEqual(-2.8);
       expect(Math.cos(totalArmAngle)).toBeLessThan(0);
     });
 

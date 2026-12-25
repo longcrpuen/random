@@ -5,6 +5,7 @@ import { renderPortraitDataUrl } from '../world/character-builder';
 import { captionsEnabled } from '../core/quips';
 import { icons } from './icons';
 import { audio } from '../audio/api';
+import { escapeHtml, sanitizeImageUrl } from './dom-utils';
 
 export type ResultDisplayScale = 'single';
 
@@ -376,7 +377,7 @@ export class ResultModal {
         return `
           <div class="emergency-victim-pill">
             <span class="emergency-trophy">🏆</span>
-            <strong class="emergency-name victim-name-fit">${this.escapeHtml(p.name)}</strong>
+            <strong class="emergency-name victim-name-fit">${escapeHtml(p.name)}</strong>
             <span class="emergency-gender">${genderLabel}</span>
           </div>
         `;
@@ -408,7 +409,7 @@ export class ResultModal {
       this.container.innerHTML = `
         <div class="result-corner-chip" id="btn-expand-result-chip" role="button" tabindex="0" title="Bấm để xem lại kết quả chi tiết">
           <span class="chip-badge">Vòng ${res.round}</span>
-          <span class="chip-names">${this.escapeHtml(namesStr)}</span>
+          <span class="chip-names">${escapeHtml(namesStr)}</span>
           <button class="chip-close-btn" id="btn-dismiss-result-chip" title="Đóng chip">${icons.close}</button>
         </div>
       `;
@@ -472,21 +473,32 @@ export class ResultModal {
               : 'Bị hút mất tăm mất tích!';
 
           const quip = isCaptionsOn ? res.quips?.[p.id] || defaultQuip : null;
-          const portraitUrl = renderPortraitDataUrl(p, 96);
+          const safeUserAvatar =
+            sanitizeImageUrl(p.customAvatar) ||
+            sanitizeImageUrl(p.avatar) ||
+            sanitizeImageUrl(p.avatarUrl);
+          const portraitUrl =
+            safeUserAvatar ??
+            renderPortraitDataUrl(
+              { ...p, customAvatar: undefined, avatar: undefined, avatarUrl: undefined },
+              96
+            );
+          const safePortraitUrl = escapeHtml(portraitUrl);
+          const safeName = escapeHtml(p.name);
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
 
           if (chosenCount === 1) {
             return `
               <div class="compact-victim-row single-mode vertical-card">
                 <div class="hero-portrait-wrapper">
-                  <img src="${portraitUrl}" class="compact-victim-avatar hero-avatar" alt="${this.escapeHtml(p.name)}" />
+                  <img src="${safePortraitUrl}" class="compact-victim-avatar hero-avatar" alt="${safeName}" />
                 </div>
                 <div class="compact-victim-info hero-info">
                   <div class="compact-victim-name hero-name-box">
-                    <strong class="victim-name-fit hero-name">${this.escapeHtml(p.name)}</strong>
+                    <strong class="victim-name-fit hero-name">${safeName}</strong>
                   </div>
                   <span class="hero-gender-badge compact-victim-gender">${genderLabel}</span>
-                  ${quip ? `<div class="compact-victim-quip hero-quip">"${this.escapeHtml(quip)}"</div>` : ''}
+                  ${quip ? `<div class="compact-victim-quip hero-quip">"${escapeHtml(quip)}"</div>` : ''}
                 </div>
               </div>
             `;
@@ -495,21 +507,21 @@ export class ResultModal {
           return `
             <div class="compact-victim-row multi-mode vertical-card ${chosenCount === 2 ? 'double-mode' : ''}">
               <div class="multi-portrait-wrapper">
-                <img src="${portraitUrl}" class="compact-victim-avatar" alt="${this.escapeHtml(p.name)}" />
+                <img src="${safePortraitUrl}" class="compact-victim-avatar" alt="${safeName}" />
               </div>
               <div class="compact-victim-info">
                 <div class="compact-victim-name">
-                  <strong class="victim-name-fit">${this.escapeHtml(p.name)}</strong>
+                  <strong class="victim-name-fit">${safeName}</strong>
                 </div>
                 <span class="compact-victim-gender">${genderLabel}</span>
-                ${quip && chosenCount <= 6 ? `<div class="compact-victim-quip">"${this.escapeHtml(quip)}"</div>` : ''}
+                ${quip && chosenCount <= 6 ? `<div class="compact-victim-quip">"${escapeHtml(quip)}"</div>` : ''}
               </div>
             </div>
           `;
         })
         .join('');
 
-      const namesListJoined = res.chosen.map((p) => this.escapeHtml(p.name)).join(', ');
+      const namesListJoined = res.chosen.map((p) => escapeHtml(p.name)).join(', ');
 
       this.container.innerHTML = `
         <div class="result-floating-overlay ${presClass}" id="result-floating-overlay" style="--result-target-scale: ${targetScale};">
@@ -629,15 +641,5 @@ export class ResultModal {
         this.callbacks.onReroll();
       };
     }
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }

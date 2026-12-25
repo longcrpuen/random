@@ -4,6 +4,7 @@ import type { Gender, Person } from '../core/types';
 import { replaceSelectWithDropdown } from './custom-dropdown';
 import { clearAvatar, getPresetById } from './avatar-presets';
 import { icons } from './icons';
+import { escapeHtml, sanitizeImageUrl, escapeCssAttr } from './dom-utils';
 
 export interface SpeciesInfo {
   id: string;
@@ -270,7 +271,7 @@ export class ListModal {
     const listOptionsHtml = lists
       .map((l) => {
         const cleanName = l.name.replace(/\s*\(\d+\s*người\)$/i, '').trim();
-        return `<option value="${l.id}" ${l.id === state.activeListId ? 'selected' : ''}>${this.escapeHtml(
+        return `<option value="${escapeHtml(l.id)}" ${l.id === state.activeListId ? 'selected' : ''}>${escapeHtml(
           cleanName
         )} (${l.persons.length} người)</option>`;
       })
@@ -278,52 +279,47 @@ export class ListModal {
 
     const membersHtml = activeList.persons
       .map((p, idx) => {
-        const hasCustomAvatar = Boolean(
-          p.customAvatar ||
-            (p.avatar &&
-              typeof p.avatar === 'string' &&
-              !p.avatar.startsWith('data:image/svg+xml') &&
-              !p.avatar.startsWith('preset:'))
-        );
+        const safeCustomAvatar =
+          sanitizeImageUrl(p.customAvatar) ||
+          sanitizeImageUrl(p.avatar) ||
+          sanitizeImageUrl(p.avatarUrl);
+        const hasCustomAvatar = Boolean(safeCustomAvatar);
         const activePresetId = p.presetId || 'default';
         const species = SPECIES_LIST.find((s) => s.id === activePresetId) || SPECIES_LIST[0]!;
 
-        let avatarSrc = p.customAvatar || p.avatar || p.avatarUrl;
-        if (!avatarSrc && activePresetId !== 'default') {
-          const preset = getPresetById(activePresetId);
-          if (preset) avatarSrc = preset.previewSvg;
-        }
+        const preset = !safeCustomAvatar && activePresetId !== 'default' ? getPresetById(activePresetId) : undefined;
+        const avatarSrc = safeCustomAvatar || preset?.previewSvg || null;
+        const safeId = escapeHtml(p.id);
+        const safeName = escapeHtml(p.name);
 
         const avatarImg = avatarSrc
-          ? `<img src="${avatarSrc}" class="member-avatar-img" alt="${this.escapeHtml(p.name)}" />`
+          ? `<img src="${escapeHtml(avatarSrc)}" class="member-avatar-img" alt="${safeName}" />`
           : `<div class="member-avatar-placeholder">${species.emoji || (p.gender === 'nu' ? '♀' : p.gender === 'nam' ? '♂' : '★')}</div>`;
 
         const isWeightZero = p.weight === 0;
 
         return `
-          <div class="member-row ${isWeightZero ? 'weight-zero' : ''} ${!p.alive ? 'is-dead' : ''}" data-id="${p.id}">
+          <div class="member-row ${isWeightZero ? 'weight-zero' : ''} ${!p.alive ? 'is-dead' : ''}" data-id="${safeId}">
             <span class="member-index">#${idx + 1}</span>
             <div class="member-avatar-wrap">
-              <div class="member-avatar-circle" title="${hasCustomAvatar ? 'Ảnh riêng của ' + this.escapeHtml(p.name) : species.name}">
+              <div class="member-avatar-circle" title="${hasCustomAvatar ? 'Ảnh riêng của ' + safeName : escapeHtml(species.name)}">
                 ${avatarImg}
               </div>
               <div class="member-avatar-actions">
-                <button type="button" class="btn-mini-avatar btn-avatar-upload btn-avatar-photo-action ui-interactive-pill-btn" data-id="${p.id}" title="${hasCustomAvatar ? 'Ảnh riêng: Bấm để đổi hoặc xóa' : 'Tải ảnh đại diện riêng cho nhân vật'}">
+                <button type="button" class="btn-mini-avatar btn-avatar-upload btn-avatar-photo-action ui-interactive-pill-btn" data-id="${safeId}" title="${hasCustomAvatar ? 'Ảnh riêng: Bấm để đổi hoặc xóa' : 'Tải ảnh đại diện riêng cho nhân vật'}">
                   ${icons.camera} <span class="avatar-btn-text">${hasCustomAvatar ? 'Đổi' : 'Ảnh'}</span>
                 </button>
-                <input type="file" accept="image/*" class="avatar-file-input avatar-file-hidden-input" data-id="${p.id}" style="display:none;" />
-                <button type="button" class="btn-mini-avatar btn-avatar-preset btn-avatar-species-action ui-interactive-pill-btn" data-id="${p.id}" title="Chọn chủng tộc / hệ linh vật (Người, Bò, Gà, Vịt, Mèo, Thỏ, Gấu, Chó)">
+                <input type="file" accept="image/*" class="avatar-file-input avatar-file-hidden-input" data-id="${safeId}" style="display:none;" />
+                <button type="button" class="btn-mini-avatar btn-avatar-preset btn-avatar-species-action ui-interactive-pill-btn" data-id="${safeId}" title="Chọn chủng tộc / hệ linh vật (Người, Bò, Gà, Vịt, Mèo, Thỏ, Gấu, Chó)">
                   <span class="species-btn-emoji">${species.emoji}</span> <span class="avatar-btn-text">${species.shortLabel}</span>
                 </button>
               </div>
             </div>
 
-            <input type="text" class="member-name-input" data-id="${p.id}" value="${this.escapeHtml(
-          p.name
-        )}" placeholder="Tên thành viên" />
+            <input type="text" class="member-name-input" data-id="${safeId}" value="${safeName}" placeholder="Tên thành viên" />
 
             <div class="member-gender-wrapper gender-select-wrap member-gender-cell select-wrapper">
-              <select class="member-gender-select" data-id="${p.id}">
+              <select class="member-gender-select" data-id="${safeId}">
                 <option value="nu" ${p.gender === 'nu' ? 'selected' : ''}>Nữ</option>
                 <option value="nam" ${p.gender === 'nam' ? 'selected' : ''}>Nam</option>
                 <option value="khac" ${p.gender === 'khac' ? 'selected' : ''}>Khác</option>
@@ -332,17 +328,15 @@ export class ListModal {
 
             <div class="member-weight-box" title="Hệ số trọng số (0 = không bao giờ bị bốc)">
               <span class="weight-label">Hệ số:</span>
-              <input type="number" min="0" max="10" step="0.5" class="member-weight-input" data-id="${
-                p.id
-              }" value="${p.weight ?? 1}" />
+              <input type="number" min="0" max="10" step="0.5" class="member-weight-input" data-id="${safeId}" value="${p.weight ?? 1}" />
               ${isWeightZero ? `<span class="badge-weight-zero" title="Hệ số 0: Người này không bao giờ bị bốc!">Loại (x0)</span>` : ''}
             </div>
 
-            <button class="member-status-btn btn-participation-toggle ${p.alive ? 'alive btn-participation-active' : 'dead btn-participation-paused'}" data-id="${p.id}" title="${p.alive ? 'Đang trong danh sách bốc — Bấm để tạm cho nghỉ lượt này' : 'Đang tạm loại khỏi vòng bốc — Bấm để đưa vào bốc lại'}">
+            <button class="member-status-btn btn-participation-toggle ${p.alive ? 'alive btn-participation-active' : 'dead btn-participation-paused'}" data-id="${safeId}" title="${p.alive ? 'Đang trong danh sách bốc — Bấm để tạm cho nghỉ lượt này' : 'Đang tạm loại khỏi vòng bốc — Bấm để đưa vào bốc lại'}">
               ${p.alive ? '✓ Tham gia' : '⏸ Tạm nghỉ'}
             </button>
 
-            <button class="member-delete-btn" data-id="${p.id}" title="Xóa hẳn người chơi này khỏi danh sách">
+            <button class="member-delete-btn" data-id="${safeId}" title="Xóa hẳn người chơi này khỏi danh sách">
               ${icons.trash}
             </button>
           </div>
@@ -411,7 +405,7 @@ export class ListModal {
                     🧹 Xóa trắng
                   </button>
                 </div>
-                <textarea id="import-textarea" class="import-textarea" rows="6" placeholder="Định dạng: Tên, Giới tính <Chủng tộc> *HệSố [Tạm nghỉ]&#10;Ví dụ:&#10;Ngọc Mai, Nữ <Người>&#10;Khánh Linh, Nữ <Bò>&#10;Thu Trang, Nữ <Mèo>&#10;Minh Khang, Nam <Chó>&#10;Đức Phong, Nam <Gà> *2&#10;Bảo Vy, Nữ <Thỏ> [Tạm nghỉ]">${this.escapeHtml(quickEditDraft)}</textarea>
+                <textarea id="import-textarea" class="import-textarea" rows="6" placeholder="Định dạng: Tên, Giới tính <Chủng tộc> *HệSố [Tạm nghỉ]&#10;Ví dụ:&#10;Ngọc Mai, Nữ <Người>&#10;Khánh Linh, Nữ <Bò>&#10;Thu Trang, Nữ <Mèo>&#10;Minh Khang, Nam <Chó>&#10;Đức Phong, Nam <Gà> *2&#10;Bảo Vy, Nữ <Thỏ> [Tạm nghỉ]">${escapeHtml(quickEditDraft)}</textarea>
                 <div class="paste-actions" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
                   <button type="button" id="btn-save-quick-bulk-edit" class="btn-pill-action ui-interactive-pill-btn btn-pill-primary" title="Lưu và cập nhật lại toàn bộ danh sách">
                     💾 Lưu & Cập nhật danh sách
@@ -1010,7 +1004,7 @@ export class ListModal {
     uploadBtn.onclick = (e) => {
       e.stopPropagation();
       this.closePresetPopover();
-      const row = this.container.querySelector(`.member-row[data-id="${personId}"]`);
+      const row = this.container.querySelector(`.member-row[data-id="${escapeCssAttr(personId)}"]`);
       const fileInput = row?.querySelector<HTMLInputElement>('.avatar-file-hidden-input');
       fileInput?.click();
     };
@@ -1112,15 +1106,5 @@ export class ListModal {
 
   public showPresetPicker(anchorEl: HTMLElement, personId: string): void {
     this.showSpeciesPickerPopover(anchorEl, personId);
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }

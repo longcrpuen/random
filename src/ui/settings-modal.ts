@@ -20,6 +20,7 @@ import {
   getSeasonThumbTargetScreenCenter,
 } from '../world/scene/seasonal-surge';
 import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
+import { escapeHtml, escapeCssAttr } from './dom-utils';
 
 const SEASON_ORDER: SeasonThemeId[] = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_ICONS: Record<SeasonThemeId, string> = {
@@ -265,8 +266,8 @@ export class SettingsModal {
         <button type="button" class="settings-dropdown-trigger" id="trigger-mode-selection" aria-expanded="false" title="Bấm để chọn chế độ hoạt họa">
           <span class="trigger-icon-badge" id="display-mode-icon">${activeModeInfo.icon || '🎲'}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-mode-title">${this.escapeHtml(activeModeInfo.title)}</span>
-            <span class="trigger-desc" id="display-mode-desc">${this.escapeHtml(activeModeInfo.desc)}</span>
+            <span class="trigger-title" id="display-mode-title">${escapeHtml(activeModeInfo.title)}</span>
+            <span class="trigger-desc" id="display-mode-desc">${escapeHtml(activeModeInfo.desc)}</span>
           </div>
           <span class="trigger-arrow">▼</span>
         </button>
@@ -294,10 +295,10 @@ export class SettingsModal {
                   <span class="dropdown-option-icon-badge">${modeIcon}</span>
                   <div class="radio-card-content dropdown-option-content">
                     <span class="radio-card-title dropdown-option-title">
-                      ${this.escapeHtml(m.name)}
+                      ${escapeHtml(m.name)}
                       ${isOff ? `<span class="badge-mode-off-inline">(đang tắt)</span>` : ''}
                     </span>
-                    <span class="radio-card-desc dropdown-option-desc">${this.escapeHtml(m.description || '')}</span>
+                    <span class="radio-card-desc dropdown-option-desc">${escapeHtml(m.description || '')}</span>
                   </div>
                   <span class="dropdown-option-check">${isSelected ? '✓' : ''}</span>
                 </div>
@@ -342,7 +343,7 @@ export class SettingsModal {
               return `
                 <div class="mode-weight-row ${isOff ? 'mode-disabled' : ''}" data-mode-row="${m.id}">
                   <div class="mode-weight-info">
-                    <span class="mode-weight-name">${this.escapeHtml(m.name)}</span>
+                    <span class="mode-weight-name">${escapeHtml(m.name)}</span>
                     ${isOff ? `<span class="badge-mode-off">Tắt</span>` : ''}
                   </div>
                   <div class="mode-weight-controls">
@@ -369,8 +370,8 @@ export class SettingsModal {
         <button type="button" class="settings-dropdown-trigger" id="trigger-actor-scale" aria-expanded="false" title="Bấm để chọn cỡ nhân vật">
           <span class="trigger-icon-badge" id="display-scale-icon">${activeScaleInfo.icon || '🚶'}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-scale-title">${this.escapeHtml(activeScaleInfo.title)}</span>
-            <span class="trigger-desc" id="display-scale-desc">${this.escapeHtml(activeScaleInfo.desc)}</span>
+            <span class="trigger-title" id="display-scale-title">${escapeHtml(activeScaleInfo.title)}</span>
+            <span class="trigger-desc" id="display-scale-desc">${escapeHtml(activeScaleInfo.desc)}</span>
           </div>
           <span class="trigger-arrow">▼</span>
         </button>
@@ -555,8 +556,8 @@ export class SettingsModal {
         <button type="button" class="settings-dropdown-trigger" id="trigger-drama-level" aria-expanded="false" title="Bấm để chọn mức độ kịch tính">
           <span class="trigger-icon-badge" id="display-drama-icon">${activeDramaInfo.icon || '⚡'}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-drama-title">${this.escapeHtml(activeDramaInfo.title)}</span>
-            <span class="trigger-desc" id="display-drama-desc">${this.escapeHtml(activeDramaInfo.desc)}</span>
+            <span class="trigger-title" id="display-drama-title">${escapeHtml(activeDramaInfo.title)}</span>
+            <span class="trigger-desc" id="display-drama-desc">${escapeHtml(activeDramaInfo.desc)}</span>
           </div>
           <span class="trigger-arrow">▼</span>
         </button>
@@ -619,8 +620,8 @@ export class SettingsModal {
         <button type="button" class="settings-dropdown-trigger" id="trigger-quality-selection" aria-expanded="false" title="Bấm để chọn chất lượng đồ họa">
           <span class="trigger-icon-badge" id="display-quality-icon">${activeQualityInfo.icon || '⚡'}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-quality-title">${this.escapeHtml(activeQualityInfo.title)}</span>
-            <span class="trigger-desc" id="display-quality-desc">${this.escapeHtml(activeQualityInfo.desc)}</span>
+            <span class="trigger-title" id="display-quality-title">${escapeHtml(activeQualityInfo.title)}</span>
+            <span class="trigger-desc" id="display-quality-desc">${escapeHtml(activeQualityInfo.desc)}</span>
           </div>
           <span class="trigger-arrow">▼</span>
         </button>
@@ -725,7 +726,7 @@ export class SettingsModal {
               const isActive = t.id === (config.bgmTrackId || bgmManager.getCurrentTrackId());
               return `
               <button type="button" class="btn-track-pill ${isActive ? 'active' : ''}" data-track-id="${t.id}">
-                ${this.escapeHtml(t.title)}
+                ${escapeHtml(t.title)}
               </button>`;
             }).join('')}
           </div>
@@ -965,14 +966,15 @@ export class SettingsModal {
             ${activeList.persons
               .map((p, idx) => {
                 const isZero = p.weight === 0;
+                const safeId = escapeHtml(p.id);
                 return `
-                  <div class="person-weight-mini-row ${isZero ? 'weight-zero' : ''}" data-person-row="${p.id}">
+                  <div class="person-weight-mini-row ${isZero ? 'weight-zero' : ''}" data-person-row="${safeId}">
                     <span class="person-mini-idx">#${idx + 1}</span>
-                    <span class="person-mini-name">${this.escapeHtml(p.name)}</span>
+                    <span class="person-mini-name">${escapeHtml(p.name)}</span>
                     <span class="person-mini-gender ${p.gender}">${p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác'}</span>
                     <div class="person-mini-controls">
-                      <input type="range" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-slider styled-slider" data-pid="${p.id}" />
-                      <input type="number" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-num-input" data-pid="${p.id}" />
+                      <input type="range" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-slider styled-slider" data-pid="${safeId}" />
+                      <input type="number" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-num-input" data-pid="${safeId}" />
                       ${isZero ? `<span class="badge-weight-zero-sm">x0</span>` : ''}
                     </div>
                   </div>
@@ -985,7 +987,7 @@ export class SettingsModal {
             <span class="advanced-section-title">Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</span>
           </div>
           <div class="paste-content">
-            <textarea id="quips-textarea" class="import-textarea" rows="4">${quips.join('\n')}</textarea>
+            <textarea id="quips-textarea" class="import-textarea" rows="4">${escapeHtml(quips.join('\n'))}</textarea>
             <div class="paste-actions">
               <button id="btn-save-quips" class="btn-pill-action">Lưu câu thoại</button>
               <button id="btn-reset-quips" class="btn-pill-action danger">Khôi phục mặc định</button>
@@ -1000,19 +1002,19 @@ export class SettingsModal {
           <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">1. Khóa mục tiêu (Lock Target):</label>
-              <textarea id="cow-lock-target-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.lockTarget || []).join('\n')}</textarea>
+              <textarea id="cow-lock-target-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.lockTarget || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">2. Kéo cần gạt / Bật máy hút (Pull / Suction):</label>
-              <textarea id="cow-pull-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.pull || []).join('\n')}</textarea>
+              <textarea id="cow-pull-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.pull || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">3. Bắt trúng nạn nhân (Catch Winner):</label>
-              <textarea id="cow-catch-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.catch || []).join('\n')}</textarea>
+              <textarea id="cow-catch-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.catch || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">4. Tạm biệt / Bay đi (Farewell):</label>
-              <textarea id="cow-farewell-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.farewell || []).join('\n')}</textarea>
+              <textarea id="cow-farewell-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.farewell || []).join('\n'))}</textarea>
             </div>
             <div class="paste-actions" style="margin-top: 4px;">
               <button id="btn-save-cow-dialogue" class="btn-pill-action">Lưu thoại Bò</button>
@@ -1782,7 +1784,7 @@ export class SettingsModal {
     const handlePersonWeightChange = (pid: string, rawVal: number) => {
       const val = Math.max(0, Math.min(10, Math.round(rawVal * 2) / 2));
       store.updatePerson(pid, { weight: val });
-      const row = this.container.querySelector(`[data-person-row="${pid}"]`);
+      const row = this.container.querySelector(`[data-person-row="${escapeCssAttr(pid)}"]`);
       if (row) {
         row.classList.toggle('weight-zero', val === 0);
         const badge = row.querySelector('.badge-weight-zero-sm');
@@ -1799,9 +1801,12 @@ export class SettingsModal {
       slider.addEventListener('input', (e) => {
         const target = e.target as HTMLInputElement;
         const pid = target.getAttribute('data-pid');
-        const numInput = this.container.querySelector(`.person-weight-num-input[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (!pid) return;
+        const numInput = this.container.querySelector(
+          `.person-weight-num-input[data-pid="${escapeCssAttr(pid)}"]`
+        ) as HTMLInputElement | null;
         if (numInput) numInput.value = target.value;
-        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+        handlePersonWeightChange(pid, parseFloat(target.value));
       });
     });
 
@@ -1809,9 +1814,12 @@ export class SettingsModal {
       input.addEventListener('change', (e) => {
         const target = e.target as HTMLInputElement;
         const pid = target.getAttribute('data-pid');
-        const slider = this.container.querySelector(`.person-weight-slider[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (!pid) return;
+        const slider = this.container.querySelector(
+          `.person-weight-slider[data-pid="${escapeCssAttr(pid)}"]`
+        ) as HTMLInputElement | null;
         if (slider) slider.value = target.value;
-        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+        handlePersonWeightChange(pid, parseFloat(target.value));
       });
     });
 
@@ -1905,15 +1913,5 @@ export class SettingsModal {
       slider.addEventListener('mouseup', () => { this.isDraggingSlider = false; });
       slider.addEventListener('change', () => { this.isDraggingSlider = false; });
     });
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }

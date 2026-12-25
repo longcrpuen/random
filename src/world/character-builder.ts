@@ -5,6 +5,7 @@ import { store } from '../core/store';
 import type { Person, Gender } from '../core/types';
 import { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
 import { StyleKit } from './style/stylekit';
+import { sanitizeImageUrl } from '../ui/dom-utils';
 
 export { buildCreature, type CreatureKind, type CreatureActor } from './character/creature';
 
@@ -1887,9 +1888,12 @@ export function renderPortrait(person: Person, size: number = 96): Container {
  * Xuất ảnh chân dung dạng data URL (SVG vector) dùng cho thẻ HTML <img> hoặc popup kết quả
  */
 export function renderPortraitDataUrl(person: Person, size: number = 96): string {
-  const customOrAvatar = person.customAvatar || person.avatar || person.avatarUrl;
-  if (customOrAvatar && customOrAvatar.trim().length > 0) {
-    return customOrAvatar;
+  const safeCustomOrAvatar =
+    sanitizeImageUrl(person.customAvatar) ||
+    sanitizeImageUrl(person.avatar) ||
+    sanitizeImageUrl(person.avatarUrl);
+  if (safeCustomOrAvatar) {
+    return safeCustomOrAvatar;
   }
   if (person.presetId && person.presetId !== 'default') {
     const preset = getPresetById(person.presetId);

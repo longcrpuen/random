@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * Công cụ kiểm tra tràn text và tràn viewport toàn ứng dụng (Anti-Overflow Audit)
  * Tự động gắn vào window.__overflowAudit() trong môi trường dev & test.
@@ -131,7 +132,7 @@ function getCleanRect(el: HTMLElement) {
   };
 }
 
-// Gắn tự động vào window
-if (typeof window !== 'undefined') {
+// Gắn tự động vào window chỉ trong môi trường dev & test
+if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'test')) {
   (window as unknown as { __overflowAudit: typeof overflowAudit }).__overflowAudit = overflowAudit;
 }

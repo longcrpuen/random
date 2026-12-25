@@ -1,12 +1,13 @@
+/// <reference types="vite/client" />
 import { store } from '../core/store';
 import { modeRegistry } from '../modes/registry';
 import { globalEventBus } from '../core/event-bus';
 import { ListModal } from './list-modal';
 import { SettingsModal } from './settings-modal';
 import { ResultModal } from './result-modal';
-import { CharacterMatrixModal } from './character-matrix-modal';
-import { StyleInspectorModal } from './style-inspector-modal';
-import { LayerAuditModal } from './layer-audit-modal';
+import type { CharacterMatrixModal } from './character-matrix-modal';
+import type { StyleInspectorModal } from './style-inspector-modal';
+import type { LayerAuditModal } from './layer-audit-modal';
 import type { PickResult, PickConditionMode, Config } from '../core/types';
 export type AppConfig = Config;
 import { replaceSelectWithDropdown, CustomDropdown } from './custom-dropdown';
@@ -15,11 +16,45 @@ import { icons } from './icons';
 import { engine, PickEngine, NoEligibleError, NoModeEnabledError } from '../core/engine';
 import { isModeDisabled } from '../core/config';
 import { getChoreoTimeScale, resetChoreoTimeScale } from '../core/choreo';
-import { perfHUD } from './perf-hud';
+import type { PerfHUD } from './perf-hud';
 import { stage } from '../world/stage';
 import { BUILD_INFO } from '../core/build-info';
-import './overflow-audit';
 import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
+import { escapeHtml } from './dom-utils';
+
+function isInteractiveKeyboardTarget(node: unknown): boolean {
+  let cur = node as HTMLElement | null;
+  while (cur && typeof cur.tagName === 'string') {
+    const tag = cur.tagName.toLowerCase();
+    if (
+      tag === 'input' ||
+      tag === 'textarea' ||
+      tag === 'select' ||
+      tag === 'button' ||
+      (tag === 'a' && typeof cur.hasAttribute === 'function' && cur.hasAttribute('href'))
+    ) {
+      return true;
+    }
+    const contentEditable =
+      typeof cur.getAttribute === 'function' ? cur.getAttribute('contenteditable') : null;
+    if (contentEditable === 'true' || cur.isContentEditable) {
+      return true;
+    }
+    const role = typeof cur.getAttribute === 'function' ? cur.getAttribute('role') : null;
+    if (role === 'combobox' || role === 'option' || role === 'listbox') {
+      return true;
+    }
+    if (
+      cur.classList &&
+      typeof cur.classList.contains === 'function' &&
+      cur.classList.contains('custom-dropdown-portal')
+    ) {
+      return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
 
 /**
  * 4T-02: Định dạng nhãn hiển thị cho nút "Ghép: ..." duy nhất trên thanh điều khiển dưới
@@ -93,9 +128,10 @@ export class UIOverlay {
   private listModal: ListModal;
   private settingsModal: SettingsModal;
   private resultModal: ResultModal;
-  private matrixModal: CharacterMatrixModal;
-  private styleInspectorModal: StyleInspectorModal;
-  private layerAuditModal: LayerAuditModal;
+  private matrixModal: CharacterMatrixModal | null = null;
+  private styleInspectorModal: StyleInspectorModal | null = null;
+  private layerAuditModal: LayerAuditModal | null = null;
+  private perfHudRef: PerfHUD | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -111,9 +147,6 @@ export class UIOverlay {
     }
     this.modalHost = host;
 
-    this.styleInspectorModal = new StyleInspectorModal(this.modalHost);
-    this.matrixModal = new CharacterMatrixModal(this.modalHost);
-    this.layerAuditModal = new LayerAuditModal(this.modalHost);
     this.listModal = new ListModal(this.modalHost);
     this.settingsModal = new SettingsModal(this.modalHost);
     this.resultModal = new ResultModal(this.modalHost, {
@@ -133,6 +166,10 @@ export class UIOverlay {
   public init(): void {
     // Đăng ký container với Engine
     PickEngine.setContainer(this.container);
+
+    if (import.meta.env.DEV) {
+      void import('./overflow-audit');
+    }
 
     this.render();
 
@@ -184,33 +221,24 @@ export class UIOverlay {
         }
       }
 
-      if (e.key === 'F4') {
-        e.preventDefault();
-        if (this.styleInspectorModal.isOpen) {
-          this.styleInspectorModal.close();
-        } else {
-          this.closeAllModals();
-          this.styleInspectorModal.show();
+      if (import.meta.env.DEV) {
+        if (e.key === 'F4') {
+          e.preventDefault();
+          void this.toggleStyleInspector();
+          return;
         }
-        return;
-      }
 
-      if (e.key === 'F3') {
-        e.preventDefault();
-        if (this.matrixModal.isOpen) {
-          this.matrixModal.close();
-        } else {
-          this.closeAllModals();
-          this.matrixModal.show();
+        if (e.key === 'F3') {
+          e.preventDefault();
+          void this.toggleCharacterMatrix();
+          return;
         }
-        return;
-      }
 
-      if (e.key === 'F8') {
-        e.preventDefault();
-        perfHUD.toggle();
-        this.render();
-        return;
+        if (e.key === 'F8') {
+          e.preventDefault();
+          void this.togglePerfHud();
+          return;
+        }
       }
 
       // Phím Space hoặc Enter để bốc nhanh
@@ -218,19 +246,23 @@ export class UIOverlay {
         if (
           this.listModal.isOpen ||
           this.settingsModal.isOpen ||
-          this.matrixModal.isOpen ||
-          this.styleInspectorModal.isOpen ||
-          this.layerAuditModal.isOpen ||
-          this.resultModal.isOpen
+          this.matrixModal?.isOpen ||
+          this.styleInspectorModal?.isOpen ||
+          this.layerAuditModal?.isOpen ||
+          this.resultModal.isOpen ||
+          pickStatsModal.isOpen
         ) {
           return;
         }
-        const activeTag = document.activeElement?.tagName.toLowerCase();
-        if (activeTag !== 'input' && activeTag !== 'textarea') {
-          e.preventDefault();
-          this.closeAllPopoversAndBlur();
-          this.handlePick();
+        if (
+          isInteractiveKeyboardTarget(document.activeElement) ||
+          isInteractiveKeyboardTarget(e.target)
+        ) {
+          return;
         }
+        e.preventDefault();
+        this.closeAllPopoversAndBlur();
+        this.handlePick();
       }
     };
 
@@ -307,10 +339,10 @@ export class UIOverlay {
     if (this.listModal.isOpen) this.listModal.close();
     if (this.settingsModal.isOpen) this.settingsModal.close();
     if (this.resultModal.isOpen) this.resultModal.close();
-    if (this.matrixModal.isOpen) this.matrixModal.close();
-    if (this.styleInspectorModal.isOpen) this.styleInspectorModal.close();
-    if (this.layerAuditModal.isOpen) this.layerAuditModal.close();
-    if ((pickStatsModal as any).isOpen) pickStatsModal.close();
+    if (this.matrixModal?.isOpen) this.matrixModal.close();
+    if (this.styleInspectorModal?.isOpen) this.styleInspectorModal.close();
+    if (this.layerAuditModal?.isOpen) this.layerAuditModal.close();
+    if (pickStatsModal.isOpen) pickStatsModal.close();
   }
 
   private destroyActiveDropdowns(): void {
@@ -340,10 +372,11 @@ export class UIOverlay {
     this.listModal.close();
     this.settingsModal.close();
     this.resultModal.destroy();
-    this.matrixModal.close();
-    this.styleInspectorModal.close();
-    this.layerAuditModal.close();
-    perfHUD.destroy();
+    this.matrixModal?.close();
+    this.styleInspectorModal?.close();
+    this.layerAuditModal?.close();
+    pickStatsModal.destroy();
+    this.perfHudRef?.destroy();
   }
 
   /**
@@ -356,7 +389,7 @@ export class UIOverlay {
     const toast = document.createElement('div');
     toast.id = 'ui-cute-toast';
     toast.className = 'cute-toast-banner animate-pop';
-    toast.innerHTML = `<span class="toast-sparkle">${icons.sparkle}</span> <span>${this.escapeHtml(msg)}</span>`;
+    toast.innerHTML = `<span class="toast-sparkle">${icons.sparkle}</span> <span>${escapeHtml(msg)}</span>`;
     document.body.appendChild(toast);
 
     setTimeout(() => {
@@ -617,7 +650,7 @@ export class UIOverlay {
           <h1 class="game-title">Ai Bị Hút?</h1>
         </div>
         <button id="btn-open-list-modal" class="btn-header-pill" title="Quản lý danh sách thành viên">
-          ${icons.list} <span class="header-btn-text">${this.escapeHtml(cleanListName)}</span>
+          ${icons.list} <span class="header-btn-text">${escapeHtml(cleanListName)}</span>
         </button>
         <button id="btn-open-settings-modal" class="btn-header-pill" title="Cài đặt trò chơi">
           ${icons.settings} <span class="header-btn-text">Cài đặt</span>
@@ -646,6 +679,9 @@ export class UIOverlay {
             <button id="btn-open-pick-stats" class="debug-dropdown-item">
               📊 Thống Kê Bốc
             </button>
+            ${
+              import.meta.env.DEV
+                ? `
             <button id="btn-open-style-inspector" class="debug-dropdown-item">
               ${icons.palette} Soi Phong Cách (F4)
             </button>
@@ -659,12 +695,15 @@ export class UIOverlay {
               ${icons.debug} Soi Nhân Vật (F3)
             </button>
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
-              ${perfHUD.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
+              ${this.perfHudRef?.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
             </button>
+            `
+                : ''
+            }
           </div>
         </div>
-        <span class="mode-badge" title="Chế độ hiện tại">${currentModeName}</span>
-        <span id="fps-badge" class="fps-badge" title="Tốc độ khung hình (Bấm để bật/tắt HUD Hiệu Năng F8)" style="cursor: pointer;">60 FPS</span>
+        <span class="mode-badge" title="Chế độ hiện tại">${escapeHtml(currentModeName)}</span>
+        <span id="fps-badge" class="fps-badge" title="${import.meta.env.DEV ? 'Tốc độ khung hình (Bấm để bật/tắt HUD Hiệu Năng F8)' : 'Tốc độ khung hình'}" style="${import.meta.env.DEV ? 'cursor: pointer;' : ''}">60 FPS</span>
       </header>
     `;
 
@@ -727,9 +766,9 @@ export class UIOverlay {
                       : m.id === 'aura-dog'
                       ? icons.dog
                       : icons.sparkle;
-                  return `<option value="${m.id}" data-icon="${this.escapeHtml(modeIcon)}" ${
+                  return `<option value="${escapeHtml(m.id)}" data-icon="${escapeHtml(modeIcon)}" ${
                     state.config.modeSelection === m.id ? 'selected' : ''
-                  } ${isOff ? 'disabled' : ''}>${m.name}${isOff ? ' (đang tắt)' : ''}</option>`;
+                  } ${isOff ? 'disabled' : ''}>${escapeHtml(m.name)}${isOff ? ' (đang tắt)' : ''}</option>`;
                 })
                 .join('')}
             </select>
@@ -805,7 +844,7 @@ export class UIOverlay {
             <div class="drawer-person-row alive ${isWeightZero ? 'weight-zero' : ''}">
               <span class="drawer-gender-icon ${genderClass}">${genderLabel}</span>
               ${avatarBadge}
-              <span class="drawer-person-name">${this.escapeHtml(p.name)}</span>
+              <span class="drawer-person-name">${escapeHtml(p.name)}</span>
               ${isWeightZero ? `<span class="badge-weight-zero-sm">x0</span>` : p.weight > 1 ? `<span class="drawer-weight-badge">x${p.weight}</span>` : ''}
             </div>
           `;
@@ -820,8 +859,8 @@ export class UIOverlay {
           return `
             <div class="drawer-person-row dead">
               <span class="drawer-round-badge">${roundText}</span>
-              <span class="drawer-person-name strike">${this.escapeHtml(p.name)}</span>
-              <button class="btn-drawer-revive-one" data-revive-id="${p.id}" title="Hồi sinh người này">
+              <span class="drawer-person-name strike">${escapeHtml(p.name)}</span>
+              <button class="btn-drawer-revive-one" data-revive-id="${escapeHtml(p.id)}" title="Hồi sinh người này">
                 ${icons.refresh}
               </button>
             </div>
@@ -936,61 +975,58 @@ export class UIOverlay {
       };
     }
 
-    const openStyleInspectorBtn = document.getElementById('btn-open-style-inspector');
-    if (openStyleInspectorBtn) {
-      openStyleInspectorBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        this.closeAllModals();
-        this.styleInspectorModal.show();
-      };
-    }
+    if (import.meta.env.DEV) {
+      const openStyleInspectorBtn = document.getElementById('btn-open-style-inspector');
+      if (openStyleInspectorBtn) {
+        openStyleInspectorBtn.onclick = () => {
+          this.isDebugMenuOpen = false;
+          void this.toggleStyleInspector(true);
+        };
+      }
 
-    const openLayerAuditBtn = document.getElementById('btn-open-layer-audit');
-    if (openLayerAuditBtn) {
-      openLayerAuditBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        this.closeAllModals();
-        this.layerAuditModal.show();
-      };
-    }
+      const openLayerAuditBtn = document.getElementById('btn-open-layer-audit');
+      if (openLayerAuditBtn) {
+        openLayerAuditBtn.onclick = () => {
+          this.isDebugMenuOpen = false;
+          void this.openLayerAudit();
+        };
+      }
 
-    const openBackdropBtn = document.getElementById('btn-open-backdrop-debug');
-    if (openBackdropBtn) {
-      openBackdropBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        const labBtn = document.getElementById('btn-backdrop-lab-trigger');
-        if (labBtn) {
-          labBtn.click();
-        } else if (typeof window !== 'undefined') {
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6' }));
-        }
-      };
-    }
+      const openBackdropBtn = document.getElementById('btn-open-backdrop-debug');
+      if (openBackdropBtn) {
+        openBackdropBtn.onclick = () => {
+          this.isDebugMenuOpen = false;
+          const labBtn = document.getElementById('btn-backdrop-lab-trigger');
+          if (labBtn) {
+            labBtn.click();
+          } else if (typeof window !== 'undefined') {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6' }));
+          }
+        };
+      }
 
-    const openMatrixBtn = document.getElementById('btn-open-matrix-modal');
-    if (openMatrixBtn) {
-      openMatrixBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        this.closeAllModals();
-        this.matrixModal.show();
-      };
-    }
+      const openMatrixBtn = document.getElementById('btn-open-matrix-modal');
+      if (openMatrixBtn) {
+        openMatrixBtn.onclick = () => {
+          this.isDebugMenuOpen = false;
+          void this.toggleCharacterMatrix(true);
+        };
+      }
 
-    const togglePerfHudBtn = document.getElementById('btn-toggle-perf-hud');
-    if (togglePerfHudBtn) {
-      togglePerfHudBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        perfHUD.toggle();
-        this.render();
-      };
-    }
+      const togglePerfHudBtn = document.getElementById('btn-toggle-perf-hud');
+      if (togglePerfHudBtn) {
+        togglePerfHudBtn.onclick = () => {
+          this.isDebugMenuOpen = false;
+          void this.togglePerfHud();
+        };
+      }
 
-    const fpsBadgeEl = document.getElementById('fps-badge');
-    if (fpsBadgeEl) {
-      fpsBadgeEl.onclick = () => {
-        perfHUD.toggle();
-        this.render();
-      };
+      const fpsBadgeEl = document.getElementById('fps-badge');
+      if (fpsBadgeEl) {
+        fpsBadgeEl.onclick = () => {
+          void this.togglePerfHud();
+        };
+      }
     }
 
     // 2. Bottom bar events
@@ -1418,7 +1454,7 @@ export class UIOverlay {
               <div class="drawer-person-row alive ${isWeightZero ? 'weight-zero' : ''}">
                 <span class="drawer-gender-icon ${genderClass}">${genderLabel}</span>
                 ${avatarBadge}
-                <span class="drawer-person-name">${this.escapeHtml(p.name)}</span>
+                <span class="drawer-person-name">${escapeHtml(p.name)}</span>
                 ${isWeightZero ? `<span class="badge-weight-zero-sm">x0</span>` : p.weight > 1 ? `<span class="drawer-weight-badge">x${p.weight}</span>` : ''}
               </div>
             `;
@@ -1433,8 +1469,8 @@ export class UIOverlay {
             return `
               <div class="drawer-person-row dead">
                 <span class="drawer-round-badge">${roundText}</span>
-                <span class="drawer-person-name strike">${this.escapeHtml(p.name)}</span>
-                <button class="btn-drawer-revive-one" data-revive-id="${p.id}" title="Hồi sinh người này">
+                <span class="drawer-person-name strike">${escapeHtml(p.name)}</span>
+                <button class="btn-drawer-revive-one" data-revive-id="${escapeHtml(p.id)}" title="Hồi sinh người này">
                   ${icons.refresh}
                 </button>
               </div>
@@ -1460,16 +1496,54 @@ export class UIOverlay {
 
   private showPickStatsModal(): void {
     this.closeAllModals();
-    pickStatsModal.show();
+    pickStatsModal.open(this.modalHost);
   }
 
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  private async toggleStyleInspector(forceOpen = false): Promise<void> {
+    if (!import.meta.env.DEV) return;
+    if (!this.styleInspectorModal) {
+      const { StyleInspectorModal } = await import('./style-inspector-modal');
+      this.styleInspectorModal = new StyleInspectorModal(this.modalHost);
+    }
+    if (!forceOpen && this.styleInspectorModal.isOpen) {
+      this.styleInspectorModal.close();
+    } else {
+      this.closeAllModals();
+      this.styleInspectorModal.show();
+    }
+  }
+
+  private async toggleCharacterMatrix(forceOpen = false): Promise<void> {
+    if (!import.meta.env.DEV) return;
+    if (!this.matrixModal) {
+      const { CharacterMatrixModal } = await import('./character-matrix-modal');
+      this.matrixModal = new CharacterMatrixModal(this.modalHost);
+    }
+    if (!forceOpen && this.matrixModal.isOpen) {
+      this.matrixModal.close();
+    } else {
+      this.closeAllModals();
+      this.matrixModal.show();
+    }
+  }
+
+  private async openLayerAudit(): Promise<void> {
+    if (!import.meta.env.DEV) return;
+    if (!this.layerAuditModal) {
+      const { LayerAuditModal } = await import('./layer-audit-modal');
+      this.layerAuditModal = new LayerAuditModal(this.modalHost);
+    }
+    this.closeAllModals();
+    this.layerAuditModal.show();
+  }
+
+  private async togglePerfHud(): Promise<void> {
+    if (!import.meta.env.DEV) return;
+    if (!this.perfHudRef) {
+      const { perfHUD } = await import('./perf-hud');
+      this.perfHudRef = perfHUD;
+    }
+    this.perfHudRef.toggle();
+    this.render();
   }
 }

@@ -12,7 +12,11 @@ export interface PickConditionOptions {
  */
 export function secureRandomFloat(): number {
   const buf = new Uint32Array(2);
-  crypto.getRandomValues(buf);
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj?.getRandomValues) {
+    throw new Error('Web Crypto API is unavailable');
+  }
+  cryptoObj.getRandomValues(buf);
   // Kết hợp 21 bit từ buf[0] và 32 bit từ buf[1] tạo 53 bit ngẫu nhiên
   const high = buf[0]! & 0x1fffff;
   const low = buf[1]!;

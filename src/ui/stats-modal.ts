@@ -2,18 +2,38 @@ import { store } from '../core/store';
 import { PickEngine } from '../core/engine';
 import type { Person, PickResult } from '../core/types';
 import { DOM_Z_INDEX } from '../core/layer-registry';
+import { escapeHtml } from './dom-utils';
 
 export class PickStatsModal {
+  private host: HTMLElement | null = null;
   private backdrop: HTMLElement | null = null;
+  public isOpen = false;
+  private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
   private simResults: Array<{ person: Person; count: number; pct: number }> | null = null;
   private simSummary: { total: number; mean: number; stdDev: number; isFair: boolean } | null = null;
 
-  public show(): void {
-    this.close();
+  constructor(host?: HTMLElement) {
+    this.host = host ?? null;
+  }
 
-    if (typeof document !== 'undefined' && document.body) {
+  public show(host?: HTMLElement): void {
+    this.open(host);
+  }
+
+  public open(host?: HTMLElement): void {
+    this.close();
+    if (host) {
+      this.host = host;
+    }
+
+    if (typeof document === 'undefined') return;
+
+    if (document.body) {
       document.body.classList.add('modal-open');
     }
+
+    const mountTarget = this.host || document.getElementById('modal-host') || document.body;
+    if (!mountTarget) return;
 
     const backdrop = document.createElement('div');
     backdrop.id = 'pick-stats-modal';
@@ -36,15 +56,32 @@ export class PickStatsModal {
     `;
 
     this.backdrop = backdrop;
+    this.isOpen = true;
     this.render();
-    document.body.appendChild(backdrop);
+    mountTarget.appendChild(backdrop);
 
     backdrop.onclick = (e) => {
       if (e.target === backdrop) this.close();
     };
+
+    if (typeof window !== 'undefined') {
+      this.keydownHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.close();
+        }
+      };
+      window.addEventListener('keydown', this.keydownHandler, true);
+    }
   }
 
   public close(): void {
+    this.isOpen = false;
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler, true);
+      this.keydownHandler = null;
+    }
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
@@ -52,6 +89,10 @@ export class PickStatsModal {
       this.backdrop.parentElement.removeChild(this.backdrop);
     }
     this.backdrop = null;
+  }
+
+  public destroy(): void {
+    this.close();
   }
 
   private render(): void {
@@ -110,7 +151,7 @@ export class PickStatsModal {
           <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
             <td style="padding: 8px 10px; font-weight: 800; color: #6B3A5B; text-align: center;">#${idx + 1}</td>
             <td style="padding: 8px 10px;">
-              <div style="font-weight: 700; color: #4A154B;">${this.escapeHtml(item.person.name)}</div>
+              <div style="font-weight: 700; color: #4A154B;">${escapeHtml(item.person.name)}</div>
               <div style="font-size: 11px; opacity: 0.7;">${genderBadge} · Hệ số: ${item.person.weight}</div>
             </td>
             <td style="padding: 8px 10px; text-align: center; font-weight: 800; color: #2B1224;">
@@ -138,7 +179,7 @@ export class PickStatsModal {
               const winnerChips = res.chosen
                 .map(
                   (w) =>
-                    `<span style="display: inline-block; background: #FFE5EC; color: #6B3A5B; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 700; border: 1.5px solid #FF8FAB; margin: 2px 3px 2px 0;">${this.escapeHtml(
+                    `<span style="display: inline-block; background: #FFE5EC; color: #6B3A5B; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 700; border: 1.5px solid #FF8FAB; margin: 2px 3px 2px 0;">${escapeHtml(
                       w.name
                     )}</span>`
                 )
@@ -146,7 +187,7 @@ export class PickStatsModal {
               return `
                 <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
                   <td style="padding: 8px 10px; font-weight: 800; color: #6B3A5B; text-align: center;">Vòng ${res.round}</td>
-                  <td style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #2EC4B6;">${this.escapeHtml(res.modeName || res.modeId)}</td>
+                  <td style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #2EC4B6;">${escapeHtml(res.modeName || res.modeId)}</td>
                   <td style="padding: 8px 10px;">${winnerChips}</td>
                   <td style="padding: 8px 10px; font-size: 11px; opacity: 0.7; text-align: right;">${timeStr}</td>
                 </tr>
@@ -161,7 +202,7 @@ export class PickStatsModal {
         const diffSign = s.diffPct > 0 ? `+${s.diffPct.toFixed(1)}%` : `${s.diffPct.toFixed(1)}%`;
         return `
           <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
-            <td style="padding: 7px 10px; font-weight: 700; color: #4A154B;">${this.escapeHtml(s.name)}</td>
+            <td style="padding: 7px 10px; font-weight: 700; color: #4A154B;">${escapeHtml(s.name)}</td>
             <td style="padding: 7px 10px; text-align: center;">${s.weight}</td>
             <td style="padding: 7px 10px; text-align: center;">${s.expectedPct.toFixed(1)}%</td>
             <td style="padding: 7px 10px; text-align: center;"><strong>${s.actualCount}</strong> (${s.actualPct.toFixed(1)}%)</td>
@@ -179,12 +220,12 @@ export class PickStatsModal {
         .map((r) => {
           const barH = Math.max(6, Math.round((r.count / maxSimCount) * 70));
           return `
-            <div style="flex: 1; min-width: 22px; max-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px;" title="${this.escapeHtml(r.person.name)}: ${r.count} lần (${r.pct.toFixed(1)}%)">
+            <div style="flex: 1; min-width: 22px; max-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px;" title="${escapeHtml(r.person.name)}: ${r.count} lần (${r.pct.toFixed(1)}%)">
               <span style="font-size: 10px; font-weight: 700; color: #6B3A5B;">${r.count}</span>
               <div style="width: 100%; height: 75px; display: flex; align-items: flex-end; justify-content: center; background: rgba(107, 58, 91, 0.05); border-radius: 4px;">
                 <div style="width: 80%; height: ${barH}px; background: #98E4D6; border: 1.5px solid #2EC4B6; border-radius: 4px 4px 0 0;"></div>
               </div>
-              <span style="font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40px; color: #555;">${this.escapeHtml(r.person.name)}</span>
+              <span style="font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40px; color: #555;">${escapeHtml(r.person.name)}</span>
             </div>
           `;
         })
@@ -448,16 +489,6 @@ export class PickStatsModal {
     };
 
     this.render();
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }
 

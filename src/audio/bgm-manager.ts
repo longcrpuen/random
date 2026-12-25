@@ -14,6 +14,8 @@ export class BGMManager {
   private unlocked: boolean = false;
   private unlockBound: boolean = false;
   private fadeInterval: number | null = null;
+  private fadeOutTimeout: ReturnType<typeof setTimeout> | null = null;
+  private fadeOutResolve: (() => void) | null = null;
 
   constructor() {
     // Không tự kích hoạt trong môi trường SSR/Node.js
@@ -248,6 +250,15 @@ export class BGMManager {
       clearInterval(this.fadeInterval);
       this.fadeInterval = null;
     }
+    if (this.fadeOutTimeout !== null) {
+      clearTimeout(this.fadeOutTimeout);
+      this.fadeOutTimeout = null;
+    }
+    if (this.fadeOutResolve !== null) {
+      const pendingResolve = this.fadeOutResolve;
+      this.fadeOutResolve = null;
+      pendingResolve();
+    }
     this.stopSynthLoop();
     if (this.audioElement) {
       try {
@@ -293,8 +304,9 @@ export class BGMManager {
     if (this.masterGain && this.audioCtx) {
       try {
         const now = this.audioCtx.currentTime;
+        const safeTarget = Math.max(0.0001, targetGain);
         this.masterGain.gain.setValueAtTime(0.0001, now);
-        this.masterGain.gain.exponentialRampToValueAtTime(targetGain, now + durationMs / 1000);
+        this.masterGain.gain.exponentialRampToValueAtTime(safeTarget, now + durationMs / 1000);
       } catch {
         this.masterGain.gain.value = targetGain;
       }
@@ -307,6 +319,24 @@ export class BGMManager {
         resolve();
         return;
       }
+
+      if (this.fadeOutTimeout !== null) {
+        clearTimeout(this.fadeOutTimeout);
+        this.fadeOutTimeout = null;
+      }
+      if (this.fadeOutResolve !== null) {
+        const prevResolve = this.fadeOutResolve;
+        this.fadeOutResolve = null;
+        prevResolve();
+      }
+      this.fadeOutResolve = resolve;
+
+      const finishFadeOut = () => {
+        const cb = this.fadeOutResolve;
+        this.fadeOutResolve = null;
+        this.stop();
+        cb?.();
+      };
 
       if (this.audioElement) {
         const startVol = this.audioElement.volume;
@@ -321,26 +351,24 @@ export class BGMManager {
           if (progress >= 1) {
             if (this.fadeInterval !== null) clearInterval(this.fadeInterval);
             this.fadeInterval = null;
-            this.stop();
-            resolve();
+            finishFadeOut();
           }
         }, 50);
       } else if (this.masterGain && this.audioCtx) {
         try {
           const now = this.audioCtx.currentTime;
-          this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+          const startGain = Math.max(0.0001, this.masterGain.gain.value);
+          this.masterGain.gain.setValueAtTime(startGain, now);
           this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
-          setTimeout(() => {
-            this.stop();
-            resolve();
+          this.fadeOutTimeout = setTimeout(() => {
+            this.fadeOutTimeout = null;
+            finishFadeOut();
           }, durationMs);
         } catch {
-          this.stop();
-          resolve();
+          finishFadeOut();
         }
       } else {
-        this.stop();
-        resolve();
+        finishFadeOut();
       }
     });
   }
@@ -426,34 +454,50 @@ export class BGMManager {
 
       this.audioElement.volume = withFadeIn ? 0.05 : this.volume;
 
-      this.audioElement.onerror = (e) => {
+      const audioEl = this.audioElement;
+      audioEl.onerror = (e) => {
         console.warn('[BGM] Lỗi tải file âm thanh:', url, e);
-        this.isPlaying = false;
+        audioEl.onerror = null;
+        audioEl.onended = null;
+        try {
+          audioEl.pause();
+          audioEl.src = '';
+        } catch {
+          // ignore cleanup error
+        }
+        if (this.audioElement === audioEl) {
+          this.audioElement = null;
+        }
+        if (!this.isEnabled) {
+          this.isPlaying = false;
+          return;
+        }
+        this.isPlaying = true;
         // Fallback sang synth nếu file không tải được
         this.playSynthTrack('neu-lofi', withFadeIn);
       };
 
-      const playPromise = this.audioElement.play();
+      const playPromise = audioEl.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
+            if (this.audioElement !== audioEl) return;
             this.isPlaying = true;
             if (withFadeIn) this.fadeIn(2500);
-            else if (this.audioElement) this.audioElement.volume = this.volume;
+            else audioEl.volume = this.volume;
           })
           .catch((err) => {
+            if (this.audioElement !== audioEl) return;
             // Trình duyệt chặn autoplay khi chưa có tương tác (đặc biệt trên domain mới như Netlify)
             console.info('[BGM] Trình duyệt chặn Autoplay có tiếng, kích hoạt Muted-Buffer + Unlock tương tác:', err);
             this.isPlaying = false;
 
             // Chiến lược 1: Thử phát muted ngay để trình duyệt buffer stream file m4a trước mà không bị chặn
-            if (this.audioElement) {
-              try {
-                this.audioElement.muted = true;
-                this.audioElement.play().catch(() => {});
-              } catch {
-                // ignore
-              }
+            try {
+              audioEl.muted = true;
+              audioEl.play().catch(() => {});
+            } catch {
+              // ignore
             }
 
             // Chiến lược 2: Đăng ký unlock ngay khi người dùng chạm, click hoặc scroll
@@ -461,12 +505,19 @@ export class BGMManager {
           });
       }
     } catch {
+      this.audioElement = null;
+      if (!this.isEnabled) {
+        this.isPlaying = false;
+        return;
+      }
+      this.isPlaying = true;
       // Fallback sang synth nếu file không tải được
       this.playSynthTrack('neu-lofi', withFadeIn);
     }
   }
 
   private playSynthTrack(preset: 'neu-lofi' | 'tokt-upbeat' | 'sakura-musicbox', withFadeIn: boolean): void {
+    this.stopSynthLoop();
     if (!this.isEnabled) return;
     const ctx = this.ensureAudioContext();
     if (!ctx || !this.masterGain) return;
@@ -478,7 +529,7 @@ export class BGMManager {
     if (withFadeIn) {
       this.fadeIn(2500);
     } else {
-      this.masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.volume), ctx.currentTime);
     }
 
     let step = 0;
@@ -501,7 +552,6 @@ export class BGMManager {
     // 3. Sakura Musicbox: Pentatonic Nhật Bản (Insen scale: C, Db, F, G, Bb) thanh tao
     const sakuraNotes = [523.25, 554.37, 698.46, 783.99, 932.33, 1046.5, 783.99, 698.46];
 
-    this.stopSynthLoop();
     this.synthInterval = window.setInterval(() => {
       if (!this.isPlaying || !this.audioCtx || !this.masterGain) return;
       if (this.audioCtx.state !== 'running') return;
@@ -560,7 +610,7 @@ export class BGMManager {
       filter.frequency.setValueAtTime(isBell ? freq : 1200, now);
 
       noteGain.gain.setValueAtTime(0.0001, now);
-      noteGain.gain.linearRampToValueAtTime(gainLevel, now + 0.02);
+      noteGain.gain.linearRampToValueAtTime(Math.max(0.0001, gainLevel), now + 0.02);
       noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(filter);

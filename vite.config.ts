@@ -32,22 +32,36 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: (id) => {
-          if (id.includes('node_modules/pixi.js') || id.includes('node_modules/@pixi')) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('node_modules/pixi.js') || normalized.includes('node_modules/@pixi')) {
             return 'vendor-pixi';
           }
-          if (id.includes('src/modes/tsunami')) {
+          if (
+            normalized.includes('/src/core/') ||
+            normalized.includes('/src/audio/') ||
+            normalized.includes('/src/custom/') ||
+            normalized.includes('/src/modes/registry') ||
+            normalized.includes('/src/ui/surprise-roulette') ||
+            normalized.includes('/src/ui/dom-utils')
+          ) {
+            return 'app-core';
+          }
+          if (normalized.includes('/src/world/') || normalized.includes('/src/rendering/')) {
+            return 'app-world';
+          }
+          if (normalized.includes('/src/modes/tsunami/')) {
             return 'mode-tsunami';
           }
-          if (id.includes('src/modes/ufo')) {
+          if (normalized.includes('/src/modes/ufo/')) {
             return 'mode-ufo';
           }
-          if (id.includes('src/modes/pelican')) {
+          if (normalized.includes('/src/modes/pelican/')) {
             return 'mode-pelican';
           }
-          if (id.includes('src/modes/claw')) {
+          if (normalized.includes('/src/modes/claw/')) {
             return 'mode-claw';
           }
-          if (id.includes('src/modes/aura-dog')) {
+          if (normalized.includes('/src/modes/aura-dog/')) {
             return 'mode-aura-dog';
           }
         },

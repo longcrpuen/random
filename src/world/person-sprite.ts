@@ -435,7 +435,14 @@ export class PersonSprite implements Actor {
         this.built.rightForearm.rotation = angles.rightForearmRot ?? 0;
       }
       if (this.built.phoneGfx) {
-        this.built.phoneGfx.visible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+        const phoneVisible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+        this.built.phoneGfx.visible = phoneVisible;
+        if (phoneVisible) {
+          this.built.rightArm.zIndex = 95;
+          this.built.bodyContainer.sortableChildren = true;
+        } else {
+          this.built.rightArm.zIndex = angles.armLayerRight === 'front' ? 70 : 20;
+        }
       }
       this.built.leftLeg.rotation = angles.leftLegRot;
       this.built.rightLeg.rotation = angles.rightLegRot;
@@ -1267,7 +1274,14 @@ export class PersonSprite implements Actor {
         this.built.rightForearm.rotation = angles.rightForearmRot ?? 0;
       }
       if (this.built.phoneGfx) {
-        this.built.phoneGfx.visible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+        const phoneVisible = (angles.renderPhone ?? false) && !this.built.isCustomAvatar;
+        this.built.phoneGfx.visible = phoneVisible;
+        if (phoneVisible) {
+          this.built.rightArm.zIndex = 95;
+          this.built.bodyContainer.sortableChildren = true;
+        } else {
+          this.built.rightArm.zIndex = angles.armLayerRight === 'front' ? 70 : 20;
+        }
       }
       this.built.headContainer.rotation = this.curHeadRot;
 
@@ -1355,6 +1369,10 @@ export class PersonSprite implements Actor {
       nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
       nextLeftLegZ = CHARACTER_Z_LAYERS.FRONT_LEG;
       nextRightLegZ = CHARACTER_Z_LAYERS.BACK_LEG;
+    } else if (this.built.phoneGfx?.visible) {
+      // Preserve raised phone-calling arm zIndex above head/accessory (lines 437 & 1269)
+      nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
+      nextRightArmZ = 95;
     } else if (this.currentPose === 'holdSkirt' || this.femaleHoldingSkirt) {
       nextLeftArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;
       nextRightArmZ = CHARACTER_Z_LAYERS.FRONT_ARM;

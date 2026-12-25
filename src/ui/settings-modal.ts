@@ -20,7 +20,7 @@ import {
   getSeasonThumbTargetScreenCenter,
 } from '../world/scene/seasonal-surge';
 import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
-import { escapeHtml, escapeCssAttr } from './dom-utils';
+import { escapeHtml, escapeCssAttr, installFocusTrap } from './dom-utils';
 
 const SEASON_ORDER: SeasonThemeId[] = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_ICONS: Record<SeasonThemeId, string> = {
@@ -41,6 +41,8 @@ export class SettingsModal {
   public isOpen: boolean = false;
   private isDraggingSlider: boolean = false;
   private isInternalUpdate: boolean = false;
+  private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private cleanupFocusTrap: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -150,19 +152,52 @@ export class SettingsModal {
   }
 
   public open(): void {
+    this.teardownKeyboardGuards();
+    this.isDraggingSlider = false;
     this.isOpen = true;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.add('modal-open');
     }
     this.render();
+
+    if (typeof window !== 'undefined') {
+      this.keydownHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.close();
+        }
+      };
+      window.addEventListener('keydown', this.keydownHandler, true);
+    }
+
+    this.cleanupFocusTrap = installFocusTrap(this.container);
   }
 
   public close(): void {
+    this.teardownKeyboardGuards();
+    this.isDraggingSlider = false;
     this.isOpen = false;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
     this.container.innerHTML = '';
+  }
+
+  public destroy(): void {
+    this.close();
+  }
+
+  private teardownKeyboardGuards(): void {
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler, true);
+      this.keydownHandler = null;
+    }
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
+    }
   }
 
   private render(): void {

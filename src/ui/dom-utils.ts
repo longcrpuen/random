@@ -77,3 +77,172 @@ export function escapeCssAttr(raw: string): string {
   }
   return str.replace(/([!"#$%&'()*+,./:;<=>?@[\\\]^`{|}~\s])/g, '\\$1');
 }
+
+function safeHasAttr(el: HTMLElement, name: string): boolean {
+  return typeof el.hasAttribute === 'function' && el.hasAttribute(name);
+}
+
+function safeGetAttr(el: HTMLElement, name: string): string | null {
+  return typeof el.getAttribute === 'function' ? el.getAttribute(name) : null;
+}
+
+function safeFocus(el: HTMLElement | null | undefined): void {
+  if (el && typeof el.focus === 'function') {
+    el.focus();
+  }
+}
+
+function isHiddenElement(el: HTMLElement): boolean {
+  if (safeHasAttr(el, 'hidden') || safeGetAttr(el, 'aria-hidden') === 'true') {
+    return true;
+  }
+  if (el.classList?.contains?.('hidden')) {
+    return true;
+  }
+  if (el.style?.display === 'none' || el.style?.visibility === 'hidden') {
+    return true;
+  }
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(el);
+    if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isFocusableControl(el: HTMLElement): boolean {
+  if (
+    (el as HTMLButtonElement).disabled ||
+    safeHasAttr(el, 'disabled') ||
+    safeGetAttr(el, 'aria-disabled') === 'true'
+  ) {
+    return false;
+  }
+
+  const tabIndexAttr = safeGetAttr(el, 'tabindex');
+  if (tabIndexAttr !== null) {
+    const parsed = Number(tabIndexAttr);
+    if (!Number.isNaN(parsed)) {
+      return parsed >= 0;
+    }
+  }
+
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'button' || tag === 'select' || tag === 'textarea' || tag === 'summary') {
+    return true;
+  }
+  if (tag === 'a' && safeHasAttr(el, 'href')) {
+    return true;
+  }
+  if (tag === 'input' && (safeGetAttr(el, 'type') || '').toLowerCase() !== 'hidden') {
+    return true;
+  }
+  if (safeGetAttr(el, 'contenteditable') === 'true' || el.isContentEditable) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns visible, enabled focusable controls inside `root` in document order.
+ * Uses tree traversal so it works consistently in browsers and lightweight DOM mocks.
+ */
+export function getFocusableElements(root: HTMLElement): HTMLElement[] {
+  const result: HTMLElement[] = [];
+
+  const walk = (parent: HTMLElement, closedDetails: boolean): void => {
+    const children = Array.from(parent.children || []) as HTMLElement[];
+    for (const child of children) {
+      if (closedDetails && (child.tagName || '').toLowerCase() !== 'summary') {
+        continue;
+      }
+      if (isHiddenElement(child)) {
+        continue;
+      }
+      if (isFocusableControl(child)) {
+        result.push(child);
+      }
+      const isClosedDetails =
+        (child.tagName || '').toLowerCase() === 'details' && !safeHasAttr(child, 'open');
+      walk(child, isClosedDetails);
+    }
+  };
+
+  walk(root, false);
+  return result;
+}
+
+/**
+ * Traps Tab / Shift+Tab keyboard focus strictly inside `root` and restores previous focus on cleanup.
+ */
+export function installFocusTrap(root: HTMLElement | (() => HTMLElement)): () => void {
+  const resolveRoot = typeof root === 'function' ? root : () => root;
+  const previousActive = (
+    typeof document !== 'undefined' ? document.activeElement : null
+  ) as HTMLElement | null;
+
+  // Move initial focus into the trapped container so keyboard users start inside it.
+  const initialRoot = resolveRoot();
+  const initialFocusables = getFocusableElements(initialRoot);
+  if (initialFocusables.length > 0) {
+    safeFocus(initialFocusables[0]);
+  } else {
+    if (!safeHasAttr(initialRoot, 'tabindex') && typeof initialRoot.setAttribute === 'function') {
+      initialRoot.setAttribute('tabindex', '-1');
+    }
+    safeFocus(initialRoot);
+  }
+
+  const handleKeyDown = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return;
+
+    const currentRoot = resolveRoot();
+    const focusables = getFocusableElements(currentRoot);
+    if (focusables.length === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      safeFocus(currentRoot);
+      return;
+    }
+
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = (
+      typeof document !== 'undefined' ? document.activeElement : null
+    ) as HTMLElement | null;
+    const currentIndex = active ? focusables.indexOf(active) : -1;
+
+    if (e.shiftKey) {
+      if (currentIndex <= 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        safeFocus(last);
+      }
+    } else if (currentIndex === -1 || currentIndex >= focusables.length - 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      safeFocus(first);
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleKeyDown, true);
+  }
+
+  let cleanedUp = false;
+  return () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', handleKeyDown, true);
+    }
+    if (
+      previousActive &&
+      previousActive !== (typeof document !== 'undefined' ? document.body : null) &&
+      previousActive.isConnected !== false
+    ) {
+      safeFocus(previousActive);
+    }
+  };
+}

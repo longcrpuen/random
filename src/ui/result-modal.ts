@@ -5,7 +5,7 @@ import { renderPortraitDataUrl } from '../world/character-builder';
 import { captionsEnabled } from '../core/quips';
 import { icons } from './icons';
 import { audio } from '../audio/api';
-import { escapeHtml, sanitizeImageUrl } from './dom-utils';
+import { escapeHtml, sanitizeImageUrl, installFocusTrap } from './dom-utils';
 
 export type ResultDisplayScale = 'single';
 
@@ -27,6 +27,7 @@ export class ResultModal {
   private resizeDebounce: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeClose?: () => void;
   private lastFanfareTimeMs: number = 0;
+  private cleanupFocusTrap: (() => void) | null = null;
 
   constructor(container: HTMLElement, callbacks: ResultModalCallbacks) {
     this.container = container;
@@ -81,6 +82,9 @@ export class ResultModal {
       window.addEventListener('keydown', this.handleKeyDown, true);
     }
 
+    this.releaseFocusTrap();
+    this.cleanupFocusTrap = installFocusTrap(this.container);
+
     // Tự động thu gọn thành chip ở góc sau 10 giây nếu người dùng không bấm
     this.clearAutoCollapse();
     this.autoCollapseTimeout = setTimeout(() => {
@@ -91,6 +95,7 @@ export class ResultModal {
   }
 
   public minimizeToChip(): void {
+    this.releaseFocusTrap();
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
@@ -116,9 +121,12 @@ export class ResultModal {
     }
     globalEventBus.emit('modal:result:visibility', { visible: true });
     this.render();
+    this.releaseFocusTrap();
+    this.cleanupFocusTrap = installFocusTrap(this.container);
   }
 
   public close(): void {
+    this.releaseFocusTrap();
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
@@ -138,6 +146,14 @@ export class ResultModal {
     }
     globalEventBus.emit('modal:result:visibility', { visible: false });
     this.container.innerHTML = '';
+  }
+
+  private releaseFocusTrap(): void {
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
+    }
   }
 
   public destroy(): void {
@@ -163,6 +179,13 @@ export class ResultModal {
   private handleKeyDown = (e: KeyboardEvent) => {
     if (!this.isOpen) return;
 
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+      return;
+    }
+
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
@@ -180,10 +203,6 @@ export class ResultModal {
       if (spaceDirectNext) {
         this.callbacks.onPickNext();
       }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      this.close();
     }
   };
 

@@ -1,12 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setupMockDOM, MockElement } from './helpers/mock-dom';
-import { escapeHtml, sanitizeImageUrl, escapeCssAttr } from '../src/ui/dom-utils';
+import {
+  escapeHtml,
+  sanitizeImageUrl,
+  escapeCssAttr,
+  getFocusableElements,
+  installFocusTrap,
+} from '../src/ui/dom-utils';
 import { ListModal } from '../src/ui/list-modal';
+import { SettingsModal } from '../src/ui/settings-modal';
 import { ResultModal } from '../src/ui/result-modal';
 import { PickStatsModal, pickStatsModal } from '../src/ui/stats-modal';
 import { UIOverlay } from '../src/ui/overlay';
 import { renderPortraitDataUrl } from '../src/world/character-builder';
-import { BGMManager } from '../src/audio/bgm-manager';
+import { BGMManager, computeEqualPowerGains } from '../src/audio/bgm-manager';
 import { BGM_TRACKS, DEFAULT_BGM_TRACK_ID } from '../src/custom/background-music';
 import { secureRandomFloat } from '../src/core/rng';
 import { store } from '../src/core/store';
@@ -454,6 +463,266 @@ describe('Deep Audit Wave 5A Regressions', () => {
         expect(val).toBeLessThan(1);
       }
       expect(spy).toHaveBeenCalledTimes(50);
+    });
+  });
+
+  describe('Wave 5A.1 Regressions', () => {
+    const dispatchWindowKey = (init: Record<string, unknown>) => {
+      const evt = {
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+        repeat: false,
+        shiftKey: false,
+        ...init,
+      };
+      for (const fn of [...windowKeydownListeners]) {
+        fn(evt);
+      }
+      return evt;
+    };
+
+    it('R1: promotes #btn-open-pick-stats to a header pill and gates debug-menu-container strictly under import.meta.env.DEV', () => {
+      const overlay = new UIOverlay(host as unknown as HTMLElement);
+      overlay.init();
+
+      const topBar = host.querySelector('#top-bar');
+      const statsBtn = host.querySelector('#btn-open-pick-stats');
+      expect(topBar).not.toBeNull();
+      expect(statsBtn).not.toBeNull();
+      expect(statsBtn?.classList.contains('btn-header-pill')).toBe(true);
+      expect(statsBtn?.closest('.debug-dropdown')).toBeNull();
+
+      // Verify overlay source wraps debug-menu-container / btn-toggle-debug-menu / debug-menu-dropdown inside import.meta.env.DEV
+      const overlaySrc = readFileSync(resolve(process.cwd(), 'src/ui/overlay.ts'), 'utf8');
+      const devBlockMatch = overlaySrc.match(
+        /const devDebugMenuHtml = import\.meta\.env\.DEV([\s\S]*?)const headerHtml =/
+      );
+      expect(devBlockMatch).not.toBeNull();
+      expect(devBlockMatch![1]).toContain('debug-menu-container');
+      expect(devBlockMatch![1]).toContain('btn-toggle-debug-menu');
+      expect(devBlockMatch![1]).not.toContain('btn-open-pick-stats');
+
+      overlay.destroy();
+    });
+
+    it('R3: ListModal closes activePresetPopover on first Escape and closes ListModal on second Escape', () => {
+      const modal = new ListModal(host as unknown as HTMLElement);
+      modal.open();
+      expect(modal.isOpen).toBe(true);
+
+      const activePerson = store.getActiveList().persons[0]!;
+      const anchor = host.querySelector('.btn-avatar-preset') as unknown as HTMLElement;
+      expect(anchor).not.toBeNull();
+
+      modal.showSpeciesPickerPopover(anchor, activePerson.id);
+      expect(document.body.querySelector('.species-picker-popover')).not.toBeNull();
+
+      // First Escape closes only the popover; ListModal stays open
+      const firstEsc = dispatchWindowKey({ key: 'Escape', code: 'Escape' });
+      expect(firstEsc.preventDefault).toHaveBeenCalled();
+      expect(document.body.querySelector('.species-picker-popover')).toBeNull();
+      expect(modal.isOpen).toBe(true);
+
+      // Second Escape closes ListModal
+      const secondEsc = dispatchWindowKey({ key: 'Escape', code: 'Escape' });
+      expect(secondEsc.preventDefault).toHaveBeenCalled();
+      expect(modal.isOpen).toBe(false);
+      expect(host.innerHTML).toBe('');
+      modal.destroy();
+    });
+
+    it('R3: SettingsModal closes cleanly on Escape and resets isDraggingSlider', () => {
+      const modal = new SettingsModal(host as unknown as HTMLElement);
+      modal.open();
+      expect(modal.isOpen).toBe(true);
+
+      (modal as unknown as { isDraggingSlider: boolean }).isDraggingSlider = true;
+      const esc = dispatchWindowKey({ key: 'Escape', code: 'Escape' });
+      expect(esc.preventDefault).toHaveBeenCalled();
+      expect(modal.isOpen).toBe(false);
+      expect((modal as unknown as { isDraggingSlider: boolean }).isDraggingSlider).toBe(false);
+      expect(host.innerHTML).toBe('');
+      modal.destroy();
+    });
+
+    it('R3: installFocusTrap wraps Tab last -> first and Shift+Tab first -> last and restores focus', () => {
+      const triggerBtn = new MockElement('button');
+      triggerBtn.id = 'outside-trigger';
+      const triggerFocusSpy = vi.spyOn(triggerBtn, 'focus');
+      document.body.appendChild(triggerBtn as unknown as HTMLElement);
+      (document as unknown as { activeElement: unknown }).activeElement = triggerBtn;
+
+      const root = new MockElement('div');
+      const btn1 = new MockElement('button');
+      btn1.id = 'trap-btn-1';
+      const disabledBtn = new MockElement('button');
+      disabledBtn.setAttribute('disabled', '');
+      const hiddenInput = new MockElement('input');
+      hiddenInput.setAttribute('type', 'hidden');
+      const btn2 = new MockElement('button');
+      btn2.id = 'trap-btn-2';
+      const btn3 = new MockElement('button');
+      btn3.id = 'trap-btn-3';
+
+      const f1 = vi.spyOn(btn1, 'focus');
+      const f3 = vi.spyOn(btn3, 'focus');
+
+      root.appendChild(btn1);
+      root.appendChild(disabledBtn);
+      root.appendChild(hiddenInput);
+      root.appendChild(btn2);
+      root.appendChild(btn3);
+
+      const focusables = getFocusableElements(root as unknown as HTMLElement);
+      expect(focusables).toHaveLength(3);
+      expect(focusables[0]).toBe(btn1);
+      expect(focusables[2]).toBe(btn3);
+
+      const cleanup = installFocusTrap(root as unknown as HTMLElement);
+      expect(f1).toHaveBeenCalledTimes(1);
+
+      // Tab from last -> wraps to first
+      (document as unknown as { activeElement: unknown }).activeElement = btn3;
+      const tabLast = dispatchWindowKey({ key: 'Tab', code: 'Tab', shiftKey: false });
+      expect(tabLast.preventDefault).toHaveBeenCalled();
+      expect(f1).toHaveBeenCalledTimes(2);
+
+      // Shift+Tab from first -> wraps to last
+      (document as unknown as { activeElement: unknown }).activeElement = btn1;
+      const shiftTabFirst = dispatchWindowKey({ key: 'Tab', code: 'Tab', shiftKey: true });
+      expect(shiftTabFirst.preventDefault).toHaveBeenCalled();
+      expect(f3).toHaveBeenCalledTimes(1);
+
+      // Cleanup removes listener and restores previous focus
+      cleanup();
+      expect(triggerFocusSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('R5: BGMManager equal-power crossfade cancels superseded transitions cleanly and ramps volume smoothly on track switch & stop', async () => {
+      vi.useFakeTimers();
+
+      const mid = computeEqualPowerGains(0.5);
+      expect(mid.outGain * mid.outGain + mid.inGain * mid.inGain).toBeCloseTo(1, 5);
+      expect(computeEqualPowerGains(0)).toEqual({ outGain: 1, inGain: 0 });
+      expect(computeEqualPowerGains(1).inGain).toBeCloseTo(1, 5);
+      expect(computeEqualPowerGains(1).outGain).toBeCloseTo(0, 5);
+
+      const createdAudios: FakeCrossfadeAudio[] = [];
+      class FakeCrossfadeAudio {
+        onerror: ((e: unknown) => void) | null = null;
+        onended: (() => void) | null = null;
+        pause = vi.fn();
+        play = vi.fn().mockResolvedValue(undefined);
+        src: string;
+        loop = false;
+        preload = '';
+        volume = 1;
+        duration = 30;
+        currentTime = 0;
+        constructor(url: string) {
+          this.src = url;
+          createdAudios.push(this);
+        }
+      }
+
+      const createdGains: Array<{
+        gain: {
+          value: number;
+          setValueAtTime: ReturnType<typeof vi.fn>;
+          linearRampToValueAtTime: ReturnType<typeof vi.fn>;
+          exponentialRampToValueAtTime: ReturnType<typeof vi.fn>;
+        };
+        connect: ReturnType<typeof vi.fn>;
+        disconnect: ReturnType<typeof vi.fn>;
+      }> = [];
+
+      class FakeAudioContext {
+        state = 'running';
+        currentTime = 0;
+        destination = {};
+        resume = vi.fn().mockResolvedValue(undefined);
+        createGain = vi.fn(() => {
+          const g = {
+            gain: {
+              value: 0.2,
+              setValueAtTime: vi.fn(),
+              linearRampToValueAtTime: vi.fn(),
+              exponentialRampToValueAtTime: vi.fn(),
+            },
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+          };
+          createdGains.push(g);
+          return g;
+        });
+        createOscillator = vi.fn(() => ({
+          type: 'sine',
+          frequency: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+        }));
+        createBiquadFilter = vi.fn(() => ({
+          type: 'lowpass',
+          frequency: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+        }));
+      }
+
+      (globalThis as unknown as { Audio: typeof FakeCrossfadeAudio }).Audio = FakeCrossfadeAudio;
+      (globalThis.window as unknown as { AudioContext: typeof FakeAudioContext }).AudioContext = FakeAudioContext;
+      (globalThis.window as unknown as { location: { origin: string } }).location = { origin: 'http://localhost' };
+
+      const mgr = new BGMManager();
+      mgr.setVolume(0.4);
+      mgr.play('edcptk', false);
+      await Promise.resolve();
+      expect(createdAudios).toHaveLength(1);
+      const firstAudio = createdAudios[0]!;
+      expect(firstAudio.volume).toBeCloseTo(0.4, 3);
+
+      // 1. Switch File -> Synth while playing -> starts crossfade (firstAudio fades out, synth fades in)
+      mgr.setTrack('neu-lofi');
+      vi.advanceTimersByTime(150);
+      expect(firstAudio.volume).toBeLessThan(0.4);
+      expect(firstAudio.pause).not.toHaveBeenCalled();
+
+      // 2. Rapidly supersede mid-fade by switching to another Synth track -> cancels old crossfade cleanly & keeps new track alive
+      mgr.setTrack('tokt-upbeat');
+      expect(firstAudio.pause).toHaveBeenCalled();
+      expect(mgr.getCurrentTrackId()).toBe('tokt-upbeat');
+
+      // Advance past full crossfade duration -> new track stays playing
+      vi.advanceTimersByTime(600);
+      expect((mgr as unknown as { isPlaying: boolean }).isPlaying).toBe(true);
+      expect(mgr.getCurrentTrackId()).toBe('tokt-upbeat');
+      expect((mgr as unknown as { synthInterval: number | null }).synthInterval).not.toBeNull();
+
+      // Verify linearRampToValueAtTime was invoked for smooth WebAudio ramp
+      expect(createdGains.some((g) => g.gain.linearRampToValueAtTime.mock.calls.length > 0)).toBe(true);
+
+      // 3. Soft-loop crossfade near end of file track spawns a fresh deck and fades out the old deck
+      mgr.play('edcptk', false);
+      await Promise.resolve();
+      vi.advanceTimersByTime(500);
+      const loopSrcAudio = createdAudios[createdAudios.length - 1]!;
+      const countBeforeLoop = createdAudios.length;
+      loopSrcAudio.duration = 20;
+      loopSrcAudio.currentTime = 19.5;
+      vi.advanceTimersByTime(200);
+      expect(createdAudios.length).toBe(countBeforeLoop + 1);
+      expect(loopSrcAudio.loop).toBe(false);
+      vi.advanceTimersByTime(500);
+      expect(loopSrcAudio.pause).toHaveBeenCalled();
+
+      // 4. Soft de-click stop on manual disable -> ramps down over ~35ms then stops cleanly
+      mgr.setEnabled(false);
+      expect((mgr as unknown as { isPlaying: boolean }).isPlaying).toBe(false);
+      vi.advanceTimersByTime(60);
+      expect((mgr as unknown as { synthInterval: number | null }).synthInterval).toBeNull();
+      expect((mgr as unknown as { audioElement: unknown }).audioElement).toBeNull();
+
+      mgr.destroy();
     });
   });
 });

@@ -4,7 +4,7 @@ import type { Gender, Person } from '../core/types';
 import { replaceSelectWithDropdown } from './custom-dropdown';
 import { clearAvatar, getPresetById } from './avatar-presets';
 import { icons } from './icons';
-import { escapeHtml, sanitizeImageUrl, escapeCssAttr } from './dom-utils';
+import { escapeHtml, sanitizeImageUrl, escapeCssAttr, installFocusTrap } from './dom-utils';
 
 export interface SpeciesInfo {
   id: string;
@@ -226,26 +226,63 @@ export class ListModal {
   public isOpen: boolean = false;
   private activePresetPopover: HTMLElement | null = null;
   private outsideClickListener: ((e: MouseEvent) => void) | null = null;
+  private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private cleanupFocusTrap: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
   }
 
   public open(): void {
+    this.teardownKeyboardGuards();
     this.isOpen = true;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.add('modal-open');
     }
     this.render();
+
+    if (typeof window !== 'undefined') {
+      this.keydownHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.activePresetPopover) {
+            this.closePresetPopover();
+          } else {
+            this.close();
+          }
+        }
+      };
+      window.addEventListener('keydown', this.keydownHandler, true);
+    }
+
+    this.cleanupFocusTrap = installFocusTrap(() => this.activePresetPopover || this.container);
   }
 
   public close(): void {
+    this.teardownKeyboardGuards();
     this.closePresetPopover();
     this.isOpen = false;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
     this.container.innerHTML = '';
+  }
+
+  public destroy(): void {
+    this.close();
+  }
+
+  private teardownKeyboardGuards(): void {
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler, true);
+      this.keydownHandler = null;
+    }
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
+    }
   }
 
   private closePresetPopover(): void {
@@ -327,9 +364,9 @@ export class ListModal {
             </div>
 
             <div class="member-weight-box" title="Hệ số trọng số (0 = không bao giờ bị bốc)">
-              <span class="weight-label">Hệ số:</span>
+              <span class="weight-label">Hệ số</span>
               <input type="number" min="0" max="10" step="0.5" class="member-weight-input" data-id="${safeId}" value="${p.weight ?? 1}" />
-              ${isWeightZero ? `<span class="badge-weight-zero" title="Hệ số 0: Người này không bao giờ bị bốc!">Loại (x0)</span>` : ''}
+              ${isWeightZero ? `<span class="badge-weight-zero" title="Hệ số 0: Người này không bao giờ bị bốc!">x0</span>` : ''}
             </div>
 
             <button class="member-status-btn btn-participation-toggle ${p.alive ? 'alive btn-participation-active' : 'dead btn-participation-paused'}" data-id="${safeId}" title="${p.alive ? 'Đang trong danh sách bốc — Bấm để tạm cho nghỉ lượt này' : 'Đang tạm loại khỏi vòng bốc — Bấm để đưa vào bốc lại'}">

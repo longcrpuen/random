@@ -2,13 +2,14 @@ import { store } from '../core/store';
 import { PickEngine } from '../core/engine';
 import type { Person, PickResult } from '../core/types';
 import { DOM_Z_INDEX } from '../core/layer-registry';
-import { escapeHtml } from './dom-utils';
+import { escapeHtml, installFocusTrap } from './dom-utils';
 
 export class PickStatsModal {
   private host: HTMLElement | null = null;
   private backdrop: HTMLElement | null = null;
   public isOpen = false;
   private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private cleanupFocusTrap: (() => void) | null = null;
   private simResults: Array<{ person: Person; count: number; pct: number }> | null = null;
   private simSummary: { total: number; mean: number; stdDev: number; isFair: boolean } | null = null;
 
@@ -74,6 +75,8 @@ export class PickStatsModal {
       };
       window.addEventListener('keydown', this.keydownHandler, true);
     }
+
+    this.cleanupFocusTrap = installFocusTrap(backdrop);
   }
 
   public close(): void {
@@ -81,6 +84,11 @@ export class PickStatsModal {
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler, true);
       this.keydownHandler = null;
+    }
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
     }
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');

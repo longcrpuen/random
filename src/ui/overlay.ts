@@ -20,7 +20,7 @@ import type { PerfHUD } from './perf-hud';
 import { stage } from '../world/stage';
 import { BUILD_INFO } from '../core/build-info';
 import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
-import { escapeHtml } from './dom-utils';
+import { escapeHtml, getFocusableElements } from './dom-utils';
 
 function isInteractiveKeyboardTarget(node: unknown): boolean {
   let cur = node as HTMLElement | null;
@@ -41,7 +41,14 @@ function isInteractiveKeyboardTarget(node: unknown): boolean {
       return true;
     }
     const role = typeof cur.getAttribute === 'function' ? cur.getAttribute('role') : null;
-    if (role === 'combobox' || role === 'option' || role === 'listbox') {
+    if (
+      role === 'combobox' ||
+      role === 'option' ||
+      role === 'listbox' ||
+      role === 'button' ||
+      role === 'tab' ||
+      role === 'menuitem'
+    ) {
       return true;
     }
     if (
@@ -198,8 +205,44 @@ export class UIOverlay {
       this.restoreUIAfterAnimation();
     });
 
-    // Lắng nghe phím tắt Space & Enter để bốc nhanh, P bật chế độ trình chiếu, F2/F3 debug
+    // Lắng nghe phím tắt Tab (HUD cycle), Space/Enter để bốc nhanh, P bật chế độ trình chiếu, F3/F4/F8 debug
     this.keydownListener = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && !this.hasOpenModal()) {
+        const openPortal =
+          typeof document !== 'undefined'
+            ? (document.querySelector('.custom-dropdown-portal') as HTMLElement | null)
+            : null;
+        const portalVisible =
+          openPortal &&
+          openPortal.style?.display !== 'none' &&
+          openPortal.style?.visibility !== 'hidden';
+        const focusRoot = portalVisible
+          ? openPortal
+          : this.isSideDrawerOpen
+          ? ((this.container.querySelector('.side-drawer-panel') as HTMLElement | null) || this.container)
+          : this.container;
+        const focusables = getFocusableElements(focusRoot);
+        if (focusables.length > 0) {
+          e.preventDefault();
+          const active = (
+            typeof document !== 'undefined' ? document.activeElement : null
+          ) as HTMLElement | null;
+          const idx = active ? focusables.indexOf(active) : -1;
+          const nextIdx = e.shiftKey
+            ? idx <= 0
+              ? focusables.length - 1
+              : idx - 1
+            : idx === -1 || idx >= focusables.length - 1
+            ? 0
+            : idx + 1;
+          const targetEl = focusables[nextIdx];
+          if (targetEl && typeof targetEl.focus === 'function') {
+            targetEl.focus();
+          }
+        }
+        return;
+      }
+
       if (e.key === 'Escape') {
         if (this.isSideDrawerOpen) {
           this.isSideDrawerOpen = false;
@@ -243,15 +286,7 @@ export class UIOverlay {
 
       // Phím Space hoặc Enter để bốc nhanh
       if ((e.code === 'Space' || e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-        if (
-          this.listModal.isOpen ||
-          this.settingsModal.isOpen ||
-          this.matrixModal?.isOpen ||
-          this.styleInspectorModal?.isOpen ||
-          this.layerAuditModal?.isOpen ||
-          this.resultModal.isOpen ||
-          pickStatsModal.isOpen
-        ) {
+        if (this.hasOpenModal() || this.hasOpenPopover()) {
           return;
         }
         if (
@@ -330,6 +365,36 @@ export class UIOverlay {
     if (el) {
       el.textContent = `${Math.round(fps)} FPS`;
     }
+  }
+
+  private hasOpenModal(): boolean {
+    return (
+      this.listModal.isOpen ||
+      this.settingsModal.isOpen ||
+      this.resultModal.isOpen ||
+      pickStatsModal.isOpen ||
+      Boolean(
+        this.matrixModal?.isOpen ||
+          this.styleInspectorModal?.isOpen ||
+          this.layerAuditModal?.isOpen
+      )
+    );
+  }
+
+  private hasOpenPopover(): boolean {
+    if (this.isSideDrawerOpen || this.isDebugMenuOpen || this.isMoreMenuOpen) {
+      return true;
+    }
+    if (typeof document !== 'undefined') {
+      const portals = document.querySelectorAll('.custom-dropdown-portal');
+      for (const p of Array.from(portals)) {
+        const el = p as HTMLElement;
+        if (el.style?.display !== 'none' && el.style?.visibility !== 'hidden') {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -416,10 +481,12 @@ export class UIOverlay {
       drawerBackdrop.style.display = 'none';
     }
 
-    this.isDebugMenuOpen = false;
-    const debugMenu = document.getElementById('debug-menu-dropdown');
-    if (debugMenu) {
-      debugMenu.classList.remove('show');
+    if (import.meta.env.DEV) {
+      this.isDebugMenuOpen = false;
+      const debugMenu = document.getElementById('debug-menu-dropdown');
+      if (debugMenu) {
+        debugMenu.classList.remove('show');
+      }
     }
 
     this.isMoreMenuOpen = false;
@@ -640,24 +707,11 @@ export class UIOverlay {
         ? 'Bất ngờ'
         : modeRegistry.get(state.config.modeSelection)?.name || 'UFO';
 
-    const choreoSpeed = getChoreoTimeScale();
-    const metrics = engine.metrics;
-
-    const headerHtml = `
-      <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}" id="top-bar">
-        <div class="game-brand">
-          <span class="brand-icon">${icons.ufo}</span>
-          <h1 class="game-title">Ai Bị Hút?</h1>
-        </div>
-        <button id="btn-open-list-modal" class="btn-header-pill" title="Quản lý danh sách thành viên">
-          ${icons.list} <span class="header-btn-text">${escapeHtml(cleanListName)}</span>
-        </button>
-        <button id="btn-open-settings-modal" class="btn-header-pill" title="Cài đặt trò chơi">
-          ${icons.settings} <span class="header-btn-text">Cài đặt</span>
-        </button>
-        <button id="btn-toggle-presentation" class="btn-header-pill" title="Bật chế độ trình chiếu toàn màn hình (Phím P)">
-          ${icons.presentation} <span class="header-btn-text">Trình chiếu</span>
-        </button>
+    const devDebugMenuHtml = import.meta.env.DEV
+      ? (() => {
+          const choreoSpeed = getChoreoTimeScale();
+          const metrics = engine.metrics;
+          return `
         <div class="debug-menu-container">
           <button id="btn-toggle-debug-menu" class="btn-header-pill" title="Công cụ kiểm tra & gỡ lỗi">
             ${icons.debug} <span class="header-btn-text">Debug</span> ${icons.chevronDown}
@@ -676,12 +730,6 @@ export class UIOverlay {
             <div class="debug-dropdown-item debug-build-badge" id="debug-build-badge" title="Dấu phiên bản build">
               <span style="font-size: 11px; opacity: 0.85;">📦 Build: <strong style="color: var(--color-stroke-plum);">${BUILD_INFO.commit}</strong> · ${BUILD_INFO.time}</span>
             </div>
-            <button id="btn-open-pick-stats" class="debug-dropdown-item">
-              📊 Thống Kê Bốc
-            </button>
-            ${
-              import.meta.env.DEV
-                ? `
             <button id="btn-open-style-inspector" class="debug-dropdown-item">
               ${icons.palette} Soi Phong Cách (F4)
             </button>
@@ -697,11 +745,31 @@ export class UIOverlay {
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
               ${this.perfHudRef?.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
             </button>
-            `
-                : ''
-            }
           </div>
         </div>
+      `;
+        })()
+      : '';
+
+    const headerHtml = `
+      <header class="header-bar slim-header ${this.isAnimatingRound ? 'ui-animating-hidden' : ''}" id="top-bar">
+        <div class="game-brand">
+          <span class="brand-icon">${icons.ufo}</span>
+          <h1 class="game-title">Ai Bị Hút?</h1>
+        </div>
+        <button id="btn-open-list-modal" class="btn-header-pill" title="Quản lý danh sách thành viên">
+          ${icons.list} <span class="header-btn-text">${escapeHtml(cleanListName)}</span>
+        </button>
+        <button id="btn-open-settings-modal" class="btn-header-pill" title="Cài đặt trò chơi">
+          ${icons.settings} <span class="header-btn-text">Cài đặt</span>
+        </button>
+        <button id="btn-open-pick-stats" class="btn-header-pill" title="Thống kê bốc thăm & kiểm định RNG">
+          <span aria-hidden="true">📊</span> <span class="header-btn-text">Thống kê</span>
+        </button>
+        <button id="btn-toggle-presentation" class="btn-header-pill" title="Bật chế độ trình chiếu toàn màn hình (Phím P)">
+          ${icons.presentation} <span class="header-btn-text">Trình chiếu</span>
+        </button>
+        ${devDebugMenuHtml}
         <span class="mode-badge" title="Chế độ hiện tại">${escapeHtml(currentModeName)}</span>
         <span id="fps-badge" class="fps-badge" title="${import.meta.env.DEV ? 'Tốc độ khung hình (Bấm để bật/tắt HUD Hiệu Năng F8)' : 'Tốc độ khung hình'}" style="${import.meta.env.DEV ? 'cursor: pointer;' : ''}">60 FPS</span>
       </header>
@@ -944,38 +1012,40 @@ export class UIOverlay {
       };
     }
 
-    const toggleDebugBtn = document.getElementById('btn-toggle-debug-menu');
-    if (toggleDebugBtn) {
-      toggleDebugBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.isDebugMenuOpen = !this.isDebugMenuOpen;
-        const menu = document.getElementById('debug-menu-dropdown');
-        if (menu) menu.classList.toggle('show', this.isDebugMenuOpen);
-      };
-    }
-
-    // Nút đặt lại tốc độ hoạt cảnh về 1x trong Debug menu
-    const resetSpeedBtn = document.getElementById('btn-reset-choreo-speed');
-    if (resetSpeedBtn) {
-      resetSpeedBtn.onclick = (e) => {
-        e.stopPropagation();
-        resetChoreoTimeScale();
-        this.showToast('Đã đặt lại tốc độ hoạt cảnh về 1.0x');
-        this.render();
-      };
-    }
-
     const openPickStatsBtn = document.getElementById('btn-open-pick-stats');
     if (openPickStatsBtn) {
       openPickStatsBtn.onclick = () => {
-        this.isDebugMenuOpen = false;
-        const menu = document.getElementById('debug-menu-dropdown');
-        if (menu) menu.classList.remove('show');
+        if (import.meta.env.DEV) {
+          this.isDebugMenuOpen = false;
+          const menu = document.getElementById('debug-menu-dropdown');
+          if (menu) menu.classList.remove('show');
+        }
         this.showPickStatsModal();
       };
     }
 
     if (import.meta.env.DEV) {
+      const toggleDebugBtn = document.getElementById('btn-toggle-debug-menu');
+      if (toggleDebugBtn) {
+        toggleDebugBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.isDebugMenuOpen = !this.isDebugMenuOpen;
+          const menu = document.getElementById('debug-menu-dropdown');
+          if (menu) menu.classList.toggle('show', this.isDebugMenuOpen);
+        };
+      }
+
+      // Nút đặt lại tốc độ hoạt cảnh về 1x trong Debug menu
+      const resetSpeedBtn = document.getElementById('btn-reset-choreo-speed');
+      if (resetSpeedBtn) {
+        resetSpeedBtn.onclick = (e) => {
+          e.stopPropagation();
+          resetChoreoTimeScale();
+          this.showToast('Đã đặt lại tốc độ hoạt cảnh về 1.0x');
+          this.render();
+        };
+      }
+
       const openStyleInspectorBtn = document.getElementById('btn-open-style-inspector');
       if (openStyleInspectorBtn) {
         openStyleInspectorBtn.onclick = () => {

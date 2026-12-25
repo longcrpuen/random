@@ -190,13 +190,13 @@ describe('PHASE 5.A Master Regression Suite (Tasks 5A-01 -> 5A-07)', () => {
       });
 
       expect(anglesWalk.renderPhone).toBe(true);
-      expect(anglesWalk.rightArmRot).toBeLessThan(0); // Đưa ra ngoài thoát thân (-0.32 rad)
-      expect(anglesWalk.rightForearmRot).toBeGreaterThan(2.0); // Gập ngược lên trên má/ngực (+2.82 rad)
+      expect(anglesWalk.rightArmRot).toBeLessThan(0); // Elbow clearly outside torso (-0.47 rad)
+      expect(anglesWalk.rightForearmRot).toBeLessThan(-2.0); // Forearm rises beside right ear (-2.58 rad)
 
-      // Góc tổng hợp của cẳng tay trong không gian Y-down: [2.0, 3.0] rad => cos < 0 (handY < elbowY)
+      // Total forearm angle in Y-down space: [-3.3, -2.5] rad => cos < 0 (handY < elbowY)
       const totalArmAngle = anglesWalk.rightArmRot + (anglesWalk.rightForearmRot ?? 0);
-      expect(totalArmAngle).toBeGreaterThanOrEqual(2.0);
-      expect(totalArmAngle).toBeLessThanOrEqual(3.0);
+      expect(totalArmAngle).toBeGreaterThanOrEqual(-3.3);
+      expect(totalArmAngle).toBeLessThanOrEqual(-2.5);
       expect(Math.cos(totalArmAngle)).toBeLessThan(0);
     });
 

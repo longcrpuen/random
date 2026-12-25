@@ -28,8 +28,8 @@
   --theme-hover-bg: #FCE4EC;
 
   /* Typography */
-  --font-display: 'Baloo 2', cursive, sans-serif;
-  --font-ui: 'Nunito', -apple-system, sans-serif;
+  --font-display: 'Baloo 2', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
   /* Strokes & Curves */
   --stroke-thick: 3px;
@@ -83,6 +83,24 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.ui-icon,
+.ui-svg-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  min-width: 15px;
+  min-height: 15px;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
 }
 
 #game-root {
@@ -1240,7 +1258,7 @@ body.presentation-mode .result-modal-overlay,
 }
 
 .surprise-mode-title {
-  font-family: 'Baloo 2', cursive, sans-serif;
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 800;
   color: var(--color-stroke-plum);
@@ -4453,6 +4471,7 @@ body.presentation-mode .result-modal-card,
 .condition-active-badge {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--theme-selected-card-bg, #FFE6DD);
@@ -5733,5 +5752,62 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
   box-shadow: 0 0 0 5px rgba(255, 143, 171, 0.45), 0 4px 12px rgba(107, 58, 91, 0.2) !important;
   transform: translateY(-1px);
   transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+/* ==========================================================================
+   WAVE 5A.2 — PICK STATS SIMULATION CHART X-AXIS LABEL SPACING
+   ========================================================================== */
+.pick-stats-sim-chart {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 12px;
+  align-items: flex-end;
+}
+
+.pick-stats-sim-col {
+  flex: 0 0 auto;
+  min-width: 52px;
+  max-width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.pick-stats-sim-count {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6B3A5B;
+}
+
+.pick-stats-sim-track {
+  width: 100%;
+  height: 75px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(107, 58, 91, 0.05);
+  border-radius: 4px;
+}
+
+.pick-stats-sim-bar {
+  width: 72%;
+  background: #98E4D6;
+  border: 1.5px solid #2EC4B6;
+  border-radius: 4px 4px 0 0;
+}
+
+.pick-stats-sim-label {
+  display: block;
+  width: 100%;
+  max-width: 56px;
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #555;
 }
 

@@ -331,7 +331,7 @@ export class ListModal {
 
         const avatarImg = avatarSrc
           ? `<img src="${escapeHtml(avatarSrc)}" class="member-avatar-img" alt="${safeName}" />`
-          : `<div class="member-avatar-placeholder">${species.emoji || (p.gender === 'nu' ? '♀' : p.gender === 'nam' ? '♂' : '★')}</div>`;
+          : `<div class="member-avatar-placeholder">${species.emoji || (p.gender === 'nu' ? icons.female : p.gender === 'nam' ? icons.male : icons.star)}</div>`;
 
         const isWeightZero = p.weight === 0;
 
@@ -370,7 +370,7 @@ export class ListModal {
             </div>
 
             <button class="member-status-btn btn-participation-toggle ${p.alive ? 'alive btn-participation-active' : 'dead btn-participation-paused'}" data-id="${safeId}" title="${p.alive ? 'Đang trong danh sách bốc — Bấm để tạm cho nghỉ lượt này' : 'Đang tạm loại khỏi vòng bốc — Bấm để đưa vào bốc lại'}">
-              ${p.alive ? '✓ Tham gia' : '⏸ Tạm nghỉ'}
+              ${p.alive ? `${icons.check} <span>Tham gia</span>` : `${icons.pause} <span>Tạm nghỉ</span>`}
             </button>
 
             <button class="member-delete-btn" data-id="${safeId}" title="Xóa hẳn người chơi này khỏi danh sách">
@@ -421,10 +421,10 @@ export class ListModal {
                   ${icons.sparkle} <span>Hồi sinh tất cả</span>
                 </button>
                 <button id="btn-export-list-json" class="btn-pill-action ui-interactive-pill-btn btn-pill-secondary" title="Xuất dữ liệu danh sách ra tệp JSON">
-                  📥 Xuất JSON
+                  ${icons.download} <span>Xuất JSON</span>
                 </button>
                 <label class="btn-pill-action ui-interactive-pill-btn btn-pill-secondary" title="Nhập dữ liệu từ tệp JSON" style="cursor: pointer;">
-                  📤 Nhập JSON
+                  ${icons.upload} <span>Nhập JSON</span>
                   <input type="file" id="input-import-list-json" accept=".json,application/json" style="display:none;" />
                 </label>
               </div>
@@ -432,20 +432,20 @@ export class ListModal {
 
             <!-- [4Y-05 & 4Z-08 FIX]: KHUNG NHẬP / CHỈNH SỬA DANH SÁCH NHANH -->
             <details class="paste-import-box" id="details-quick-edit" ${quickEditDraft ? 'open' : ''}>
-              <summary class="paste-summary">⚡ Nhập / Chỉnh sửa danh sách nhanh bằng văn bản (Tên, Giới tính &lt;Chủng tộc&gt;)</summary>
+              <summary class="paste-summary">${icons.bolt} <span>Nhập / Chỉnh sửa danh sách nhanh bằng văn bản (Tên, Giới tính &lt;Chủng tộc&gt;)</span></summary>
               <div class="paste-content">
                 <div class="paste-toolbar" style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
                   <button type="button" id="btn-load-current-list-text" class="btn-pill-action ui-interactive-pill-btn btn-pill-secondary" title="Tải toàn bộ danh sách hiện tại ra ô text để sửa nhanh">
-                    📝 Tải danh sách hiện tại để sửa nhanh
+                    ${icons.edit} <span>Tải danh sách hiện tại để sửa nhanh</span>
                   </button>
                   <button type="button" id="btn-clear-quick-text" class="btn-pill-action ui-interactive-pill-btn btn-pill-danger" title="Xóa trắng ô text">
-                    🧹 Xóa trắng
+                    ${icons.broom} <span>Xóa trắng</span>
                   </button>
                 </div>
                 <textarea id="import-textarea" class="import-textarea" rows="6" placeholder="Định dạng: Tên, Giới tính <Chủng tộc> *HệSố [Tạm nghỉ]&#10;Ví dụ:&#10;Ngọc Mai, Nữ <Người>&#10;Khánh Linh, Nữ <Bò>&#10;Thu Trang, Nữ <Mèo>&#10;Minh Khang, Nam <Chó>&#10;Đức Phong, Nam <Gà> *2&#10;Bảo Vy, Nữ <Thỏ> [Tạm nghỉ]">${escapeHtml(quickEditDraft)}</textarea>
                 <div class="paste-actions" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
                   <button type="button" id="btn-save-quick-bulk-edit" class="btn-pill-action ui-interactive-pill-btn btn-pill-primary" title="Lưu và cập nhật lại toàn bộ danh sách">
-                    💾 Lưu & Cập nhật danh sách
+                    ${icons.save} <span>Lưu & Cập nhật danh sách</span>
                   </button>
                   <button type="button" id="btn-import-replace" class="btn-pill-action ui-interactive-pill-btn btn-pill-secondary">Ghi đè danh sách</button>
                   <button type="button" id="btn-import-append" class="btn-pill-action ui-interactive-pill-btn btn-pill-secondary">Thêm vào đuôi</button>
@@ -756,7 +756,7 @@ export class ListModal {
           target.classList.toggle('btn-participation-active', nextAlive);
           target.classList.toggle('dead', !nextAlive);
           target.classList.toggle('btn-participation-paused', !nextAlive);
-          target.textContent = nextAlive ? '✓ Tham gia' : '⏸ Tạm nghỉ';
+          target.innerHTML = nextAlive ? `${icons.check} <span>Tham gia</span>` : `${icons.pause} <span>Tạm nghỉ</span>`;
           target.title = nextAlive
             ? 'Đang trong danh sách bốc — Bấm để tạm cho nghỉ lượt này'
             : 'Đang tạm loại khỏi vòng bốc — Bấm để đưa vào bốc lại';
@@ -951,7 +951,7 @@ export class ListModal {
     const changeBtn = document.createElement('button');
     changeBtn.type = 'button';
     changeBtn.className = 'preset-opt-btn';
-    changeBtn.innerHTML = `${icons.camera} <span class="preset-name">📷 Đổi ảnh khác...</span>`;
+    changeBtn.innerHTML = `${icons.camera} <span class="preset-name">Đổi ảnh khác...</span>`;
     changeBtn.onclick = (e) => {
       e.stopPropagation();
       this.closePresetPopover();
@@ -962,7 +962,7 @@ export class ListModal {
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'preset-opt-btn danger';
-    removeBtn.innerHTML = `${icons.trash} <span class="preset-name">🗑️ Xóa ảnh riêng</span>`;
+    removeBtn.innerHTML = `${icons.trash} <span class="preset-name">Xóa ảnh riêng</span>`;
     removeBtn.onclick = async (e) => {
       e.stopPropagation();
       await clearAvatar(personId);
@@ -1028,7 +1028,7 @@ export class ListModal {
 
     const header = document.createElement('div');
     header.className = 'species-popover-header';
-    header.innerHTML = `<span>🐾 Chọn Chủng Tộc & Ngoại Hình</span>`;
+    header.innerHTML = `${icons.paw} <span>Chọn Chủng Tộc & Ngoại Hình</span>`;
     popover.appendChild(header);
 
     const quickActions = document.createElement('div');
@@ -1037,7 +1037,7 @@ export class ListModal {
     const uploadBtn = document.createElement('button');
     uploadBtn.type = 'button';
     uploadBtn.className = 'btn-popover-upload-photo ui-interactive-pill-btn';
-    uploadBtn.innerHTML = `${icons.camera} <span>📷 Tải ảnh mặt riêng từ máy</span>`;
+    uploadBtn.innerHTML = `${icons.camera} <span>Tải ảnh mặt riêng từ máy</span>`;
     uploadBtn.onclick = (e) => {
       e.stopPropagation();
       this.closePresetPopover();

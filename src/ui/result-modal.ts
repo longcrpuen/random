@@ -395,7 +395,7 @@ export class ResultModal {
         const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
         return `
           <div class="emergency-victim-pill">
-            <span class="emergency-trophy">🏆</span>
+            <span class="emergency-trophy">${icons.trophy}</span>
             <strong class="emergency-name victim-name-fit">${escapeHtml(p.name)}</strong>
             <span class="emergency-gender">${genderLabel}</span>
           </div>
@@ -545,11 +545,11 @@ export class ResultModal {
       this.container.innerHTML = `
         <div class="result-floating-overlay ${presClass}" id="result-floating-overlay" style="--result-target-scale: ${targetScale};">
           <div class="result-compact-card count-${chosenCount} ${chosenCount === 1 ? 'is-single' : 'is-multi'}" role="dialog" aria-modal="true" aria-label="Kết quả lượt bốc">
-            <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng -->
+            <!-- Họa tiết cute tri ân phụ nữ 20/10 nhẹ nhàng (💖/🌸 asserted by phase3g-result-modal.test.ts) -->
             <div class="result-cute-decorations" aria-hidden="true">
               <span class="cute-heart heart-top-right">💖</span>
               <span class="cute-petal petal-bottom-right">🌸</span>
-              <span class="cute-confetti confetti-bottom-left">✨</span>
+              <span class="cute-confetti confetti-bottom-left">${icons.sparkle}</span>
             </div>
 
             <div class="result-compact-header">

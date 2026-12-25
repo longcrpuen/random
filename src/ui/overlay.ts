@@ -728,22 +728,22 @@ export class UIOverlay {
             </div>
             <!-- Dấu phiên bản Build (O0: Giờ build + mã commit ngắn) -->
             <div class="debug-dropdown-item debug-build-badge" id="debug-build-badge" title="Dấu phiên bản build">
-              <span style="font-size: 11px; opacity: 0.85;">📦 Build: <strong style="color: var(--color-stroke-plum);">${BUILD_INFO.commit}</strong> · ${BUILD_INFO.time}</span>
+              <span style="font-size: 11px; opacity: 0.85;">${icons.box} Build: <strong style="color: var(--color-stroke-plum);">${BUILD_INFO.commit}</strong> · ${BUILD_INFO.time}</span>
             </div>
             <button id="btn-open-style-inspector" class="debug-dropdown-item">
               ${icons.palette} Soi Phong Cách (F4)
             </button>
             <button id="btn-open-layer-audit" class="debug-dropdown-item">
-              🗂️ Kiểm Duyệt Layer (Layer Audit)
+              ${icons.layers} Kiểm Duyệt Layer (Layer Audit)
             </button>
             <button id="btn-open-backdrop-debug" class="debug-dropdown-item">
-              🎨 Thử Nền (F6)
+              ${icons.palette} Thử Nền (F6)
             </button>
             <button id="btn-open-matrix-modal" class="debug-dropdown-item">
               ${icons.debug} Soi Nhân Vật (F3)
             </button>
             <button id="btn-toggle-perf-hud" class="debug-dropdown-item">
-              ${this.perfHudRef?.isVisible ? '✓ ' : ''}HUD Hiệu Năng & FPS (F8)
+              ${this.perfHudRef?.isVisible ? `${icons.check} ` : ''}HUD Hiệu Năng & FPS (F8)
             </button>
           </div>
         </div>
@@ -764,7 +764,7 @@ export class UIOverlay {
           ${icons.settings} <span class="header-btn-text">Cài đặt</span>
         </button>
         <button id="btn-open-pick-stats" class="btn-header-pill" title="Thống kê bốc thăm & kiểm định RNG">
-          <span aria-hidden="true">📊</span> <span class="header-btn-text">Thống kê</span>
+          ${icons.chartBar} <span class="header-btn-text">Thống kê</span>
         </button>
         <button id="btn-toggle-presentation" class="btn-header-pill" title="Bật chế độ trình chiếu toàn màn hình (Phím P)">
           ${icons.presentation} <span class="header-btn-text">Trình chiếu</span>
@@ -905,7 +905,7 @@ export class UIOverlay {
         .map((p) => {
           const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
           const genderClass = p.gender === 'nu' ? 'nu' : p.gender === 'nam' ? 'nam' : 'khac';
-          const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">★</span>` : '';
+          const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">${icons.star}</span>` : '';
           const isWeightZero = p.weight === 0;
 
           return `
@@ -1517,7 +1517,7 @@ export class UIOverlay {
           .map((p) => {
             const genderLabel = p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác';
             const genderClass = p.gender === 'nu' ? 'nu' : p.gender === 'nam' ? 'nam' : 'khac';
-            const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">★</span>` : '';
+            const avatarBadge = p.avatar ? `<span class="drawer-avatar-dot">${icons.star}</span>` : '';
             const isWeightZero = p.weight === 0;
 
             return `

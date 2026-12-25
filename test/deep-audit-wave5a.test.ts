@@ -15,7 +15,18 @@ import { ResultModal } from '../src/ui/result-modal';
 import { PickStatsModal, pickStatsModal } from '../src/ui/stats-modal';
 import { UIOverlay } from '../src/ui/overlay';
 import { renderPortraitDataUrl } from '../src/world/character-builder';
-import { BGMManager, computeEqualPowerGains } from '../src/audio/bgm-manager';
+import {
+  BGMManager,
+  smoothstep,
+  perceptualFadeIn,
+  computeSoftLoopTiming,
+  MANUAL_CROSSFADE_MS,
+  SOFT_LOOP_CROSSFADE_MS,
+  SOFT_LOOP_LEAD_SEC,
+  COLD_START_FADE_MS,
+  STOP_FADE_OUT_MS,
+  RESUME_FADE_IN_MS,
+} from '../src/audio/bgm-manager';
 import { BGM_TRACKS, DEFAULT_BGM_TRACK_ID } from '../src/custom/background-music';
 import { secureRandomFloat } from '../src/core/rng';
 import { store } from '../src/core/store';
@@ -598,14 +609,13 @@ describe('Deep Audit Wave 5A Regressions', () => {
       expect(triggerFocusSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('R5: BGMManager equal-power crossfade cancels superseded transitions cleanly and ramps volume smoothly on track switch & stop', async () => {
+    it('R5: BGMManager unity-sum smoothstep crossfade cancels superseded transitions cleanly and ramps volume smoothly on track switch & stop', async () => {
       vi.useFakeTimers();
 
-      const mid = computeEqualPowerGains(0.5);
-      expect(mid.outGain * mid.outGain + mid.inGain * mid.inGain).toBeCloseTo(1, 5);
-      expect(computeEqualPowerGains(0)).toEqual({ outGain: 1, inGain: 0 });
-      expect(computeEqualPowerGains(1).inGain).toBeCloseTo(1, 5);
-      expect(computeEqualPowerGains(1).outGain).toBeCloseTo(0, 5);
+      expect(smoothstep(0)).toBe(0);
+      expect(smoothstep(0.5)).toBeCloseTo(0.5, 5);
+      expect(smoothstep(1)).toBe(1);
+      expect(smoothstep(0.5) + (1 - smoothstep(0.5))).toBeCloseTo(1, 5);
 
       const createdAudios: FakeCrossfadeAudio[] = [];
       class FakeCrossfadeAudio {
@@ -693,7 +703,7 @@ describe('Deep Audit Wave 5A Regressions', () => {
       expect(mgr.getCurrentTrackId()).toBe('tokt-upbeat');
 
       // Advance past full crossfade duration -> new track stays playing
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(MANUAL_CROSSFADE_MS + 100);
       expect((mgr as unknown as { isPlaying: boolean }).isPlaying).toBe(true);
       expect(mgr.getCurrentTrackId()).toBe('tokt-upbeat');
       expect((mgr as unknown as { synthInterval: number | null }).synthInterval).not.toBeNull();
@@ -704,23 +714,182 @@ describe('Deep Audit Wave 5A Regressions', () => {
       // 3. Soft-loop crossfade near end of file track spawns a fresh deck and fades out the old deck
       mgr.play('edcptk', false);
       await Promise.resolve();
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(MANUAL_CROSSFADE_MS + 100);
       const loopSrcAudio = createdAudios[createdAudios.length - 1]!;
       const countBeforeLoop = createdAudios.length;
       loopSrcAudio.duration = 20;
-      loopSrcAudio.currentTime = 19.5;
+      loopSrcAudio.currentTime = 17.5;
       vi.advanceTimersByTime(200);
       expect(createdAudios.length).toBe(countBeforeLoop + 1);
       expect(loopSrcAudio.loop).toBe(false);
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(SOFT_LOOP_CROSSFADE_MS + 100);
       expect(loopSrcAudio.pause).toHaveBeenCalled();
 
-      // 4. Soft de-click stop on manual disable -> ramps down over ~35ms then stops cleanly
+      // 4. Smooth 250ms fade-out stop on manual disable -> ramps down over STOP_FADE_OUT_MS then stops cleanly
       mgr.setEnabled(false);
       expect((mgr as unknown as { isPlaying: boolean }).isPlaying).toBe(false);
-      vi.advanceTimersByTime(60);
+      vi.advanceTimersByTime(STOP_FADE_OUT_MS + 50);
       expect((mgr as unknown as { synthInterval: number | null }).synthInterval).toBeNull();
       expect((mgr as unknown as { audioElement: unknown }).audioElement).toBeNull();
+
+      mgr.destroy();
+    });
+  });
+
+  describe('Wave 5A.2 Regressions', () => {
+    it('R1: index.html loads full Vietnamese weights without legacy &subset=vietnamese and index.css inherits fonts on form controls', () => {
+      const htmlSrc = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+      expect(htmlSrc).toContain(
+        'https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap'
+      );
+      expect(htmlSrc).not.toContain('subset=vietnamese');
+
+      const cssSrc = readFileSync(resolve(process.cwd(), 'src/ui/index.css'), 'utf8');
+      expect(cssSrc).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{\s*font-family:\s*inherit;/);
+      expect(cssSrc).not.toMatch(/font-family:[^;]*cursive/);
+    });
+
+    it('R2: PickStatsModal and #btn-open-pick-stats render unified SVG icons with zero raw 📊/🏆 emojis and non-overlapping sim chart classes', () => {
+      const overlay = new UIOverlay(host as unknown as HTMLElement);
+      overlay.init();
+
+      const statsBtn = host.querySelector('#btn-open-pick-stats');
+      expect(statsBtn).not.toBeNull();
+      expect(statsBtn!.querySelector('svg')).not.toBeNull();
+      expect(statsBtn!.textContent).not.toContain('📊');
+      expect(host.innerHTML).toContain('<svg');
+      expect(host.innerHTML).not.toContain('📊');
+
+      const modalHost = new MockElement('div');
+      modalHost.id = 'modal-host';
+      document.body.appendChild(modalHost as unknown as HTMLElement);
+
+      const modal = new PickStatsModal(modalHost as unknown as HTMLElement);
+      modal.open();
+      modal.runSimulation(200);
+
+      const modalBackdrop = modalHost.querySelector('#pick-stats-modal');
+      expect(modalBackdrop).not.toBeNull();
+      const modalHtml = modalBackdrop!.innerHTML;
+      expect(modalHtml).toContain('<svg');
+      expect(modalBackdrop!.querySelectorAll('svg').length).toBeGreaterThan(0);
+      expect(modalHtml).not.toContain('📊');
+      expect(modalHtml).not.toContain('🏆');
+      expect(modalHtml).not.toContain('📜');
+      expect(modalHtml).not.toContain('🗑️');
+      expect(modalHtml).toContain('pick-stats-sim-chart');
+      expect(modalHtml).toContain('pick-stats-sim-col');
+      expect(modalHtml).toContain('pick-stats-sim-label');
+
+      modal.destroy();
+      overlay.destroy();
+    });
+
+    it('R3: smoothstep() satisfies boundary values, clamping, and unity-sum invariant across [0, 1]', () => {
+      expect(smoothstep(-0.5)).toBe(0);
+      expect(smoothstep(0)).toBe(0);
+      expect(smoothstep(0.5)).toBeCloseTo(0.5, 6);
+      expect(smoothstep(1)).toBe(1);
+      expect(smoothstep(1.5)).toBe(1);
+      expect(smoothstep(Number.NaN)).toBe(0);
+
+      for (const x of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1]) {
+        const gIn = smoothstep(x);
+        const gOut = 1 - smoothstep(x);
+        expect(gIn + gOut).toBeCloseTo(1, 10);
+      }
+    });
+
+    it('R3: perceptualFadeIn() matches Bông -40dB..0dB curve boundaries and is strictly monotonic', () => {
+      expect(perceptualFadeIn(-1)).toBe(0);
+      expect(perceptualFadeIn(0)).toBe(0);
+      expect(perceptualFadeIn(0.02)).toBeGreaterThan(0);
+      expect(perceptualFadeIn(0.02)).toBeLessThan(0.02);
+      expect(perceptualFadeIn(0.5)).toBeCloseTo(0.1, 5); // -20 dB midpoint
+      expect(perceptualFadeIn(1)).toBe(1);
+      expect(perceptualFadeIn(2)).toBe(1);
+
+      let prev = 0;
+      for (let i = 1; i <= 20; i++) {
+        const cur = perceptualFadeIn(i / 20);
+        expect(cur).toBeGreaterThan(prev);
+        prev = cur;
+      }
+    });
+
+    it('R3: BGMManager uses Bông timing constants and safely caps soft-loop lead for short tracks', async () => {
+      vi.useFakeTimers();
+
+      expect(MANUAL_CROSSFADE_MS).toBe(1200);
+      expect(SOFT_LOOP_CROSSFADE_MS).toBe(3000);
+      expect(SOFT_LOOP_LEAD_SEC).toBe(3.0);
+      expect(COLD_START_FADE_MS).toBe(700);
+      expect(STOP_FADE_OUT_MS).toBe(250);
+      expect(RESUME_FADE_IN_MS).toBe(400);
+
+      // Short track (4s) caps leadSec to 1.0s (25%) and crossfadeMs to 1000ms
+      expect(computeSoftLoopTiming(4)).toEqual({ leadSec: 1.0, crossfadeMs: 1000 });
+      // Long track (30s) uses full 3.0s lead and 3000ms crossfade
+      expect(computeSoftLoopTiming(30)).toEqual({ leadSec: 3.0, crossfadeMs: 3000 });
+      // Ultra-short / invalid durations skip soft-loop
+      expect(computeSoftLoopTiming(0.4)).toBeNull();
+      expect(computeSoftLoopTiming(Number.NaN)).toBeNull();
+
+      const createdAudios: FakeWave5a2Audio[] = [];
+      class FakeWave5a2Audio {
+        onerror: ((e: unknown) => void) | null = null;
+        onended: (() => void) | null = null;
+        pause = vi.fn();
+        play = vi.fn().mockResolvedValue(undefined);
+        src: string;
+        loop = false;
+        preload = '';
+        volume = 1;
+        duration = 4; // Short 4-second track
+        currentTime = 0;
+        constructor(url: string) {
+          this.src = url;
+          createdAudios.push(this);
+        }
+      }
+      (globalThis as unknown as { Audio: typeof FakeWave5a2Audio }).Audio = FakeWave5a2Audio;
+      (globalThis.window as unknown as { location: { origin: string } }).location = { origin: 'http://localhost' };
+
+      const mgr = new BGMManager();
+      mgr.setVolume(0.5);
+
+      // Cold-start fade-in uses perceptualFadeIn over COLD_START_FADE_MS (700ms)
+      mgr.play('edcptk', true);
+      await Promise.resolve();
+      const firstAudio = createdAudios[0]!;
+      expect(firstAudio.volume).toBe(0);
+      vi.advanceTimersByTime(350); // Midpoint (~0.5 -> ~0.1 * 0.5 = 0.05)
+      expect(firstAudio.volume).toBeGreaterThan(0);
+      expect(firstAudio.volume).toBeLessThan(0.15);
+      vi.advanceTimersByTime(400);
+      expect(firstAudio.volume).toBeCloseTo(0.5, 3);
+
+      // Short 4s track does NOT trigger soft-loop at t = 2.5s (lead capped to 1.0s => triggers at >= 3.0s)
+      firstAudio.currentTime = 2.5;
+      vi.advanceTimersByTime(200);
+      expect(createdAudios).toHaveLength(1);
+
+      // Triggers soft-loop at t = 3.1s (>= 4 - 1.0) and finishes capped 1000ms crossfade
+      firstAudio.currentTime = 3.1;
+      vi.advanceTimersByTime(200);
+      expect(createdAudios).toHaveLength(2);
+      expect(firstAudio.pause).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1100);
+      expect(firstAudio.pause).toHaveBeenCalled();
+
+      // Disable fades out over STOP_FADE_OUT_MS (250ms) and disposes cleanly
+      const secondAudio = createdAudios[1]!;
+      mgr.setEnabled(false);
+      vi.advanceTimersByTime(100);
+      expect(secondAudio.volume).toBeLessThan(0.5);
+      expect(secondAudio.pause).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(200);
+      expect(secondAudio.pause).toHaveBeenCalled();
 
       mgr.destroy();
     });

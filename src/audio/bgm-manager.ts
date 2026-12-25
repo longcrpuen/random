@@ -1,5 +1,6 @@
 import { BGM_TRACKS, DEFAULT_BGM_TRACK_ID, type BGMTrack } from './bgm-tracks';
 import type { Config } from '../core/types';
+import { globalEventBus } from '../core/event-bus';
 
 export const MANUAL_CROSSFADE_MS = 1200;
 export const SOFT_LOOP_CROSSFADE_MS = 3000;
@@ -71,6 +72,11 @@ export class BGMManager {
   private loopMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private declickTimer: ReturnType<typeof setTimeout> | null = null;
   private isCrossfading: boolean = false;
+  private duckMultiplier: number = 1.0;
+  private duckRafId: number | null = null;
+  private duckTimer: ReturnType<typeof setTimeout> | null = null;
+  private duckBound: boolean = false;
+  private duckUnsubs: Array<() => void> = [];
 
   constructor() {
     // Không tự kích hoạt trong môi trường SSR/Node.js
@@ -85,6 +91,15 @@ export class BGMManager {
     }
     if (config?.bgmTrackId) {
       this.currentTrackId = String(config.bgmTrackId);
+    }
+
+    if (!this.duckBound) {
+      this.duckBound = true;
+      this.duckUnsubs.push(
+        globalEventBus.on('round:start', () => this.setDucking(true)),
+        globalEventBus.on('round:end', () => this.setDucking(false)),
+        globalEventBus.on('round:error', () => this.setDucking(false))
+      );
     }
 
     if (typeof window === 'undefined') return;
@@ -116,6 +131,82 @@ export class BGMManager {
     return this.volume;
   }
 
+  public getDuckMultiplier(): number {
+    return this.duckMultiplier;
+  }
+
+  private getEffectiveVolume(rawVolume: number = this.volume): number {
+    const clamped = Math.max(0, Math.min(1, rawVolume));
+    return Math.max(0, Math.min(1, Math.pow(clamped, 1.5) * this.duckMultiplier));
+  }
+
+  private cancelDuckAnimation(): void {
+    if (this.duckRafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.duckRafId);
+      }
+      this.duckRafId = null;
+    }
+    if (this.duckTimer !== null) {
+      clearTimeout(this.duckTimer);
+      this.duckTimer = null;
+    }
+  }
+
+  private applyEffectiveOutputVolume(): void {
+    if (this.isCrossfading || this.fadeInterval !== null) return;
+    const effective = this.getEffectiveVolume();
+    if (this.masterGain && this.audioCtx) {
+      try {
+        this.masterGain.gain.setValueAtTime(effective, this.audioCtx.currentTime);
+      } catch {
+        this.masterGain.gain.value = effective;
+      }
+    }
+    if (this.audioElement) {
+      this.audioElement.volume = effective;
+    }
+  }
+
+  public setDucking(active: boolean, durationMs?: number): void {
+    const target = active ? 0.32 : 1.0;
+    const safeDuration = durationMs !== undefined ? Math.max(0, durationMs) : active ? 250 : 600;
+    this.cancelDuckAnimation();
+
+    if (safeDuration === 0 || Math.abs(this.duckMultiplier - target) < 0.0001) {
+      this.duckMultiplier = target;
+      this.applyEffectiveOutputVolume();
+      return;
+    }
+
+    const startMultiplier = this.duckMultiplier;
+    const startTime = Date.now();
+    const scheduleStep = (cb: () => void) => {
+      if (typeof requestAnimationFrame === 'function') {
+        this.duckRafId = requestAnimationFrame(() => {
+          this.duckRafId = null;
+          cb();
+        });
+      } else {
+        this.duckTimer = setTimeout(() => {
+          this.duckTimer = null;
+          cb();
+        }, 16);
+      }
+    };
+
+    const tick = () => {
+      const progress = Math.min(1, (Date.now() - startTime) / safeDuration);
+      this.duckMultiplier = startMultiplier + (target - startMultiplier) * smoothstep(progress);
+      this.applyEffectiveOutputVolume();
+      if (progress < 1) {
+        scheduleStep(tick);
+      }
+    };
+
+    scheduleStep(tick);
+  }
+
   public setEnabled(enabled: boolean): void {
     if (this.isEnabled === enabled) {
       if (enabled && !this.isPlaying) {
@@ -133,18 +224,7 @@ export class BGMManager {
 
   public setVolume(volume: number): void {
     this.volume = Math.max(0, Math.min(1, volume));
-    if (!this.isCrossfading && this.fadeInterval === null) {
-      if (this.masterGain && this.audioCtx) {
-        try {
-          this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
-        } catch {
-          this.masterGain.gain.value = this.volume;
-        }
-      }
-      if (this.audioElement) {
-        this.audioElement.volume = this.volume;
-      }
-    }
+    this.applyEffectiveOutputVolume();
   }
 
   public applyVolumeInPlace(volume: number): void {
@@ -275,6 +355,12 @@ export class BGMManager {
    */
   public destroy(): void {
     this.stop();
+    this.cancelDuckAnimation();
+    for (const unsub of this.duckUnsubs) {
+      unsub();
+    }
+    this.duckUnsubs = [];
+    this.duckBound = false;
     this.revokeCustomTrackUrls();
   }
 
@@ -343,6 +429,7 @@ export class BGMManager {
   public stop(): void {
     this.transitionToken++;
     this.isPlaying = false;
+    this.cancelDuckAnimation();
     this.clearPendingFadesAndDeclick();
     this.cancelCrossfade(true);
     this.stopLoopMonitor();
@@ -442,7 +529,7 @@ export class BGMManager {
   }
 
   public fadeIn(durationMs: number = COLD_START_FADE_MS): void {
-    const targetGain = this.volume;
+    const targetGain = this.getEffectiveVolume();
     if (targetGain <= 0) return;
 
     const safeDurationMs = Math.max(1, durationMs);
@@ -474,7 +561,7 @@ export class BGMManager {
       }
       const progress = Math.min(1, (Date.now() - start) / safeDurationMs);
       const gainFactor = perceptualFadeIn(progress);
-      const currentTarget = this.volume * gainFactor;
+      const currentTarget = this.getEffectiveVolume() * gainFactor;
 
       if (this.audioElement) {
         this.audioElement.volume = Math.max(0, Math.min(1, currentTarget));
@@ -491,14 +578,15 @@ export class BGMManager {
           clearInterval(this.fadeInterval);
           this.fadeInterval = null;
         }
+        const finalTarget = this.getEffectiveVolume();
         if (this.audioElement) {
-          this.audioElement.volume = this.volume;
+          this.audioElement.volume = finalTarget;
         }
         if (this.synthInterval !== null && this.masterGain && this.audioCtx) {
           try {
-            this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
+            this.masterGain.gain.setValueAtTime(finalTarget, this.audioCtx.currentTime);
           } catch {
-            this.masterGain.gain.value = this.volume;
+            this.masterGain.gain.value = finalTarget;
           }
         }
       }
@@ -531,7 +619,7 @@ export class BGMManager {
       };
 
       if (this.audioElement) {
-        const startVol = this.audioElement.volume;
+        const startVol = Math.min(this.audioElement.volume, this.getEffectiveVolume());
         const start = Date.now();
         if (this.fadeInterval !== null) clearInterval(this.fadeInterval);
         this.fadeInterval = window.setInterval(() => {
@@ -549,7 +637,7 @@ export class BGMManager {
       } else if (this.masterGain && this.audioCtx) {
         try {
           const now = this.audioCtx.currentTime;
-          const startGain = Math.max(0.0001, this.masterGain.gain.value);
+          const startGain = Math.max(0.0001, Math.min(this.masterGain.gain.value, this.getEffectiveVolume()));
           this.masterGain.gain.setValueAtTime(startGain, now);
           this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
           this.fadeOutTimeout = setTimeout(() => {
@@ -720,8 +808,8 @@ export class BGMManager {
 
   private runCrossfade(token: number, durationMs: number): void {
     this.isCrossfading = true;
-    const outStartVol = this.outgoingAudioElement?.volume ?? this.volume;
-    const outStartSynthGain = this.outgoingSynthGain?.gain.value ?? this.volume;
+    const outStartVol = this.outgoingAudioElement?.volume ?? this.getEffectiveVolume();
+    const outStartSynthGain = this.outgoingSynthGain?.gain.value ?? this.getEffectiveVolume();
     const safeDurationMs = Math.max(16, durationMs);
 
     const startTime = Date.now();
@@ -731,12 +819,13 @@ export class BGMManager {
       const progress = Math.min(1, (Date.now() - startTime) / safeDurationMs);
       const inGain = smoothstep(progress);
       const outGain = 1 - inGain;
+      const targetVol = this.getEffectiveVolume();
 
       if (this.outgoingAudioElement) {
         this.outgoingAudioElement.volume = Math.max(0, Math.min(1, outStartVol * outGain));
       }
       if (this.audioElement) {
-        this.audioElement.volume = Math.max(0, Math.min(1, this.volume * inGain));
+        this.audioElement.volume = Math.max(0, Math.min(1, targetVol * inGain));
       }
 
       if (this.audioCtx) {
@@ -749,20 +838,20 @@ export class BGMManager {
           );
         }
         if (this.synthInterval !== null && this.masterGain) {
-          this.rampGainSmoothly(this.masterGain, Math.max(0.0001, this.volume * inGain), now);
+          this.rampGainSmoothly(this.masterGain, Math.max(0.0001, targetVol * inGain), now);
         }
       }
 
       if (progress >= 1) {
         this.isCrossfading = false;
         if (this.audioElement) {
-          this.audioElement.volume = this.volume;
+          this.audioElement.volume = targetVol;
         }
         if (this.synthInterval !== null && this.masterGain && this.audioCtx) {
           try {
-            this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
+            this.masterGain.gain.setValueAtTime(targetVol, this.audioCtx.currentTime);
           } catch {
-            this.masterGain.gain.value = this.volume;
+            this.masterGain.gain.value = targetVol;
           }
         }
         this.disposeOutgoingDeck();
@@ -780,7 +869,7 @@ export class BGMManager {
       if (!this.masterGain) {
         try {
           this.masterGain = this.audioCtx.createGain();
-          this.masterGain.gain.value = this.volume;
+          this.masterGain.gain.value = this.getEffectiveVolume();
           this.masterGain.connect(this.audioCtx.destination);
         } catch {
           return this.audioCtx;
@@ -795,7 +884,7 @@ export class BGMManager {
       if (!AudioCtxClass) return null;
       this.audioCtx = new AudioCtxClass();
       this.masterGain = this.audioCtx.createGain();
-      this.masterGain.gain.value = this.volume;
+      this.masterGain.gain.value = this.getEffectiveVolume();
       this.masterGain.connect(this.audioCtx.destination);
       return this.audioCtx;
     } catch {
@@ -840,7 +929,7 @@ export class BGMManager {
             this.isPlaying = true;
           } else {
             this.audioElement.muted = false;
-            this.audioElement.volume = this.volume;
+            this.audioElement.volume = this.getEffectiveVolume();
             if (this.audioElement.paused) {
               this.audioElement
                 .play()
@@ -898,7 +987,7 @@ export class BGMManager {
           ? initialVolumeOverride
           : withFadeIn
           ? 0
-          : this.volume;
+          : this.getEffectiveVolume();
 
       const audioEl = this.audioElement;
       audioEl.onerror = (e) => {
@@ -925,7 +1014,7 @@ export class BGMManager {
             this.startLoopMonitor(audioEl, url, token);
             if (initialVolumeOverride === undefined) {
               if (withFadeIn) this.fadeIn(COLD_START_FADE_MS);
-              else audioEl.volume = this.volume;
+              else audioEl.volume = this.getEffectiveVolume();
             }
           })
           .catch((err) => {
@@ -991,11 +1080,11 @@ export class BGMManager {
     } else {
       try {
         const now = ctx.currentTime;
-        const target = Math.max(0.0001, this.volume);
+        const target = Math.max(0.0001, this.getEffectiveVolume());
         deckGain.gain.setValueAtTime(0.0001, now);
         deckGain.gain.linearRampToValueAtTime(target, now + SYNTH_CLICK_GUARD_MS / 1000);
       } catch {
-        deckGain.gain.value = this.volume;
+        deckGain.gain.value = this.getEffectiveVolume();
       }
     }
 

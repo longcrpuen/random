@@ -261,6 +261,11 @@ export class UIOverlay {
       }
 
       if (e.key === 'Escape') {
+        if (store.getState().isRunning) {
+          e.preventDefault();
+          PickEngine.abortActiveRound('USER_SKIP');
+          return;
+        }
         if (this.isSideDrawerOpen) {
           this.isSideDrawerOpen = false;
           this.render();
@@ -438,7 +443,32 @@ export class UIOverlay {
     this.presentationModeDropdown = null;
   }
 
+  private syncSkipRoundButton(isRunning: boolean): void {
+    if (typeof document === 'undefined') return;
+    const existing =
+      (this.container.querySelector('#btn-skip-round') as HTMLButtonElement | null) ||
+      (document.getElementById('btn-skip-round') as HTMLButtonElement | null);
+    if (isRunning) {
+      if (!existing) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-skip-round';
+        btn.type = 'button';
+        btn.className = 'btn-skip-round';
+        btn.textContent = 'Bỏ qua (Esc)';
+        btn.title = 'Bỏ qua hoạt cảnh và xem kết quả ngay (Esc)';
+        btn.setAttribute('aria-label', 'Bỏ qua hoạt cảnh (Esc)');
+        btn.onclick = () => {
+          PickEngine.abortActiveRound('USER_SKIP');
+        };
+        this.container.appendChild(btn);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  }
+
   public destroy(): void {
+    this.syncSkipRoundButton(false);
     for (const unsub of this.unsubs) {
       unsub();
     }
@@ -715,6 +745,7 @@ export class UIOverlay {
       if (exitBtn) {
         exitBtn.onclick = () => this.togglePresentationMode();
       }
+      this.syncSkipRoundButton(isRunning);
       return;
     } else {
       if (typeof document !== 'undefined') {
@@ -1002,6 +1033,7 @@ export class UIOverlay {
     `;
 
     this.bindEvents();
+    this.syncSkipRoundButton(isRunning);
     seasonalHudOverlayManager.mount();
   }
 
@@ -1378,6 +1410,7 @@ export class UIOverlay {
       if (this.presentationModeDropdown) {
         this.presentationModeDropdown.setValue(cfg.modeSelection, false);
       }
+      this.syncSkipRoundButton(isRunning);
       return;
     }
 
@@ -1496,6 +1529,8 @@ export class UIOverlay {
     if (this.isSideDrawerOpen) {
       this.syncDrawerContentInPlace(state, alivePersons, eliminatedPersons, aliveCount, totalCount);
     }
+
+    this.syncSkipRoundButton(isRunning);
   }
 
   public patchUIValuesInPlace(state?: any): void {

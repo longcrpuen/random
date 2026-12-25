@@ -55,7 +55,7 @@ if (typeof HTMLCanvasElement !== 'undefined') {
 }
 
 if (typeof (globalThis as any).requestAnimationFrame === 'undefined') {
-  (globalThis as any).requestAnimationFrame = (fn: Function) => setTimeout(fn, 16);
+  (globalThis as any).requestAnimationFrame = (fn: FrameRequestCallback) => setTimeout(fn, 16);
 }
 if (typeof (globalThis as any).cancelAnimationFrame === 'undefined') {
   (globalThis as any).cancelAnimationFrame = (id: any) => clearTimeout(id);

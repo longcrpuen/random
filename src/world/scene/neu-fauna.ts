@@ -312,8 +312,9 @@ export class NEUFaunaController {
       // 4Z-12: Né nhân vật khi đến gần (< 30px)
       if (nearbyCharacters && nearbyCharacters.length > 0 && c.state !== 'hopFlap') {
         for (const char of nearbyCharacters) {
-          const dist = Math.hypot(char.x - actor.x, (char.y || c.baseY) - actor.y);
-          if (dist < 30) {
+          const dx = char.x - actor.x;
+          const dy = (char.y || c.baseY) - actor.y;
+          if (dx * dx + dy * dy < 900) {
             c.direction = actor.x > char.x ? 1 : -1;
             c.state = 'hopFlap';
             c.timer = 0.6;

@@ -225,6 +225,15 @@ export class Engine {
   private static containerElement: HTMLElement | undefined = undefined;
   private static shuffleBag = new ModeShuffleBag();
   private static sessionModePicks: Record<string, number> = {};
+  private static activeAbortTrigger: ((reason: string) => void) | null = null;
+
+  public static abortActiveRound(reason: string = 'USER_SKIP'): boolean {
+    if (!this.activeAbortTrigger) return false;
+    const trigger = this.activeAbortTrigger;
+    this.activeAbortTrigger = null;
+    trigger(reason);
+    return true;
+  }
 
   public static recordModePick(modeId: string): void {
     this.sessionModePicks[modeId] = (this.sessionModePicks[modeId] || 0) + 1;
@@ -570,6 +579,9 @@ export class Engine {
       lastProgressTime = Date.now();
     });
     let timedOut = false;
+    let userSkipped = false;
+    let skipReason = 'USER_SKIP';
+    const userAbortController = new AbortController();
     const safeStopAudio = () => {
       try {
         audio.stopAll();
@@ -602,7 +614,7 @@ export class Engine {
             } catch (err) {
               console.warn('[PickEngine] Lỗi preActionHook:', err);
             }
-            if (timedOut) return;
+            if (timedOut || userSkipped) return;
           }
 
           if (options?.customRunner) {
@@ -619,13 +631,15 @@ export class Engine {
                 selectedMode,
                 eligibleModes,
                 container,
+                signal: userAbortController.signal,
               });
-              if (timedOut) return;
+              if (timedOut || userSkipped) return;
             }
-            if (timedOut) return;
+            if (timedOut || userSkipped) return;
             await selectedMode.run(ctx, chosen);
           }
         } catch (modeErr) {
+          if (userSkipped) return;
           // Lớp bảo vệ mục 1.4: lỗi ngoại lệ trong setup/run thì abort sạch, khôi phục cảnh, vẫn hiện kết quả
           console.error(`[Engine] Ngoại lệ trong mode.run("${selectedMode.id}"):`, modeErr);
           const errReason = `ERROR: Lỗi trong mode "${selectedMode.name}": ${(modeErr as Error)?.message || String(modeErr)}`;
@@ -682,10 +696,22 @@ export class Engine {
         }, 100);
       });
 
+      const skipPromise = new Promise<'USER_SKIP'>((resolve) => {
+        Engine.activeAbortTrigger = (reason: string) => {
+          userSkipped = true;
+          skipReason = reason || 'USER_SKIP';
+          userAbortController.abort();
+          resolve('USER_SKIP');
+        };
+      });
+
       const outcome = await Promise.race([
         runnerPromise.then(() => 'COMPLETED' as const),
         watchdogPromise,
+        skipPromise,
       ]);
+
+      Engine.activeAbortTrigger = null;
 
       if (watchdogTimer !== null) {
         clearInterval(watchdogTimer);
@@ -693,7 +719,31 @@ export class Engine {
       }
       unsubWildcard();
 
-      if (outcome === 'TIMEOUT') {
+      if (outcome === 'USER_SKIP') {
+        const reason = skipReason || 'USER_SKIP';
+        try {
+          if (typeof selectedMode.abort === 'function') {
+            selectedMode.abort(reason);
+          }
+          const runnerWithAbort = options?.customRunner as unknown as { abort?: (r: string) => void };
+          if (runnerWithAbort && typeof runnerWithAbort.abort === 'function') {
+            runnerWithAbort.abort(reason);
+          }
+        } catch (abortErr) {
+          console.error('[Engine] Lỗi trong mode.abort khi bỏ qua:', abortErr);
+        }
+
+        stopAllTimelines();
+        safeStopAudio();
+
+        if (cleanupHandler) {
+          try {
+            cleanupHandler(reason);
+          } catch (cleanErr) {
+            console.error('[Engine] Lỗi trong cleanupHandler khi bỏ qua:', cleanErr);
+          }
+        }
+      } else if (outcome === 'TIMEOUT') {
         const reason = abortReason || `TIMEOUT: Hoạt cảnh "${selectedMode.name}" kết thúc sớm do quá hạn thời gian.`;
         console.warn(`[Engine] ${reason}`);
 
@@ -766,6 +816,7 @@ export class Engine {
       store.advanceRound();
       return result;
     } finally {
+      Engine.activeAbortTrigger = null;
       if (watchdogTimer !== null) {
         clearInterval(watchdogTimer);
         watchdogTimer = null;

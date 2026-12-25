@@ -154,11 +154,11 @@ describe('PHASE 5.D Master Regression Suite (Tasks 5D-01 -> 5D-06)', () => {
       expect(p1.x).toBeLessThan(p2.x);
       expect(p2.x).toBeLessThan(p3.x);
 
-      // Với thumbRadius = 26 và usableWidth = 400 - 52 = 348:
-      // p0: 100 + 26 = 126
-      // p3: 100 + 26 + 348 = 474
-      expect(p0.x).toBe(126);
-      expect(p3.x).toBe(474);
+      // 4-quarter centered formula: rect.left + rect.width * (idx + 0.5) / 4
+      // p0: 100 + 400 * 0.125 = 150
+      // p3: 100 + 400 * 0.875 = 450
+      expect(p0.x).toBe(150);
+      expect(p3.x).toBe(450);
     });
 
     it('spawnThumbBurstAndRings kích hoạt chính xác 3 vòng sóng tròn và 24 hạt nở bung từ tâm', () => {

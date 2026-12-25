@@ -71,8 +71,10 @@ export const DOM_Z_INDEX = {
   SETTINGS_MODAL: 410,         // Bảng Cài đặt
   LIST_MODAL: 420,             // Bảng Danh sách người chơi
   RESULT_MODAL: 520,           // Bảng Thông báo người trúng thưởng (> drawer-backdrop 200 & presentation-dock 500)
+  SKIP_ROUND_CONTROL: 550,     // Nút Bỏ qua vòng chơi (Esc) nổi góc dưới phải khi đang bốc
   DEBUG_INSPECTOR_MODAL: 600,  // Bảng Debug Nhân vật & Kiểm duyệt Layer
   DROPDOWN_POPOVER: 650,       // Menu xổ xuống (Chọn chế độ, số người...) nổi trên mọi modal
+  MODAL_POPOVER: 660,          // Popover mở bên trong modal (chọn chủng tộc, ảnh, custom skin)
   TOAST_NOTIFICATION: 700,     // Thông báo nhỏ góc màn hình (nổi trên MODAL_BACKDROP & các modal)
 } as const;
 
@@ -173,11 +175,13 @@ export class LayerRegistry {
       TOP_HEADER_BAR: { band: 'Header', desc: 'Thanh điều hướng trên cùng' },
       BOTTOM_CONTROL_DOCK: { band: 'Bottom Dock', desc: 'Thanh điều khiển nút Bốc ở đáy màn hình' },
       DROPDOWN_POPOVER: { band: 'Dropdowns', desc: 'Menu xổ xuống chọn chế độ, số người, debug menu' },
+      MODAL_POPOVER: { band: 'Modal Popovers', desc: 'Popover mở bên trong modal (chọn chủng tộc, ảnh, custom skin)' },
       TOAST_NOTIFICATION: { band: 'Notification', desc: 'Thông báo nhỏ góc màn hình' },
       MODAL_BACKDROP: { band: 'Modal Base', desc: 'Lớp nền tối mờ của các hộp thoại' },
       SETTINGS_MODAL: { band: 'Modal', desc: 'Bảng Cài đặt & Tùy chọn' },
       LIST_MODAL: { band: 'Modal', desc: 'Bảng Danh sách người chơi' },
       RESULT_MODAL: { band: 'Modal High', desc: 'Bảng thông báo người trúng thưởng' },
+      SKIP_ROUND_CONTROL: { band: 'Controls High', desc: 'Nút Bỏ qua vòng chơi (Esc) nổi góc dưới phải khi đang bốc' },
       DEBUG_INSPECTOR_MODAL: { band: 'Debug Top', desc: 'Bảng Debug Nhân vật & Bảng Kiểm duyệt Layer' },
     };
 

@@ -61,8 +61,10 @@
   --z-settings-modal: 410;
   --z-list-modal: 420;
   --z-result-modal: 520;
+  --z-skip-round-control: 550;
   --z-debug-inspector-modal: 600;
   --z-dropdown-popover: 650;
+  --z-modal-popover: 660;
   --z-toast-notification: 700;
 }
 
@@ -415,7 +417,7 @@ textarea {
   min-width: 180px;
   flex-direction: column;
   gap: 6px;
-  z-index: var(--z-dropdown-popover, 200);
+  z-index: var(--z-dropdown-popover, 650);
   animation: dropUpIn 0.2s var(--ease-overshoot);
 }
 
@@ -525,8 +527,8 @@ textarea {
 }
 
 [data-ui] .btn-collapse-icon {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: none;
   border: var(--stroke-thin) solid var(--color-stroke-plum);
@@ -643,8 +645,8 @@ textarea {
 }
 
 [data-ui] .drawer-close-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: var(--stroke-thin) solid var(--color-stroke-plum);
   background-color: var(--color-surface-elevated);
@@ -652,6 +654,9 @@ textarea {
   cursor: pointer;
   font-weight: bold;
   color: var(--color-stroke-plum);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.15s;
 }
 
@@ -761,8 +766,8 @@ textarea {
 }
 
 [data-ui] .btn-drawer-revive-one {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: var(--stroke-thin) solid var(--color-stroke-plum);
   background-color: var(--color-mint);
@@ -894,8 +899,8 @@ body.presentation-mode .result-modal-overlay,
 }
 
 .result-compact-close {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: var(--stroke-thin) solid var(--color-stroke-plum);
   background-color: var(--color-surface-elevated);
@@ -1214,7 +1219,7 @@ body.presentation-mode .result-modal-overlay,
   border-radius: 24px;
   box-shadow: 0 6px 0 var(--color-stroke-plum);
   padding: 12px 28px;
-  z-index: 1000;
+  z-index: var(--z-toast-notification, 700);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1317,7 +1322,7 @@ body.presentation-mode .result-modal-overlay,
   border-radius: 12px;
   box-shadow: var(--shadow-cartoon-md);
   padding: 6px;
-  z-index: 1000;
+  z-index: var(--z-dropdown-popover, 650);
   min-width: 200px;
   flex-direction: column;
   gap: 4px;
@@ -1646,13 +1651,13 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
   background: var(--color-surface-elevated);
   border: var(--stroke-thin) solid var(--color-stroke-plum);
   border-radius: var(--radius-pill);
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   font-size: 14px;
   font-weight: 800;
   color: var(--color-stroke-plum);
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
 }
@@ -2025,7 +2030,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
 
 [data-ui] .member-row.dropdown-active,
 .member-row.dropdown-active {
-  z-index: 700 !important;
+  z-index: var(--z-dropdown-popover, 650);
   position: relative !important;
 }
 
@@ -2150,7 +2155,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
 /* 5B-03 Popover Chọn Chủng Tộc & Ngoại Hình */
 .species-picker-popover {
   position: fixed;
-  z-index: 750 !important;
+  z-index: var(--z-modal-popover, 660);
   width: 290px;
   max-height: 420px;
   overflow-y: auto;
@@ -2179,7 +2184,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
 
 .photo-action-popover {
   position: fixed;
-  z-index: 750 !important;
+  z-index: var(--z-modal-popover, 660);
   width: 175px;
   background: var(--theme-card-bg, #FFFFFF);
   border: 2px solid var(--theme-border, #4A2535);
@@ -2686,7 +2691,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
 .custom-dropdown-menu.custom-dropdown-portal {
   display: none;
   position: fixed !important;
-  z-index: var(--z-dropdown-popover, 200) !important;
+  z-index: var(--z-dropdown-popover, 650) !important;
   min-width: 130px;
   max-height: 240px;
   overflow-y: auto;
@@ -3459,7 +3464,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
   top: 76px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2000;
+  z-index: var(--z-toast-notification, 700);
   background: var(--color-butter);
   border: var(--stroke-thick) solid var(--color-stroke-plum);
   border-radius: var(--radius-pill);
@@ -3605,7 +3610,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
   border: 2.5px solid var(--color-stroke-plum, #6B3A5B);
   border-radius: 16px;
   box-shadow: 0 5px 0 var(--color-stroke-plum, #6B3A5B);
-  z-index: 10050;
+  z-index: var(--z-modal-popover, 660);
 }
 
 /* 4I-04: Dropdown Custom Skin (preset-popover & preset-picker-popover): Chiều dọc + Scroll mượt + Không bao giờ tràn khỏi màn hình! */
@@ -3625,7 +3630,7 @@ body:has(.modal-backdrop) .seasonal-hud-overlay * {
   border: 2.5px solid var(--color-stroke-plum, #6B3A5B);
   border-radius: 16px;
   box-shadow: 0 5px 0 var(--color-stroke-plum, #6B3A5B);
-  z-index: 10080;
+  z-index: var(--z-modal-popover, 660);
   scrollbar-width: thin;
   scrollbar-color: var(--color-accent-pink, #FF8FAB) var(--color-surface-card, #FFF0EB);
 }
@@ -4646,14 +4651,14 @@ body.presentation-mode .result-modal-card,
   height: 48px;
   display: flex;
   align-items: center;
-  padding: 0 22px;
+  padding: 0;
   box-sizing: border-box;
 }
 
 .season-morph-track {
   position: absolute;
-  left: 22px;
-  right: 22px;
+  left: 0;
+  right: 0;
   height: 12px;
   background: var(--color-surface-elevated, #FFE6DD);
   border: var(--stroke-thin) solid var(--color-stroke-plum);
@@ -5002,7 +5007,7 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
 }
 
 .settings-dropdown-group.is-open {
-  z-index: var(--z-dropdown-popover, 200);
+  z-index: var(--z-dropdown-popover, 650);
   border-color: var(--theme-primary-btn, var(--color-accent-pink));
   box-shadow: 0 4px 14px rgba(107, 58, 91, 0.15);
 }
@@ -5826,7 +5831,7 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
   position: fixed;
   right: 18px;
   bottom: 18px;
-  z-index: 950;
+  z-index: var(--z-skip-round-control, 550);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -5835,9 +5840,9 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 800;
-  color: var(--color-stroke-plum);
-  background-color: var(--color-surface-card);
-  border: var(--stroke-thick) solid var(--color-stroke-plum);
+  color: var(--theme-secondary-btn-text, var(--color-text-body));
+  background-color: var(--theme-secondary-btn-bg, var(--color-surface-card));
+  border: var(--stroke-thick) solid var(--theme-secondary-btn-border, var(--color-stroke-plum));
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-cartoon-sm);
   cursor: pointer;
@@ -5859,5 +5864,17 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
   outline: 3px solid var(--color-stroke-plum, #6B3A5B);
   outline-offset: 2px;
   box-shadow: 0 0 0 5px rgba(255, 143, 171, 0.45), var(--shadow-cartoon-sm);
+}
+
+/* Wave 5D: 4-season themed BGM upload button */
+[data-ui] .btn-upload-bgm {
+  background: var(--theme-secondary-btn-bg, var(--color-butter));
+  color: var(--theme-secondary-btn-text, var(--color-text-body));
+  border: 1.5px solid var(--theme-secondary-btn-border, var(--color-stroke-plum));
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
 }
 

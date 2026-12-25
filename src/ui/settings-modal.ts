@@ -23,6 +23,7 @@ import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
 import { escapeHtml, escapeCssAttr, installFocusTrap } from './dom-utils';
 
 const SEASON_ORDER: SeasonThemeId[] = ['spring', 'summer', 'autumn', 'winter'];
+const getSeasonCenterPercent = (idx: number): number => ((Math.max(0, Math.min(3, idx)) + 0.5) / 4) * 100;
 const SEASON_ICONS: Record<SeasonThemeId, string> = {
   spring: icons.flower,
   summer: icons.sun,
@@ -129,9 +130,9 @@ export class SettingsModal {
         rangeEl.value = String(sIdx);
       }
       const fill = document.getElementById('season-morph-fill');
-      if (fill) fill.style.width = `${(sIdx / 3) * 100}%`;
+      if (fill) fill.style.width = `${getSeasonCenterPercent(sIdx)}%`;
       const thumb = document.getElementById('season-morph-thumb-badge');
-      if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
+      if (thumb) thumb.style.left = `${getSeasonCenterPercent(sIdx)}%`;
       const icon = document.getElementById('season-thumb-icon');
       if (icon) icon.innerHTML = SEASON_ICONS[curSeason] || icons.flower;
       const stopBtns = this.container.querySelectorAll('.season-stop-btn');
@@ -486,7 +487,7 @@ export class SettingsModal {
         <div class="season-morph-container">
           <div class="season-morph-slider-wrapper">
             <div class="season-morph-track" id="season-morph-track">
-              <div class="season-morph-fill" id="season-morph-fill" style="width: ${(seasonIdx / 3) * 100}%;"></div>
+              <div class="season-morph-fill" id="season-morph-fill" style="width: ${getSeasonCenterPercent(seasonIdx)}%;"></div>
             </div>
             <input
               type="range"
@@ -501,7 +502,7 @@ export class SettingsModal {
             <div
               class="season-morph-thumb-badge"
               id="season-morph-thumb-badge"
-              style="left: calc(${(seasonIdx / 3) * 100}%);"
+              style="left: ${getSeasonCenterPercent(seasonIdx)}%;"
               title="Mùa hiện tại: ${activeThemeData.label}"
             >
               <span class="season-thumb-icon" id="season-thumb-icon">${SEASON_ICONS[currentSeasonTheme]}</span>
@@ -812,7 +813,7 @@ export class SettingsModal {
             <span class="setting-desc">Tải file .mp3, .ogg hoặc .wav trực tiếp vào phiên chơi</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-bgm" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; background: #FFE082; color: #562B46; border: 1.5px solid #6B3A5B; cursor: pointer;">+ Thêm file nhạc (.mp3/.ogg)</button>
+            <button type="button" class="btn btn-secondary btn-sm btn-upload-bgm" id="btn-upload-bgm">+ Thêm file nhạc (.mp3/.ogg)</button>
             <input type="file" id="input-upload-bgm" accept="audio/*" style="display: none;" />
           </div>
         </div>
@@ -1378,9 +1379,9 @@ export class SettingsModal {
         seasonRange.value = String(sIdx);
       }
       const fill = document.getElementById('season-morph-fill');
-      if (fill) fill.style.width = `${(sIdx / 3) * 100}%`;
+      if (fill) fill.style.width = `${getSeasonCenterPercent(sIdx)}%`;
       const thumb = document.getElementById('season-morph-thumb-badge');
-      if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
+      if (thumb) thumb.style.left = `${getSeasonCenterPercent(sIdx)}%`;
       const icon = document.getElementById('season-thumb-icon');
       if (icon) icon.innerHTML = SEASON_ICONS[nextSeason] || icons.flower;
 
@@ -1430,6 +1431,46 @@ export class SettingsModal {
     };
 
     if (seasonRange) {
+      const resolveSeasonIndexFromClientX = (clientX: number, el: HTMLElement): number => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0) return lastAppliedSeasonIndex;
+        const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+        return Math.min(3, Math.floor(ratio * 4));
+      };
+
+      let isDraggingSeason = false;
+      const applyPointerSeason = (clientX: number) => {
+        const idx = resolveSeasonIndexFromClientX(clientX, seasonRange);
+        seasonRange.value = String(idx);
+        if (idx !== lastAppliedSeasonIndex) {
+          onSeasonChange(SEASON_ORDER[idx] || 'spring');
+        }
+      };
+
+      seasonRange.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        isDraggingSeason = true;
+        if (typeof seasonRange.setPointerCapture === 'function') {
+          try {
+            seasonRange.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore synthetic events without active pointer
+          }
+        }
+        applyPointerSeason(e.clientX);
+      });
+
+      seasonRange.addEventListener('pointermove', (e) => {
+        if (!isDraggingSeason) return;
+        applyPointerSeason(e.clientX);
+      });
+
+      const stopSeasonDrag = () => {
+        isDraggingSeason = false;
+      };
+      seasonRange.addEventListener('pointerup', stopSeasonDrag);
+      seasonRange.addEventListener('pointercancel', stopSeasonDrag);
+
       seasonRange.addEventListener('input', () => {
         const idx = Number(seasonRange.value);
         if (idx === lastAppliedSeasonIndex) return;

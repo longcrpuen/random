@@ -1642,13 +1642,13 @@ export function buildCharacter(
       .stroke(strokeThick);
     arm.addChild(upperGfx);
 
-    // 2. Cẳng tay dưới (Forearm): khớp khuỷu tay đặt tại y = 9.5
-    forearm.position.set(0, 9.5);
+    // 2. Cẳng tay dưới (Forearm): khớp khuỷu tay đặt tại tâm cánh tay trên (y = 9.5)
+    forearm.position.set(isLeft ? -2.25 : 2.25, 9.5);
     const forearmGfx = new Graphics();
-    forearmGfx.roundRect(isLeft ? -4 : 0, 0, 4.5, 10.5, 2)
+    forearmGfx.roundRect(-2.25, 0, 4.5, 10.5, 2)
       .fill(config.skinColor)
       .stroke(strokeThick);
-    forearmGfx.circle(isLeft ? -2 : 2, 11.5, 3.5)
+    forearmGfx.circle(0, 11.5, 3.5)
       .fill(config.skinColor)
       .stroke(strokeThick);
     forearm.addChild(forearmGfx);
@@ -1659,9 +1659,9 @@ export function buildCharacter(
   drawArticulatedArm(rightArm, rightForearm, false);
 
   // 5A-07: Gắn điện thoại vào đúng bàn tay cẳng tay phải (Forearm)
-  // Điện thoại dựng nghiêng nhẹ hướng vào mặt (~-16°), màn hình sáng dịu, bàn tay tròn ôm mép dưới
-  phoneGfx.position.set(2, 11.5);
-  phoneGfx.rotation = 3.17; // Upright beside ear, tilted -12.6° toward face (world: -3.39 + 3.17 = -0.22 rad)
+  // Điện thoại dựng nghiêng nhẹ hướng vào mặt (~-8.6°), màn hình sáng dịu, bàn tay tròn ôm mép dưới
+  phoneGfx.position.set(0, 11.5);
+  phoneGfx.rotation = 3.00; // Upright beside right ear tilted gently toward face (world: -3.15 + 3.00 = -0.15 rad)
   // Thân máy / viền tối
   phoneGfx.roundRect(-3.7, -10.5, 7.5, 12.5, 2.2)
     .fill(0x37474F)

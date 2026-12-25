@@ -348,11 +348,9 @@ export function getSeasonThumbTargetScreenCenter(
   }
 
   const rect = sliderTrackEl.getBoundingClientRect();
-  const thumbRadius = 26;
-  const usableWidth = Math.max(1, rect.width - thumbRadius * 2);
   const clampedIdx = Math.max(0, Math.min(3, seasonIndex));
-  const ratio = clampedIdx / 3;
-  const x = rect.left + thumbRadius + usableWidth * ratio;
+  const ratio = (clampedIdx + 0.5) / 4;
+  const x = rect.left + rect.width * ratio;
   const y = rect.top + rect.height / 2;
   return { x, y };
 }

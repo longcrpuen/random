@@ -45,6 +45,18 @@ describe('PHASE 5.A Master Regression Suite (Tasks 5A-01 -> 5A-07)', () => {
       const stops = host.querySelectorAll('.season-stop-btn');
       expect(stops?.length).toBe(4);
 
+      const thumb = host.querySelector('#season-morph-thumb-badge') as HTMLElement | null;
+      const order = [
+        { idx: 1, left: '37.5%' },
+        { idx: 2, left: '62.5%' },
+        { idx: 3, left: '87.5%' },
+        { idx: 0, left: '12.5%' },
+      ];
+      order.forEach(({ idx, left }) => {
+        (stops[idx] as HTMLButtonElement).click();
+        expect(thumb?.style.left).toBe(left);
+      });
+
       modal.close();
     });
 
@@ -190,8 +202,8 @@ describe('PHASE 5.A Master Regression Suite (Tasks 5A-01 -> 5A-07)', () => {
       });
 
       expect(anglesWalk.renderPhone).toBe(true);
-      expect(anglesWalk.rightArmRot).toBeLessThan(-0.8); // Upper arm sleeve opened outward (-1.05 rad)
-      expect(anglesWalk.rightForearmRot).toBeLessThan(-2.0); // Clean V-bend rising beside right ear (-2.34 rad)
+      expect(anglesWalk.rightArmRot).toBeLessThan(-1.0); // Upper arm angled outward-right (-1.25 rad)
+      expect(anglesWalk.rightForearmRot).toBeLessThan(-1.7); // Clean ~71° L-bend beside right ear (-1.90 rad)
 
       // Total forearm angle in Y-down space: [-3.6, -2.8] rad => cos < 0 (handY < elbowY)
       const totalArmAngle = anglesWalk.rightArmRot + (anglesWalk.rightForearmRot ?? 0);

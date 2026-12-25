@@ -4651,14 +4651,14 @@ body.presentation-mode .result-modal-card,
   height: 48px;
   display: flex;
   align-items: center;
-  padding: 0 22px;
+  padding: 0;
   box-sizing: border-box;
 }
 
 .season-morph-track {
   position: absolute;
-  left: 22px;
-  right: 22px;
+  left: 0;
+  right: 0;
   height: 12px;
   background: var(--color-surface-elevated, #FFE6DD);
   border: var(--stroke-thin) solid var(--color-stroke-plum);

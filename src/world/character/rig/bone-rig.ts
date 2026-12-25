@@ -410,8 +410,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         skirtScaleY = 1.0;
         if (ctx.isPhoneCalling) {
           armLayerRight = 'front';
-          rightArmRot = -1.05; // Open upper arm sleeve outward to ~(+18.4, -5.3)
-          rightForearmRot = -2.34; // Total -3.39 rad: clean 46° V-bend rising beside right ear
+          rightArmRot = -1.25; // Open upper arm outward-right so yellow sleeve is clear of torso & forearm
+          rightForearmRot = -1.90; // Total -3.15 rad: clean ~71° L-bend beside right ear
           renderPhone = true;
           leftArmRot = 0.12;
           leftForearmRot = 0.18;
@@ -450,8 +450,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
         if (ctx.isPhoneCalling) {
           armLayerRight = 'front';
-          rightArmRot = -1.05; // Open upper arm sleeve outward to ~(+18.4, -5.3)
-          rightForearmRot = -2.34; // Total -3.39 rad: clean 46° V-bend rising beside right ear
+          rightArmRot = -1.25; // Open upper arm outward-right so yellow sleeve is clear of torso & forearm
+          rightForearmRot = -1.90; // Total -3.15 rad: clean ~71° L-bend beside right ear
           renderPhone = true;
           leftArmRot = Math.sin(legPhase) * 0.22;
           leftForearmRot = 0.18;

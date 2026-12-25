@@ -8,11 +8,11 @@ export class PerfHUD {
   private updateTimer: number | null = null;
 
   constructor() {
-    this.createDom();
+    // Lazy DOM creation: mount #perf-hud-overlay only on first show()/toggle()
   }
 
   private createDom(): void {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !document.body) return;
 
     let el = document.getElementById('perf-hud-overlay');
     if (!el) {
@@ -46,12 +46,18 @@ export class PerfHUD {
 
   public toggle(): boolean {
     this.isVisible = !this.isVisible;
-    if (this.hudElement) {
-      this.hudElement.style.display = this.isVisible ? 'block' : 'none';
-    }
     if (this.isVisible) {
+      if (!this.hudElement) {
+        this.createDom();
+      }
+      if (this.hudElement) {
+        this.hudElement.style.display = 'block';
+      }
       this.startLoop();
     } else {
+      if (this.hudElement) {
+        this.hudElement.style.display = 'none';
+      }
       this.stopLoop();
     }
     return this.isVisible;
@@ -120,11 +126,12 @@ export class PerfHUD {
   }
 
   public destroy(): void {
+    this.isVisible = false;
     this.stopLoop();
     if (this.hudElement && this.hudElement.parentNode) {
       this.hudElement.parentNode.removeChild(this.hudElement);
-      this.hudElement = null;
     }
+    this.hudElement = null;
   }
 }
 

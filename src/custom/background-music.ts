@@ -45,14 +45,6 @@ export const BGM_TRACKS: BGMTrack[] = [
     description: 'Hộp nhạc chuông gió và tiếng đàn trong trẻo dưới hàng cây hoa anh đào',
   },
   {
-    id: 'campus-mp3-sample',
-    title: 'Giai Điệu Tuổi Trẻ (File Mẫu)',
-    artist: 'Đại Học Kinh Tế Quốc Dân',
-    type: 'file',
-    url: '/audio/bgm/campus-lofi.mp3',
-    description: 'Nhạc nền từ file âm thanh mp3/ogg lưu trong public/audio/bgm/',
-  },
-  {
     id: 'edcptk',
     title: 'edcptk',
     artist: 'deo bit',

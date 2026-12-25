@@ -1,19 +1,76 @@
 import { BGM_TRACKS, DEFAULT_BGM_TRACK_ID, type BGMTrack } from './bgm-tracks';
 import type { Config } from '../core/types';
 
+export const MANUAL_CROSSFADE_MS = 1200;
+export const SOFT_LOOP_CROSSFADE_MS = 3000;
+export const SOFT_LOOP_LEAD_SEC = 3.0;
+export const COLD_START_FADE_MS = 700;
+export const STOP_FADE_OUT_MS = 250;
+export const RESUME_FADE_IN_MS = 400;
+const LOOP_MONITOR_INTERVAL_MS = 150;
+const SYNTH_CLICK_GUARD_MS = 35;
+
+/**
+ * Hermite smoothstep S-curve clamped to [0, 1] (ported from Bông mixer.rs).
+ * Unity-sum dual-deck crossfades use gIn = smoothstep(x), gOut = 1 - smoothstep(x)
+ * so gIn + gOut === 1.0 across [0, 1] with zero +3 dB midpoint swell.
+ */
+export function smoothstep(x: number): number {
+  const t = Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Perceptual dB-uniform cold-start fade-in curve (ported from Bông mixer.rs).
+ * Maps smoothstep(t) logarithmically across -40 dB .. 0 dB with a 4% raised-cosine
+ * entry window so onset from silence is clickless and perceptually smooth.
+ */
+export function perceptualFadeIn(t: number): number {
+  const x = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const s = smoothstep(x);
+  const dbGain = Math.pow(10, -2 * (1 - s));
+  const entry = x < 0.04 ? 0.5 * (1 - Math.cos(Math.PI * (x / 0.04))) : 1;
+  return dbGain * entry;
+}
+
+/**
+ * Computes safe soft-loop lead time and crossfade duration capped for short tracks.
+ */
+export function computeSoftLoopTiming(
+  durationSec: number
+): { leadSec: number; crossfadeMs: number } | null {
+  if (!Number.isFinite(durationSec) || durationSec <= 0.5) return null;
+  const leadSec = Math.min(SOFT_LOOP_LEAD_SEC, durationSec * 0.25);
+  const crossfadeMs = Math.min(SOFT_LOOP_CROSSFADE_MS, Math.floor(durationSec * 250));
+  return { leadSec, crossfadeMs };
+}
+
 export class BGMManager {
   private tracks: BGMTrack[] = [...BGM_TRACKS];
   private currentTrackId: string = DEFAULT_BGM_TRACK_ID;
   private isEnabled: boolean = true;
   private volume: number = 0.15;
   private audioElement: HTMLAudioElement | null = null;
+  private outgoingAudioElement: HTMLAudioElement | null = null;
   private audioCtx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private outgoingSynthGain: GainNode | null = null;
   private synthInterval: number | null = null;
+  private outgoingSynthInterval: number | null = null;
   private isPlaying: boolean = false;
   private unlocked: boolean = false;
   private unlockBound: boolean = false;
   private fadeInterval: number | null = null;
+  private fadeOutTimeout: ReturnType<typeof setTimeout> | null = null;
+  private fadeOutResolve: (() => void) | null = null;
+  private transitionToken: number = 0;
+  private crossfadeRafId: number | null = null;
+  private crossfadeTimer: ReturnType<typeof setTimeout> | null = null;
+  private loopMonitorTimer: ReturnType<typeof setInterval> | null = null;
+  private declickTimer: ReturnType<typeof setTimeout> | null = null;
+  private isCrossfading: boolean = false;
 
   constructor() {
     // Không tự kích hoạt trong môi trường SSR/Node.js
@@ -68,7 +125,7 @@ export class BGMManager {
     }
     this.isEnabled = enabled;
     if (!enabled) {
-      this.stop();
+      this.softStop();
     } else {
       this.play(this.currentTrackId, true);
     }
@@ -76,15 +133,17 @@ export class BGMManager {
 
   public setVolume(volume: number): void {
     this.volume = Math.max(0, Math.min(1, volume));
-    if (this.masterGain && this.audioCtx) {
-      try {
-        this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
-      } catch {
-        // Fallback
+    if (!this.isCrossfading && this.fadeInterval === null) {
+      if (this.masterGain && this.audioCtx) {
+        try {
+          this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
+        } catch {
+          this.masterGain.gain.value = this.volume;
+        }
       }
-    }
-    if (this.audioElement) {
-      this.audioElement.volume = this.volume;
+      if (this.audioElement) {
+        this.audioElement.volume = this.volume;
+      }
     }
   }
 
@@ -128,7 +187,7 @@ export class BGMManager {
     if (!nextBgmOn) {
       if (this.isEnabled || this.isPlaying) {
         this.isEnabled = false;
-        this.stop();
+        this.softStop();
       }
       return;
     }
@@ -145,9 +204,10 @@ export class BGMManager {
     }
 
     // 4. Chỉ khi mới bật nhạc nền (từ tắt -> bật) HOẶC khi người dùng chọn sang một bài nhạc khác:
+    const wasPlaying = this.isPlaying;
     this.isEnabled = true;
     this.currentTrackId = nextTrackId;
-    this.play(nextTrackId, false);
+    this.play(nextTrackId, !wasPlaying);
   }
 
   public async addCustomTrack(file: File): Promise<BGMTrack> {
@@ -221,15 +281,53 @@ export class BGMManager {
   public play(trackId: string = this.currentTrackId, withFadeIn: boolean = true): void {
     if (!this.isEnabled || typeof window === 'undefined') return;
 
-    this.stop();
+    this.clearPendingFadesAndDeclick();
+    this.cancelCrossfade(true);
+
+    const hasActiveDeck =
+      this.isPlaying && (this.audioElement !== null || this.synthInterval !== null);
+
     this.currentTrackId = trackId;
     const track = this.getCurrentTrack();
     if (!track) return;
 
+    if (hasActiveDeck) {
+      this.stopLoopMonitor();
+      const token = ++this.transitionToken;
+
+      // Move active deck into outgoing deck for equal-power crossfade
+      if (this.audioElement) {
+        this.audioElement.onerror = null;
+        this.audioElement.onended = null;
+        this.audioElement.loop = false;
+        this.outgoingAudioElement = this.audioElement;
+        this.audioElement = null;
+      }
+      if (this.synthInterval !== null) {
+        this.outgoingSynthInterval = this.synthInterval;
+        this.synthInterval = null;
+        this.outgoingSynthGain = this.masterGain;
+        this.masterGain = null;
+      }
+
+      this.isPlaying = true;
+      if (track.type === 'file' && track.url) {
+        this.playFileTrack(track.url, false, 0, token);
+      } else {
+        this.allocateFreshMasterGain(0.0001);
+        this.playSynthTrack(track.synthPreset || 'neu-lofi', false, 0.0001);
+      }
+      this.runCrossfade(token, MANUAL_CROSSFADE_MS);
+      return;
+    }
+
+    this.stop();
+    const token = ++this.transitionToken;
+    this.currentTrackId = trackId;
     this.isPlaying = true;
 
     if (track.type === 'file' && track.url) {
-      this.playFileTrack(track.url, withFadeIn);
+      this.playFileTrack(track.url, withFadeIn, undefined, token);
     } else {
       this.playSynthTrack(track.synthPreset || 'neu-lofi', withFadeIn);
     }
@@ -243,62 +341,168 @@ export class BGMManager {
   }
 
   public stop(): void {
+    this.transitionToken++;
     this.isPlaying = false;
-    if (this.fadeInterval !== null) {
-      clearInterval(this.fadeInterval);
-      this.fadeInterval = null;
-    }
+    this.clearPendingFadesAndDeclick();
+    this.cancelCrossfade(true);
+    this.stopLoopMonitor();
     this.stopSynthLoop();
-    if (this.audioElement) {
-      try {
-        this.audioElement.onerror = null;
-        this.audioElement.onended = null;
-        this.audioElement.pause();
-        this.audioElement.src = '';
-      } catch {
-        // Ignored
-      }
-      this.audioElement = null;
-    }
+    this.disposeAudioElement(this.audioElement);
+    this.audioElement = null;
     if (this.masterGain && this.audioCtx) {
       try {
         this.masterGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
       } catch {
-        // Ignored
+        this.masterGain.gain.value = 0;
       }
     }
   }
 
-  public fadeIn(durationMs: number = 2500): void {
+  /**
+   * Smooth 250ms smoothstep fade-out before pausing on manual mute / disable.
+   */
+  private softStop(durationMs: number = STOP_FADE_OUT_MS): void {
+    const hasAnything =
+      this.isPlaying ||
+      this.audioElement !== null ||
+      this.outgoingAudioElement !== null ||
+      this.synthInterval !== null ||
+      this.outgoingSynthInterval !== null;
+
+    if (!hasAnything || typeof window === 'undefined') {
+      this.stop();
+      return;
+    }
+
+    const token = ++this.transitionToken;
+    this.isPlaying = false;
+    this.clearPendingFadesAndDeclick();
+    this.cancelCrossfade(false);
+    this.stopLoopMonitor();
+
+    const safeDurationMs = Math.max(1, durationMs);
+    const startAudioVol = this.audioElement?.volume ?? 0;
+    const startOutgoingVol = this.outgoingAudioElement?.volume ?? 0;
+    const startMasterGain = this.masterGain?.gain.value ?? 0;
+    const startOutgoingSynthGain = this.outgoingSynthGain?.gain.value ?? 0;
+
+    const startTime = Date.now();
+    const stepFadeOut = () => {
+      if (this.transitionToken !== token) return;
+      const progress = Math.min(1, (Date.now() - startTime) / safeDurationMs);
+      const scale = 1 - smoothstep(progress);
+
+      if (this.audioElement) {
+        this.audioElement.volume = Math.max(0, startAudioVol * scale);
+      }
+      if (this.outgoingAudioElement) {
+        this.outgoingAudioElement.volume = Math.max(0, startOutgoingVol * scale);
+      }
+      if (this.audioCtx) {
+        const now = this.audioCtx.currentTime;
+        if (this.masterGain) {
+          this.rampGainSmoothly(this.masterGain, Math.max(0.0001, startMasterGain * scale), now);
+        }
+        if (this.outgoingSynthGain && this.outgoingSynthGain !== this.masterGain) {
+          this.rampGainSmoothly(
+            this.outgoingSynthGain,
+            Math.max(0.0001, startOutgoingSynthGain * scale),
+            now
+          );
+        }
+      }
+      if (progress < 1) {
+        this.scheduleCrossfadeStep(stepFadeOut);
+      }
+    };
+    if (
+      this.audioElement ||
+      this.outgoingAudioElement ||
+      this.masterGain ||
+      this.outgoingSynthGain
+    ) {
+      this.scheduleCrossfadeStep(stepFadeOut);
+    }
+
+    this.declickTimer = setTimeout(() => {
+      this.declickTimer = null;
+      if (this.transitionToken !== token) return;
+      this.cancelCrossfade(true);
+      this.stopSynthLoop();
+      this.disposeAudioElement(this.audioElement);
+      this.audioElement = null;
+      if (this.masterGain && this.audioCtx) {
+        try {
+          this.masterGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
+        } catch {
+          this.masterGain.gain.value = 0;
+        }
+      }
+    }, safeDurationMs);
+  }
+
+  public fadeIn(durationMs: number = COLD_START_FADE_MS): void {
     const targetGain = this.volume;
     if (targetGain <= 0) return;
 
-    if (this.audioElement) {
-      this.audioElement.volume = 0;
-      const start = Date.now();
-      if (this.fadeInterval !== null) clearInterval(this.fadeInterval);
-      this.fadeInterval = window.setInterval(() => {
-        const elapsed = Date.now() - start;
-        const progress = Math.min(1, elapsed / durationMs);
-        if (this.audioElement) {
-          this.audioElement.volume = progress * targetGain;
-        }
-        if (progress >= 1) {
-          if (this.fadeInterval !== null) clearInterval(this.fadeInterval);
-          this.fadeInterval = null;
-        }
-      }, 50);
+    const safeDurationMs = Math.max(1, durationMs);
+    const token = this.transitionToken;
+    if (this.fadeInterval !== null) {
+      clearInterval(this.fadeInterval);
+      this.fadeInterval = null;
     }
 
+    if (this.audioElement) {
+      this.audioElement.volume = 0;
+    }
     if (this.masterGain && this.audioCtx) {
       try {
-        const now = this.audioCtx.currentTime;
-        this.masterGain.gain.setValueAtTime(0.0001, now);
-        this.masterGain.gain.exponentialRampToValueAtTime(targetGain, now + durationMs / 1000);
+        this.masterGain.gain.setValueAtTime(0.0001, this.audioCtx.currentTime);
       } catch {
-        this.masterGain.gain.value = targetGain;
+        this.masterGain.gain.value = 0.0001;
       }
     }
+
+    const start = Date.now();
+    this.fadeInterval = window.setInterval(() => {
+      if (this.transitionToken !== token || !this.isPlaying) {
+        if (this.fadeInterval !== null) {
+          clearInterval(this.fadeInterval);
+          this.fadeInterval = null;
+        }
+        return;
+      }
+      const progress = Math.min(1, (Date.now() - start) / safeDurationMs);
+      const gainFactor = perceptualFadeIn(progress);
+      const currentTarget = this.volume * gainFactor;
+
+      if (this.audioElement) {
+        this.audioElement.volume = Math.max(0, Math.min(1, currentTarget));
+      }
+      if (this.synthInterval !== null && this.masterGain && this.audioCtx) {
+        this.rampGainSmoothly(
+          this.masterGain,
+          Math.max(0.0001, currentTarget),
+          this.audioCtx.currentTime
+        );
+      }
+      if (progress >= 1) {
+        if (this.fadeInterval !== null) {
+          clearInterval(this.fadeInterval);
+          this.fadeInterval = null;
+        }
+        if (this.audioElement) {
+          this.audioElement.volume = this.volume;
+        }
+        if (this.synthInterval !== null && this.masterGain && this.audioCtx) {
+          try {
+            this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
+          } catch {
+            this.masterGain.gain.value = this.volume;
+          }
+        }
+      }
+    }, 16);
   }
 
   public fadeOut(durationMs: number = 1000): Promise<void> {
@@ -307,6 +511,24 @@ export class BGMManager {
         resolve();
         return;
       }
+
+      if (this.fadeOutTimeout !== null) {
+        clearTimeout(this.fadeOutTimeout);
+        this.fadeOutTimeout = null;
+      }
+      if (this.fadeOutResolve !== null) {
+        const prevResolve = this.fadeOutResolve;
+        this.fadeOutResolve = null;
+        prevResolve();
+      }
+      this.fadeOutResolve = resolve;
+
+      const finishFadeOut = () => {
+        const cb = this.fadeOutResolve;
+        this.fadeOutResolve = null;
+        this.stop();
+        cb?.();
+      };
 
       if (this.audioElement) {
         const startVol = this.audioElement.volume;
@@ -321,36 +543,255 @@ export class BGMManager {
           if (progress >= 1) {
             if (this.fadeInterval !== null) clearInterval(this.fadeInterval);
             this.fadeInterval = null;
-            this.stop();
-            resolve();
+            finishFadeOut();
           }
         }, 50);
       } else if (this.masterGain && this.audioCtx) {
         try {
           const now = this.audioCtx.currentTime;
-          this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+          const startGain = Math.max(0.0001, this.masterGain.gain.value);
+          this.masterGain.gain.setValueAtTime(startGain, now);
           this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
-          setTimeout(() => {
-            this.stop();
-            resolve();
+          this.fadeOutTimeout = setTimeout(() => {
+            this.fadeOutTimeout = null;
+            finishFadeOut();
           }, durationMs);
         } catch {
-          this.stop();
-          resolve();
+          finishFadeOut();
         }
       } else {
-        this.stop();
-        resolve();
+        finishFadeOut();
       }
     });
   }
 
   // --- PRIVATE IMPLEMENTATION ---
 
-  private ensureAudioContext(): AudioContext | null {
-    if (this.audioCtx) return this.audioCtx;
+  private clearPendingFadesAndDeclick(): void {
+    if (this.fadeInterval !== null) {
+      clearInterval(this.fadeInterval);
+      this.fadeInterval = null;
+    }
+    if (this.fadeOutTimeout !== null) {
+      clearTimeout(this.fadeOutTimeout);
+      this.fadeOutTimeout = null;
+    }
+    if (this.declickTimer !== null) {
+      clearTimeout(this.declickTimer);
+      this.declickTimer = null;
+    }
+    if (this.fadeOutResolve !== null) {
+      const pendingResolve = this.fadeOutResolve;
+      this.fadeOutResolve = null;
+      pendingResolve();
+    }
+  }
+
+  private scheduleCrossfadeStep(cb: () => void): void {
+    if (typeof requestAnimationFrame === 'function') {
+      this.crossfadeRafId = requestAnimationFrame(() => {
+        this.crossfadeRafId = null;
+        cb();
+      });
+    } else {
+      this.crossfadeTimer = setTimeout(() => {
+        this.crossfadeTimer = null;
+        cb();
+      }, 16);
+    }
+  }
+
+  private cancelCrossfade(disposeOutgoing: boolean): void {
+    this.isCrossfading = false;
+    if (this.crossfadeRafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.crossfadeRafId);
+      }
+      this.crossfadeRafId = null;
+    }
+    if (this.crossfadeTimer !== null) {
+      clearTimeout(this.crossfadeTimer);
+      this.crossfadeTimer = null;
+    }
+    if (disposeOutgoing) {
+      this.disposeOutgoingDeck();
+    }
+  }
+
+  private disposeAudioElement(el: HTMLAudioElement | null): void {
+    if (!el) return;
     try {
-      const AudioCtxClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      el.onerror = null;
+      el.onended = null;
+      el.pause();
+      el.src = '';
+    } catch {
+      // Ignored during teardown
+    }
+  }
+
+  private disposeOutgoingDeck(): void {
+    this.disposeAudioElement(this.outgoingAudioElement);
+    this.outgoingAudioElement = null;
+
+    if (this.outgoingSynthInterval !== null) {
+      clearInterval(this.outgoingSynthInterval);
+      this.outgoingSynthInterval = null;
+    }
+    if (this.outgoingSynthGain) {
+      // Guard against test mocks where createGain() returns a shared singleton GainNode
+      if (this.outgoingSynthGain !== this.masterGain) {
+        try {
+          if (this.audioCtx) {
+            this.outgoingSynthGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
+          } else {
+            this.outgoingSynthGain.gain.value = 0;
+          }
+          if (typeof this.outgoingSynthGain.disconnect === 'function') {
+            this.outgoingSynthGain.disconnect();
+          }
+        } catch {
+          // Ignored during teardown
+        }
+      }
+      this.outgoingSynthGain = null;
+    }
+  }
+
+  private stopLoopMonitor(): void {
+    if (this.loopMonitorTimer !== null) {
+      clearInterval(this.loopMonitorTimer);
+      this.loopMonitorTimer = null;
+    }
+  }
+
+  private startLoopMonitor(audioEl: HTMLAudioElement, url: string, token: number): void {
+    this.stopLoopMonitor();
+    if (typeof window === 'undefined') return;
+
+    this.loopMonitorTimer = setInterval(() => {
+      if (
+        this.transitionToken !== token ||
+        this.audioElement !== audioEl ||
+        !this.isPlaying ||
+        this.isCrossfading
+      ) {
+        return;
+      }
+      const dur = audioEl.duration;
+      const cur = audioEl.currentTime;
+      const timing = computeSoftLoopTiming(dur);
+      if (timing && cur >= dur - timing.leadSec) {
+        this.triggerSoftLoopCrossfade(audioEl, url, timing.crossfadeMs);
+      }
+    }, LOOP_MONITOR_INTERVAL_MS);
+  }
+
+  private triggerSoftLoopCrossfade(
+    currentEl: HTMLAudioElement,
+    url: string,
+    crossfadeMs: number = SOFT_LOOP_CROSSFADE_MS
+  ): void {
+    this.stopLoopMonitor();
+    this.cancelCrossfade(true);
+
+    const loopToken = ++this.transitionToken;
+    currentEl.onerror = null;
+    currentEl.onended = null;
+    currentEl.loop = false;
+    this.outgoingAudioElement = currentEl;
+    this.audioElement = null;
+
+    this.playFileTrack(url, false, 0, loopToken);
+    this.runCrossfade(loopToken, crossfadeMs);
+  }
+
+  private rampGainSmoothly(gainNode: GainNode, targetGain: number, now: number): void {
+    try {
+      if (typeof gainNode.gain.cancelScheduledValues === 'function') {
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+      }
+      gainNode.gain.linearRampToValueAtTime(targetGain, now + 0.02);
+    } catch {
+      gainNode.gain.value = targetGain;
+    }
+  }
+
+  private runCrossfade(token: number, durationMs: number): void {
+    this.isCrossfading = true;
+    const outStartVol = this.outgoingAudioElement?.volume ?? this.volume;
+    const outStartSynthGain = this.outgoingSynthGain?.gain.value ?? this.volume;
+    const safeDurationMs = Math.max(16, durationMs);
+
+    const startTime = Date.now();
+    const tick = () => {
+      if (this.transitionToken !== token) return;
+
+      const progress = Math.min(1, (Date.now() - startTime) / safeDurationMs);
+      const inGain = smoothstep(progress);
+      const outGain = 1 - inGain;
+
+      if (this.outgoingAudioElement) {
+        this.outgoingAudioElement.volume = Math.max(0, Math.min(1, outStartVol * outGain));
+      }
+      if (this.audioElement) {
+        this.audioElement.volume = Math.max(0, Math.min(1, this.volume * inGain));
+      }
+
+      if (this.audioCtx) {
+        const now = this.audioCtx.currentTime;
+        if (this.outgoingSynthGain && this.outgoingSynthGain !== this.masterGain) {
+          this.rampGainSmoothly(
+            this.outgoingSynthGain,
+            Math.max(0.0001, outStartSynthGain * outGain),
+            now
+          );
+        }
+        if (this.synthInterval !== null && this.masterGain) {
+          this.rampGainSmoothly(this.masterGain, Math.max(0.0001, this.volume * inGain), now);
+        }
+      }
+
+      if (progress >= 1) {
+        this.isCrossfading = false;
+        if (this.audioElement) {
+          this.audioElement.volume = this.volume;
+        }
+        if (this.synthInterval !== null && this.masterGain && this.audioCtx) {
+          try {
+            this.masterGain.gain.setValueAtTime(this.volume, this.audioCtx.currentTime);
+          } catch {
+            this.masterGain.gain.value = this.volume;
+          }
+        }
+        this.disposeOutgoingDeck();
+        return;
+      }
+
+      this.scheduleCrossfadeStep(tick);
+    };
+
+    this.scheduleCrossfadeStep(tick);
+  }
+
+  private ensureAudioContext(): AudioContext | null {
+    if (this.audioCtx) {
+      if (!this.masterGain) {
+        try {
+          this.masterGain = this.audioCtx.createGain();
+          this.masterGain.gain.value = this.volume;
+          this.masterGain.connect(this.audioCtx.destination);
+        } catch {
+          return this.audioCtx;
+        }
+      }
+      return this.audioCtx;
+    }
+    try {
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtxClass) return null;
       this.audioCtx = new AudioCtxClass();
       this.masterGain = this.audioCtx.createGain();
@@ -359,6 +800,19 @@ export class BGMManager {
       return this.audioCtx;
     } catch {
       return null;
+    }
+  }
+
+  private allocateFreshMasterGain(initialGain: number): void {
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const nextGain = ctx.createGain();
+      nextGain.gain.value = initialGain;
+      nextGain.connect(ctx.destination);
+      this.masterGain = nextGain;
+    } catch {
+      // Keep existing masterGain if allocation fails
     }
   }
 
@@ -372,7 +826,9 @@ export class BGMManager {
 
       // 1. Kích hoạt lại WebAudio AudioContext nếu đang ở trạng thái suspended
       if (this.audioCtx && this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume().catch(() => {});
+        this.audioCtx.resume().catch(() => {
+          // Autoplay resume can still fail on non-gesture events
+        });
       }
 
       // 2. Kích hoạt phát nhạc nền (un-mute & play) ngay khi có tương tác đầu tiên
@@ -381,17 +837,18 @@ export class BGMManager {
           this.audioElement.muted = false;
           this.audioElement.volume = this.volume;
           if (this.audioElement.paused) {
-            this.audioElement.play()
+            this.audioElement
+              .play()
               .then(() => {
                 this.isPlaying = true;
-                this.fadeIn(2000);
+                this.fadeIn(RESUME_FADE_IN_MS);
               })
               .catch(() => {
                 this.play(this.currentTrackId, true);
               });
           } else {
             this.isPlaying = true;
-            this.fadeIn(2000);
+            this.fadeIn(RESUME_FADE_IN_MS);
           }
         } else if (!this.isPlaying) {
           this.play(this.currentTrackId, true);
@@ -413,9 +870,15 @@ export class BGMManager {
     }
   }
 
-  private playFileTrack(url: string, withFadeIn: boolean): void {
+  private playFileTrack(
+    url: string,
+    withFadeIn: boolean,
+    initialVolumeOverride?: number,
+    token: number = this.transitionToken
+  ): void {
     try {
       this.audioElement = new Audio(url);
+      // Keep loop=true as safety fallback when duration is unavailable/NaN; soft-loop monitor handles smooth crossfade loops
       this.audioElement.loop = true;
       this.audioElement.preload = 'auto';
 
@@ -424,61 +887,110 @@ export class BGMManager {
         this.audioElement.crossOrigin = 'anonymous';
       }
 
-      this.audioElement.volume = withFadeIn ? 0.05 : this.volume;
+      this.audioElement.volume =
+        initialVolumeOverride !== undefined
+          ? initialVolumeOverride
+          : withFadeIn
+          ? 0
+          : this.volume;
 
-      this.audioElement.onerror = (e) => {
+      const audioEl = this.audioElement;
+      audioEl.onerror = (e) => {
         console.warn('[BGM] Lỗi tải file âm thanh:', url, e);
-        this.isPlaying = false;
+        this.disposeAudioElement(audioEl);
+        if (this.audioElement === audioEl) {
+          this.audioElement = null;
+        }
+        if (!this.isEnabled) {
+          this.isPlaying = false;
+          return;
+        }
+        this.isPlaying = true;
         // Fallback sang synth nếu file không tải được
         this.playSynthTrack('neu-lofi', withFadeIn);
       };
 
-      const playPromise = this.audioElement.play();
+      const playPromise = audioEl.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
+            if (this.audioElement !== audioEl) return;
             this.isPlaying = true;
-            if (withFadeIn) this.fadeIn(2500);
-            else if (this.audioElement) this.audioElement.volume = this.volume;
+            this.startLoopMonitor(audioEl, url, token);
+            if (initialVolumeOverride === undefined) {
+              if (withFadeIn) this.fadeIn(COLD_START_FADE_MS);
+              else audioEl.volume = this.volume;
+            }
           })
           .catch((err) => {
+            if (this.audioElement !== audioEl) return;
             // Trình duyệt chặn autoplay khi chưa có tương tác (đặc biệt trên domain mới như Netlify)
             console.info('[BGM] Trình duyệt chặn Autoplay có tiếng, kích hoạt Muted-Buffer + Unlock tương tác:', err);
             this.isPlaying = false;
 
             // Chiến lược 1: Thử phát muted ngay để trình duyệt buffer stream file m4a trước mà không bị chặn
-            if (this.audioElement) {
-              try {
-                this.audioElement.muted = true;
-                this.audioElement.play().catch(() => {});
-              } catch {
-                // ignore
-              }
+            try {
+              audioEl.muted = true;
+              audioEl.play().catch(() => {
+                // Muted autoplay blocked as well; user unlock listener will resume
+              });
+            } catch {
+              // Ignore browser muted-play throw
             }
 
             // Chiến lược 2: Đăng ký unlock ngay khi người dùng chạm, click hoặc scroll
             this.setupUserUnlock();
           });
+      } else {
+        this.startLoopMonitor(audioEl, url, token);
       }
     } catch {
+      this.audioElement = null;
+      if (!this.isEnabled) {
+        this.isPlaying = false;
+        return;
+      }
+      this.isPlaying = true;
       // Fallback sang synth nếu file không tải được
       this.playSynthTrack('neu-lofi', withFadeIn);
     }
   }
 
-  private playSynthTrack(preset: 'neu-lofi' | 'tokt-upbeat' | 'sakura-musicbox', withFadeIn: boolean): void {
+  private playSynthTrack(
+    preset: 'neu-lofi' | 'tokt-upbeat' | 'sakura-musicbox',
+    withFadeIn: boolean,
+    initialGainOverride?: number
+  ): void {
+    this.stopSynthLoop();
     if (!this.isEnabled) return;
     const ctx = this.ensureAudioContext();
     if (!ctx || !this.masterGain) return;
 
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx.resume().catch(() => {
+        // Suspended until user gesture
+      });
     }
 
-    if (withFadeIn) {
-      this.fadeIn(2500);
+    const deckGain = this.masterGain;
+
+    if (initialGainOverride !== undefined) {
+      try {
+        deckGain.gain.setValueAtTime(Math.max(0.0001, initialGainOverride), ctx.currentTime);
+      } catch {
+        deckGain.gain.value = initialGainOverride;
+      }
+    } else if (withFadeIn) {
+      this.fadeIn(COLD_START_FADE_MS);
     } else {
-      this.masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+      try {
+        const now = ctx.currentTime;
+        const target = Math.max(0.0001, this.volume);
+        deckGain.gain.setValueAtTime(0.0001, now);
+        deckGain.gain.linearRampToValueAtTime(target, now + SYNTH_CLICK_GUARD_MS / 1000);
+      } catch {
+        deckGain.gain.value = this.volume;
+      }
     }
 
     let step = 0;
@@ -487,7 +999,6 @@ export class BGMManager {
     const intervalMs = Math.round((60 / bpm / 2) * 1000); // 8th notes
 
     // Mẫu nốt (Frequencies) cho 3 preset:
-    // 1. NEU Lo-Fi: Fmaj7 (F3, A3, C4, E4) -> Em7 (E3, G3, B3, D4) -> Dm7 (D3, F3, A3, C4) -> Cmaj7 (C3, E3, G3, B3)
     const lofiChords = [
       [174.61, 220.0, 261.63, 329.63], // Fmaj7
       [164.81, 196.0, 246.94, 293.66], // Em7
@@ -495,42 +1006,34 @@ export class BGMManager {
       [130.81, 164.81, 196.0, 246.94], // Cmaj7
     ];
 
-    // 2. TOKT Upbeat: C4 -> G4 -> A4 -> F4 với giai điệu tươi sáng
     const toktMelody = [261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 349.23, 392.0];
-
-    // 3. Sakura Musicbox: Pentatonic Nhật Bản (Insen scale: C, Db, F, G, Bb) thanh tao
     const sakuraNotes = [523.25, 554.37, 698.46, 783.99, 932.33, 1046.5, 783.99, 698.46];
 
-    this.stopSynthLoop();
     this.synthInterval = window.setInterval(() => {
-      if (!this.isPlaying || !this.audioCtx || !this.masterGain) return;
+      if (!this.isPlaying || !this.audioCtx) return;
       if (this.audioCtx.state !== 'running') return;
 
       if (preset === 'neu-lofi') {
-        // Đánh hợp âm êm dịu mỗi 4 nhịp (bar)
         if (step % 8 === 0) {
           const chord = lofiChords[Math.floor(step / 8) % lofiChords.length]!;
           for (const freq of chord) {
-            this.playSynthNote(freq, 'triangle', 2.2, 0.08);
+            this.playSynthNote(freq, 'triangle', 2.2, 0.08, false, deckGain);
           }
         }
-        // Điểm xuyết nốt lofi ngẫu hứng
         if (step % 4 === 2) {
           const melodyFreq = 392.0 + (step % 3) * 65.4;
-          this.playSynthNote(melodyFreq, 'sine', 0.8, 0.05);
+          this.playSynthNote(melodyFreq, 'sine', 0.8, 0.05, false, deckGain);
         }
       } else if (preset === 'tokt-upbeat') {
         const note = toktMelody[step % toktMelody.length]!;
-        this.playSynthNote(note, 'sine', 0.45, 0.09);
+        this.playSynthNote(note, 'sine', 0.45, 0.09, false, deckGain);
         if (step % 4 === 0) {
-          // Nốt bass
-          this.playSynthNote(note / 2, 'triangle', 0.8, 0.12);
+          this.playSynthNote(note / 2, 'triangle', 0.8, 0.12, false, deckGain);
         }
       } else {
-        // sakura-musicbox
         if (step % 2 === 0) {
           const note = sakuraNotes[Math.floor(step / 2) % sakuraNotes.length]!;
-          this.playSynthNote(note, 'sine', 1.4, 0.08, true);
+          this.playSynthNote(note, 'sine', 1.4, 0.08, true, deckGain);
         }
       }
 
@@ -543,9 +1046,10 @@ export class BGMManager {
     type: OscillatorType,
     duration: number,
     gainLevel: number,
-    isBell: boolean = false
+    isBell: boolean = false,
+    targetGain: GainNode | null = this.masterGain
   ): void {
-    if (!this.audioCtx || !this.masterGain) return;
+    if (!this.audioCtx || !targetGain) return;
 
     try {
       const now = this.audioCtx.currentTime;
@@ -560,17 +1064,17 @@ export class BGMManager {
       filter.frequency.setValueAtTime(isBell ? freq : 1200, now);
 
       noteGain.gain.setValueAtTime(0.0001, now);
-      noteGain.gain.linearRampToValueAtTime(gainLevel, now + 0.02);
+      noteGain.gain.linearRampToValueAtTime(Math.max(0.0001, gainLevel), now + 0.02);
       noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(filter);
       filter.connect(noteGain);
-      noteGain.connect(this.masterGain);
+      noteGain.connect(targetGain);
 
       osc.start(now);
       osc.stop(now + duration + 0.05);
     } catch {
-      // Ignored
+      // Ignored if context closed mid-note
     }
   }
 }

@@ -2,18 +2,40 @@ import { store } from '../core/store';
 import { PickEngine } from '../core/engine';
 import type { Person, PickResult } from '../core/types';
 import { DOM_Z_INDEX } from '../core/layer-registry';
+import { escapeHtml, installFocusTrap } from './dom-utils';
+import { icons } from './icons';
 
 export class PickStatsModal {
+  private host: HTMLElement | null = null;
   private backdrop: HTMLElement | null = null;
+  public isOpen = false;
+  private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private cleanupFocusTrap: (() => void) | null = null;
   private simResults: Array<{ person: Person; count: number; pct: number }> | null = null;
   private simSummary: { total: number; mean: number; stdDev: number; isFair: boolean } | null = null;
 
-  public show(): void {
-    this.close();
+  constructor(host?: HTMLElement) {
+    this.host = host ?? null;
+  }
 
-    if (typeof document !== 'undefined' && document.body) {
+  public show(host?: HTMLElement): void {
+    this.open(host);
+  }
+
+  public open(host?: HTMLElement): void {
+    this.close();
+    if (host) {
+      this.host = host;
+    }
+
+    if (typeof document === 'undefined') return;
+
+    if (document.body) {
       document.body.classList.add('modal-open');
     }
+
+    const mountTarget = this.host || document.getElementById('modal-host') || document.body;
+    if (!mountTarget) return;
 
     const backdrop = document.createElement('div');
     backdrop.id = 'pick-stats-modal';
@@ -36,15 +58,39 @@ export class PickStatsModal {
     `;
 
     this.backdrop = backdrop;
+    this.isOpen = true;
     this.render();
-    document.body.appendChild(backdrop);
+    mountTarget.appendChild(backdrop);
 
     backdrop.onclick = (e) => {
       if (e.target === backdrop) this.close();
     };
+
+    if (typeof window !== 'undefined') {
+      this.keydownHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.close();
+        }
+      };
+      window.addEventListener('keydown', this.keydownHandler, true);
+    }
+
+    this.cleanupFocusTrap = installFocusTrap(backdrop);
   }
 
   public close(): void {
+    this.isOpen = false;
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler, true);
+      this.keydownHandler = null;
+    }
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
+    }
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
@@ -52,6 +98,10 @@ export class PickStatsModal {
       this.backdrop.parentElement.removeChild(this.backdrop);
     }
     this.backdrop = null;
+  }
+
+  public destroy(): void {
+    this.close();
   }
 
   private render(): void {
@@ -104,13 +154,18 @@ export class PickStatsModal {
         const barWidthPct = Math.min(100, Math.round((item.count / maxCount) * 100));
         const barColors = ['#FF758F', '#2EC4B6', '#3A86FF', '#9B5DE5', '#FB8500', '#06D6A0'];
         const barColor = barColors[idx % barColors.length];
-        const genderBadge = item.person.gender === 'nu' ? '👩 Nữ' : item.person.gender === 'nam' ? '👨 Nam' : '🧑 Khác';
+        const genderBadge =
+          item.person.gender === 'nu'
+            ? `${icons.female} Nữ`
+            : item.person.gender === 'nam'
+            ? `${icons.male} Nam`
+            : `${icons.genderNeutral} Khác`;
 
         return `
           <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
             <td style="padding: 8px 10px; font-weight: 800; color: #6B3A5B; text-align: center;">#${idx + 1}</td>
             <td style="padding: 8px 10px;">
-              <div style="font-weight: 700; color: #4A154B;">${this.escapeHtml(item.person.name)}</div>
+              <div style="font-weight: 700; color: #4A154B;">${escapeHtml(item.person.name)}</div>
               <div style="font-size: 11px; opacity: 0.7;">${genderBadge} · Hệ số: ${item.person.weight}</div>
             </td>
             <td style="padding: 8px 10px; text-align: center; font-weight: 800; color: #2B1224;">
@@ -138,7 +193,7 @@ export class PickStatsModal {
               const winnerChips = res.chosen
                 .map(
                   (w) =>
-                    `<span style="display: inline-block; background: #FFE5EC; color: #6B3A5B; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 700; border: 1.5px solid #FF8FAB; margin: 2px 3px 2px 0;">${this.escapeHtml(
+                    `<span style="display: inline-block; background: #FFE5EC; color: #6B3A5B; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 700; border: 1.5px solid #FF8FAB; margin: 2px 3px 2px 0;">${escapeHtml(
                       w.name
                     )}</span>`
                 )
@@ -146,7 +201,7 @@ export class PickStatsModal {
               return `
                 <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
                   <td style="padding: 8px 10px; font-weight: 800; color: #6B3A5B; text-align: center;">Vòng ${res.round}</td>
-                  <td style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #2EC4B6;">${this.escapeHtml(res.modeName || res.modeId)}</td>
+                  <td style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #2EC4B6;">${escapeHtml(res.modeName || res.modeId)}</td>
                   <td style="padding: 8px 10px;">${winnerChips}</td>
                   <td style="padding: 8px 10px; font-size: 11px; opacity: 0.7; text-align: right;">${timeStr}</td>
                 </tr>
@@ -161,7 +216,7 @@ export class PickStatsModal {
         const diffSign = s.diffPct > 0 ? `+${s.diffPct.toFixed(1)}%` : `${s.diffPct.toFixed(1)}%`;
         return `
           <tr style="border-bottom: 1px solid rgba(107, 58, 91, 0.12);">
-            <td style="padding: 7px 10px; font-weight: 700; color: #4A154B;">${this.escapeHtml(s.name)}</td>
+            <td style="padding: 7px 10px; font-weight: 700; color: #4A154B;">${escapeHtml(s.name)}</td>
             <td style="padding: 7px 10px; text-align: center;">${s.weight}</td>
             <td style="padding: 7px 10px; text-align: center;">${s.expectedPct.toFixed(1)}%</td>
             <td style="padding: 7px 10px; text-align: center;"><strong>${s.actualCount}</strong> (${s.actualPct.toFixed(1)}%)</td>
@@ -178,13 +233,14 @@ export class PickStatsModal {
       const simBarsHtml = this.simResults
         .map((r) => {
           const barH = Math.max(6, Math.round((r.count / maxSimCount) * 70));
+          const safeName = escapeHtml(r.person.name);
           return `
-            <div style="flex: 1; min-width: 22px; max-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px;" title="${this.escapeHtml(r.person.name)}: ${r.count} lần (${r.pct.toFixed(1)}%)">
-              <span style="font-size: 10px; font-weight: 700; color: #6B3A5B;">${r.count}</span>
-              <div style="width: 100%; height: 75px; display: flex; align-items: flex-end; justify-content: center; background: rgba(107, 58, 91, 0.05); border-radius: 4px;">
-                <div style="width: 80%; height: ${barH}px; background: #98E4D6; border: 1.5px solid #2EC4B6; border-radius: 4px 4px 0 0;"></div>
+            <div class="pick-stats-sim-col" title="${safeName}: ${r.count} lần (${r.pct.toFixed(1)}%)">
+              <span class="pick-stats-sim-count">${r.count}</span>
+              <div class="pick-stats-sim-track">
+                <div class="pick-stats-sim-bar" style="height: ${barH}px;"></div>
               </div>
-              <span style="font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40px; color: #555;">${this.escapeHtml(r.person.name)}</span>
+              <span class="pick-stats-sim-label" title="${safeName}">${safeName}</span>
             </div>
           `;
         })
@@ -192,16 +248,16 @@ export class PickStatsModal {
 
       simBlockHtml = `
         <div style="margin-top: 14px; padding: 14px; background: #FFFFFF; border: 2px dashed #2EC4B6; border-radius: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <div style="font-size: 13px; font-weight: 800; color: #2EC4B6;">📊 KẾT QUẢ MÔ PHỎNG 1.000 LƯỢT RNG</div>
-            <div style="font-size: 12px; color: ${this.simSummary.isFair ? '#2B9348' : '#E63946'}; font-weight: 700; background: ${this.simSummary.isFair ? '#D8F3DC' : '#FFE3E3'}; padding: 3px 8px; border-radius: 8px;">
-              ${this.simSummary.isFair ? '✓ Phân Phối Chuẩn & Công Bằng' : '⚠ Phân Phối Lệch Trọng Số'}
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
+            <div style="font-size: 13px; font-weight: 800; color: #2EC4B6; display: inline-flex; align-items: center; gap: 6px;">${icons.chartBar} <span>KẾT QUẢ MÔ PHỎNG 1.000 LƯỢT RNG</span></div>
+            <div style="font-size: 12px; color: ${this.simSummary.isFair ? '#2B9348' : '#E63946'}; font-weight: 700; background: ${this.simSummary.isFair ? '#D8F3DC' : '#FFE3E3'}; padding: 3px 8px; border-radius: 8px; display: inline-flex; align-items: center; gap: 5px;">
+              ${this.simSummary.isFair ? `${icons.checkCircle} <span>Phân Phối Chuẩn & Công Bằng</span>` : `${icons.alert} <span>Phân Phối Lệch Trọng Số</span>`}
             </div>
           </div>
           <div style="font-size: 12px; color: #666; margin-bottom: 10px;">
             Trung bình: <strong>${this.simSummary.mean.toFixed(1)}</strong> lượt/người · Độ lệch chuẩn: <strong>${this.simSummary.stdDev.toFixed(2)}</strong>
           </div>
-          <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; align-items: flex-end;">
+          <div class="pick-stats-sim-chart">
             ${simBarsHtml}
           </div>
         </div>
@@ -225,9 +281,9 @@ export class PickStatsModal {
         <!-- Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 2px solid rgba(107, 58, 91, 0.15); padding-bottom: 12px;">
           <h2 style="margin: 0; font-size: 20px; font-weight: 900; color: #4A154B; display: flex; align-items: center; gap: 10px;">
-            <span>📊</span> <span>Thống Kê Bốc Thăm & Kiểm Định RNG</span>
+            ${icons.chartBar} <span>Thống Kê Bốc Thăm & Kiểm Định RNG</span>
           </h2>
-          <button id="btn-close-pick-stats" style="
+          <button id="btn-close-pick-stats" aria-label="Đóng" style="
             background: #FFE5EC;
             border: 2px solid #6B3A5B;
             border-radius: 50%;
@@ -240,7 +296,7 @@ export class PickStatsModal {
             display: flex;
             align-items: center;
             justify-content: center;
-          ">✕</button>
+          ">${icons.close}</button>
         </div>
 
         <!-- 4 KPI Cards -->
@@ -290,7 +346,7 @@ export class PickStatsModal {
         <!-- Frequency Ranking Section -->
         <div style="margin-top: 16px; margin-bottom: 20px;">
           <h3 style="margin: 0 0 10px 0; font-size: 15px; font-weight: 900; color: #4A154B; display: flex; align-items: center; gap: 8px;">
-            <span>🏆</span> <span>Bảng Xếp Hạng Tần Suất Trúng</span>
+            ${icons.trophy} <span>Bảng Xếp Hạng Tần Suất Trúng</span>
           </h3>
           <div style="max-height: 220px; overflow-y: auto; border: 2px solid rgba(107, 58, 91, 0.18); border-radius: 14px; background: #FFFFFF;">
             <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
@@ -312,7 +368,7 @@ export class PickStatsModal {
         <!-- History of Rounds Section -->
         <div style="margin-bottom: 20px;">
           <h3 style="margin: 0 0 10px 0; font-size: 15px; font-weight: 900; color: #4A154B; display: flex; align-items: center; gap: 8px;">
-            <span>📜</span> <span>Lịch Sử Vòng Bốc (15 vòng gần nhất)</span>
+            ${icons.history} <span>Lịch Sử Vòng Bốc (15 vòng gần nhất)</span>
           </h3>
           <div style="max-height: 180px; overflow-y: auto; border: 2px solid rgba(107, 58, 91, 0.18); border-radius: 14px; background: #FFFFFF;">
             <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
@@ -334,7 +390,7 @@ export class PickStatsModal {
         <!-- Mode Pick Stats Section -->
         <div style="margin-bottom: 20px;">
           <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 800; color: #6B3A5B; display: flex; align-items: center; gap: 6px;">
-            <span>⚙️</span> <span>Phân Phối Các Chế Độ Hoạt Cảnh</span>
+            ${icons.sliders} <span>Phân Phối Các Chế Độ Hoạt Cảnh</span>
           </h3>
           <div style="max-height: 150px; overflow-y: auto; border: 2px solid rgba(107, 58, 91, 0.15); border-radius: 14px; background: #FFFFFF;">
             <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
@@ -366,8 +422,11 @@ export class PickStatsModal {
             font-size: 12px;
             cursor: pointer;
             box-shadow: 0 2px 0 #6B3A5B;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
           ">
-            🗑️ Đặt lại thống kê
+            ${icons.trash} <span>Đặt lại thống kê</span>
           </button>
           <button id="btn-close-pick-stats-ok" style="
             padding: 8px 24px;
@@ -448,16 +507,6 @@ export class PickStatsModal {
     };
 
     this.render();
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }
 

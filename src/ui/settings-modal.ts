@@ -20,13 +20,14 @@ import {
   getSeasonThumbTargetScreenCenter,
 } from '../world/scene/seasonal-surge';
 import { seasonalHudOverlayManager } from './seasonal-hud-overlay';
+import { escapeHtml, escapeCssAttr, installFocusTrap } from './dom-utils';
 
 const SEASON_ORDER: SeasonThemeId[] = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_ICONS: Record<SeasonThemeId, string> = {
-  spring: '🌸',
-  summer: '☀️',
-  autumn: '🍂',
-  winter: '❄️',
+  spring: icons.flower,
+  summer: icons.sun,
+  autumn: icons.leaf,
+  winter: icons.snowflake,
 };
 const SEASON_NAMES: Record<SeasonThemeId, string> = {
   spring: 'Xuân',
@@ -34,12 +35,21 @@ const SEASON_NAMES: Record<SeasonThemeId, string> = {
   autumn: 'Thu',
   winter: 'Đông',
 };
+const CONDITION_MODE_BADGE_HTML: Record<string, string> = {
+  none: 'Tự do (Ngẫu nhiên)',
+  pair_mf: `${icons.users} <span>Cân bằng 1 Nam - 1 Nữ</span>`,
+  only_female: `${icons.female} <span>Chỉ Nữ</span>`,
+  only_male: `${icons.male} <span>Chỉ Nam</span>`,
+  custom_quota: `${icons.sliders} <span>Tùy chỉnh X Nam + Y Nữ</span>`,
+};
 
 export class SettingsModal {
   private container: HTMLElement;
   public isOpen: boolean = false;
   private isDraggingSlider: boolean = false;
   private isInternalUpdate: boolean = false;
+  private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private cleanupFocusTrap: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -103,14 +113,7 @@ export class SettingsModal {
       });
       const badgeEl = this.container.querySelector<HTMLElement>('[data-condition-badge]');
       if (badgeEl) {
-        const modeLabels: Record<string, string> = {
-          none: 'Tự do (Ngẫu nhiên)',
-          pair_mf: '👫 Cân bằng 1 Nam - 1 Nữ',
-          only_female: '👩 Chỉ Nữ',
-          only_male: '👨 Chỉ Nam',
-          custom_quota: '⚙️ Tùy chỉnh X Nam + Y Nữ',
-        };
-        badgeEl.textContent = modeLabels[currentMode] || currentMode;
+        badgeEl.innerHTML = CONDITION_MODE_BADGE_HTML[currentMode] || escapeHtml(currentMode);
       }
     }
 
@@ -126,7 +129,7 @@ export class SettingsModal {
       const thumb = document.getElementById('season-morph-thumb-badge');
       if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
       const icon = document.getElementById('season-thumb-icon');
-      if (icon) icon.textContent = SEASON_ICONS[curSeason] || '🌸';
+      if (icon) icon.innerHTML = SEASON_ICONS[curSeason] || icons.flower;
       const stopBtns = this.container.querySelectorAll('.season-stop-btn');
       stopBtns.forEach((btn) => {
         const val = btn.getAttribute('data-season-val');
@@ -149,19 +152,52 @@ export class SettingsModal {
   }
 
   public open(): void {
+    this.teardownKeyboardGuards();
+    this.isDraggingSlider = false;
     this.isOpen = true;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.add('modal-open');
     }
     this.render();
+
+    if (typeof window !== 'undefined') {
+      this.keydownHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.close();
+        }
+      };
+      window.addEventListener('keydown', this.keydownHandler, true);
+    }
+
+    this.cleanupFocusTrap = installFocusTrap(this.container);
   }
 
   public close(): void {
+    this.teardownKeyboardGuards();
+    this.isDraggingSlider = false;
     this.isOpen = false;
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('modal-open');
     }
     this.container.innerHTML = '';
+  }
+
+  public destroy(): void {
+    this.close();
+  }
+
+  private teardownKeyboardGuards(): void {
+    if (this.keydownHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.keydownHandler, true);
+      this.keydownHandler = null;
+    }
+    if (this.cleanupFocusTrap) {
+      const cleanup = this.cleanupFocusTrap;
+      this.cleanupFocusTrap = null;
+      cleanup();
+    }
   }
 
   private render(): void {
@@ -207,36 +243,33 @@ export class SettingsModal {
     // Kiểm tra xem có ít nhất 1 mode đang bật hay không
     const hasAnyActiveMode = PickEngine.hasAnyModeEnabled(allModes, config.modeWeights);
 
-    // Helper lấy icon cho từng mode (AUDIT-45: hỗ trợ cả 'aura-dog' và 'tsunami')
+    // Helper lấy icon vector cho từng mode (AUDIT-45: hỗ trợ cả 'aura-dog' và 'tsunami')
     const getModeIcon = (id: string): string => {
       switch (id) {
-        case 'surprise': return '🎲';
-        case 'ufo': return '🛸';
+        case 'surprise': return icons.shuffle;
+        case 'ufo': return icons.ufo;
         case 'aura-dog':
-        case 'dog': return '🐕';
-        case 'claw': return '🏗️';
-        case 'tsunami': return '🌊';
-        case 'banhmi': return '🥖';
-        case 'pelican': return '🦤';
-        case 'tokt': return '📐';
-        case 'blackhole': return '🕳️';
-        case 'tornado': return '🌪️';
-        case 'vortex': return '🌀';
-        case 'fish': return '🐟';
-        default: return '✨';
+        case 'dog': return icons.dog;
+        case 'claw': return icons.claw;
+        case 'tsunami': return icons.wave;
+        case 'pelican': return icons.pelican;
+        case 'tokt': return icons.graduationCap;
+        case 'tornado':
+        case 'vortex': return icons.wind;
+        default: return icons.sparkle;
       }
     };
 
     // Helper lấy nhãn ngắn và mô tả cho 4 dropdown cài đặt (4Z-06 & 5D-03)
     const getModeLabelInfo = (modeId: string) => {
       if (modeId === 'surprise') {
-        return { icon: '🎲', title: '🎲 Bất ngờ', desc: 'Ngẫu nhiên có trọng số' };
+        return { icon: icons.shuffle, title: 'Bất ngờ', desc: 'Ngẫu nhiên có trọng số' };
       }
       const found = allModes.find((m) => m.id === modeId);
       if (found) {
         return { icon: getModeIcon(found.id), title: found.name, desc: found.description || '' };
       }
-      return { icon: '✨', title: modeId, desc: '' };
+      return { icon: icons.sparkle, title: modeId, desc: '' };
     };
 
     const getScaleLabelInfo = (scale: string) => {
@@ -263,20 +296,20 @@ export class SettingsModal {
         </div>
 
         <button type="button" class="settings-dropdown-trigger" id="trigger-mode-selection" aria-expanded="false" title="Bấm để chọn chế độ hoạt họa">
-          <span class="trigger-icon-badge" id="display-mode-icon">${activeModeInfo.icon || '🎲'}</span>
+          <span class="trigger-icon-badge" id="display-mode-icon">${activeModeInfo.icon || icons.shuffle}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-mode-title">${this.escapeHtml(activeModeInfo.title)}</span>
-            <span class="trigger-desc" id="display-mode-desc">${this.escapeHtml(activeModeInfo.desc)}</span>
+            <span class="trigger-title" id="display-mode-title">${escapeHtml(activeModeInfo.title)}</span>
+            <span class="trigger-desc" id="display-mode-desc">${escapeHtml(activeModeInfo.desc)}</span>
           </div>
-          <span class="trigger-arrow">▼</span>
+          <span class="trigger-arrow">${icons.chevronDown}</span>
         </button>
 
         <div class="settings-dropdown-menu custom-dropdown-menu" id="group-mode-selection">
           <!-- Option Bất ngờ -->
           <div class="radio-card settings-dropdown-option ${config.modeSelection === 'surprise' ? 'active' : ''}" data-mode-val="surprise" role="radio" aria-checked="${config.modeSelection === 'surprise'}">
-            <span class="dropdown-option-icon-badge">🎲</span>
+            <span class="dropdown-option-icon-badge">${icons.shuffle}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">🎲 Bất ngờ (Ngẫu nhiên có trọng số)</span>
+              <span class="radio-card-title dropdown-option-title">Bất ngờ (Ngẫu nhiên có trọng số)</span>
               <span class="radio-card-desc dropdown-option-desc">Hệ thống tự chọn ngẫu nhiên dựa trên tỉ lệ trọng số bên dưới</span>
             </div>
             <span class="dropdown-option-check">${config.modeSelection === 'surprise' ? '✓' : ''}</span>
@@ -294,10 +327,10 @@ export class SettingsModal {
                   <span class="dropdown-option-icon-badge">${modeIcon}</span>
                   <div class="radio-card-content dropdown-option-content">
                     <span class="radio-card-title dropdown-option-title">
-                      ${this.escapeHtml(m.name)}
+                      ${escapeHtml(m.name)}
                       ${isOff ? `<span class="badge-mode-off-inline">(đang tắt)</span>` : ''}
                     </span>
-                    <span class="radio-card-desc dropdown-option-desc">${this.escapeHtml(m.description || '')}</span>
+                    <span class="radio-card-desc dropdown-option-desc">${escapeHtml(m.description || '')}</span>
                   </div>
                   <span class="dropdown-option-check">${isSelected ? '✓' : ''}</span>
                 </div>
@@ -323,7 +356,7 @@ export class SettingsModal {
           !hasAnyActiveMode
             ? `
           <div class="settings-alert-warning" id="alert-no-modes-enabled">
-            ⚠️ Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.
+            ${icons.alert} <span>Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.</span>
           </div>
         `
             : ''
@@ -342,7 +375,7 @@ export class SettingsModal {
               return `
                 <div class="mode-weight-row ${isOff ? 'mode-disabled' : ''}" data-mode-row="${m.id}">
                   <div class="mode-weight-info">
-                    <span class="mode-weight-name">${this.escapeHtml(m.name)}</span>
+                    <span class="mode-weight-name">${escapeHtml(m.name)}</span>
                     ${isOff ? `<span class="badge-mode-off">Tắt</span>` : ''}
                   </div>
                   <div class="mode-weight-controls">
@@ -369,10 +402,10 @@ export class SettingsModal {
         <button type="button" class="settings-dropdown-trigger" id="trigger-actor-scale" aria-expanded="false" title="Bấm để chọn cỡ nhân vật">
           <span class="trigger-icon-badge" id="display-scale-icon">${activeScaleInfo.icon || '🚶'}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-scale-title">${this.escapeHtml(activeScaleInfo.title)}</span>
-            <span class="trigger-desc" id="display-scale-desc">${this.escapeHtml(activeScaleInfo.desc)}</span>
+            <span class="trigger-title" id="display-scale-title">${escapeHtml(activeScaleInfo.title)}</span>
+            <span class="trigger-desc" id="display-scale-desc">${escapeHtml(activeScaleInfo.desc)}</span>
           </div>
-          <span class="trigger-arrow">▼</span>
+          <span class="trigger-arrow">${icons.chevronDown}</span>
         </button>
 
         <div class="settings-dropdown-menu custom-dropdown-menu" id="group-actor-scale">
@@ -412,9 +445,9 @@ export class SettingsModal {
     const seasonThemeHtml = `
       <div class="settings-group season-morph-group season-theme-card" id="group-season-theme">
         <div class="settings-group-header">
-          <span class="group-icon">🎨</span>
+          <span class="group-icon">${icons.palette}</span>
           <div class="group-title-box">
-            <h3 class="group-title">🎨 Chủ đề 4 Mùa (Season Theme)</h3>
+            <h3 class="group-title">Chủ đề 4 Mùa (Season Theme)</h3>
             <span class="group-desc">Kéo thanh trượt hoặc bấm chọn để biến hình giao diện, cảnh quan phố và hiệu ứng lá/hoa/tuyết bay</span>
           </div>
         </div>
@@ -478,9 +511,9 @@ export class SettingsModal {
     const cameraAndTributeHtml = `
       <div class="settings-group">
         <div class="settings-group-header">
-          <span class="group-icon">🌸</span>
+          <span class="group-icon">${icons.flower}</span>
           <div class="group-title-box">
-            <h3 class="group-title">🌸 Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT)</h3>
+            <h3 class="group-title">Sự Kiện & Chế Độ Đặc Biệt (20/10 & TOKT)</h3>
             <span class="group-desc">Hiển thị băng rôn, hiệu ứng hoa lơ lửng mừng 20/10 và Đài biểu tượng TOKT</span>
           </div>
         </div>
@@ -498,7 +531,7 @@ export class SettingsModal {
 
         <div class="setting-row">
           <div class="setting-info">
-            <span class="setting-label">🎓 Chế độ TOKT (Toán Kinh Tế NEU)</span>
+            <span class="setting-label">${icons.graduationCap} Chế độ TOKT (Toán Kinh Tế NEU)</span>
             <span class="setting-desc">Đài biểu tượng TOKT giữa phố, đồ thị Cung-Cầu, phân phối Gauss & hiệu ứng Toán học</span>
           </div>
           <label class="switch-toggle">
@@ -509,7 +542,7 @@ export class SettingsModal {
 
         <div class="setting-row">
           <div class="setting-info">
-            <span class="setting-label">🏫 Nền Trường NEU (BG NEU — Tòa A2 & Nhà Văn Hóa)</span>
+            <span class="setting-label">${icons.building} Nền Trường NEU (BG NEU — Tòa A2 & Nhà Văn Hóa)</span>
             <span class="setting-desc">Bật / tắt toàn bộ cụm kiến trúc Đại học NEU (Tòa A2 Thế kỷ & Nhà Văn Hóa Hội trường A)</span>
           </div>
           <label class="switch-toggle">
@@ -535,12 +568,12 @@ export class SettingsModal {
     const getDramaLabelInfo = (level: string) => {
       switch (level) {
         case 'thap':
-          return { icon: '🌿', title: '🌿 Thấp', desc: 'Nhẹ nhàng, ít rung lắc' };
+          return { icon: icons.leaf, title: 'Thấp', desc: 'Nhẹ nhàng, ít rung lắc' };
         case 'cao':
-          return { icon: '🔥', title: '🔥 Cao', desc: 'Kịch tính cao, rung lắc dữ dội' };
+          return { icon: icons.flame, title: 'Cao', desc: 'Kịch tính cao, rung lắc dữ dội' };
         case 'vua':
         default:
-          return { icon: '⚡', title: '⚡ Vừa (Mặc định)', desc: 'Cân bằng, nhịp điệu sinh động' };
+          return { icon: icons.bolt, title: 'Vừa (Mặc định)', desc: 'Cân bằng, nhịp điệu sinh động' };
       }
     };
     const activeDramaInfo = getDramaLabelInfo(config.dramaLevel || 'vua');
@@ -548,40 +581,40 @@ export class SettingsModal {
     const dramaHtml = `
       <div class="settings-group settings-dropdown-group" id="group-drama-level-wrapper">
         <div class="settings-dropdown-header">
-          <span class="group-icon">⚡</span>
+          <span class="group-icon">${icons.bolt}</span>
           <h3 class="group-title">Mức độ kịch tính (Drama Level)</h3>
         </div>
 
         <button type="button" class="settings-dropdown-trigger" id="trigger-drama-level" aria-expanded="false" title="Bấm để chọn mức độ kịch tính">
-          <span class="trigger-icon-badge" id="display-drama-icon">${activeDramaInfo.icon || '⚡'}</span>
+          <span class="trigger-icon-badge" id="display-drama-icon">${activeDramaInfo.icon || icons.bolt}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-drama-title">${this.escapeHtml(activeDramaInfo.title)}</span>
-            <span class="trigger-desc" id="display-drama-desc">${this.escapeHtml(activeDramaInfo.desc)}</span>
+            <span class="trigger-title" id="display-drama-title">${escapeHtml(activeDramaInfo.title)}</span>
+            <span class="trigger-desc" id="display-drama-desc">${escapeHtml(activeDramaInfo.desc)}</span>
           </div>
-          <span class="trigger-arrow">▼</span>
+          <span class="trigger-arrow">${icons.chevronDown}</span>
         </button>
 
         <div class="settings-dropdown-menu custom-dropdown-menu" id="group-drama-level">
           <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'thap' ? 'active' : ''}" data-drama-val="thap" role="radio" aria-checked="${config.dramaLevel === 'thap'}">
-            <span class="dropdown-option-icon-badge">🌿</span>
+            <span class="dropdown-option-icon-badge">${icons.leaf}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">🌿 Thấp — Nhẹ nhàng, ít rung</span>
+              <span class="radio-card-title dropdown-option-title">Thấp — Nhẹ nhàng, ít rung</span>
               <span class="radio-card-desc dropdown-option-desc">Không rung lắc mạnh, phù hợp không gian trang nghiêm</span>
             </div>
             <span class="dropdown-option-check">${config.dramaLevel === 'thap' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'vua' ? 'active' : ''}" data-drama-val="vua" role="radio" aria-checked="${config.dramaLevel === 'vua'}">
-            <span class="dropdown-option-icon-badge">⚡</span>
+            <span class="dropdown-option-icon-badge">${icons.bolt}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">⚡ Vừa — Nhịp điệu cân bằng (Mặc định)</span>
+              <span class="radio-card-title dropdown-option-title">Vừa — Nhịp điệu cân bằng (Mặc định)</span>
               <span class="radio-card-desc dropdown-option-desc">Rung lắc và hạt vừa phải, sống động và cuốn hút</span>
             </div>
             <span class="dropdown-option-check">${config.dramaLevel === 'vua' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${config.dramaLevel === 'cao' ? 'active' : ''}" data-drama-val="cao" role="radio" aria-checked="${config.dramaLevel === 'cao'}">
-            <span class="dropdown-option-icon-badge">🔥</span>
+            <span class="dropdown-option-icon-badge">${icons.flame}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">🔥 Cao — Gay cấn, rung lắc dữ dội</span>
+              <span class="radio-card-title dropdown-option-title">Cao — Gay cấn, rung lắc dữ dội</span>
               <span class="radio-card-desc dropdown-option-desc">Rung camera mạnh, hạt tung tóe, hiệu ứng kịch tính tối đa</span>
             </div>
             <span class="dropdown-option-check">${config.dramaLevel === 'cao' ? '✓' : ''}</span>
@@ -595,16 +628,16 @@ export class SettingsModal {
     const getQualityLabelInfo = (q: string) => {
       switch (q) {
         case 'toi_da':
-          return { icon: '💎', title: '💎 Tối đa (Ultra)', desc: 'Đồ họa đỉnh cao DPR 2.0' };
+          return { icon: icons.gem, title: 'Tối đa (Ultra)', desc: 'Đồ họa đỉnh cao DPR 2.0' };
         case 'cao':
-          return { icon: '🌟', title: '🌟 Cao (High)', desc: 'Đầy đủ hiệu ứng & sắc nét DPR 1.5' };
+          return { icon: icons.star, title: 'Cao (High)', desc: 'Đầy đủ hiệu ứng & sắc nét DPR 1.5' };
         case 'vua':
-          return { icon: '⚖️', title: '⚖️ Vừa (Medium)', desc: 'Cân bằng mượt mà DPR 1.25' };
+          return { icon: icons.scale, title: 'Vừa (Medium)', desc: 'Cân bằng mượt mà DPR 1.25' };
         case 'thap':
-          return { icon: '🍃', title: '🍃 Thấp (Low)', desc: 'Tiết kiệm pin & máy yếu DPR 1.0' };
+          return { icon: icons.leaf, title: 'Thấp (Low)', desc: 'Tiết kiệm pin & máy yếu DPR 1.0' };
         case 'auto':
         default:
-          return { icon: '⚡', title: '⚡ Tự động (Auto)', desc: 'Duy trì ≥ 60 FPS mượt mà' };
+          return { icon: icons.bolt, title: 'Tự động (Auto)', desc: 'Duy trì ≥ 60 FPS mượt mà' };
       }
     };
     const activeQualityInfo = getQualityLabelInfo(activeQuality);
@@ -612,56 +645,56 @@ export class SettingsModal {
     const qualityHtml = `
       <div class="settings-group settings-dropdown-group" id="group-quality-selection-wrapper">
         <div class="settings-dropdown-header">
-          <span class="group-icon">⚙️</span>
+          <span class="group-icon">${icons.sliders}</span>
           <h3 class="group-title">Chất lượng đồ họa</h3>
         </div>
 
         <button type="button" class="settings-dropdown-trigger" id="trigger-quality-selection" aria-expanded="false" title="Bấm để chọn chất lượng đồ họa">
-          <span class="trigger-icon-badge" id="display-quality-icon">${activeQualityInfo.icon || '⚡'}</span>
+          <span class="trigger-icon-badge" id="display-quality-icon">${activeQualityInfo.icon || icons.bolt}</span>
           <div class="trigger-content">
-            <span class="trigger-title" id="display-quality-title">${this.escapeHtml(activeQualityInfo.title)}</span>
-            <span class="trigger-desc" id="display-quality-desc">${this.escapeHtml(activeQualityInfo.desc)}</span>
+            <span class="trigger-title" id="display-quality-title">${escapeHtml(activeQualityInfo.title)}</span>
+            <span class="trigger-desc" id="display-quality-desc">${escapeHtml(activeQualityInfo.desc)}</span>
           </div>
-          <span class="trigger-arrow">▼</span>
+          <span class="trigger-arrow">${icons.chevronDown}</span>
         </button>
 
         <div class="settings-dropdown-menu custom-dropdown-menu" id="group-quality-selection">
           <div class="radio-card settings-dropdown-option ${activeQuality === 'auto' ? 'active' : ''}" data-quality-val="auto" role="radio" aria-checked="${activeQuality === 'auto'}">
-            <span class="dropdown-option-icon-badge">⚡</span>
+            <span class="dropdown-option-icon-badge">${icons.bolt}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">⚡ Tự động (Khuyên dùng)</span>
+              <span class="radio-card-title dropdown-option-title">Tự động (Khuyên dùng)</span>
               <span class="radio-card-desc dropdown-option-desc">Tự động duy trì ≥ 60 FPS; tự hạ hiệu ứng khi FPS < 60</span>
             </div>
             <span class="dropdown-option-check">${activeQuality === 'auto' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${activeQuality === 'toi_da' ? 'active' : ''}" data-quality-val="toi_da" role="radio" aria-checked="${activeQuality === 'toi_da'}">
-            <span class="dropdown-option-icon-badge">💎</span>
+            <span class="dropdown-option-icon-badge">${icons.gem}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">💎 Tối đa — 120 FPS & Đồ họa đỉnh cao</span>
+              <span class="radio-card-title dropdown-option-title">Tối đa — 120 FPS & Đồ họa đỉnh cao</span>
               <span class="radio-card-desc dropdown-option-desc">DPR tới 2.0, antialias bật, hạt tối đa, đầy đủ hiệu ứng</span>
             </div>
             <span class="dropdown-option-check">${activeQuality === 'toi_da' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${activeQuality === 'cao' ? 'active' : ''}" data-quality-val="cao" role="radio" aria-checked="${activeQuality === 'cao'}">
-            <span class="dropdown-option-icon-badge">🌟</span>
+            <span class="dropdown-option-icon-badge">${icons.star}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">🌟 Cao — Đầy đủ hiệu ứng & Độ nét tối đa</span>
+              <span class="radio-card-title dropdown-option-title">Cao — Đầy đủ hiệu ứng & Độ nét tối đa</span>
               <span class="radio-card-desc dropdown-option-desc">Độ phân giải tối đa (DPR 1.5), đầy đủ hạt lá bay, bọt sóng</span>
             </div>
             <span class="dropdown-option-check">${activeQuality === 'cao' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${activeQuality === 'vua' ? 'active' : ''}" data-quality-val="vua" role="radio" aria-checked="${activeQuality === 'vua'}">
-            <span class="dropdown-option-icon-badge">⚖️</span>
+            <span class="dropdown-option-icon-badge">${icons.scale}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">⚖️ Vừa — Cân bằng mượt mà</span>
+              <span class="radio-card-title dropdown-option-title">Vừa — Cân bằng mượt mà</span>
               <span class="radio-card-desc dropdown-option-desc">Độ phân giải chuẩn (DPR 1.25), hạt vừa phải</span>
             </div>
             <span class="dropdown-option-check">${activeQuality === 'vua' ? '✓' : ''}</span>
           </div>
           <div class="radio-card settings-dropdown-option ${activeQuality === 'thap' ? 'active' : ''}" data-quality-val="thap" role="radio" aria-checked="${activeQuality === 'thap'}">
-            <span class="dropdown-option-icon-badge">🍃</span>
+            <span class="dropdown-option-icon-badge">${icons.leaf}</span>
             <div class="radio-card-content dropdown-option-content">
-              <span class="radio-card-title dropdown-option-title">🍃 Thấp — Tiết kiệm pin & Máy yếu</span>
+              <span class="radio-card-title dropdown-option-title">Thấp — Tiết kiệm pin & Máy yếu</span>
               <span class="radio-card-desc dropdown-option-desc">Độ phân giải 1.0x, tắt rung camera, tối thiểu hóa hạt cho máy yếu</span>
             </div>
             <span class="dropdown-option-check">${activeQuality === 'thap' ? '✓' : ''}</span>
@@ -706,7 +739,7 @@ export class SettingsModal {
         <!-- 4K-01: Nhạc nền BGM -->
         <div class="setting-row">
           <div class="setting-info">
-            <span class="setting-label">Nhạc nền BGM</span>
+            <span class="setting-label">${icons.music} Nhạc nền BGM</span>
             <span class="setting-desc">Bật/tắt nhạc nền êm dịu, thư giãn khi vào web (độc lập với SFX)</span>
           </div>
           <label class="switch-toggle">
@@ -725,7 +758,7 @@ export class SettingsModal {
               const isActive = t.id === (config.bgmTrackId || bgmManager.getCurrentTrackId());
               return `
               <button type="button" class="btn-track-pill ${isActive ? 'active' : ''}" data-track-id="${t.id}">
-                ${this.escapeHtml(t.title)}
+                ${escapeHtml(t.title)}
               </button>`;
             }).join('')}
           </div>
@@ -796,15 +829,7 @@ export class SettingsModal {
               <span class="setting-desc">Ghép cặp cân bằng Nam - Nữ, chỉ Nữ, chỉ Nam hoặc tùy chỉnh</span>
             </div>
             <span class="condition-active-badge" data-condition-badge id="condition-active-badge">${
-              config.pickConditionMode === 'pair_mf'
-                ? '👫 Cân bằng 1 Nam - 1 Nữ'
-                : config.pickConditionMode === 'only_female'
-                ? '👩 Chỉ Nữ'
-                : config.pickConditionMode === 'only_male'
-                ? '👨 Chỉ Nam'
-                : config.pickConditionMode === 'custom_quota'
-                ? '⚙️ Tùy chỉnh X Nam + Y Nữ'
-                : 'Tự do (Ngẫu nhiên)'
+              CONDITION_MODE_BADGE_HTML[config.pickConditionMode || 'none'] || CONDITION_MODE_BADGE_HTML.none
             }</span>
           </div>
 
@@ -818,25 +843,25 @@ export class SettingsModal {
             <label class="condition-option-card radio-card ${config.pickConditionMode === 'pair_mf' ? 'is-selected active' : ''}" data-condition-option="pair_mf" data-condition-val="pair_mf" role="radio" aria-checked="${config.pickConditionMode === 'pair_mf'}">
               <input type="radio" name="pickConditionMode" value="pair_mf" ${config.pickConditionMode === 'pair_mf' ? 'checked' : ''} class="condition-radio-input" />
               <span class="condition-radio-custom-dot radio-indicator"></span>
-              <span class="condition-option-text">👫 Cân bằng 1 Nam - 1 Nữ</span>
+              <span class="condition-option-text">${icons.users} Cân bằng 1 Nam - 1 Nữ</span>
             </label>
 
             <label class="condition-option-card radio-card ${config.pickConditionMode === 'only_female' ? 'is-selected active' : ''}" data-condition-option="only_female" data-condition-val="only_female" role="radio" aria-checked="${config.pickConditionMode === 'only_female'}">
               <input type="radio" name="pickConditionMode" value="only_female" ${config.pickConditionMode === 'only_female' ? 'checked' : ''} class="condition-radio-input" />
               <span class="condition-radio-custom-dot radio-indicator"></span>
-              <span class="condition-option-text">👩 Chỉ Nữ</span>
+              <span class="condition-option-text">${icons.female} Chỉ Nữ</span>
             </label>
 
             <label class="condition-option-card radio-card ${config.pickConditionMode === 'only_male' ? 'is-selected active' : ''}" data-condition-option="only_male" data-condition-val="only_male" role="radio" aria-checked="${config.pickConditionMode === 'only_male'}">
               <input type="radio" name="pickConditionMode" value="only_male" ${config.pickConditionMode === 'only_male' ? 'checked' : ''} class="condition-radio-input" />
               <span class="condition-radio-custom-dot radio-indicator"></span>
-              <span class="condition-option-text">👨 Chỉ Nam</span>
+              <span class="condition-option-text">${icons.male} Chỉ Nam</span>
             </label>
 
             <label class="condition-option-card condition-option-card--full radio-card ${config.pickConditionMode === 'custom_quota' ? 'is-selected active' : ''}" data-condition-option="custom_quota" data-condition-val="custom_quota" role="radio" aria-checked="${config.pickConditionMode === 'custom_quota'}">
               <input type="radio" name="pickConditionMode" value="custom_quota" ${config.pickConditionMode === 'custom_quota' ? 'checked' : ''} class="condition-radio-input" />
               <span class="condition-radio-custom-dot radio-indicator"></span>
-              <span class="condition-option-text">⚙️ Tùy chỉnh X Nam + Y Nữ</span>
+              <span class="condition-option-text">${icons.sliders} Tùy chỉnh X Nam + Y Nữ</span>
               <div class="condition-custom-quota-inline" style="display: ${config.pickConditionMode === 'custom_quota' ? 'inline-flex' : 'none'};">
                 <label class="quota-mini-field">
                   <input type="number" min="0" max="20" value="${config.customMinMale ?? 1}" class="quota-mini-input" data-quota-male />
@@ -933,10 +958,10 @@ export class SettingsModal {
 
         <div class="backup-restore-actions">
           <button type="button" id="btn-export-json" class="btn-pill-action primary-backup">
-            📥 Sao lưu danh sách (Xuất file JSON)
+            ${icons.download} <span>Sao lưu danh sách (Xuất file JSON)</span>
           </button>
           <label class="btn-pill-action primary-restore" style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
-            📤 Khôi phục (Nhập file JSON)
+            ${icons.upload} <span>Khôi phục (Nhập file JSON)</span>
             <input type="file" id="input-import-json" accept=".json,application/json" style="display: none;" />
           </label>
         </div>
@@ -947,7 +972,7 @@ export class SettingsModal {
     const advancedHtml = `
       <details class="settings-advanced-details" id="details-advanced-settings">
         <summary class="settings-advanced-summary">
-          <span class="summary-title">⚙️ Cài đặt nâng cao & Hệ số từng người (${activeList.persons.length} người)</span>
+          <span class="summary-title">${icons.sliders} Cài đặt nâng cao & Hệ số từng người (${activeList.persons.length} người)</span>
           <span class="summary-arrow">${icons.chevronDown}</span>
         </summary>
         <div class="settings-advanced-content">
@@ -965,14 +990,15 @@ export class SettingsModal {
             ${activeList.persons
               .map((p, idx) => {
                 const isZero = p.weight === 0;
+                const safeId = escapeHtml(p.id);
                 return `
-                  <div class="person-weight-mini-row ${isZero ? 'weight-zero' : ''}" data-person-row="${p.id}">
+                  <div class="person-weight-mini-row ${isZero ? 'weight-zero' : ''}" data-person-row="${safeId}">
                     <span class="person-mini-idx">#${idx + 1}</span>
-                    <span class="person-mini-name">${this.escapeHtml(p.name)}</span>
+                    <span class="person-mini-name">${escapeHtml(p.name)}</span>
                     <span class="person-mini-gender ${p.gender}">${p.gender === 'nu' ? 'Nữ' : p.gender === 'nam' ? 'Nam' : 'Khác'}</span>
                     <div class="person-mini-controls">
-                      <input type="range" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-slider styled-slider" data-pid="${p.id}" />
-                      <input type="number" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-num-input" data-pid="${p.id}" />
+                      <input type="range" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-slider styled-slider" data-pid="${safeId}" />
+                      <input type="number" min="0" max="10" step="0.5" value="${p.weight ?? 1}" class="person-weight-num-input" data-pid="${safeId}" />
                       ${isZero ? `<span class="badge-weight-zero-sm">x0</span>` : ''}
                     </div>
                   </div>
@@ -985,7 +1011,7 @@ export class SettingsModal {
             <span class="advanced-section-title">Chỉnh sửa kho câu thoại hài hước (${quips.length} câu)</span>
           </div>
           <div class="paste-content">
-            <textarea id="quips-textarea" class="import-textarea" rows="4">${quips.join('\n')}</textarea>
+            <textarea id="quips-textarea" class="import-textarea" rows="4">${escapeHtml(quips.join('\n'))}</textarea>
             <div class="paste-actions">
               <button id="btn-save-quips" class="btn-pill-action">Lưu câu thoại</button>
               <button id="btn-reset-quips" class="btn-pill-action danger">Khôi phục mặc định</button>
@@ -993,26 +1019,26 @@ export class SettingsModal {
           </div>
 
           <div class="advanced-section-header" style="margin-top: 24px;">
-            <span class="advanced-section-title">🐮 Thoại Chú Bò Phi Công UFO (Cow Pilot Dialogue)</span>
+            <span class="advanced-section-title">${icons.ufo} Thoại Chú Bò Phi Công UFO (Cow Pilot Dialogue)</span>
             <span style="font-size: 12px; color: #7F5571; display: block; margin-top: 4px;">Tùy chỉnh lời thoại của chú bò khi lái đĩa bay qua 4 giai đoạn (mỗi câu 1 dòng):</span>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">1. Khóa mục tiêu (Lock Target):</label>
-              <textarea id="cow-lock-target-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.lockTarget || []).join('\n')}</textarea>
+              <textarea id="cow-lock-target-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.lockTarget || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">2. Kéo cần gạt / Bật máy hút (Pull / Suction):</label>
-              <textarea id="cow-pull-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.pull || []).join('\n')}</textarea>
+              <textarea id="cow-pull-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.pull || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">3. Bắt trúng nạn nhân (Catch Winner):</label>
-              <textarea id="cow-catch-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.catch || []).join('\n')}</textarea>
+              <textarea id="cow-catch-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.catch || []).join('\n'))}</textarea>
             </div>
             <div>
               <label style="font-size: 12px; font-weight: 700; color: #562B46;">4. Tạm biệt / Bay đi (Farewell):</label>
-              <textarea id="cow-farewell-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${(cowDialogue?.farewell || []).join('\n')}</textarea>
+              <textarea id="cow-farewell-textarea" class="import-textarea" rows="3" placeholder="Nhập mỗi câu thoại trên một dòng...">${escapeHtml((cowDialogue?.farewell || []).join('\n'))}</textarea>
             </div>
             <div class="paste-actions" style="margin-top: 4px;">
               <button id="btn-save-cow-dialogue" class="btn-pill-action">Lưu thoại Bò</button>
@@ -1131,13 +1157,13 @@ export class SettingsModal {
         const modeVal = target.getAttribute('data-mode-val');
         if (modeVal) {
           updateRadioGroup('#group-mode-selection', target);
-          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const iconBadgeHtml = target.querySelector('.dropdown-option-icon-badge')?.innerHTML?.trim();
           const title = target.querySelector('.radio-card-title')?.childNodes[0]?.textContent?.trim() || modeVal;
           const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
           const displayIcon = document.getElementById('display-mode-icon');
           const displayTitle = document.getElementById('display-mode-title');
           const displayDesc = document.getElementById('display-mode-desc');
-          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayIcon && iconBadgeHtml) displayIcon.innerHTML = iconBadgeHtml;
           if (displayTitle) displayTitle.textContent = title;
           if (displayDesc) displayDesc.textContent = desc;
           target.closest('.settings-dropdown-group')?.classList.remove('is-open');
@@ -1207,8 +1233,8 @@ export class SettingsModal {
         const displayIcon = document.getElementById('display-mode-icon');
         const displayTitle = document.getElementById('display-mode-title');
         const displayDesc = document.getElementById('display-mode-desc');
-        if (displayIcon) displayIcon.textContent = '🎲';
-        if (displayTitle) displayTitle.textContent = '🎲 Bất ngờ';
+        if (displayIcon) displayIcon.innerHTML = icons.shuffle;
+        if (displayTitle) displayTitle.textContent = 'Bất ngờ';
         if (displayDesc) displayDesc.textContent = 'Ngẫu nhiên có trọng số';
       }
 
@@ -1220,7 +1246,7 @@ export class SettingsModal {
         alertBox = document.createElement('div');
         alertBox.className = 'settings-alert-warning';
         alertBox.id = 'alert-no-modes-enabled';
-        alertBox.textContent = '⚠️ Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.';
+        alertBox.innerHTML = `${icons.alert} <span>Tất cả chế độ đều đang tắt! Hãy bật ít nhất 1 chế độ để chơi tiếp nhé.</span>`;
         const groupHeader = this.container.querySelector('.settings-group-header');
         groupHeader?.parentElement?.insertBefore(alertBox, groupHeader.nextSibling);
       } else if (hasAny && alertBox) {
@@ -1325,7 +1351,7 @@ export class SettingsModal {
       const thumb = document.getElementById('season-morph-thumb-badge');
       if (thumb) thumb.style.left = `calc(${(sIdx / 3) * 100}%)`;
       const icon = document.getElementById('season-thumb-icon');
-      if (icon) icon.textContent = SEASON_ICONS[nextSeason] || '🌸';
+      if (icon) icon.innerHTML = SEASON_ICONS[nextSeason] || icons.flower;
 
       const stopBtns = this.container.querySelectorAll('.season-stop-btn');
       stopBtns.forEach((btn) => {
@@ -1474,13 +1500,13 @@ export class SettingsModal {
         const dramaVal = target.getAttribute('data-drama-val') as DramaLevel;
         if (dramaVal) {
           updateRadioGroup('#group-drama-level', target);
-          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const iconBadgeHtml = target.querySelector('.dropdown-option-icon-badge')?.innerHTML?.trim();
           const title = target.querySelector('.radio-card-title')?.textContent?.trim() || dramaVal;
           const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
           const displayIcon = document.getElementById('display-drama-icon');
           const displayTitle = document.getElementById('display-drama-title');
           const displayDesc = document.getElementById('display-drama-desc');
-          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayIcon && iconBadgeHtml) displayIcon.innerHTML = iconBadgeHtml;
           if (displayTitle) displayTitle.textContent = title;
           if (displayDesc) displayDesc.textContent = desc;
           target.closest('.settings-dropdown-group')?.classList.remove('is-open');
@@ -1496,13 +1522,13 @@ export class SettingsModal {
         const qualityVal = target.getAttribute('data-quality-val') as 'auto' | 'toi_da' | 'cao' | 'vua' | 'thap';
         if (qualityVal) {
           updateRadioGroup('#group-quality-selection', target);
-          const iconBadge = target.querySelector('.dropdown-option-icon-badge')?.textContent?.trim();
+          const iconBadgeHtml = target.querySelector('.dropdown-option-icon-badge')?.innerHTML?.trim();
           const title = target.querySelector('.radio-card-title')?.textContent?.trim() || qualityVal;
           const desc = target.querySelector('.radio-card-desc')?.textContent?.trim() || '';
           const displayIcon = document.getElementById('display-quality-icon');
           const displayTitle = document.getElementById('display-quality-title');
           const displayDesc = document.getElementById('display-quality-desc');
-          if (displayIcon && iconBadge) displayIcon.textContent = iconBadge;
+          if (displayIcon && iconBadgeHtml) displayIcon.innerHTML = iconBadgeHtml;
           if (displayTitle) displayTitle.textContent = title;
           if (displayDesc) displayDesc.textContent = desc;
           target.closest('.settings-dropdown-group')?.classList.remove('is-open');
@@ -1642,13 +1668,6 @@ export class SettingsModal {
 
     const conditionCards = this.container.querySelectorAll('.condition-option-card, .condition-list .radio-card');
     const badgeEl = this.container.querySelector<HTMLElement>('[data-condition-badge]');
-    const modeLabels: Record<string, string> = {
-      none: 'Tự do (Ngẫu nhiên)',
-      pair_mf: '👫 Cân bằng 1 Nam - 1 Nữ',
-      only_female: '👩 Chỉ Nữ',
-      only_male: '👨 Chỉ Nam',
-      custom_quota: '⚙️ Tùy chỉnh X Nam + Y Nữ',
-    };
 
     conditionCards.forEach((card) => {
       (card as HTMLElement).onclick = (e) => {
@@ -1671,7 +1690,7 @@ export class SettingsModal {
             }
           });
           if (badgeEl) {
-            badgeEl.textContent = modeLabels[val] || val;
+            badgeEl.innerHTML = CONDITION_MODE_BADGE_HTML[val] || escapeHtml(val);
           }
           this.updateConfigSafely({ pickConditionMode: val });
         }
@@ -1782,7 +1801,7 @@ export class SettingsModal {
     const handlePersonWeightChange = (pid: string, rawVal: number) => {
       const val = Math.max(0, Math.min(10, Math.round(rawVal * 2) / 2));
       store.updatePerson(pid, { weight: val });
-      const row = this.container.querySelector(`[data-person-row="${pid}"]`);
+      const row = this.container.querySelector(`[data-person-row="${escapeCssAttr(pid)}"]`);
       if (row) {
         row.classList.toggle('weight-zero', val === 0);
         const badge = row.querySelector('.badge-weight-zero-sm');
@@ -1799,9 +1818,12 @@ export class SettingsModal {
       slider.addEventListener('input', (e) => {
         const target = e.target as HTMLInputElement;
         const pid = target.getAttribute('data-pid');
-        const numInput = this.container.querySelector(`.person-weight-num-input[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (!pid) return;
+        const numInput = this.container.querySelector(
+          `.person-weight-num-input[data-pid="${escapeCssAttr(pid)}"]`
+        ) as HTMLInputElement | null;
         if (numInput) numInput.value = target.value;
-        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+        handlePersonWeightChange(pid, parseFloat(target.value));
       });
     });
 
@@ -1809,9 +1831,12 @@ export class SettingsModal {
       input.addEventListener('change', (e) => {
         const target = e.target as HTMLInputElement;
         const pid = target.getAttribute('data-pid');
-        const slider = this.container.querySelector(`.person-weight-slider[data-pid="${pid}"]`) as HTMLInputElement | null;
+        if (!pid) return;
+        const slider = this.container.querySelector(
+          `.person-weight-slider[data-pid="${escapeCssAttr(pid)}"]`
+        ) as HTMLInputElement | null;
         if (slider) slider.value = target.value;
-        if (pid) handlePersonWeightChange(pid, parseFloat(target.value));
+        handlePersonWeightChange(pid, parseFloat(target.value));
       });
     });
 
@@ -1875,7 +1900,7 @@ export class SettingsModal {
         const farewell = cowFarewellTextarea?.value.split('\n').map((l) => l.trim()).filter(Boolean) || [];
 
         store.updateCowDialogue({ lockTarget, pull, catch: cat, farewell });
-        saveCowBtn.textContent = 'Đã lưu ✓';
+        saveCowBtn.innerHTML = `${icons.check} <span>Đã lưu</span>`;
         setTimeout(() => {
           saveCowBtn.textContent = 'Lưu thoại Bò';
         }, 1500);
@@ -1890,7 +1915,7 @@ export class SettingsModal {
         if (cowPullTextarea) cowPullTextarea.value = def.pull.join('\n');
         if (cowCatchTextarea) cowCatchTextarea.value = def.catch.join('\n');
         if (cowFarewellTextarea) cowFarewellTextarea.value = def.farewell.join('\n');
-        resetCowBtn.textContent = 'Đã khôi phục ✓';
+        resetCowBtn.innerHTML = `${icons.check} <span>Đã khôi phục</span>`;
         setTimeout(() => {
           resetCowBtn.textContent = 'Khôi phục mặc định';
         }, 1500);
@@ -1905,15 +1930,5 @@ export class SettingsModal {
       slider.addEventListener('mouseup', () => { this.isDraggingSlider = false; });
       slider.addEventListener('change', () => { this.isDraggingSlider = false; });
     });
-  }
-
-  private escapeHtml(str: string): string {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }

@@ -147,6 +147,24 @@ export function normalizePersonForStorage(raw: unknown, index: number = 0): Pers
   return result;
 }
 
+function isInlineDataImage(val: unknown): val is string {
+  return typeof val === 'string' && val.trim().toLowerCase().startsWith('data:image/');
+}
+
+function stripInlineImagesForStorage(person: Person): Person {
+  const cleaned: Person = { ...person };
+  if (isInlineDataImage(cleaned.avatar)) {
+    delete cleaned.avatar;
+  }
+  if (isInlineDataImage(cleaned.customAvatar)) {
+    delete cleaned.customAvatar;
+  }
+  if (isInlineDataImage(cleaned.avatarUrl)) {
+    delete cleaned.avatarUrl;
+  }
+  return cleaned;
+}
+
 export interface RosterBootState {
   lists: NamedList[];
   activeListId: string;
@@ -160,7 +178,7 @@ export interface RosterBootState {
  * 2. STORAGE_KEY_LISTS ('ai_bi_hut_lists_v2')
  * 3. KEY_ACTIVE_LIST_ID & STORAGE_KEY_ACTIVE_LIST_ID ('ai_bi_hut_active_list_id_v2')
  * 4. KEY_ACTIVE_PEOPLE_SNAPSHOT ('ai_bi_hut_active_people_snapshot_v2')
- * 5. STORAGE_KEY_CONFIG ('ai_bi_hut_config_v1')
+ * (Không nhân bản sang STORAGE_KEY_CONFIG hay trường legacy `members`, và loại bỏ base64 inline khỏi localStorage.)
  */
 export function saveRosterState(
   savedLists: NamedList[],
@@ -169,24 +187,29 @@ export function saveRosterState(
 ): RosterBootState {
   const clonedPeople = currentPeople.map((p, idx) => normalizePersonForStorage(p, idx));
 
-  // Chuẩn hóa và gán members = persons đồng bộ cho từng list
   let foundActive = false;
   const normalizedLists: NamedList[] = (savedLists || []).map((list, lIdx) => {
     const listId = list.id || `list-${lIdx + 1}`;
     const isActive = listId === activeListId;
     if (isActive) foundActive = true;
 
+    const rawListPersons =
+      Array.isArray(list.persons) && list.persons.length > 0
+        ? list.persons
+        : Array.isArray(list.members) && list.members.length > 0
+          ? list.members
+          : Array.isArray(list.persons)
+            ? list.persons
+            : [];
+
     const listPersons = isActive
       ? clonedPeople
-      : (Array.isArray(list.members) && list.members.length > 0 ? list.members : list.persons || []).map(
-          (p, pIdx) => normalizePersonForStorage(p, pIdx)
-        );
+      : rawListPersons.map((p, pIdx) => normalizePersonForStorage(p, pIdx));
 
     return {
       id: listId,
       name: list.name || `Danh sách ${lIdx + 1}`,
       persons: listPersons,
-      members: listPersons,
       createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),
       updatedAt: isActive ? Date.now() : (typeof list.updatedAt === 'number' ? list.updatedAt : Date.now()),
     };
@@ -198,13 +221,11 @@ export function saveRosterState(
     if (normalizedLists.length > 0) {
       finalActiveId = normalizedLists[0]!.id;
       normalizedLists[0]!.persons = clonedPeople;
-      normalizedLists[0]!.members = clonedPeople;
     } else {
       const newList: NamedList = {
         id: activeListId || 'list-default',
         name: 'Danh sách mới',
         persons: clonedPeople,
-        members: clonedPeople,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
@@ -215,41 +236,39 @@ export function saveRosterState(
 
   if (typeof localStorage !== 'undefined') {
     try {
+      const storageLists: NamedList[] = normalizedLists.map((l) => ({
+        id: l.id,
+        name: l.name,
+        persons: l.persons.map(stripInlineImagesForStorage),
+        createdAt: l.createdAt,
+        updatedAt: l.updatedAt,
+      }));
+      const storagePeople = clonedPeople.map(stripInlineImagesForStorage);
+
       // 1. Lưu dạng Dictionary vào KEY_SAVED_LISTS để tương thích getSavedLists()[activeId]
-      const dict: Record<string, any> = {};
-      for (const l of normalizedLists) {
+      const dict: Record<string, { id: string; name: string; updatedAt: number; persons: Person[] }> = {};
+      for (const l of storageLists) {
         dict[l.id] = {
           id: l.id,
           name: l.name,
           updatedAt: l.updatedAt || Date.now(),
           persons: l.persons,
-          members: l.members,
         };
       }
       localStorage.setItem(KEY_SAVED_LISTS, JSON.stringify(dict));
 
       // 2. Lưu dạng mảng vào STORAGE_KEY_LISTS
-      localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(normalizedLists));
+      localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(storageLists));
 
       // 3. Lưu activeListId
       localStorage.setItem(KEY_ACTIVE_LIST_ID, finalActiveId);
       localStorage.setItem(STORAGE_KEY_ACTIVE_LIST_ID, finalActiveId);
 
-      // 4. Lưu snapshot người chơi đang chơi
-      localStorage.setItem(KEY_ACTIVE_PEOPLE_SNAPSHOT, JSON.stringify(clonedPeople));
-
-      // 5. Đồng bộ an toàn vào STORAGE_KEY_CONFIG để configStore.save() không bao giờ xóa mất
-      const rawCfg = localStorage.getItem(STORAGE_KEY_CONFIG);
-      let cfgObj: Record<string, unknown> = {};
-      if (rawCfg) {
-        try {
-          cfgObj = JSON.parse(rawCfg) || {};
-        } catch {}
-      }
-      cfgObj.savedLists = dict;
-      cfgObj.activeListId = finalActiveId;
-      cfgObj.people = clonedPeople;
-      localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(cfgObj));
+      // 4. Lưu snapshot người chơi đang chơi kèm activeListId để tránh ghi đè chéo danh sách
+      localStorage.setItem(
+        KEY_ACTIVE_PEOPLE_SNAPSHOT,
+        JSON.stringify({ activeListId: finalActiveId, persons: storagePeople })
+      );
     } catch (err) {
       console.warn('[RosterStorage] Lỗi khi lưu vào localStorage:', err);
     }
@@ -273,7 +292,6 @@ export function loadRosterStateOnBoot(): RosterBootState {
       id: 'list-default',
       name: 'Nhóm Bạn Thân (30 người)',
       persons,
-      members: persons,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -296,7 +314,9 @@ export function loadRosterStateOnBoot(): RosterBootState {
     if (rawSaved) {
       rawData = JSON.parse(rawSaved);
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[RosterStorage] Lỗi đọc KEY_SAVED_LISTS:', err);
+  }
 
   // 2. Fallback kiểm tra STORAGE_KEY_LISTS
   if (!rawData) {
@@ -305,10 +325,12 @@ export function loadRosterStateOnBoot(): RosterBootState {
       if (rawLists) {
         rawData = JSON.parse(rawLists);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[RosterStorage] Lỗi đọc STORAGE_KEY_LISTS:', err);
+    }
   }
 
-  // 3. Fallback kiểm tra config.savedLists
+  // 3. Fallback kiểm tra config.savedLists (tương thích ngược dữ liệu cũ)
   if (!rawData) {
     try {
       const rawCfg = localStorage.getItem(STORAGE_KEY_CONFIG);
@@ -318,7 +340,9 @@ export function loadRosterStateOnBoot(): RosterBootState {
           rawData = parsedCfg.savedLists;
         }
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[RosterStorage] Lỗi đọc legacy config.savedLists:', err);
+    }
   }
 
   // Phân tích rawData (có thể là mảng Array hoặc object Dictionary)
@@ -332,13 +356,19 @@ export function loadRosterStateOnBoot(): RosterBootState {
   // Nếu có dữ liệu hợp lệ trong localStorage, parse và giữ 100% dữ liệu của người dùng
   if (candidateLists.length > 0) {
     let hasMigrated = false;
-    const loadedLists: NamedList[] = candidateLists.map((item: any, idx: number) => {
+    const loadedLists: NamedList[] = candidateLists.map((itemRaw: unknown, idx: number) => {
+      const item = itemRaw && typeof itemRaw === 'object' ? (itemRaw as Record<string, unknown>) : {};
       const validId = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `list-${idx + 1}`;
       const validName = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : `Danh sách ${idx + 1}`;
 
-      const rawMembers = Array.isArray(item.members) && item.members.length > 0
-        ? item.members
-        : (Array.isArray(item.persons) ? item.persons : []);
+      const rawMembers =
+        Array.isArray(item.persons) && item.persons.length > 0
+          ? item.persons
+          : Array.isArray(item.members) && item.members.length > 0
+            ? item.members
+            : Array.isArray(item.persons)
+              ? item.persons
+              : [];
 
       const persons = rawMembers.map((p: unknown, pIdx: number) => normalizePersonForStorage(p, pIdx));
 
@@ -350,7 +380,6 @@ export function loadRosterStateOnBoot(): RosterBootState {
         id: validId,
         name: validName,
         persons,
-        members: persons,
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
       };
@@ -368,7 +397,9 @@ export function loadRosterStateOnBoot(): RosterBootState {
           const cfg = JSON.parse(rawCfg);
           if (cfg?.activeListId) activeId = cfg.activeListId;
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[RosterStorage] Lỗi đọc legacy activeListId:', err);
+      }
     }
 
     if (!activeId || !loadedLists.some((l) => l.id === activeId)) {
@@ -377,22 +408,39 @@ export function loadRosterStateOnBoot(): RosterBootState {
 
     const activeList = loadedLists.find((l) => l.id === activeId) || loadedLists[0]!;
 
-    // Kiểm tra snapshot nếu có
+    // Kiểm tra snapshot nếu có (hỗ trợ cả định dạng mới { activeListId, persons } và mảng legacy)
     let currentPeople = activeList.persons;
     try {
       const snapshotRaw = localStorage.getItem(KEY_ACTIVE_PEOPLE_SNAPSHOT);
       if (snapshotRaw) {
-        const parsedSnapshot = JSON.parse(snapshotRaw);
-        if (Array.isArray(parsedSnapshot) && parsedSnapshot.length > 0) {
-          // Chỉ áp dụng snapshot nếu số lượng hoặc id tương đồng với activeList
-          if (parsedSnapshot.length === activeList.persons.length) {
+        const parsedSnapshot = JSON.parse(snapshotRaw) as unknown;
+        if (
+          parsedSnapshot &&
+          typeof parsedSnapshot === 'object' &&
+          !Array.isArray(parsedSnapshot) &&
+          (parsedSnapshot as { activeListId?: unknown }).activeListId === activeId &&
+          Array.isArray((parsedSnapshot as { persons?: unknown }).persons)
+        ) {
+          const snapPersons = (parsedSnapshot as { persons: unknown[] }).persons;
+          if (snapPersons.length > 0) {
+            currentPeople = snapPersons.map((p, idx) => normalizePersonForStorage(p, idx));
+            activeList.persons = currentPeople;
+          }
+        } else if (Array.isArray(parsedSnapshot) && parsedSnapshot.length > 0) {
+          // Tương thích ngược mảng legacy: chỉ áp dụng khi cùng độ dài VÀ có giao nhau ID với activeList
+          const activeIds = new Set(activeList.persons.map((p) => p.id));
+          const hasIdIntersection = parsedSnapshot.some(
+            (p) => p && typeof p === 'object' && typeof (p as { id?: unknown }).id === 'string' && activeIds.has((p as { id: string }).id)
+          );
+          if (parsedSnapshot.length === activeList.persons.length && hasIdIntersection) {
             currentPeople = parsedSnapshot.map((p, idx) => normalizePersonForStorage(p, idx));
             activeList.persons = currentPeople;
-            activeList.members = currentPeople;
           }
         }
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[RosterStorage] Lỗi đọc KEY_ACTIVE_PEOPLE_SNAPSHOT:', err);
+    }
 
     // Tự động ghi lại bản đã chuẩn hóa nếu có migration dữ liệu cũ
     if (hasMigrated) {
@@ -442,12 +490,23 @@ export class RosterStorage {
     try {
       const raw = localStorage.getItem(KEY_ACTIVE_PEOPLE_SNAPSHOT);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
           return parsed.map((p, idx) => normalizePersonForStorage(p, idx));
         }
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          Array.isArray((parsed as { persons?: unknown }).persons)
+        ) {
+          return (parsed as { persons: unknown[] }).persons.map((p, idx) =>
+            normalizePersonForStorage(p, idx)
+          );
+        }
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[RosterStorage] Lỗi đọc getActivePeopleSnapshot:', err);
+    }
     return null;
   }
 }

@@ -197,8 +197,10 @@ export class AppStore {
     };
   }
 
-  private notify(): void {
-    this.saveLists();
+  private notify(options?: { skipSaveLists?: boolean }): void {
+    if (!options?.skipSaveLists) {
+      this.saveLists();
+    }
     this.saveConfig();
     this.saveHistory();
     this.saveQuips();
@@ -314,7 +316,6 @@ export class AppStore {
             ...l,
             name: customListName || l.name,
             persons: pList,
-            members: pList,
             updatedAt: Date.now(),
           };
         }
@@ -330,11 +331,13 @@ export class AppStore {
    * [4Y-02 FIX]: Xóa hẳn (Hard Delete) một người chơi khỏi danh sách khi bấm nút Thùng Rác 🗑️!
    */
   public removePersonPermanently(personId: string): void {
-    deleteAvatar(personId).catch(() => {});
+    deleteAvatar(personId).catch(() => {
+      // Bỏ qua lỗi xóa IndexedDB trong môi trường không hỗ trợ
+    });
     const nextPersons = this.state.persons.filter((p) => p.id !== personId);
     const updatedLists = this.state.lists.map((l) => {
       if (l.id === this.state.activeListId) {
-        return { ...l, persons: nextPersons, members: nextPersons, updatedAt: Date.now() };
+        return { ...l, persons: nextPersons, updatedAt: Date.now() };
       }
       return l;
     });
@@ -344,10 +347,9 @@ export class AppStore {
       persons: nextPersons,
     };
     this.saveLists();
-    this.syncCurrentPersonsToActiveSavedList();
     globalEventBus.emit('persons:updated', this.state.persons);
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
-    this.notify();
+    this.notify({ skipSaveLists: true });
   }
 
   /**
@@ -364,7 +366,7 @@ export class AppStore {
     });
     const updatedLists = this.state.lists.map((l) => {
       if (l.id === this.state.activeListId) {
-        return { ...l, persons: nextPersons, members: nextPersons, updatedAt: Date.now() };
+        return { ...l, persons: nextPersons, updatedAt: Date.now() };
       }
       return l;
     });
@@ -374,10 +376,9 @@ export class AppStore {
       persons: nextPersons,
     };
     this.saveLists();
-    this.syncCurrentPersonsToActiveSavedList();
     globalEventBus.emit('persons:updated', this.state.persons);
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
-    this.notify();
+    this.notify({ skipSaveLists: true });
     return nextAlive;
   }
 
@@ -419,14 +420,17 @@ export class AppStore {
       if (rawConfig) {
         try {
           existingObj = JSON.parse(rawConfig) || {};
-        } catch {}
+        } catch (err) {
+          console.warn('[Store] Lỗi parse STORAGE_KEY_CONFIG hiện có:', err);
+        }
       }
+      const { savedLists: _legacySavedLists, people: _legacyPeople, ...cleanExisting } = existingObj;
+      void _legacySavedLists;
+      void _legacyPeople;
       const mergedConfig = {
-        ...existingObj,
+        ...cleanExisting,
         ...this.state.config,
-        savedLists: this.state.lists,
         activeListId: this.state.activeListId,
-        people: this.state.persons,
       };
       localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(mergedConfig));
       if (this.state.config?.seasonTheme) {
@@ -549,7 +553,7 @@ export class AppStore {
     };
     this.saveLists();
     globalEventBus.emit('lists:updated', { lists: this.state.lists, activeListId: listId });
-    this.notify();
+    this.notify({ skipSaveLists: true });
   }
 
   public createList(name: string, persons: Person[] = []): NamedList {
@@ -560,7 +564,6 @@ export class AppStore {
       id: `list-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       name: name.trim() || 'Danh sách mới',
       persons: initialPersons,
-      members: initialPersons,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -574,7 +577,7 @@ export class AppStore {
     };
     this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: newList.id });
-    this.notify();
+    this.notify({ skipSaveLists: true });
     return newList;
   }
 
@@ -587,7 +590,7 @@ export class AppStore {
     });
     this.state = { ...this.state, lists: updatedLists };
     this.saveLists();
-    this.notify();
+    this.notify({ skipSaveLists: true });
   }
 
   public deleteList(listId: string): boolean {
@@ -610,7 +613,7 @@ export class AppStore {
     };
     this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: nextActiveId });
-    this.notify();
+    this.notify({ skipSaveLists: true });
     return true;
   }
 
@@ -673,7 +676,7 @@ export class AppStore {
     }));
     const updatedLists = this.state.lists.map((l) => {
       if (l.id === this.state.activeListId) {
-        return { ...l, persons: normalized, members: normalized, updatedAt: Date.now() };
+        return { ...l, persons: normalized, updatedAt: Date.now() };
       }
       return l;
     });
@@ -686,8 +689,7 @@ export class AppStore {
     this.saveLists();
     globalEventBus.emit('lists:updated', { lists: updatedLists, activeListId: this.state.activeListId });
     globalEventBus.emit('persons:updated', this.state.persons);
-    this.notify();
-    this.syncCurrentPersonsToActiveSavedList();
+    this.notify({ skipSaveLists: true });
   }
 
   public setPersons(newPersons: Person[]): void {
@@ -835,15 +837,20 @@ export class AppStore {
 
   public eliminatePersons(chosenIds: string[]): void {
     const idSet = new Set(chosenIds);
+    const eliminatedPersons: Person[] = [];
     const updated = this.state.persons.map((p) => {
       if (idSet.has(p.id)) {
-        globalEventBus.emit('person:eliminated', { person: p });
-        return { ...p, alive: false };
+        const next: Person = { ...p, alive: false, eliminated: true };
+        eliminatedPersons.push(next);
+        return next;
       }
       return p;
     });
 
     this.updateActivePersons(updated);
+    for (const person of eliminatedPersons) {
+      globalEventBus.emit('person:eliminated', { person });
+    }
   }
 
   public reviveAll(): void {
@@ -969,7 +976,12 @@ export class AppStore {
               gender: p.gender,
               weight: p.weight,
               alive: p.alive,
+              eliminated: typeof p.eliminated === 'boolean' ? p.eliminated : !p.alive,
               ...(avatar ? { avatar } : {}),
+              ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
+              ...(p.customAvatar ? { customAvatar: p.customAvatar } : {}),
+              ...(p.presetId ? { presetId: p.presetId } : {}),
+              ...(p.genderWarning ? { genderWarning: true } : {}),
             };
           })
         );
@@ -1088,7 +1100,11 @@ export class AppStore {
       const lObj = rawList as Record<string, unknown>;
       const listId = typeof lObj.id === 'string' && lObj.id.trim() ? lObj.id.trim() : `list-imported-${Date.now()}-${lIdx}`;
       const listName = typeof lObj.name === 'string' && lObj.name.trim() ? lObj.name.trim() : `Danh sách nhập ${lIdx + 1}`;
-      const rawPersons = Array.isArray(lObj.persons) ? lObj.persons : [];
+      const rawPersons = Array.isArray(lObj.persons)
+        ? lObj.persons
+        : Array.isArray(lObj.members)
+          ? lObj.members
+          : [];
 
       const sanitizedPersons: Person[] = [];
       for (let pIdx = 0; pIdx < rawPersons.length; pIdx++) {
@@ -1104,14 +1120,32 @@ export class AppStore {
         }
 
         const pWeight = sanitizeWeight(pObj.weight);
-        const pAlive = typeof pObj.alive === 'boolean' ? pObj.alive : true;
+        const pAlive =
+          typeof pObj.alive === 'boolean'
+            ? pObj.alive
+            : typeof pObj.eliminated === 'boolean'
+              ? !pObj.eliminated
+              : true;
 
         let pAvatar: string | undefined;
         if (typeof pObj.avatar === 'string' && pObj.avatar.trim()) {
           pAvatar = pObj.avatar.trim();
-          // Nếu là base64 dataUrl, tự động lưu vào IndexedDB
-          if (pAvatar.startsWith('data:image/')) {
-            saveAvatar(pId, pAvatar).catch(() => {});
+        }
+        const pAvatarUrl = typeof pObj.avatarUrl === 'string' && pObj.avatarUrl.trim() ? pObj.avatarUrl.trim() : undefined;
+        const pCustomAvatar = typeof pObj.customAvatar === 'string' && pObj.customAvatar.trim() ? pObj.customAvatar.trim() : undefined;
+        const pPresetId = typeof pObj.presetId === 'string' && pObj.presetId.trim() ? pObj.presetId.trim() : undefined;
+        const hasGenderWarning = norm.isUnknown || pObj.genderWarning === true;
+
+        const inlineAvatar = pAvatar?.toLowerCase().startsWith('data:image/')
+          ? pAvatar
+          : pCustomAvatar?.toLowerCase().startsWith('data:image/')
+            ? pCustomAvatar
+            : undefined;
+        if (inlineAvatar) {
+          try {
+            await saveAvatar(pId, inlineAvatar);
+          } catch (err) {
+            console.warn('[Store] Không thể lưu avatar vào IndexedDB khi nhập JSON:', err);
           }
         }
 
@@ -1121,8 +1155,12 @@ export class AppStore {
           gender: norm.gender,
           weight: pWeight,
           alive: pAlive,
+          eliminated: !pAlive,
           ...(pAvatar ? { avatar: pAvatar } : {}),
-          ...(norm.isUnknown ? { genderWarning: true } : {}),
+          ...(pAvatarUrl ? { avatarUrl: pAvatarUrl } : {}),
+          ...(pCustomAvatar ? { customAvatar: pCustomAvatar } : {}),
+          ...(pPresetId ? { presetId: pPresetId } : {}),
+          ...(hasGenderWarning ? { genderWarning: true } : {}),
         });
       }
 
@@ -1221,12 +1259,22 @@ export class AppStore {
       if (importedConfig && typeof importedConfig === 'object') {
         const impObj = importedConfig as Record<string, unknown>;
         const sanitizedImpCfg = sanitizeConfig(importedConfig as Partial<Config>);
+        const hasTributeFlag =
+          typeof impObj.tributeBanner === 'boolean' ||
+          typeof impObj.showTributeBanner === 'boolean' ||
+          typeof impObj.oct20BannerOn === 'boolean';
         nextConfig = {
           ...this.state.config,
           ...(impObj.actorScale !== undefined ? { actorScale: sanitizedImpCfg.actorScale } : {}),
           ...(impObj.clawSpeed !== undefined ? { clawSpeed: sanitizedImpCfg.clawSpeed } : {}),
           ...(typeof impObj.cameraFocus === 'boolean' ? { cameraFocus: sanitizedImpCfg.cameraFocus } : {}),
-          ...(typeof impObj.showTributeBanner === 'boolean' ? { showTributeBanner: sanitizedImpCfg.showTributeBanner } : {}),
+          ...(hasTributeFlag
+            ? {
+                tributeBanner: sanitizedImpCfg.tributeBanner,
+                showTributeBanner: sanitizedImpCfg.showTributeBanner,
+                oct20BannerOn: sanitizedImpCfg.oct20BannerOn,
+              }
+            : {}),
           modeWeights: {
             ...this.state.config.modeWeights,
             ...sanitizedImpCfg.modeWeights,
@@ -1234,17 +1282,46 @@ export class AppStore {
         };
       }
 
+      let nextQuips = this.state.quips;
+      if (Array.isArray(importedQuips)) {
+        const filteredQuips = (importedQuips as unknown[]).filter(
+          (q): q is string => typeof q === 'string' && q.trim().length > 0
+        );
+        if (filteredQuips.length > 0) {
+          nextQuips = Array.from(new Set([...this.state.quips, ...filteredQuips]));
+        }
+      }
+
+      let nextCowDialogue = this.state.cowDialogue;
+      if (importedCowDialogue && typeof importedCowDialogue === 'object') {
+        const cd = importedCowDialogue as Partial<CowPilotDialogueConfig>;
+        const mergeLines = (base: string[], incoming: unknown): string[] => {
+          if (!Array.isArray(incoming)) return base;
+          const valid = incoming.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0);
+          return valid.length > 0 ? Array.from(new Set([...base, ...valid])) : base;
+        };
+        nextCowDialogue = {
+          lockTarget: mergeLines(this.state.cowDialogue.lockTarget, cd.lockTarget),
+          pull: mergeLines(this.state.cowDialogue.pull, cd.pull),
+          catch: mergeLines(this.state.cowDialogue.catch, cd.catch),
+          farewell: mergeLines(this.state.cowDialogue.farewell, cd.farewell),
+          extraQuips: mergeLines(this.state.cowDialogue.extraQuips || [], cd.extraQuips),
+        };
+      }
+
       this.state = {
         ...this.state,
         lists: mergedLists,
         config: nextConfig,
+        quips: nextQuips,
+        cowDialogue: nextCowDialogue,
       };
     }
 
     this.saveLists();
     globalEventBus.emit('lists:updated', { lists: this.state.lists, activeListId: this.state.activeListId });
     globalEventBus.emit('config:updated', { config: this.state.config });
-    this.notify();
+    this.notify({ skipSaveLists: true });
 
     return {
       success: true,

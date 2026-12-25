@@ -126,8 +126,12 @@ export class ChoreoTimeline {
       return Math.max(0, timeOrLabel);
     }
 
-    // Hỗ trợ cú pháp offset, ví dụ: 'arrive+0.5' hoặc 'beam-0.2'
-    const match = timeOrLabel.match(/^([a-zA-Z0-9_-]+)([+-][0-9.]+)?$/);
+    if (this.labels.has(timeOrLabel)) {
+      return this.labels.get(timeOrLabel) || 0;
+    }
+
+    // Hỗ trợ cú pháp offset (non-greedy để 'finish-1' tách thành base='finish', offset=-1)
+    const match = timeOrLabel.match(/^([a-zA-Z0-9_-]+?)([+-][0-9.]+)?$/);
     if (match && match[1]) {
       const baseLabel = match[1];
       const offsetStr = match[2];
@@ -135,10 +139,6 @@ export class ChoreoTimeline {
       if (this.labels.has(baseLabel)) {
         return Math.max(0, (this.labels.get(baseLabel) || 0) + offset);
       }
-    }
-
-    if (this.labels.has(timeOrLabel)) {
-      return this.labels.get(timeOrLabel) || 0;
     }
 
     console.warn(`[ChoreoTimeline] Không tìm thấy nhãn "${timeOrLabel}", mặc định dùng t=0.`);
@@ -667,23 +667,23 @@ export function runSafeAnimationPhase(
       const elapsedMs = Math.max(0, now - startTime);
       const elapsedSec = elapsedMs * 0.001;
 
-      try {
-        onTick(Math.min(elapsedMs, safeDurationMs), elapsedSec);
-      } catch (err) {
-        console.warn('[SafeAnimationPhase tick caught]', err);
-      }
-
       if (elapsedMs >= safeDurationMs) {
         finished = true;
         clearTimeout(watchdogId);
         cleanup();
         try {
           onTick(safeDurationMs, safeDurationMs * 0.001);
-        } catch {
-          // ignore
+        } catch (err) {
+          console.warn('[SafeAnimationPhase final tick caught]', err);
         }
         resolve();
         return;
+      }
+
+      try {
+        onTick(elapsedMs, elapsedSec);
+      } catch (err) {
+        console.warn('[SafeAnimationPhase tick caught]', err);
       }
 
       // Nếu tab đang bị ẩn (document.hidden === true), requestAnimationFrame sẽ bị dừng bởi trình duyệt ->

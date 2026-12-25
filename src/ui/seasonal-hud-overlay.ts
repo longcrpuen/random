@@ -42,7 +42,13 @@ export class SeasonalHudOverlayManager {
   };
 
   private leafTimer: number | null = null;
+  private butterflyTimer: ReturnType<typeof setTimeout> | null = null;
   private isButterflyFlying: boolean = false;
+  private boundBottomBarEl: HTMLElement | null = null;
+  private boundPickBtnEl: HTMLElement | null = null;
+  private readonly butterflyHoverHandler = (): void => {
+    this.handleSpringButterflyHover();
+  };
 
   public static getInstance(): SeasonalHudOverlayManager {
     if (!this.instance) {
@@ -52,9 +58,7 @@ export class SeasonalHudOverlayManager {
   }
 
   constructor() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('resize', () => this.reposition());
-    }
+    // Overlays are anchored inside their parent HUD bars; no window resize listener needed
   }
 
   public init(initialSeason: SeasonThemeId = 'spring'): void {
@@ -80,6 +84,7 @@ export class SeasonalHudOverlayManager {
 
     if (season === 'autumn' && this.bottomBarEl && typeof window !== 'undefined') {
       this.leafTimer = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         this.spawnDetachedAutumnLeaf();
       }, 3200);
     }
@@ -100,7 +105,9 @@ export class SeasonalHudOverlayManager {
             if (el) return el as HTMLElement;
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[SeasonalHudOverlay] Lỗi truy vấn phần tử HUD:', err);
+      }
       return null;
     };
 
@@ -167,12 +174,26 @@ export class SeasonalHudOverlayManager {
     return this.isMounted;
   }
 
+  private detachInteractivity(): void {
+    if (this.boundBottomBarEl && typeof this.boundBottomBarEl.removeEventListener === 'function') {
+      this.boundBottomBarEl.removeEventListener('mouseenter', this.butterflyHoverHandler);
+    }
+    if (this.boundPickBtnEl && typeof this.boundPickBtnEl.removeEventListener === 'function') {
+      this.boundPickBtnEl.removeEventListener('mouseenter', this.butterflyHoverHandler);
+    }
+    this.boundBottomBarEl = null;
+    this.boundPickBtnEl = null;
+  }
+
   private setupInteractivity(): void {
+    this.detachInteractivity();
     if (this.bottomBarEl) {
-      this.bottomBarEl.addEventListener('mouseenter', () => this.handleSpringButterflyHover());
+      this.bottomBarEl.addEventListener('mouseenter', this.butterflyHoverHandler);
+      this.boundBottomBarEl = this.bottomBarEl;
     }
     if (this.pickBtnEl) {
-      this.pickBtnEl.addEventListener('mouseenter', () => this.handleSpringButterflyHover());
+      this.pickBtnEl.addEventListener('mouseenter', this.butterflyHoverHandler);
+      this.boundPickBtnEl = this.pickBtnEl;
     }
   }
 
@@ -183,7 +204,11 @@ export class SeasonalHudOverlayManager {
     butterflies.forEach((b) => {
       b.classList.add('is-flying');
     });
-    setTimeout(() => {
+    if (this.butterflyTimer !== null) {
+      clearTimeout(this.butterflyTimer);
+    }
+    this.butterflyTimer = setTimeout(() => {
+      this.butterflyTimer = null;
       butterflies.forEach((b) => {
         b.classList.toggle('fly-to-other-side');
         b.classList.remove('is-flying');
@@ -193,10 +218,21 @@ export class SeasonalHudOverlayManager {
   }
 
   private clearSeasonTimers(): void {
-    if (this.leafTimer) {
+    if (this.leafTimer !== null) {
       clearInterval(this.leafTimer);
       this.leafTimer = null;
     }
+    if (this.butterflyTimer !== null) {
+      clearTimeout(this.butterflyTimer);
+      this.butterflyTimer = null;
+    }
+    this.isButterflyFlying = false;
+  }
+
+  public destroy(): void {
+    this.clearSeasonTimers();
+    this.detachInteractivity();
+    this.isMounted = false;
   }
 
   private premountAllSeasonalViews(): void {
@@ -429,7 +465,7 @@ export class SeasonalHudOverlayManager {
   }
 
   private spawnDetachedAutumnLeaf(): void {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || document.hidden) return;
     const stage = document.getElementById('hud-falling-leaf-stage');
     if (!stage) return;
 
@@ -447,7 +483,9 @@ export class SeasonalHudOverlayManager {
         } else if (leaf.parentElement) {
           leaf.parentElement.removeChild(leaf);
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[SeasonalHudOverlay] Lỗi dọn lá mùa thu:', err);
+      }
     }, 2800);
   }
 }

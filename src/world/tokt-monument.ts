@@ -205,6 +205,7 @@ export class TOKTMonumentController {
   public isLetterOAbducted: boolean = false;
   private animPhase: number = 0;
   private crackFadeTimer: number = 0;
+  private impactTimerId: ReturnType<typeof setTimeout> | null = null;
 
   constructor(scale: number = 1) {
     this.root = new Container();
@@ -520,6 +521,10 @@ export class TOKTMonumentController {
    * AUDIT-29: Khôi phục đầy đủ chữ "O" và xóa vết nứt/bụi khi kết thúc hoặc abort lượt bốc
    */
   public reset(): void {
+    if (this.impactTimerId !== null) {
+      clearTimeout(this.impactTimerId);
+      this.impactTimerId = null;
+    }
     this.resetLetterO();
     this.crackFadeTimer = 0;
     this.cracksGfx.clear();
@@ -569,8 +574,15 @@ export class TOKTMonumentController {
         .fill({ color: 0xEBE2D8, alpha: 0.75 });
     }
 
+    if (this.impactTimerId !== null) {
+      clearTimeout(this.impactTimerId);
+      this.impactTimerId = null;
+    }
     if (onDone) {
-      setTimeout(onDone, 1200);
+      this.impactTimerId = setTimeout(() => {
+        this.impactTimerId = null;
+        onDone();
+      }, 1200);
     }
   }
 
@@ -633,6 +645,10 @@ export class TOKTMonumentController {
    * 4R-06: Thu hồi sạch sẽ toàn bộ đối tượng đồ họa và text của Đài Biểu Tượng TOKT
    */
   public destroy(): void {
+    if (this.impactTimerId !== null) {
+      clearTimeout(this.impactTimerId);
+      this.impactTimerId = null;
+    }
     if (this.oct20CelebrationFX) {
       this.oct20CelebrationFX.destroy();
     }

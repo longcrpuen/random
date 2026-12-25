@@ -48,12 +48,16 @@ export class SettingsModal {
   public isOpen: boolean = false;
   private isDraggingSlider: boolean = false;
   private isInternalUpdate: boolean = false;
+  private storeUnsub: (() => void) | null = null;
   private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private sliderReleaseHandler: (() => void) | null = null;
+  private saveCowTimerId: ReturnType<typeof setTimeout> | null = null;
+  private resetCowTimerId: ReturnType<typeof setTimeout> | null = null;
   private cleanupFocusTrap: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
-    store.subscribe(() => {
+    this.storeUnsub = store.subscribe(() => {
       // 4L-13 & 4S-02: Khi modal đang mở, TUYỆT ĐỐI không gọi this.render() xóa trắng DOM!
       // Cập nhật giá trị hiển thị tại chỗ qua syncInPlace()
       if (this.isOpen && !this.isDraggingSlider && !this.isInternalUpdate) {
@@ -169,6 +173,14 @@ export class SettingsModal {
         }
       };
       window.addEventListener('keydown', this.keydownHandler, true);
+
+      this.sliderReleaseHandler = () => {
+        this.isDraggingSlider = false;
+      };
+      window.addEventListener('pointerup', this.sliderReleaseHandler);
+      window.addEventListener('pointercancel', this.sliderReleaseHandler);
+      window.addEventListener('mouseup', this.sliderReleaseHandler);
+      window.addEventListener('blur', this.sliderReleaseHandler);
     }
 
     this.cleanupFocusTrap = installFocusTrap(this.container);
@@ -176,6 +188,14 @@ export class SettingsModal {
 
   public close(): void {
     this.teardownKeyboardGuards();
+    if (this.saveCowTimerId !== null) {
+      clearTimeout(this.saveCowTimerId);
+      this.saveCowTimerId = null;
+    }
+    if (this.resetCowTimerId !== null) {
+      clearTimeout(this.resetCowTimerId);
+      this.resetCowTimerId = null;
+    }
     this.isDraggingSlider = false;
     this.isOpen = false;
     if (typeof document !== 'undefined' && document.body) {
@@ -185,6 +205,10 @@ export class SettingsModal {
   }
 
   public destroy(): void {
+    if (this.storeUnsub) {
+      this.storeUnsub();
+      this.storeUnsub = null;
+    }
     this.close();
   }
 
@@ -192,6 +216,13 @@ export class SettingsModal {
     if (this.keydownHandler && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownHandler, true);
       this.keydownHandler = null;
+    }
+    if (this.sliderReleaseHandler && typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.sliderReleaseHandler);
+      window.removeEventListener('pointercancel', this.sliderReleaseHandler);
+      window.removeEventListener('mouseup', this.sliderReleaseHandler);
+      window.removeEventListener('blur', this.sliderReleaseHandler);
+      this.sliderReleaseHandler = null;
     }
     if (this.cleanupFocusTrap) {
       const cleanup = this.cleanupFocusTrap;
@@ -1901,7 +1932,12 @@ export class SettingsModal {
 
         store.updateCowDialogue({ lockTarget, pull, catch: cat, farewell });
         saveCowBtn.innerHTML = `${icons.check} <span>Đã lưu</span>`;
-        setTimeout(() => {
+        if (this.saveCowTimerId !== null) {
+          clearTimeout(this.saveCowTimerId);
+        }
+        this.saveCowTimerId = setTimeout(() => {
+          this.saveCowTimerId = null;
+          if (!this.isOpen) return;
           saveCowBtn.textContent = 'Lưu thoại Bò';
         }, 1500);
       };
@@ -1916,7 +1952,12 @@ export class SettingsModal {
         if (cowCatchTextarea) cowCatchTextarea.value = def.catch.join('\n');
         if (cowFarewellTextarea) cowFarewellTextarea.value = def.farewell.join('\n');
         resetCowBtn.innerHTML = `${icons.check} <span>Đã khôi phục</span>`;
-        setTimeout(() => {
+        if (this.resetCowTimerId !== null) {
+          clearTimeout(this.resetCowTimerId);
+        }
+        this.resetCowTimerId = setTimeout(() => {
+          this.resetCowTimerId = null;
+          if (!this.isOpen) return;
           resetCowBtn.textContent = 'Khôi phục mặc định';
         }, 1500);
       };

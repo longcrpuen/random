@@ -180,7 +180,9 @@ export class PoseGalleryModal {
 
   private rebuildScene(): void {
     if (!this.app) return;
-    this.app.stage.removeChildren();
+    for (const child of this.app.stage.removeChildren()) {
+      child.destroy({ children: true });
+    }
     this.items = [];
 
     const posesToDisplay: PoseType[] =

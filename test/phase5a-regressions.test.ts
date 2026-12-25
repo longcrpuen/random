@@ -183,19 +183,21 @@ describe('PHASE 5.A Master Regression Suite (Tasks 5A-01 -> 5A-07)', () => {
   // 5A-07: 2-Segment Arm Phone Kinematics (handY < elbowY)
   // --------------------------------------------------------------------------
   describe('5A-07: 2-Segment Arm Phone Kinematics (handY < elbowY)', () => {
-    it('khi isPhoneCalling = true, cẳng tay gập hướng lên trên ngực/mặt (rightForearmRot < 0)', () => {
+    it('khi isPhoneCalling = true, cẳng tay gập hướng lên trên ngực/mặt (cos(totalAngle) < 0)', () => {
       const anglesWalk = solvePoseAngles('walk', {
         phase: 1.0,
         isPhoneCalling: true,
       });
 
       expect(anglesWalk.renderPhone).toBe(true);
-      expect(anglesWalk.rightArmRot).toBeGreaterThan(0); // Chếch về trước cạnh sườn (~0.52 rad)
-      expect(anglesWalk.rightForearmRot).toBeLessThan(0); // Gập ngược lên trên ngực/mặt (-2.15 rad)
+      expect(anglesWalk.rightArmRot).toBeLessThan(0); // Đưa ra ngoài thoát thân (-0.32 rad)
+      expect(anglesWalk.rightForearmRot).toBeGreaterThan(2.0); // Gập ngược lên trên má/ngực (+2.82 rad)
 
-      // Góc tổng hợp của cẳng tay trong không gian: rightArmRot + rightForearmRot < 0 (hướng lên trên)
+      // Góc tổng hợp của cẳng tay trong không gian Y-down: [2.0, 3.0] rad => cos < 0 (handY < elbowY)
       const totalArmAngle = anglesWalk.rightArmRot + (anglesWalk.rightForearmRot ?? 0);
-      expect(totalArmAngle).toBeLessThan(-1.0); // Hướng lên trên góc ~-93°
+      expect(totalArmAngle).toBeGreaterThanOrEqual(2.0);
+      expect(totalArmAngle).toBeLessThanOrEqual(3.0);
+      expect(Math.cos(totalArmAngle)).toBeLessThan(0);
     });
 
     it('khi nhân vật chuyển sang trạng thái nguy hiểm (panicRun, flail), phone tự động tắt', () => {

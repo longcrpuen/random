@@ -410,8 +410,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
         skirtScaleY = 1.0;
         if (ctx.isPhoneCalling) {
           armLayerRight = 'front';
-          rightArmRot = 0.52; // Cánh tay trên chếch nhẹ cạnh sườn (+30°)
-          rightForearmRot = -2.15; // Cẳng tay gập ngược lên ngực/mặt (-123°) => handY < elbowY
+          rightArmRot = -0.32; // Cánh tay trên đưa ra ngoài thoát thân người (-18°)
+          rightForearmRot = 2.82; // Cẳng tay gập ngược lên má/ngực (+162°, tổng +2.50 rad) => handY < elbowY
           renderPhone = true;
           leftArmRot = 0.12;
           leftForearmRot = 0.18;
@@ -450,8 +450,8 @@ export function solvePoseAngles(pose: PoseType, ctx: RigSolverContext): RigBoneA
 
         if (ctx.isPhoneCalling) {
           armLayerRight = 'front';
-          rightArmRot = 0.52; // Cánh tay trên chếch nhẹ ra trước (+30°)
-          rightForearmRot = -2.15; // Cẳng tay gập lên ngực/mặt (-123°) => handY < elbowY
+          rightArmRot = -0.32; // Cánh tay trên đưa ra ngoài thoát thân người (-18°)
+          rightForearmRot = 2.82; // Cẳng tay gập ngược lên má/ngực (+162°, tổng +2.50 rad) => handY < elbowY
           renderPhone = true;
           leftArmRot = Math.sin(legPhase) * 0.22;
           leftForearmRot = 0.18;

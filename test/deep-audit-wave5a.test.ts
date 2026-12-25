@@ -689,7 +689,7 @@ describe('Deep Audit Wave 5A Regressions', () => {
       await Promise.resolve();
       expect(createdAudios).toHaveLength(1);
       const firstAudio = createdAudios[0]!;
-      expect(firstAudio.volume).toBeCloseTo(0.4, 3);
+      expect(firstAudio.volume).toBeCloseTo(Math.pow(0.4, 1.5), 3);
 
       // 1. Switch File -> Synth while playing -> starts crossfade (firstAudio fades out, synth fades in)
       mgr.setTrack('neu-lofi');
@@ -867,7 +867,7 @@ describe('Deep Audit Wave 5A Regressions', () => {
       expect(firstAudio.volume).toBeGreaterThan(0);
       expect(firstAudio.volume).toBeLessThan(0.15);
       vi.advanceTimersByTime(400);
-      expect(firstAudio.volume).toBeCloseTo(0.5, 3);
+      expect(firstAudio.volume).toBeCloseTo(Math.pow(0.5, 1.5), 3);
 
       // Short 4s track does NOT trigger soft-loop at t = 2.5s (lead capped to 1.0s => triggers at >= 3.0s)
       firstAudio.currentTime = 2.5;

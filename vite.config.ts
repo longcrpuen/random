@@ -1,11 +1,28 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 let commitHash = 'dev';
 try {
   commitHash = execSync('git rev-parse --short HEAD').toString().trim();
-} catch (e) {
+} catch {
   // fallback if git command fails
+}
+
+export function stampSwCacheToken(tokenOverride?: string): Plugin {
+  return {
+    name: 'stamp-sw-cache-token',
+    closeBundle() {
+      const swPath = fileURLToPath(new URL('./dist/sw.js', import.meta.url));
+      if (!existsSync(swPath)) return;
+      const content = readFileSync(swPath, 'utf-8');
+      if (content.includes('__SW_BUILD_TOKEN__')) {
+        const token = tokenOverride ?? `${commitHash}-${Date.now()}`;
+        writeFileSync(swPath, content.replace(/__SW_BUILD_TOKEN__/g, token), 'utf-8');
+      }
+    },
+  };
 }
 
 const buildTime = new Date().toLocaleString('vi-VN', {
@@ -14,6 +31,7 @@ const buildTime = new Date().toLocaleString('vi-VN', {
 });
 
 export default defineConfig({
+  plugins: [stampSwCacheToken()],
   define: {
     __BUILD_TIME__: JSON.stringify(buildTime),
     __BUILD_COMMIT__: JSON.stringify(commitHash),

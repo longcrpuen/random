@@ -283,7 +283,8 @@ export class WorldScene {
       const hw = (baseW * pill.scale.x) * 0.5 + 12;
       const hh = (baseH * pill.scale.y) * 0.5 + 10;
       const maxAllowedY = typeof (pill as any).__maxAllowedY === 'number' ? (pill as any).__maxAllowedY : 1040 - hh;
-      pill.x = Math.max(hw, Math.min(1920 - hw, pill.x));
+      const maxStageW = Math.max(1920, this.app?.screen?.width ?? 1920);
+      pill.x = Math.max(hw, Math.min(maxStageW - hw, pill.x));
       pill.y = Math.max(hh, Math.min(maxAllowedY, pill.y));
     }
   }

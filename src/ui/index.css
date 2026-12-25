@@ -5819,3 +5819,45 @@ html[data-season-theme="spring"] [data-ui] .header-bar::after {
   color: #555;
 }
 
+/* ==========================================================================
+   WAVE 5C — IN-ROUND SKIP BUTTON (Esc)
+   ========================================================================== */
+[data-ui] .btn-skip-round {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 950;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-stroke-plum);
+  background-color: var(--color-surface-card);
+  border: var(--stroke-thick) solid var(--color-stroke-plum);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-cartoon-sm);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out-quart), background-color 140ms ease, box-shadow 140ms ease;
+}
+
+[data-ui] .btn-skip-round:hover {
+  background-color: var(--color-surface-elevated);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-cartoon-md);
+}
+
+[data-ui] .btn-skip-round:active {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-cartoon-active);
+}
+
+[data-ui] .btn-skip-round:focus-visible {
+  outline: 3px solid var(--color-stroke-plum, #6B3A5B);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255, 143, 171, 0.45), var(--shadow-cartoon-sm);
+}
+

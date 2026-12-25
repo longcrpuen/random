@@ -29,7 +29,7 @@ setupMockDOM();
 }));
 
 if (typeof (globalThis as any).requestAnimationFrame === 'undefined') {
-  (globalThis as any).requestAnimationFrame = (fn: Function) => setTimeout(fn, 16);
+  (globalThis as any).requestAnimationFrame = (fn: FrameRequestCallback) => setTimeout(fn, 16);
 }
 if (typeof (globalThis as any).cancelAnimationFrame === 'undefined') {
   (globalThis as any).cancelAnimationFrame = (id: any) => clearTimeout(id);
@@ -102,7 +102,7 @@ describe('PHASE 5.B Master Regression Suite (Tasks 5B-01 -> 5B-08)', () => {
       expect(pickCountTrigger).not.toBeNull();
 
       pickCountTrigger?.click();
-      let portalMenu = document.querySelector('.custom-dropdown-portal') as HTMLElement | null;
+      const portalMenu = document.querySelector('.custom-dropdown-portal') as HTMLElement | null;
       expect(portalMenu).not.toBeNull();
       expect(portalMenu?.style.display).toBe('flex');
 

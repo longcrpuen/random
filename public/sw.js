@@ -1,5 +1,5 @@
 /* eslint-disable */
-const CACHE_NAME = 'ai-bi-hut-v4u-prod';
+const CACHE_NAME = 'ai-bi-hut-__SW_BUILD_TOKEN__';
 
 const STATIC_ASSETS = [
   '/',

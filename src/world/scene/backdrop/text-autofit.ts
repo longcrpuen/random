@@ -37,7 +37,7 @@ function ensureAutoFitRefreshHooks(): void {
 
   const refreshAllAutoFit = () => {
     for (const entry of Array.from(trackedAutoFitTexts)) {
-      if (!entry.textNode || (entry.textNode as any).destroyed) {
+      if (!entry.textNode || entry.textNode.destroyed) {
         trackedAutoFitTexts.delete(entry);
         continue;
       }

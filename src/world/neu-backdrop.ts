@@ -85,8 +85,11 @@ export function setTributeBanner(active: boolean): void {
   }
   if (_warmPinkTributeOverlayRef) {
     _warmPinkTributeOverlayRef.visible = active;
-    if (typeof (_warmPinkTributeOverlayRef as any).syncTributeVisibility === 'function') {
-      (_warmPinkTributeOverlayRef as any).syncTributeVisibility(active);
+    const tributeOverlay = _warmPinkTributeOverlayRef as Container & {
+      syncTributeVisibility?: (visible: boolean) => void;
+    };
+    if (typeof tributeOverlay.syncTributeVisibility === 'function') {
+      tributeOverlay.syncTributeVisibility(active);
     }
   }
   if (typeof window !== 'undefined' && window.dispatchEvent) {
@@ -141,12 +144,12 @@ export class NhaVanHoaLayerManager {
 
   public clear(): void {
     this.layers.clear();
-    if ((this.rootContainer as any).destroyed) {
+    if (this.rootContainer.destroyed) {
       this.rootContainer = new Container();
     } else {
       const oldChildren = this.rootContainer.removeChildren();
       for (const c of oldChildren) {
-        if (c && !(c as any).destroyed) {
+        if (c && !c.destroyed) {
           c.destroy({ children: true });
         }
       }
@@ -655,7 +658,7 @@ export function createNhaVanHoa(scale: number = 1): Container {
   layerBunting.addChild(buntingG);
   nhaVanHoaLayerManager.registerLayer('nvh_buntingFlags', layerBunting);
   root.addChild(layerBunting);
-  (root as any).buntingContainer = layerBunting;
+  (root as Container & { buntingContainer?: Container }).buntingContainer = layerBunting;
 
   backdropRegistry.registerBunting({
     setWind: (windStrength, phase) => {
@@ -1256,7 +1259,7 @@ export function createBusStopShelter(scale: number = 1): Container {
     const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
     snowRoofG.visible = sId === 'winter';
   };
-  (c as any).updateSeason = updateSeasonBusStop;
+  (c as Container & { updateSeason?: typeof updateSeasonBusStop }).updateSeason = updateSeasonBusStop;
   updateSeasonBusStop();
 
   backdropRegistry.registerLandmark('busStop', c);
@@ -1392,7 +1395,7 @@ export function createWarmPinkTributeOverlay(
     }
   };
 
-  (c as any).syncTributeVisibility = drawTributeHearts;
+  (c as Container & { syncTributeVisibility?: typeof drawTributeHearts }).syncTributeVisibility = drawTributeHearts;
   _warmPinkTributeOverlayRef = c;
   drawTributeHearts(tributeActive);
 
@@ -1530,8 +1533,9 @@ export class NEUBackdropController {
     }
     const regTrees = backdropRegistry.getTrees();
     for (const t of regTrees) {
-      if (typeof (t.container as any)?.redrawCanopy === 'function') {
-        (t.container as any).redrawCanopy(sId);
+      const treeContainer = t.container as (Container & { redrawCanopy?: (season: SeasonThemeId) => void }) | undefined;
+      if (typeof treeContainer?.redrawCanopy === 'function') {
+        treeContainer.redrawCanopy(sId);
       }
     }
   }
@@ -1678,9 +1682,13 @@ export function createForecourtPlaza(
   }
 
   c.addChildAt(g, 0);
-  (c as any).nvhForecourt = nvhForecourt;
-  (c as any).a2Forecourt = a2Forecourt;
-  return c;
+  const forecourtContainer = c as Container & {
+    nvhForecourt?: Container;
+    a2Forecourt?: Container;
+  };
+  forecourtContainer.nvhForecourt = nvhForecourt;
+  forecourtContainer.a2Forecourt = a2Forecourt;
+  return forecourtContainer;
 }
 
 /**
@@ -1793,12 +1801,16 @@ export function buildNEUBackdropLayers(
   nearLandmarks.push(lakeRipples);
   nearLandmarks.push(dreamyHorizon.container);
 
+  const typedForecourt = forecourt as Container & {
+    nvhForecourt?: Container;
+    a2Forecourt?: Container;
+  };
   registerCampusHierarchyRoots(
     null,
     toaA2,
     nhaVanHoa,
-    (forecourt as any).nvhForecourt,
-    (forecourt as any).a2Forecourt,
+    typedForecourt.nvhForecourt ?? null,
+    typedForecourt.a2Forecourt ?? null,
     dreamyHorizon,
     lakeRipples
   );
@@ -1955,7 +1967,7 @@ export function buildNEUBackdropLayers(
       idx
     );
     tree.label = ft.id;
-    (tree as any).treeScale = ft.scale;
+    (tree as Container & { treeScale?: number }).treeScale = ft.scale;
     tree.position.set(Math.round(width * ft.xRatio), farTreeBaseY);
     farSidewalkTreesLayer.addChild(tree);
 

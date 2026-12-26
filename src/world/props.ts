@@ -385,7 +385,7 @@ export function createShopBuilding(
     const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
     snowRoofG.visible = sId === 'winter';
   };
-  (c as any).updateSeason = updateSeasonShop;
+  (c as Container & { updateSeason?: typeof updateSeasonShop }).updateSeason = updateSeasonShop;
   updateSeasonShop();
 
   return c;
@@ -500,7 +500,7 @@ export function createStoneBench(scale: number = 1, inscription: string = 'NEU 1
     const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
     snowCapG.visible = sId === 'winter';
   };
-  (c as any).updateSeason = updateSeasonBench;
+  (c as Container & { updateSeason?: typeof updateSeasonBench }).updateSeason = updateSeasonBench;
   updateSeasonBench();
 
   return c;
@@ -754,7 +754,7 @@ export function createBanhMiCart(scale = 1): Container {
     const sId = season || (typeof SeasonThemeManager !== 'undefined' ? SeasonThemeManager.getSeason() : 'spring');
     snowRoofG.visible = sId === 'winter';
   };
-  (c as any).updateSeason = updateSeasonCart;
+  (c as Container & { updateSeason?: typeof updateSeasonCart }).updateSeason = updateSeasonCart;
   updateSeasonCart();
 
   return c;
@@ -1310,12 +1310,18 @@ export function createCherryBlossomTree(
   seasonThemeId?: SeasonThemeId,
   treeIndex: number = 0
 ): Container {
-  const c = new Container();
+  const c = new Container() as Container & {
+    treeVariant?: CherryBlossomVariant;
+    treeArchetype?: number;
+    treeIndex?: number;
+    redrawCanopy?: (season?: SeasonThemeId) => void;
+    getFootY?: () => number;
+  };
   c.label = 'CherryBlossomTree';
-  (c as any).treeVariant = variant;
+  c.treeVariant = variant;
   const archetype = ((treeIndex % 3) + 3) % 3;
-  (c as any).treeArchetype = archetype;
-  (c as any).treeIndex = treeIndex;
+  c.treeArchetype = archetype;
+  c.treeIndex = treeIndex;
 
   const s = scale;
   const outer = StyleKit.getOuterStrokeOptions(130 * s);
@@ -1616,12 +1622,12 @@ export function createCherryBlossomTree(
   };
 
   renderCanopy(seasonThemeId);
-  (c as any).redrawCanopy = renderCanopy;
-  (c as any).getFootY = () => c.y + 3 * s;
+  c.redrawCanopy = renderCanopy;
+  c.getFootY = () => c.y + 3 * s;
 
   // Tự động cập nhật tán lá khi có sự kiện chuyển mùa toàn cục
-  const unsub = globalEventBus.on('season:changed', (e: any) => {
-    if (e?.season) renderCanopy(e.season);
+  const unsub = globalEventBus.on('season:changed', (e) => {
+    if (e?.season) renderCanopy(e.season as SeasonThemeId);
   });
   c.on('destroyed', unsub);
 
@@ -1871,7 +1877,7 @@ export function createCherryBlossomBranch(
   };
 
   renderSeasonalBranch(initialSeason);
-  (c as any).updateSeason = renderSeasonalBranch;
+  (c as Container & { updateSeason?: typeof renderSeasonalBranch }).updateSeason = renderSeasonalBranch;
 
   if (flip) {
     c.scale.x = -1;

@@ -14,7 +14,7 @@ import {
   createCherryBlossomBranch,
 } from './props';
 import { buildNEUBackdropLayers, NEUBackdropController } from './neu-backdrop';
-import { SeasonThemeManager } from './style/season-themes';
+import { SeasonThemeManager, type SeasonThemeId } from './style/season-themes';
 import type { TOKTMonumentController } from './tokt-monument';
 import {
   backdrop,
@@ -66,16 +66,32 @@ export type { Actor, ActorKind, ActorEffectName, ActorEffectOptions, SpeechOptio
 
 export type BackdropTheme = 'neu' | 'street';
 
+type WinnerPillContainer = Container & {
+  __maxAllowedY?: number;
+  __baseWidth?: number;
+  __baseHeight?: number;
+};
+
+type SeasonUpdatable = {
+  updateSeason?: (season: SeasonThemeId) => void;
+  redrawCanopy?: (season: SeasonThemeId) => void;
+};
+
+type GraphicsQualityConfig = Partial<Config> & {
+  qualityPreset?: string;
+  maxFps?: number;
+};
+
 /**
  * AUDIT-42: Dọn sạch các con trong Container và gọi .destroy({ children: true })
  * trên từng child để không rò rỉ geometry/buffer trên GPU.
  * Bỏ qua các child cần bảo toàn (ví dụ sakuraPetals.container hoặc PersonSprite.root).
  */
 export function clearContainer(c: Container | null | undefined, preserveSet?: Set<Container>): void {
-  if (!c || (c as any).destroyed) return;
+  if (!c || c.destroyed) return;
   const children = c.removeChildren();
   for (const child of children) {
-    if (!child || (child as any).destroyed) continue;
+    if (!child || child.destroyed) continue;
     if (preserveSet?.has(child as Container)) continue;
     try {
       child.destroy({ children: true });
@@ -215,7 +231,7 @@ export class WorldScene {
 
       pill.position.set(clampedX, clampedY);
       // 4Q-01: Lưu lại giới hạn Y tối đa (không bao giờ được phép tụt xuống thấp hơn clampedY + 6 làm che đầu nhân vật!):
-      (pill as any).__maxAllowedY = clampedY + 6;
+      (pill as WinnerPillContainer).__maxAllowedY = clampedY + 6;
     } catch {
       pill.position.set(sprite.x, Math.max(46, sprite.y - 98));
     }
@@ -243,12 +259,12 @@ export class WorldScene {
     for (let iter = 0; iter < 4; iter++) {
       for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
-          const a = visiblePills[i]!;
-          const b = visiblePills[j]!;
-          const baseWa = (a as any).__baseWidth ?? a.width;
-          const baseWb = (b as any).__baseWidth ?? b.width;
-          const baseHa = (a as any).__baseHeight ?? a.height;
-          const baseHb = (b as any).__baseHeight ?? b.height;
+          const a = visiblePills[i]! as WinnerPillContainer;
+          const b = visiblePills[j]! as WinnerPillContainer;
+          const baseWa = a.__baseWidth ?? a.width;
+          const baseWb = b.__baseWidth ?? b.width;
+          const baseHa = a.__baseHeight ?? a.height;
+          const baseHb = b.__baseHeight ?? b.height;
           const halfWa = (baseWa * a.scale.x * 0.5) + padX;
           const halfWb = (baseWb * b.scale.x * 0.5) + padX;
           const halfHa = (baseHa * a.scale.y * 0.5) + padY;
@@ -277,12 +293,13 @@ export class WorldScene {
 
     // 3. Kẹp an toàn trong khung màn hình 1920x1080 sau khi tách va chạm (O(1)):
     // 4Q-01: BẮT BUỘC giữ pill.y <= maxAllowedY để bảng tên không bao giờ bị đẩy đè xuống đầu người!
-    for (const pill of visiblePills) {
-      const baseW = (pill as any).__baseWidth ?? pill.width;
-      const baseH = (pill as any).__baseHeight ?? pill.height;
+    for (const rawPill of visiblePills) {
+      const pill = rawPill as WinnerPillContainer;
+      const baseW = pill.__baseWidth ?? pill.width;
+      const baseH = pill.__baseHeight ?? pill.height;
       const hw = (baseW * pill.scale.x) * 0.5 + 12;
       const hh = (baseH * pill.scale.y) * 0.5 + 10;
-      const maxAllowedY = typeof (pill as any).__maxAllowedY === 'number' ? (pill as any).__maxAllowedY : 1040 - hh;
+      const maxAllowedY = typeof pill.__maxAllowedY === 'number' ? pill.__maxAllowedY : 1040 - hh;
       const maxStageW = Math.max(1920, this.app?.screen?.width ?? 1920);
       pill.x = Math.max(hw, Math.min(maxStageW - hw, pill.x));
       pill.y = Math.max(hh, Math.min(maxAllowedY, pill.y));
@@ -317,8 +334,9 @@ export class WorldScene {
     const h = textH + padY * 2;
 
     // 4H-12: Lưu kích thước cơ sở để resolveWinnerPillCollisions đọc trong O(1)
-    (container as any).__baseWidth = w;
-    (container as any).__baseHeight = h;
+    const pillContainer = container as WinnerPillContainer;
+    pillContainer.__baseWidth = w;
+    pillContainer.__baseHeight = h;
 
     const bg = new Graphics();
     // Đổ bóng cứng Cartoon 3D màu mận (#6B3A5B) giúp nổi bật tuyệt đối trên nền nước xanh Tsunami:
@@ -501,7 +519,9 @@ export class WorldScene {
       if (e.key === 'F4' && e.shiftKey) {
         const nextTheme = this.backdropTheme === 'neu' ? 'street' : 'neu';
         this.setBackdropTheme(nextTheme);
-        console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
+        if (import.meta.env.DEV) {
+          console.log(`[BỐI CẢNH] Chuyển sang: ${nextTheme === 'neu' ? 'Đại học NEU' : 'Phố chung'}`);
+        }
       } else if (e.key === 'F7') {
         if (actorGallery.isOpen) {
           actorGallery.close();
@@ -628,7 +648,7 @@ export class WorldScene {
   /**
    * 4S-03: Áp dụng cấu hình chất lượng đồ họa & Ticker an toàn, không giật frame
    */
-  public applyGraphicsQualityConfig(config: any): void {
+  public applyGraphicsQualityConfig(config: GraphicsQualityConfig): void {
     if (!this.app) return;
     const q = config.qualityLevel ?? config.qualityPreset ?? (config.reducedEffects ? 'thap' : 'auto');
     const effectiveQ = q === 'auto' ? adaptiveQuality.getAutoEffectiveLevel() : q;
@@ -647,49 +667,59 @@ export class WorldScene {
     }
   }
 
-  public updateSeasonTheme(themeId: any): void {
-    if (this.skyGradientGfx && typeof (this.skyGradientGfx as any).updateSeason === 'function') {
-      (this.skyGradientGfx as any).updateSeason(themeId);
+  public updateSeasonTheme(themeId: SeasonThemeId): void {
+    const sky = this.skyGradientGfx as (Graphics & SeasonUpdatable) | null;
+    if (sky && typeof sky.updateSeason === 'function') {
+      sky.updateSeason(themeId);
     }
-    if (this.sunBundle && typeof (this.sunBundle as any).updateSeason === 'function') {
-      (this.sunBundle as any).updateSeason(themeId);
+    const sun = this.sunBundle as (AnimatedSunBundle & SeasonUpdatable) | null;
+    if (sun && typeof sun.updateSeason === 'function') {
+      sun.updateSeason(themeId);
     }
-    if (this.fgBranchLeft && typeof (this.fgBranchLeft as any).updateSeason === 'function') {
-      (this.fgBranchLeft as any).updateSeason(themeId);
+    const leftBranch = this.fgBranchLeft as (Container & SeasonUpdatable) | null;
+    if (leftBranch && typeof leftBranch.updateSeason === 'function') {
+      leftBranch.updateSeason(themeId);
     }
-    if (this.fgBranchRight && typeof (this.fgBranchRight as any).updateSeason === 'function') {
-      (this.fgBranchRight as any).updateSeason(themeId);
+    const rightBranch = this.fgBranchRight as (Container & SeasonUpdatable) | null;
+    if (rightBranch && typeof rightBranch.updateSeason === 'function') {
+      rightBranch.updateSeason(themeId);
     }
     if (this.seasonalSidewalkCtrl) {
       this.seasonalSidewalkCtrl.updateSeason(themeId);
     }
-    for (const p of this.propsList) {
-      if (typeof (p as any).redrawCanopy === 'function') {
-        (p as any).redrawCanopy(themeId);
+    for (const rawProp of this.propsList) {
+      const p = rawProp as Container & SeasonUpdatable;
+      if (typeof p.redrawCanopy === 'function') {
+        p.redrawCanopy(themeId);
       }
-      if (typeof (p as any).updateSeason === 'function') {
-        (p as any).updateSeason(themeId);
+      if (typeof p.updateSeason === 'function') {
+        p.updateSeason(themeId);
       }
     }
-    const neuCtrl = this.neuController as any;
+    const neuCtrl = this.neuController as (NEUBackdropController & {
+      backdropRegistry?: {
+        getTrees?: () => Array<{ container?: Container & SeasonUpdatable }>;
+        getBenches?: () => Array<Container & SeasonUpdatable>;
+      };
+    }) | null;
     if (neuCtrl?.backdropRegistry?.getTrees) {
       const regTrees = neuCtrl.backdropRegistry.getTrees();
       for (const t of regTrees) {
-        if (typeof (t.container as any)?.redrawCanopy === 'function') {
-          (t.container as any).redrawCanopy(themeId);
+        if (typeof t.container?.redrawCanopy === 'function') {
+          t.container.redrawCanopy(themeId);
         }
       }
     }
     if (neuCtrl?.backdropRegistry?.getBenches) {
       const regBenches = neuCtrl.backdropRegistry.getBenches();
       for (const b of regBenches) {
-        if (typeof (b as any)?.updateSeason === 'function') {
-          (b as any).updateSeason(themeId);
+        if (typeof b?.updateSeason === 'function') {
+          b.updateSeason(themeId);
         }
       }
     }
-    if (this.neuController && typeof (this.neuController as any).updateSeason === 'function') {
-      (this.neuController as any).updateSeason(themeId);
+    if (this.neuController && typeof this.neuController.updateSeason === 'function') {
+      this.neuController.updateSeason(themeId);
     }
   }
 
@@ -1151,10 +1181,6 @@ export class WorldScene {
     );
 
     // 7. ĐẠO CỤ 4 MÙA TRÊN VỈA HÈ (4Z-04: Người tuyết NPC, đống lá rụng, ô dù giải khát hè)
-    if (this.seasonalSidewalkCtrl) {
-      (this.seasonalSidewalkCtrl as any).destroy();
-      this.seasonalSidewalkCtrl = null;
-    }
     this.seasonalSidewalkCtrl = new SeasonalSidewalkController(
       this.crowdManager.charactersContainer,
       width,
@@ -1340,7 +1366,9 @@ export class WorldScene {
 
     // 5. Kiểm tra bất biến cảnh (dev) & kích hoạt cảnh báo nếu phát hiện bất thường
     // Tối ưu hóa: kiểm tra định kỳ mỗi 30 frame (~2 lần/giây) ở dev, loại trừ khỏi production
-    const isDev = (import.meta as any).env ? (import.meta as any).env.DEV : (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production');
+    const isDev = import.meta.env
+      ? import.meta.env.DEV
+      : typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
     if (isDev) {
       this.invariantFrameCounter++;
       if (this.invariantFrameCounter % 30 === 0 || this.currentViolations.length > 0) {

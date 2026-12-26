@@ -305,7 +305,7 @@ export class PortalClawActor extends Container {
       .fill({ color: 0xFF8FAB });
   }
 
-  public override destroy(options?: any): void {
+  public override destroy(options?: Parameters<Container['destroy']>[0]): void {
     super.destroy(options ?? { children: true });
   }
 }

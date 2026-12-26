@@ -21,12 +21,22 @@ import { bubbles } from './world/bubble-controller';
 import { bgmManager } from './audio/bgm-manager';
 import { setTributeBanner } from './world/neu-backdrop';
 import { applySeasonThemeToDOM, SeasonThemeManager } from './world/style/season-themes';
+import type { Config } from './core/types';
+
+type LegacyMainConfig = Partial<Config> & {
+  showZeroWeightInScene?: boolean;
+  showZeroWeight?: boolean;
+  qualityPreset?: string;
+  maxFps?: number;
+};
 
 async function bootstrap(): Promise<void> {
-  console.log(
-    '%c[AI BỊ HÚT?] 🦤🐕 Khởi động PHASE 6 — Mode Bồ Nông & Cụ Chó Hào Quang',
-    'background: #6B3A5B; color: #FFF7F2; font-weight: bold; font-size: 14px; padding: 6px 12px; border-radius: 6px;'
-  );
+  if (import.meta.env.DEV) {
+    console.log(
+      '%c[AI BỊ HÚT?] 🦤🐕 Khởi động PHASE 6 — Mode Bồ Nông & Cụ Chó Hào Quang',
+      'background: #6B3A5B; color: #FFF7F2; font-weight: bold; font-size: 14px; padding: 6px 12px; border-radius: 6px;'
+    );
+  }
 
   // Đảm bảo Google Fonts (Baloo 2 & Nunito) đã nạp xong
   if ('fonts' in document) {
@@ -51,7 +61,9 @@ async function bootstrap(): Promise<void> {
     try {
       const app = await worldScene.init(canvasContainer);
       stage.attach(canvasContainer, app);
-      console.log('PixiJS v8 Scene đã khởi tạo thành công với 5 lớp parallax.');
+      if (import.meta.env.DEV) {
+        console.log('PixiJS v8 Scene đã khởi tạo thành công với 5 lớp parallax.');
+      }
 
       // 2b. Đo tần số quét màn hình vật lý & báo cáo giới hạn FPS (Mục 5.1)
       detectDisplayRefreshRate().then(() => {
@@ -63,7 +75,9 @@ async function bootstrap(): Promise<void> {
       await store.initAvatarsFromDB();
       const state = store.getState();
       worldScene.populateCrowd(state.persons, state.config.fillerCount || 15);
-      console.log(`Đám đông đã sẵn sàng với ${state.persons.length} người chơi + ${state.config.fillerCount} người qua đường.`);
+      if (import.meta.env.DEV) {
+        console.log(`Đám đông đã sẵn sàng với ${state.persons.length} người chơi + ${state.config.fillerCount} người qua đường.`);
+      }
 
       // Khởi tạo Nhạc Nền BGM tự động Fade-In khi vào web (Phase 4.K)
       bgmManager.init(state.config);
@@ -87,11 +101,12 @@ async function bootstrap(): Promise<void> {
         worldScene.populateCrowd(s.persons, s.config.fillerCount ?? 15);
       };
 
+      const initCfg = state.config as LegacyMainConfig;
       let lastCrowdFillerCount = state.config.fillerCount;
-      let lastShowZeroWeight = (state.config as any).showZeroWeightInScene;
+      let lastShowZeroWeight = initCfg.showZeroWeightInScene;
       let lastActorScale = state.config.actorScale;
-      let lastQualityPreset = (state.config as any).qualityPreset ?? state.config.qualityLevel;
-      let lastMaxFps = (state.config as any).maxFps;
+      let lastQualityPreset = initCfg.qualityPreset ?? state.config.qualityLevel;
+      let lastMaxFps = initCfg.maxFps;
       let lastReducedEffects = state.config.reducedEffects;
       let pendingCrowdRepopulate = false;
 
@@ -99,16 +114,16 @@ async function bootstrap(): Promise<void> {
       globalEventBus.on('pool:reset', syncEliminated);
       globalEventBus.on('lists:updated', repopulateCrowd);
       globalEventBus.on('avatar:changed', repopulateCrowd);
-      globalEventBus.on('config:updated', (payload: any) => {
-        const newCfg = payload?.config ?? payload;
+      globalEventBus.on('config:updated', (payload) => {
+        const newCfg = (payload?.config ?? (payload as unknown as LegacyMainConfig)) as LegacyMainConfig | undefined;
         if (!newCfg) return;
 
         // 4S-01: Đồng bộ BGM an toàn, tuyệt đối không stop hay phát lại bài nhạc đang chạy
         bgmManager.syncWithConfig(newCfg);
 
         // 4S-03: Chỉ can thiệp vào Graphics Quality khi cài đặt đồ họa thực sự thay đổi
-        const curQuality = (newCfg as any).qualityPreset ?? newCfg.qualityLevel;
-        const curMaxFps = (newCfg as any).maxFps;
+        const curQuality = newCfg.qualityPreset ?? newCfg.qualityLevel;
+        const curMaxFps = newCfg.maxFps;
         if (
           curQuality !== lastQualityPreset ||
           curMaxFps !== lastMaxFps ||
@@ -116,7 +131,7 @@ async function bootstrap(): Promise<void> {
         ) {
           lastQualityPreset = curQuality;
           lastMaxFps = curMaxFps;
-          lastReducedEffects = newCfg.reducedEffects;
+          lastReducedEffects = newCfg.reducedEffects ?? lastReducedEffects;
           worldScene.applyGraphicsQualityConfig(newCfg);
         }
 
@@ -141,15 +156,15 @@ async function bootstrap(): Promise<void> {
         const fillerChanged = newCfg.fillerCount !== undefined && newCfg.fillerCount !== lastCrowdFillerCount;
         const zeroWeightChanged =
           (newCfg.showZeroWeightInScene !== undefined && newCfg.showZeroWeightInScene !== lastShowZeroWeight) ||
-          ((newCfg as any).showZeroWeight !== undefined && (newCfg as any).showZeroWeight !== lastShowZeroWeight);
+          (newCfg.showZeroWeight !== undefined && newCfg.showZeroWeight !== lastShowZeroWeight);
 
         if (!fillerChanged && !zeroWeightChanged) {
           // Âm lượng, pickCount, toktMode, soundOn... KHÔNG repopulate đám đông!
           return;
         }
 
-        if (fillerChanged) lastCrowdFillerCount = newCfg.fillerCount;
-        if (zeroWeightChanged) lastShowZeroWeight = newCfg.showZeroWeightInScene ?? (newCfg as any).showZeroWeight;
+        if (fillerChanged && newCfg.fillerCount !== undefined) lastCrowdFillerCount = newCfg.fillerCount;
+        if (zeroWeightChanged) lastShowZeroWeight = newCfg.showZeroWeightInScene ?? newCfg.showZeroWeight;
 
         // Nếu đang trong lượt bốc, hoãn lại cho tới khi kết thúc vòng
         if (store.getState().isRunning) {
@@ -167,8 +182,9 @@ async function bootstrap(): Promise<void> {
         }
       });
       if (typeof window !== 'undefined') {
-        window.addEventListener('app:toggle-tribute-2010', (ev: any) => {
-          setTributeBanner(Boolean(ev.detail?.enabled));
+        window.addEventListener('app:toggle-tribute-2010', (ev: Event) => {
+          const detail = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+          setTributeBanner(Boolean(detail?.enabled));
         });
       }
       setTributeBanner(Boolean(state.config.showTributeBanner ?? state.config.tributeBanner ?? false));
@@ -251,7 +267,7 @@ async function bootstrap(): Promise<void> {
           const { UnderwaterEnvironment } = await import('./modes/tsunami/underwater');
           const { AirBubbleActor } = await import('./modes/tsunami/bubble-actor');
           const { TsunamiWaterSplash, TsunamiDizzyStars } = await import('./modes/tsunami/landing-effect');
-          (window as unknown as any).__TSUNAMI_STILL__ = {
+          (window as unknown as { __TSUNAMI_STILL__?: unknown }).__TSUNAMI_STILL__ = {
             RisingWaterActor,
             UnderwaterEnvironment,
             AirBubbleActor,
@@ -266,7 +282,7 @@ async function bootstrap(): Promise<void> {
           const { ClawActor } = await import('./modes/claw/claw-actor');
           const { ArcadeEnclosure, PrizeCapsuleActor } = await import('./modes/claw/enclosure');
           const { ClawGagManager } = await import('./modes/claw/gags');
-          (window as unknown as any).__CLAW_STILL__ = {
+          (window as unknown as { __CLAW_STILL__?: unknown }).__CLAW_STILL__ = {
             ClawActor,
             ArcadeEnclosure,
             PrizeCapsuleActor,
@@ -296,7 +312,7 @@ async function bootstrap(): Promise<void> {
         if (urlParams.get('dog') === 'still') {
           const { AuraDogActor, DEFAULT_HEADWEAR_TYPE } = await import('./modes/aura-dog/aura-dog-actor');
           const { LotusPedestalEffect } = await import('./modes/aura-dog/index');
-          (window as unknown as any).__DOG_STILL__ = {
+          (window as unknown as { __DOG_STILL__?: unknown }).__DOG_STILL__ = {
             AuraDogActor,
             DEFAULT_HEADWEAR_TYPE,
             LotusPedestalEffect,
@@ -307,7 +323,7 @@ async function bootstrap(): Promise<void> {
         if (urlParams.get('pelican') === 'still') {
           const { PelicanActor } = await import('./modes/pelican/pelican-actor');
           const { DizzyStarsEffect, SpitParticlesEffect, CartoonStarPuffEffect } = await import('./modes/pelican/index');
-          (window as unknown as any).__PELICAN_STILL__ = {
+          (window as unknown as { __PELICAN_STILL__?: unknown }).__PELICAN_STILL__ = {
             PelicanActor,
             DizzyStarsEffect,
             SpitParticlesEffect,
@@ -326,10 +342,12 @@ async function bootstrap(): Promise<void> {
     'color: #00B4D8; font-weight: bold; background: #EBF8FF; padding: 3px 8px; border-radius: 4px; border: 1px solid #90E0EF;'
   );
 
-  console.log(
-    '%c[AI BỊ HÚT?] ✨ Thế giới và đám đông 45 nhân vật đang hoạt động mượt mà 60fps!',
-    'color: #F72585; font-weight: bold;'
-  );
+  if (import.meta.env.DEV) {
+    console.log(
+      '%c[AI BỊ HÚT?] ✨ Thế giới và đám đông 45 nhân vật đang hoạt động mượt mà 60fps!',
+      'color: #F72585; font-weight: bold;'
+    );
+  }
 
   // 7. Quản lý PWA Service Worker (O0: chống kẹt cache trên localhost & preview)
   if ('serviceWorker' in navigator) {
@@ -347,7 +365,7 @@ async function bootstrap(): Promise<void> {
       navigator.serviceWorker.getRegistrations().then((registrations) => {
         for (const registration of registrations) {
           registration.unregister().then((unregistered) => {
-            if (unregistered) {
+            if (unregistered && import.meta.env.DEV) {
               console.log('[PWA] Đã gỡ Service Worker cũ để tránh giữ cache bản build mới.');
             }
           });
@@ -366,13 +384,17 @@ async function bootstrap(): Promise<void> {
         navigator.serviceWorker
           .register('/sw.js')
           .then((reg) => {
-            console.log('[PWA] Service Worker đã đăng ký thành công:', reg.scope);
+            if (import.meta.env.DEV) {
+              console.log('[PWA] Service Worker đã đăng ký thành công:', reg.scope);
+            }
             reg.onupdatefound = () => {
               const installingWorker = reg.installing;
               if (installingWorker) {
                 installingWorker.onstatechange = () => {
                   if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    console.log('[PWA] Đã có bản build mới, tự động kích hoạt skipWaiting...');
+                    if (import.meta.env.DEV) {
+                      console.log('[PWA] Đã có bản build mới, tự động kích hoạt skipWaiting...');
+                    }
                     installingWorker.postMessage({ type: 'SKIP_WAITING' });
                   }
                 };

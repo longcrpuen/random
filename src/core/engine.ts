@@ -565,8 +565,8 @@ export class Engine {
     const roundStartTime = Date.now();
     let lastProgressTime = roundStartTime;
     const isCustomBudget = typeof options?.budgetMs === 'number' && options.budgetMs > 0;
-    const rawExpectedMs = typeof (selectedMode as any).expectedDurationMs === 'function'
-      ? (selectedMode as any).expectedDurationMs(chosen.length, state.config)
+    const rawExpectedMs = typeof selectedMode.expectedDurationMs === 'function'
+      ? selectedMode.expectedDurationMs(chosen.length, state.config)
       : 25000;
     // 4P-04: Nâng trần timeout lên tối thiểu 90.000ms (90 giây) để không bao giờ cắt ngang Bồ Nông hay Gắp Thú
     const modeBudgetMs = Math.max(90000, rawExpectedMs + 30000);

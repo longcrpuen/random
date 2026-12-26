@@ -29,13 +29,22 @@ export { SpitParticlesEffect } from './spit-particles';
  */
 export const BASE_PELICAN_SCALE = 0.92;
 
+export interface ViewportStageLike {
+  toktMonument?: { root?: { x?: number } };
+  backdrop?: { toktMonument?: { root?: { x?: number } } };
+  app?: { screen?: { width?: number } };
+  bounds?: { xMin?: number; xMax?: number };
+  xMin?: number;
+  xMax?: number;
+}
+
 export function setPelicanUnifiedScale(
   pelicanActor: PelicanActor,
   stretchX = 1.0,
   stretchY = 1.0,
   facingDir: 1 | -1 = 1
 ): void {
-  const base = (pelicanActor as any).baseScale || BASE_PELICAN_SCALE;
+  const base = (pelicanActor as PelicanActor & { baseScale?: number }).baseScale || BASE_PELICAN_SCALE;
   pelicanActor.scale.set(
     facingDir * base * stretchX,
     base * stretchY
@@ -45,7 +54,7 @@ export function setPelicanUnifiedScale(
 /**
  * 4X-02: Lấy tâm ngang thực tế của khung nhìn (ưu tiên đài TOKT hoặc màn hình hiển thị thật)
  */
-export function getTrueViewportCenterX(stage?: any): number {
+export function getTrueViewportCenterX(stage?: ViewportStageLike): number {
   // 1. Nếu trên cảnh có Đài TOKT (vốn được đặt tại width * 0.5 của backdrop thực tế):
   const monumentX =
     stage?.toktMonument?.root?.x ??
@@ -69,7 +78,7 @@ export function getTrueViewportCenterX(stage?: any): number {
   return Math.round((xMin + xMax) * 0.5);
 }
 
-export function getTrueViewportWidth(stage?: any): number {
+export function getTrueViewportWidth(stage?: ViewportStageLike): number {
   return getTrueViewportCenterX(stage) * 2;
 }
 
@@ -123,7 +132,7 @@ export function computePelicanMidAirHoverSlot(
   index: number,
   total: number,
   stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 },
-  stageRef?: any
+  stageRef?: ViewportStageLike
 ): { hoverX: number; hoverY: number } {
   const exactCenterX = getTrueViewportCenterX(stageRef ?? { bounds: stageBounds });
   const viewportW = exactCenterX * 2;
@@ -1049,8 +1058,11 @@ export const pelicanMode: PickMode = {
             if (!megaFartFired) {
               megaFartFired = true;
               playGuaranteedPelicanFartBlastSfx(isToktMode);
-              if (typeof (camera as any).shake === 'function') {
-                (camera as any).shake(8, 420);
+              const camWithShake = camera as typeof camera & {
+                shake?: (intensity: number, durationMs: number) => void;
+              };
+              if (typeof camWithShake.shake === 'function') {
+                camWithShake.shake(8, 420);
               } else if (!ctx.config.reducedEffects) {
                 worldScene.shake(420, 8);
               }
@@ -1256,7 +1268,10 @@ export const pelicanMode: PickMode = {
 /**
  * Ước tính thời lượng cần thiết của Bồ Nông theo số lượng N người (4M-01 & 4N-01 & 4P-04 & 4Q-02)
  */
-export function expectedDurationMs(n: number, config?: any): number {
+export function expectedDurationMs(
+  n: number,
+  config?: Partial<Omit<PickModeContext['config'], 'dramaLevel'>> & { dramaLevel?: string }
+): number {
   let dramaFactor = 1.0;
   if (config?.dramaLevel === 'thap') dramaFactor = 0.8;
   if (config?.dramaLevel === 'cao') dramaFactor = 1.25;

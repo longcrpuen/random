@@ -144,13 +144,13 @@ export class ToaA2LayerManager {
 
   public clear(): void {
     this.layers.clear();
-    if ((this.rootContainer as any).destroyed) {
+    if (this.rootContainer.destroyed) {
       this.rootContainer = new Container();
       this.rootContainer.label = 'ToaA2_Complex';
     } else {
       const oldChildren = this.rootContainer.removeChildren();
       for (const c of oldChildren) {
-        if (c && !(c as any).destroyed) {
+        if (c && !c.destroyed) {
           c.destroy({ children: true });
         }
       }

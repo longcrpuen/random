@@ -797,7 +797,11 @@ export class UFOActor {
     passenger.label = `UFOVictim_${victim.id}`;
     passenger.position.set(slotX, slotY);
 
-    const creatureKind = getCreatureKind(victim.avatar || (victim as any).avatarUrl);
+    const extVictim = victim as Person & {
+      avatarUrl?: string;
+      visualConfig?: { skinColor?: number; hairColor?: number; shirtColor?: number };
+    };
+    const creatureKind = getCreatureKind(victim.avatar || extVictim.avatarUrl);
     if (creatureKind) {
       const creature = buildCreature(creatureKind);
       creature.root.scale.set(0.35);
@@ -805,7 +809,7 @@ export class UFOActor {
     } else {
       passenger.scale.set(0.50);
       const g = new Graphics();
-      const cfg = (victim as any).visualConfig;
+      const cfg = extVictim.visualConfig;
       const skinColor = cfg?.skinColor || 0xffe0bd;
       const hairColor = cfg?.hairColor || 0x4a3b32;
       const shirtColor = cfg?.shirtColor || WORLD_COLORS.mint;
@@ -834,7 +838,7 @@ export class UFOActor {
 
   private pilotSpeechBubbleGfx: Graphics | null = null;
   private pilotSpeechTextNode: Text | null = null;
-  private pilotSpeechTimer: any = null;
+  private pilotSpeechTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * 4P-05: Hiển thị bong bóng thoại phóng to 24px của Bò phi công trực tiếp trên UFO

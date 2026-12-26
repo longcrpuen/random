@@ -878,7 +878,7 @@ export class PelicanActor extends Container {
     }
     this.snatchTossTimerId = setTimeout(() => {
       this.snatchTossTimerId = null;
-      if (this.isDestroyed || this.destroyed || (this.neckHeadContainer as any)?.destroyed) return;
+      if (this.isDestroyed || this.destroyed || this.neckHeadContainer?.destroyed) return;
       if (Math.abs(this.neckHeadContainer.rotation - (-0.32)) < 0.01) {
         this.neckHeadContainer.rotation = 0;
       }

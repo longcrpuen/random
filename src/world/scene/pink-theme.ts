@@ -132,7 +132,7 @@ export function createPinkSkyGradient(
   };
 
   redrawSky(initialSeason);
-  (g as any).updateSeason = redrawSky;
+  (g as Graphics & { updateSeason?: typeof redrawSky }).updateSeason = redrawSky;
 
   return g;
 }

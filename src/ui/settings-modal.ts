@@ -1,7 +1,7 @@
 import { store } from '../core/store';
 import { modeRegistry } from '../modes/registry';
 import { DEFAULT_QUIPS } from '../core/quips';
-import type { DramaLevel } from '../core/types';
+import type { ActorScaleSetting, Config, DramaLevel, PickConditionMode } from '../core/types';
 import { soundEffects } from '../audio/sound-effects';
 import { bgmManager } from '../audio/bgm-manager';
 import { sanitizeModeWeight } from '../core/config';
@@ -147,7 +147,9 @@ export class SettingsModal {
     }
   }
 
-  private updateConfigSafely(partial: any): void {
+  private updateConfigSafely(
+    partial: Partial<Config> & { oct20BannerOn?: boolean; neuBgOn?: boolean }
+  ): void {
     this.isInternalUpdate = true;
     try {
       store.updateConfig(partial);
@@ -251,23 +253,23 @@ export class SettingsModal {
 
     // Phase 3f: Cỡ nhân vật, Zoom camera, Băng rôn tri ân
     const currentActorScale =
-      (config as any).actorScale ??
+      config.actorScale ??
       (typeof localStorage !== 'undefined'
-        ? (localStorage.getItem('ai_bi_hut_actor_scale') as any) ?? 'lon'
+        ? (localStorage.getItem('ai_bi_hut_actor_scale') as ActorScaleSetting | null) ?? 'lon'
         : 'lon');
 
     const currentTributeBanner =
-      typeof (config as any).tributeBanner === 'boolean'
-        ? (config as any).tributeBanner
-        : typeof (config as any).showTributeBanner === 'boolean'
-        ? (config as any).showTributeBanner
+      typeof config.tributeBanner === 'boolean'
+        ? config.tributeBanner
+        : typeof config.showTributeBanner === 'boolean'
+        ? config.showTributeBanner
         : typeof localStorage !== 'undefined'
         ? localStorage.getItem('ai_bi_hut_tribute_banner') === 'true'
         : false;
 
     const currentCameraFocus =
-      typeof (config as any).cameraFocus === 'boolean'
-        ? (config as any).cameraFocus
+      typeof config.cameraFocus === 'boolean'
+        ? config.cameraFocus
         : typeof localStorage !== 'undefined'
         ? localStorage.getItem('ai_bi_hut_camera_focus') !== 'false'
         : true;
@@ -578,7 +580,7 @@ export class SettingsModal {
             <span class="setting-desc">Bật / tắt toàn bộ cụm kiến trúc Đại học NEU (Tòa A2 Thế kỷ & Nhà Văn Hóa Hội trường A)</span>
           </div>
           <label class="switch-toggle">
-            <input type="checkbox" id="check-neu-bg" ${(config as any).neuBgOn !== false ? 'checked' : ''} />
+            <input type="checkbox" id="check-neu-bg" ${(config as Config & { neuBgOn?: boolean }).neuBgOn !== false ? 'checked' : ''} />
             <span class="switch-slider"></span>
           </label>
         </div>
@@ -1357,7 +1359,7 @@ export class SettingsModal {
               // Ignore
             }
           }
-          this.updateConfigSafely({ actorScale: scaleVal } as any);
+          this.updateConfigSafely({ actorScale: scaleVal as ActorScaleSetting });
         }
       });
     });
@@ -1366,8 +1368,8 @@ export class SettingsModal {
     const seasonRange = document.getElementById('season-morph-range') as HTMLInputElement | null;
     const currentSeason = SeasonThemeManager.getSeason();
     let lastAppliedSeasonIndex = Math.max(0, SEASON_ORDER.indexOf(currentSeason));
-    let staggeredFrameTimer: any = null;
-    let idleFrameTimer: any = null;
+    let staggeredFrameTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleFrameTimer: ReturnType<typeof setTimeout> | null = null;
 
     const onSeasonChange = (nextSeason: SeasonThemeId) => {
       const sIdx = Math.max(0, SEASON_ORDER.indexOf(nextSeason));
@@ -1506,7 +1508,7 @@ export class SettingsModal {
           showTributeBanner: enabled,
           tributeBanner: enabled,
           oct20BannerOn: enabled,
-        } as any);
+        });
         setTributeBanner(enabled);
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
           try {
@@ -1529,7 +1531,7 @@ export class SettingsModal {
             // Ignore
           }
         }
-        this.updateConfigSafely({ cameraFocus: cameraFocusCheck.checked } as any);
+        this.updateConfigSafely({ cameraFocus: cameraFocusCheck.checked });
       };
     }
 
@@ -1553,7 +1555,7 @@ export class SettingsModal {
             // Ignore
           }
         }
-        this.updateConfigSafely({ neuBgOn: enabled } as any);
+        this.updateConfigSafely({ neuBgOn: enabled });
         setBgNeuMasterVisible(enabled);
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
           try {
@@ -1747,7 +1749,7 @@ export class SettingsModal {
         if (target && target.closest('.condition-custom-quota-inline')) {
           return;
         }
-        const val = (card.getAttribute('data-condition-option') || card.getAttribute('data-condition-val')) as any;
+        const val = (card.getAttribute('data-condition-option') || card.getAttribute('data-condition-val')) as PickConditionMode | null;
         if (val) {
           conditionCards.forEach((c) => {
             const isMatch = c === card;

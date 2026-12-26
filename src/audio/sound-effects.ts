@@ -18,7 +18,7 @@ class SoundEffectsManager {
     lfo: OscillatorNode;
     filter: BiquadFilterNode;
     gain: GainNode;
-    timer?: any;
+    timer?: ReturnType<typeof setInterval>;
   } | null = null;
   private proxiedCtx: (AudioContext & { destination: AudioNode }) | null = null;
   private cachedRawCtx: AudioContext | null = null;

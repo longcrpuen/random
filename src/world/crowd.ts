@@ -377,7 +377,7 @@ export class CrowdManager {
             this.ensureVisibleCancelFns.add(cancelMove);
 
             const step = () => {
-              if ((sprite as any).destroyed || (sprite.root as any)?.destroyed || !this.sprites.includes(sprite)) {
+              if ((sprite as unknown as { destroyed?: boolean }).destroyed || sprite.root?.destroyed || !this.sprites.includes(sprite)) {
                 this.ensureVisibleCancelFns.delete(cancelMove);
                 resolve();
                 return;

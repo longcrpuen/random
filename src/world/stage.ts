@@ -101,9 +101,27 @@ export interface ActorScaleMetrics {
   nameFontSize: number;
 }
 
+import type { PersonSprite } from './person-sprite';
+
+export interface StagePixiAppLike {
+  renderer?: {
+    resolution?: number;
+    resize?: (width: number, height: number) => void;
+  };
+  screen?: { width: number; height: number };
+}
+
+export interface StageWorldSceneRef {
+  showWinnerNamePill(sprite: PersonSprite): void;
+  hideWinnerNamePill(personId: string): void;
+  syncWinnerNamePillPosition(sprite: PersonSprite): void;
+  clearAllWinnerNamePills(): void;
+  resolveWinnerPillCollisions(): void;
+}
+
 export interface StageInitOptions {
   container?: HTMLElement;
-  targetApp?: any;
+  targetApp?: StagePixiAppLike;
   onResize?: (layout: StageLayout) => void;
   autoListenKeys?: boolean;
 }
@@ -216,10 +234,10 @@ export class StageManager {
   private _layout: StageLayout;
   private _isPresentation: boolean = false;
   private _container: HTMLElement | null = null;
-  private _pixiApp: any = null;
+  private _pixiApp: StagePixiAppLike | null = null;
   private _resizeObserver: ResizeObserver | null = null;
 
-  public get pixiApp(): any {
+  public get pixiApp(): StagePixiAppLike | null {
     return this._pixiApp;
   }
   private _resizeListeners: Set<(layout: StageLayout) => void> = new Set();
@@ -423,13 +441,19 @@ export class StageManager {
   /**
    * Truy vấn hệ số cỡ nhân vật từ cài đặt cấu hình hoặc tham số
    */
-  public getActorScale(settingOrConfig?: ActorScaleSetting | Config | any): number {
+  public getActorScale(
+    settingOrConfig?: ActorScaleSetting | Partial<Config> | { actorScale?: ActorScaleSetting }
+  ): number {
     let setting: ActorScaleSetting = 'lon';
 
     if (typeof settingOrConfig === 'string' && settingOrConfig in ACTOR_SCALE_VALUES) {
       setting = settingOrConfig as ActorScaleSetting;
     } else if (settingOrConfig && typeof settingOrConfig === 'object') {
-      if ('actorScale' in settingOrConfig && settingOrConfig.actorScale in ACTOR_SCALE_VALUES) {
+      if (
+        'actorScale' in settingOrConfig &&
+        settingOrConfig.actorScale &&
+        settingOrConfig.actorScale in ACTOR_SCALE_VALUES
+      ) {
         setting = settingOrConfig.actorScale;
       }
     } else {
@@ -445,12 +469,14 @@ export class StageManager {
   /**
    * Cung cấp các thông số hiển thị đồng bộ cho char, world, ui theo actorScale
    */
-  public getActorMetrics(settingOrConfig?: ActorScaleSetting | Config | any): ActorScaleMetrics {
+  public getActorMetrics(
+    settingOrConfig?: ActorScaleSetting | Partial<Config> | { actorScale?: ActorScaleSetting }
+  ): ActorScaleMetrics {
     let setting: ActorScaleSetting = 'lon';
 
     if (typeof settingOrConfig === 'string' && settingOrConfig in ACTOR_SCALE_VALUES) {
       setting = settingOrConfig as ActorScaleSetting;
-    } else if (settingOrConfig && typeof settingOrConfig === 'object' && 'actorScale' in settingOrConfig) {
+    } else if (settingOrConfig && typeof settingOrConfig === 'object' && 'actorScale' in settingOrConfig && settingOrConfig.actorScale) {
       setting = settingOrConfig.actorScale;
     } else {
       const cfg = store.getState()?.config as (Config & { actorScale?: ActorScaleSetting }) | undefined;
@@ -543,9 +569,9 @@ export class StageManager {
   /**
    * Gắn StageManager vào DOM Container và Pixi Application
    */
-  public attach(container: HTMLElement, pixiApp?: any): void {
+  public attach(container: HTMLElement, pixiApp?: StagePixiAppLike): void {
     this._container = container;
-    this._pixiApp = pixiApp;
+    this._pixiApp = pixiApp ?? null;
 
     this.injectPinkThemeStyles();
 
@@ -793,7 +819,7 @@ export class StageManager {
   /**
    * 4E-07: Hiển thị Bảng Tên Ưu Tiên Tuyệt Đối trên topmostWinnerNameHUD
    */
-  public showWinnerNamePill(sprite: any): void {
+  public showWinnerNamePill(sprite: PersonSprite): void {
     _worldSceneRef?.showWinnerNamePill(sprite);
   }
 
@@ -807,7 +833,7 @@ export class StageManager {
   /**
    * 4E-07: Đồng bộ vị trí bảng tên theo đỉnh đầu nhân vật
    */
-  public syncWinnerNamePillPosition(sprite: any): void {
+  public syncWinnerNamePillPosition(sprite: PersonSprite): void {
     _worldSceneRef?.syncWinnerNamePillPosition(sprite);
   }
 
@@ -826,8 +852,8 @@ export class StageManager {
   }
 }
 
-let _worldSceneRef: any = null;
-export function setStageWorldSceneRef(ws: any): void {
+let _worldSceneRef: StageWorldSceneRef | null = null;
+export function setStageWorldSceneRef(ws: StageWorldSceneRef | null): void {
   _worldSceneRef = ws;
 }
 

@@ -945,7 +945,7 @@ export const auraDogMode: AuraDogModePlugin = {
                 soundEffects.playOogwayMysticPick(idx, chosenSprites.length);
                 victimSprite.revealAsCapturedWinner();
                 worldScene.showWinnerNamePill(victimSprite);
-                globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'person_captured', personIndex: idx } as any);
+                globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'person_captured', personIndex: idx });
               }
 
               const elapsedInCapture = currentElapsedMs - timing.pickStartMs;
@@ -1066,7 +1066,7 @@ export const auraDogMode: AuraDogModePlugin = {
         label: 'chi_aura_cue',
         sfx: 'dog_aura',
         visual: () => {
-          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'oogway_chi' } as any);
+          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'oogway_chi' });
           ctx.reportProgress?.('action', 0.65);
         },
       });
@@ -1304,7 +1304,7 @@ export const auraDogMode: AuraDogModePlugin = {
       timelineOutro.addCue('outro_sakura', {
         label: 'outro_sakura_cue',
         visual: () => {
-          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_sakura_wipe' } as any);
+          globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_sakura_wipe' });
         },
       });
 
@@ -1349,7 +1349,7 @@ export const auraDogMode: AuraDogModePlugin = {
 
       auraDogMode.lastCapturedIds = [...dogActor.capturedPersonIds];
       auraDogMode.lastCapturedPersons = [...dogActor.capturedPersons];
-      globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_done' } as any);
+      globalEventBus.emit('mode:progress', { mode: 'aura-dog', phase: 'outro_done' });
       await choreo.step('outro_done', { maxMs: 100 }, async () => {});
       // 4Y-08: Phát âm thanh chúc mừng chiến thắng (claw_win + result_pop)
       audio.play('claw_win');
@@ -1441,7 +1441,10 @@ export const auraDogMode: AuraDogModePlugin = {
  * Pha 5: Outro bão hoa anh đào chuyển cảnh (1300ms)
  * + 4000ms đệm an toàn
  */
-export function expectedDurationMs(n: number, config?: any): number {
+export function expectedDurationMs(
+  n: number,
+  config?: Partial<Omit<PickModeContext['config'], 'dramaLevel'>> & { dramaLevel?: string }
+): number {
   let dramaFactor = 1.0;
   if (config?.dramaLevel === 'thap') dramaFactor = 0.75;
   if (config?.dramaLevel === 'cao') dramaFactor = 1.25;

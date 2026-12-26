@@ -1248,15 +1248,15 @@ export function buildCustomImageRig(dataUrl: string = '', _shoeColor?: number): 
     const applyLoadedImage = () => {
       try {
         // AUDIT-42: Kiểm tra sprite/container đã bị destroy trước khi tạo Texture.from(img)
-        if ((photoSprite as any).destroyed || (container as any).destroyed) {
+        if (photoSprite.destroyed || container.destroyed) {
           return;
         }
         const tex = Texture.from(img);
-        if ((photoSprite as any).destroyed || (container as any).destroyed) {
+        if (photoSprite.destroyed || container.destroyed) {
           tex.destroy(true);
           return;
         }
-        (tex.source as any)?.update?.();
+        tex.source?.update?.();
         photoSprite.texture = tex;
 
         const iw = img.naturalWidth || img.width || 82;

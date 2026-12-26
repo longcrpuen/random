@@ -181,12 +181,13 @@ export function sanitizeConfig(raw: Partial<Config> | null | undefined): Config 
     ? raw.cameraFocus
     : DEFAULT_CONFIG.cameraFocus;
 
+  const rawLegacy = raw as Partial<Config> & { oct20BannerOn?: unknown };
   const rawTribute = typeof raw.tributeBanner === 'boolean'
     ? raw.tributeBanner
     : typeof raw.showTributeBanner === 'boolean'
     ? raw.showTributeBanner
-    : typeof (raw as any)?.oct20BannerOn === 'boolean'
-    ? (raw as any).oct20BannerOn
+    : typeof rawLegacy?.oct20BannerOn === 'boolean'
+    ? rawLegacy.oct20BannerOn
     : (DEFAULT_CONFIG.showTributeBanner ?? false);
 
   const showTributeBanner = rawTribute;

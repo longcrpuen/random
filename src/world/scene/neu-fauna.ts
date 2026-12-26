@@ -407,7 +407,7 @@ export class NEUFaunaController {
         if (p.actor.wings[1]) p.actor.wings[1].rotation = 0;
       }
       p.actor.resetPose?.();
-      (p.actor as any).reset?.();
+      (p.actor as typeof p.actor & { reset?: () => void }).reset?.();
     }
     for (const c of this.chickens) {
       c.state = 'idle';
@@ -416,7 +416,7 @@ export class NEUFaunaController {
       c.actor.y = c.baseY;
       c.actor.root.y = c.baseY;
       c.actor.resetPose?.();
-      (c.actor as any).reset?.();
+      (c.actor as typeof c.actor & { reset?: () => void }).reset?.();
     }
   }
 

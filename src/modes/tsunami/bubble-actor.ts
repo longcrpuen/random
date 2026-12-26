@@ -424,7 +424,7 @@ export class AirBubbleActor extends Container {
     if (
       this.attachedSprite &&
       this.attachedSprite.root &&
-      !(this.attachedSprite.root as any).destroyed &&
+      !this.attachedSprite.root.destroyed &&
       this.attachedSprite.root.position &&
       this.attachedSprite.root.scale &&
       (this.attachedSprite.root.parent === this.personHolder || this.attachedSprite.root.parent === this)

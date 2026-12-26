@@ -67,7 +67,17 @@ export class PerfStatsTracker {
     if (this.isHooked || typeof window === 'undefined') return;
 
     try {
-      const hookContext = (proto: any) => {
+      type PerfWrappedFn = ((...args: unknown[]) => unknown) & { __isPerfWrapped?: boolean };
+      interface HookableGLPrototype {
+        [WEBGL_DRAW_HOOKED_SYMBOL]?: boolean;
+        __drawCallHookInstalled?: boolean;
+        drawElements?: PerfWrappedFn;
+        drawArrays?: PerfWrappedFn;
+        drawElementsInstanced?: PerfWrappedFn;
+        drawArraysInstanced?: PerfWrappedFn;
+      }
+
+      const hookContext = (proto: HookableGLPrototype) => {
         if (!proto || proto[WEBGL_DRAW_HOOKED_SYMBOL] || proto.__drawCallHookInstalled) return;
         const origDrawElements = proto.drawElements;
         const origDrawArrays = proto.drawArrays;
@@ -75,7 +85,7 @@ export class PerfStatsTracker {
         const origDrawArraysInstanced = proto.drawArraysInstanced;
 
         if (origDrawElements && !origDrawElements.__isPerfWrapped) {
-          const wrappedDrawElements: any = function (this: any, ...args: any[]) {
+          const wrappedDrawElements: PerfWrappedFn = function (this: unknown, ...args: unknown[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawElements.apply(this, args);
           };
@@ -84,7 +94,7 @@ export class PerfStatsTracker {
         }
 
         if (origDrawArrays && !origDrawArrays.__isPerfWrapped) {
-          const wrappedDrawArrays: any = function (this: any, ...args: any[]) {
+          const wrappedDrawArrays: PerfWrappedFn = function (this: unknown, ...args: unknown[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawArrays.apply(this, args);
           };
@@ -93,7 +103,7 @@ export class PerfStatsTracker {
         }
 
         if (origDrawElementsInstanced && !origDrawElementsInstanced.__isPerfWrapped) {
-          const wrappedDrawElementsInstanced: any = function (this: any, ...args: any[]) {
+          const wrappedDrawElementsInstanced: PerfWrappedFn = function (this: unknown, ...args: unknown[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawElementsInstanced.apply(this, args);
           };
@@ -102,7 +112,7 @@ export class PerfStatsTracker {
         }
 
         if (origDrawArraysInstanced && !origDrawArraysInstanced.__isPerfWrapped) {
-          const wrappedDrawArraysInstanced: any = function (this: any, ...args: any[]) {
+          const wrappedDrawArraysInstanced: PerfWrappedFn = function (this: unknown, ...args: unknown[]) {
             PerfStatsTracker.instance?.recordDrawCall();
             return origDrawArraysInstanced.apply(this, args);
           };
@@ -115,10 +125,10 @@ export class PerfStatsTracker {
       };
 
       if (typeof WebGLRenderingContext !== 'undefined') {
-        hookContext(WebGLRenderingContext.prototype);
+        hookContext(WebGLRenderingContext.prototype as unknown as HookableGLPrototype);
       }
       if (typeof WebGL2RenderingContext !== 'undefined') {
-        hookContext(WebGL2RenderingContext.prototype);
+        hookContext(WebGL2RenderingContext.prototype as unknown as HookableGLPrototype);
       }
 
       this.isHooked = true;
@@ -191,12 +201,16 @@ export class PerfStatsTracker {
   public getSnapshot(rendererResolution: number = 1.0): PerfStatsSnapshot {
     const metrics = getEngineMetrics();
     const config = store.getState()?.config;
-    const qualityLevel = (config as any)?.qualityLevel || (config?.reducedEffects ? 'thap' : 'cao');
+    const qualityLevel = config?.qualityLevel || (config?.reducedEffects ? 'thap' : 'cao');
 
     // Ước lượng bộ nhớ heap (nếu Chrome API khả dụng)
     let memoryMb = 0;
-    if (typeof performance !== 'undefined' && (performance as any).memory) {
-      memoryMb = Math.round(((performance as any).memory.usedJSHeapSize / (1024 * 1024)) * 10) / 10;
+    const perfWithMemory =
+      typeof performance !== 'undefined'
+        ? (performance as Performance & { memory?: { usedJSHeapSize: number } })
+        : undefined;
+    if (perfWithMemory?.memory) {
+      memoryMb = Math.round((perfWithMemory.memory.usedJSHeapSize / (1024 * 1024)) * 10) / 10;
     }
 
     return {

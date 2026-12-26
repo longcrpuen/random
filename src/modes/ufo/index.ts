@@ -205,7 +205,10 @@ export const ufoMode: UFOPickMode = {
   description: 'UFO xuất hiện phủ bóng, chiếu chùm sáng phản trọng lực hút người lên trời với Bò Phi Công cute và các trò đùa trang phục',
   weight: 5,
 
-  expectedDurationMs(n: number, config?: any): number {
+  expectedDurationMs(
+    n: number,
+    config?: Partial<Omit<PickModeContext['config'], 'dramaLevel'>> & { dramaLevel?: string }
+  ): number {
     let dramaFactor = 1.0;
     if (config?.dramaLevel === 'thap') dramaFactor = 0.8;
     if (config?.dramaLevel === 'cao') dramaFactor = 1.25;
@@ -744,7 +747,7 @@ export const ufoMode: UFOPickMode = {
       // =========================================================================
       // Lọc danh sách nạn nhân có root hợp lệ, không bị destroyed
       const validVictims = chosenSprites.filter(
-        (s) => s && s.root && !(s.root as any).destroyed && (s.root as any).position
+        (s) => s && s.root && !s.root.destroyed && Boolean(s.root.position)
       );
       const victimCount = validVictims.length;
       // 4P-03: Tính toán thời gian hút tuần tự với delay 1250ms giữa mỗi người
@@ -850,7 +853,7 @@ export const ufoMode: UFOPickMode = {
           // 1. NGƯỜI TRÚNG ĐƯỢC NHẤC LÊN THẬT THEO ĐƯỜNG CONG HỘI TỤ VỀ hatchPoint()
           const spAbductProgress: number[] = new Array(validVictims.length).fill(0);
           validVictims.forEach((sprite, index) => {
-            if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
+            if (!sprite || !sprite.root || sprite.root.destroyed || !sprite.root.position) return;
             let rootX = 0;
             let rootY = 0;
             try {
@@ -986,7 +989,7 @@ export const ufoMode: UFOPickMode = {
             const activeOverlayVictims: Array<{ x: number; footY: number; progress: number }> = [];
             for (let i = 0; i < validVictims.length; i++) {
               const sp = validVictims[i]!;
-              if (!sp || !sp.root || (sp.root as any).destroyed || !sp.root.visible || sp.root.alpha <= 0.05) continue;
+              if (!sp || !sp.root || sp.root.destroyed || !sp.root.visible || sp.root.alpha <= 0.05) continue;
               const victimTiming = computeUfoSequentialAbductionTiming(i, validVictims.length, dramaFactor);
               if (elapsedSuctionMs < victimTiming.abductStartMs) continue; // Chưa đến lượt hút -> chưa hiện hiệu ứng đi kèm!
 

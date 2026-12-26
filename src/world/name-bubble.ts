@@ -45,7 +45,7 @@ function ensureBubbleRefreshHooks(): void {
 
   const refreshAllBubbles = () => {
     for (const b of Array.from(activeNameBubbles)) {
-      if (!b || !b.root || (b.root as any).destroyed) {
+      if (!b || !b.root || b.root.destroyed) {
         activeNameBubbles.delete(b);
         continue;
       }
@@ -175,7 +175,7 @@ export class NameBubble {
   public isCapturedWinner: boolean = false;
   public isCaptureZooming: boolean = false;
   private zoomRafId: number | null = null;
-  private zoomTimeoutId: any = null;
+  private zoomTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed: boolean = false;
 
   public triggerCaptureNameZoom(durationMs: number = 1600): void {
@@ -187,7 +187,7 @@ export class NameBubble {
       clearTimeout(this.zoomTimeoutId);
       this.zoomTimeoutId = null;
     }
-    if (this.isDestroyed || (this.root as any)?.destroyed) return;
+    if (this.isDestroyed || this.root?.destroyed) return;
 
     this.isCapturedWinner = true;
     this.isCaptureZooming = true;
@@ -209,7 +209,7 @@ export class NameBubble {
     if (typeof performance !== 'undefined' && typeof requestAnimationFrame !== 'undefined') {
       const startTime = performance.now();
       const animLoop = () => {
-        if (this.isDestroyed || (this.root as any)?.destroyed) {
+        if (this.isDestroyed || this.root?.destroyed) {
           this.zoomRafId = null;
           return;
         }
@@ -276,7 +276,7 @@ export class NameBubble {
     const startAlpha = this.root.alpha;
 
     const dismissLoop = () => {
-      if (this.isDestroyed || (this.root as any)?.destroyed) {
+      if (this.isDestroyed || this.root?.destroyed) {
         this.zoomRafId = null;
         return;
       }
@@ -320,16 +320,16 @@ export class NameBubble {
    * AUDIT-42: Xóa cache cachedTextWidth & lastDrawnState và cập nhật lại resolution khi web font tải xong hoặc đổi DPR
    */
   public invalidateLayoutCache(): void {
-    if (!this.root || (this.root as any).destroyed) return;
+    if (!this.root || this.root.destroyed) return;
     const wasHighlighted = this.lastDrawnState?.isHighlighted ?? false;
     this.cachedTextWidth = 0;
     this.lastDrawnState = null;
     const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
     const nextRes = Math.max(2, Math.min(3, dpr * 1.5));
-    if (this.textNode && !(this.textNode as any).destroyed) {
+    if (this.textNode && !this.textNode.destroyed) {
       this.textNode.resolution = nextRes;
     }
-    if (this.speechTextNode && !(this.speechTextNode as any).destroyed) {
+    if (this.speechTextNode && !this.speechTextNode.destroyed) {
       this.speechTextNode.resolution = nextRes;
     }
     this.recomputeTextWidth();

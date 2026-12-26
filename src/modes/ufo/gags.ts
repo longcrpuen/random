@@ -37,7 +37,10 @@ export function spawnScatteredFloatingGarments(
   for (let i = 0; i < count; i++) {
     const sp = sprites[i]!;
     const isSkirt = sp.person?.gender === 'nu';
-    const color = (sp as any).bottomColor ?? sp.built?.config?.bottomColor ?? (isSkirt ? 0xFF8FAB : 0x98E4D6);
+    const color =
+      (sp as PersonSprite & { bottomColor?: number }).bottomColor ??
+      sp.built?.config?.bottomColor ??
+      (isSkirt ? 0xFF8FAB : 0x98E4D6);
 
     const gfx = new Graphics();
     if (isSkirt) {
@@ -159,7 +162,7 @@ export class UFOGagManager {
       if (!sprite) {
         continue;
       }
-      if (sprite.root && ((sprite.root as any).destroyed || !sprite.root.position)) {
+      if (sprite.root && (sprite.root.destroyed || !sprite.root.position)) {
         continue;
       }
       if (sprite.built?.isCustomAvatar) {
@@ -248,7 +251,7 @@ export class UFOGagManager {
     // 2. Cập nhật đồ bay (4F-05: bay cao hẳn lên 140px-220px phía trên đỉnh đầu nạn nhân, thu nhỏ dần)
     for (let i = this.flyingProps.length - 1; i >= 0; i--) {
       const prop = this.flyingProps[i]!;
-      if (prop.targetSprite && prop.targetSprite.root && !(prop.targetSprite.root as any).destroyed) {
+      if (prop.targetSprite && prop.targetSprite.root && !prop.targetSprite.root.destroyed) {
         const victim = prop.targetSprite;
         const idx = prop.index || 0;
         const hatchX = hatchPoint ? hatchPoint.x : victim.root.x;

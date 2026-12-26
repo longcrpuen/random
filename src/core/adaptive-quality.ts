@@ -1,7 +1,7 @@
 import { store } from './store';
 import { globalEventBus } from './event-bus';
 import { getDetectedRefreshRate, observeMeasuredFps } from './display-refresh-rate';
-import type { QualityLevel } from './types';
+import type { Config, QualityLevel } from './types';
 
 /**
  * 4Y-01: Ngưỡng FPS Tự Động Chọn Đồ Họa (Auto Quality Threshold >= 60 FPS)
@@ -144,13 +144,14 @@ export class AdaptiveQualityController {
   constructor(opts?: Partial<AdaptiveQualityConfig>) {
     this.customThreshold = opts?.fpsThreshold;
     this.durationMs = (opts?.durationSeconds ?? 1.5) * 1000;
-    const initCfg = store.getState()?.config;
-    this.lastQualityLevel = initCfg?.qualityLevel ?? (initCfg as any)?.quality;
+    const initCfg = store.getState()?.config as (Config & { quality?: string }) | undefined;
+    this.lastQualityLevel = initCfg?.qualityLevel ?? initCfg?.quality;
     this.lastReducedEffects = initCfg?.reducedEffects;
 
     // Lắng nghe khi người dùng chủ động đổi cài đặt chất lượng để không ép ghi đè (AUDIT-30: bỏ qua khi chỉ đổi âm lượng/mùa)
     globalEventBus.on('config:updated', (payload) => {
-      const q = payload.config.qualityLevel ?? (payload.config as any).quality;
+      const cfg = payload.config as Config & { quality?: string };
+      const q = cfg.qualityLevel ?? cfg.quality;
       const red = payload.config.reducedEffects;
       const qualityChanged = q !== this.lastQualityLevel;
       const reducedChanged = red !== this.lastReducedEffects;

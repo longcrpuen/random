@@ -276,7 +276,7 @@ export class AppStore {
               id: item.id,
               name: item.name,
               updatedAt: item.updatedAt || Date.now(),
-              persons: (item.persons || item.members || []).map((p: any) => ({ ...p })),
+              persons: (item.persons || item.members || []).map((p: Person) => ({ ...p })),
             };
           }
           return dict;

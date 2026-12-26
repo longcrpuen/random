@@ -203,7 +203,7 @@ export class VictimHighlightManager {
    */
   public registerVictims(sprites: PersonSprite[], startCoords?: Array<{ x: number; y: number }>): void {
     sprites.forEach((sprite, index) => {
-      if (!sprite || !sprite.id || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position) return;
+      if (!sprite || !sprite.id || !sprite.root || sprite.root.destroyed || !sprite.root.position) return;
       this.activeVictimIds.add(sprite.id);
       this.victimSprites.set(sprite.id, sprite);
 
@@ -253,7 +253,7 @@ export class VictimHighlightManager {
     delta: number,
     startPt?: { x: number; y: number }
   ): void {
-    if (!sprite || !sprite.root || (sprite.root as any).destroyed || !(sprite.root as any).position || !this.activeVictimIds.has(sprite.id)) return;
+    if (!sprite || !sprite.root || sprite.root.destroyed || !sprite.root.position || !this.activeVictimIds.has(sprite.id)) return;
 
     this.time += 0.05 * delta;
     const auraG = this.victimAuras.get(sprite.id);

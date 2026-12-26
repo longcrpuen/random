@@ -596,7 +596,7 @@ export const tsunamiMode: TsunamiPickMode = {
         label: 'bubble_float',
         visual: () => {
           ctx.reportProgress?.('bubble_float', 0.75);
-          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'bubble_float', progress: 0.75 } as any);
+          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'bubble_float', progress: 0.75 });
           bubbleActors.forEach((bubble) => {
             if (bubble.attachedSprite) {
               bubble.attachedSprite.root.visible = true;
@@ -732,8 +732,11 @@ export const tsunamiMode: TsunamiPickMode = {
               bubble.hideBubbleShellImmediately();
               audio.play('bubble_pop');
               if (i === 0 || i === totalBubbles - 1) {
-                if (typeof (camera as any).shake === 'function') {
-                  (camera as any).shake(4.5, 160);
+                const camWithShake = camera as typeof camera & {
+                  shake?: (intensity: number, durationMs: number) => void;
+                };
+                if (typeof camWithShake.shake === 'function') {
+                  camWithShake.shake(4.5, 160);
                 } else if (!reducedEffects) {
                   worldScene.shake(160, 4.5);
                 }
@@ -896,7 +899,7 @@ export const tsunamiMode: TsunamiPickMode = {
         label: 'result:show',
         visual: () => {
           ctx.reportProgress?.('result:show', 1.0);
-          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'result:show', progress: 1.0 } as any);
+          globalEventBus.emit('mode:progress', { mode: 'tsunami', phase: 'result:show', progress: 1.0 });
 
           // BẤT BIẾN DEV — 4D-2:
           // Trước result:show số nhãn pop_i = N, mọi bong bóng ở trạng thái popped (không còn visible), mọi người ở trạng thái landed

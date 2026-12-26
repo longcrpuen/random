@@ -145,8 +145,8 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
 
         // Viền trắng ngoài
         ctx.beginPath();
-        if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(padding - 2, padding - 2, w + 4, h + 4, cornerR + 2);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(padding - 2, padding - 2, w + 4, h + 4, cornerR + 2);
         } else {
           ctx.rect(padding - 2, padding - 2, w + 4, h + 4);
         }
@@ -157,8 +157,8 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
         ctx.shadowColor = 'transparent';
         ctx.save();
         ctx.beginPath();
-        if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(padding, padding, w, h, cornerR);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(padding, padding, w, h, cornerR);
         } else {
           ctx.rect(padding, padding, w, h);
         }
@@ -168,8 +168,8 @@ export async function processAvatarImage(fileOrDataUrl: File | string): Promise<
 
         // Nét viền mận thanh lịch ôm sát mép ảnh
         ctx.beginPath();
-        if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(padding, padding, w, h, cornerR);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(padding, padding, w, h, cornerR);
         } else {
           ctx.rect(padding, padding, w, h);
         }

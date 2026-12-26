@@ -27,6 +27,12 @@ export interface CameraResetOptions {
   ease?: string;
 }
 
+export interface CameraTarget {
+  pivot?: { set(x: number, y: number): void };
+  position?: { set(x: number, y: number): void };
+  scale?: { set(x: number, y: number): void };
+}
+
 export interface CameraController {
   focus(
     actors: (Actor | { x: number; y: number })[],
@@ -37,12 +43,12 @@ export interface CameraController {
   readonly zoom: number;
   readonly x: number;
   readonly y: number;
-  attach(target: any): void;
+  attach(target: CameraTarget | null): void;
   detach(): void;
 }
 
 export class CameraManager implements CameraController {
-  private _target: any = null;
+  private _target: CameraTarget | null = null;
   private _zoom: number = 1.0;
   private _x: number = 0;
   private _y: number = 0;
@@ -69,7 +75,7 @@ export class CameraManager implements CameraController {
     return this._y;
   }
 
-  public attach(target: any): void {
+  public attach(target: CameraTarget | null): void {
     this._target = target;
     this.applyTransform();
   }

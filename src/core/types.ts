@@ -96,7 +96,7 @@ export interface PickMode {
   run(ctx: PickModeContext, chosen: Person[]): Promise<void>;
   execute?(ctx: PickModeContext, chosen: Person[]): Promise<void>;
   abort?(reason?: string): void;
-  expectedDurationMs?(n: number, config?: any): number;
+  expectedDurationMs?(n: number, config?: Partial<Omit<Config, 'dramaLevel'>> & { dramaLevel?: string }): number;
 }
 
 export interface EngineMetrics {
@@ -127,7 +127,7 @@ export type CoreEventMap = {
   'modal:result:show': { result: PickResult };
   'modal:result:visibility': { visible: boolean };
   'mode:selected': { modeId: string; modeName: string };
-  'mode:progress': { phase: string; progress: number };
+  'mode:progress': { phase: string; progress?: number; mode?: string; personIndex?: number };
   'pick:chosen': { chosen: Person[]; round: number; modeId: string; deferFocus?: boolean };
   'pick:completed': { result: PickResult };
   'person:eliminated': { person: Person };

@@ -550,7 +550,7 @@ export class UIOverlay {
     if (typeof document !== 'undefined') {
       const openPortals = document.querySelectorAll('.custom-dropdown-portal');
       openPortals.forEach((p) => {
-        const dd = (p as any).__customDropdown as CustomDropdown | undefined;
+        const dd = (p as Element & { __customDropdown?: CustomDropdown }).__customDropdown;
         if (dd && typeof dd.close === 'function') {
           dd.close();
         } else if (p && 'style' in p) {
@@ -734,7 +734,7 @@ export class UIOverlay {
           selectedValue: state.config.modeSelection,
           className: 'presentation-dropdown-pill',
           onChange: (val) => {
-            store.updateConfig({ modeSelection: val as any });
+            store.updateConfig({ modeSelection: val });
             this.closeAllPopoversAndBlur();
           },
         });
@@ -1238,7 +1238,7 @@ export class UIOverlay {
         className: 'cartoon-control',
         formatTriggerLabel: (opt) => formatBottomBarConditionLabel(opt.value as PickConditionMode, store.getState().config),
         onChange: (val) => {
-          store.updateConfig({ pickConditionMode: val as any });
+          store.updateConfig({ pickConditionMode: val as PickConditionMode });
           this.closeAllPopoversAndBlur();
         },
       });
@@ -1533,7 +1533,7 @@ export class UIOverlay {
     this.syncSkipRoundButton(isRunning);
   }
 
-  public patchUIValuesInPlace(state?: any): void {
+  public patchUIValuesInPlace(state?: ReturnType<typeof store.getState>): void {
     void state;
     this.syncUIWithStateInPlace();
   }
@@ -1544,8 +1544,8 @@ export class UIOverlay {
 
   private syncDrawerContentInPlace(
     state: ReturnType<typeof store.getState>,
-    alivePersons: any[],
-    eliminatedPersons: any[],
+    alivePersons: ReturnType<typeof store.getState>['persons'],
+    eliminatedPersons: ReturnType<typeof store.getState>['persons'],
     aliveCount: number,
     totalCount: number
   ): void {

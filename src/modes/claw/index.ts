@@ -58,7 +58,7 @@ export {
 /**
  * 4W-02 & 4X-02: Lấy tâm màn hình thực tế động (tránh gán cứng 960 gây lệch phải trên màn hình 1366x768 hoặc tỷ lệ khác)
  */
-export function getDynamicStageCenterX(stageBoundsOrStage?: any): number {
+export function getDynamicStageCenterX(stageBoundsOrStage?: Parameters<typeof getTrueViewportCenterX>[0]): number {
   return getTrueViewportCenterX(stageBoundsOrStage);
 }
 
@@ -70,7 +70,7 @@ export function computeClawTeleportShowcaseSlot(
   index: number,
   total: number,
   stageBounds = { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 },
-  stageRef?: any
+  stageRef?: Parameters<typeof getTrueViewportCenterX>[0]
 ): { showcaseX: number; showcaseY: number; exitPortalY: number } {
   const dynCenterX = getTrueViewportCenterX(stageRef ?? { bounds: stageBounds });
   // 4V-05 & 4W-02 & 4X-02: Khóa căn chính giữa màn hình động khi total <= 1
@@ -265,11 +265,18 @@ export async function runVoidCosmicIntroPhase(
   introLayer.addChild(starAndBoltGfx, motherPortalGfx, relicsContainer);
 
   const isToktMode = Boolean(ctx.config.toktMode);
-  const stageBounds = (ctx as any).stage?.bounds ?? stage.bounds ?? { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 };
+  const ctxStage = (
+    ctx as PickModeContext & {
+      stage?: Parameters<typeof getTrueViewportCenterX>[0] & {
+        bounds?: { xMin: number; xMax: number; yMin: number; yMax: number };
+      };
+    }
+  ).stage;
+  const stageBounds = ctxStage?.bounds ?? stage.bounds ?? { xMin: 0, xMax: 1920, yMin: 0, yMax: 1080 };
   const stageW = Math.max(800, stageBounds.xMax - stageBounds.xMin);
 
   // [4W-02 FIX]: Căn chính giữa tuyệt đối theo kích thước thực của màn hình (KHÔNG gán cứng 960 gây lệch phải!):
-  const motherCenterX = getDynamicStageCenterX((ctx as any).stage ?? stage);
+  const motherCenterX = getDynamicStageCenterX(ctxStage ?? stage);
   const motherCenterY = 150;
   const MOTHER_PORTAL_SIZE_MULT = 2.85; // To gấp gần 3 lần cổng thường (422x154 px)!
 
@@ -618,7 +625,10 @@ export const clawMode: PickMode = {
     'Cổng không gian đa chiều nứt toạc trên không, càng kim loại phóng xuống bốc người treo lơ lửng kèm bảng tên to rõ',
   weight: 5,
 
-  expectedDurationMs(n: number, config?: any): number {
+  expectedDurationMs(
+    n: number,
+    config?: Partial<Omit<PickModeContext['config'], 'dramaLevel'>> & { dramaLevel?: string }
+  ): number {
     let dramaFactor = 1.0;
     if (config?.dramaLevel === 'thap') dramaFactor = 0.8;
     if (config?.dramaLevel === 'cao') dramaFactor = 1.25;
@@ -1093,8 +1103,11 @@ export const clawMode: PickMode = {
       soundEffects.playVoidPortalCollapseLightningSfx();
       soundEffects.playVoidPortalCollapseSlam();
       soundEffects.playUfoFlyAway();
-      if (typeof (camera as any).shake === 'function') {
-        (camera as any).shake(5, 260);
+      const camWithShake = camera as typeof camera & {
+        shake?: (intensity: number, durationMs: number) => void;
+      };
+      if (typeof camWithShake.shake === 'function') {
+        camWithShake.shake(5, 260);
       } else if (!ctx.config.reducedEffects) {
         worldScene.shake(260, 5);
       }
@@ -1218,7 +1231,7 @@ export const clawMode: PickMode = {
       if (isCurrent) {
         const children = worldScene.ufoLayer.removeChildren();
         for (const c of children) {
-          if (c && !(c as any).destroyed) {
+          if (c && !c.destroyed) {
             c.destroy({ children: true });
           }
         }

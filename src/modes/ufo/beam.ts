@@ -361,7 +361,7 @@ export class TractorBeam {
   public fadeOut(durationMs: number = 300): Promise<void> {
     this.clearFadeTimers();
     return new Promise((resolve) => {
-      if (this.isDestroyed || (this.root as any).destroyed) {
+      if (this.isDestroyed || this.root.destroyed) {
         resolve();
         return;
       }
@@ -370,7 +370,7 @@ export class TractorBeam {
       const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
       const step = () => {
-        if (this.isDestroyed || (this.root as any).destroyed) {
+        if (this.isDestroyed || this.root.destroyed) {
           this.clearFadeTimers();
           resolve();
           return;

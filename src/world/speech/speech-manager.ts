@@ -127,7 +127,7 @@ export class SpeechManager {
 
     if (sprite) {
       // 4E-09: Khi nhân vật bị bắt, chặn hoàn toàn câu thoại quip/speech!
-      if (sprite.isCaptured || (sprite as any).isSpeechBlocked) {
+      if (sprite.isCaptured || (sprite as PersonSprite & { isSpeechBlocked?: boolean }).isSpeechBlocked) {
         return;
       }
       // 4a. Nhân vật người (có tên hoặc filler)
@@ -165,11 +165,14 @@ export class SpeechManager {
         const scale = extSpeaker ? 0.85 : (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
         let pos = { x: targetRoot.x, y: targetRoot.y };
         try {
+          const legacyRoot = targetRoot as typeof targetRoot & {
+            getGlobalPosition?: () => { x: number; y: number };
+          };
           if (targetRoot.toGlobal) {
             const globalPos = targetRoot.toGlobal({ x: 0, y: 0 });
             pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
-          } else if ((targetRoot as any).getGlobalPosition) {
-            const globalPos = (targetRoot as any).getGlobalPosition();
+          } else if (legacyRoot.getGlobalPosition) {
+            const globalPos = legacyRoot.getGlobalPosition();
             pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
           }
         } catch {
@@ -406,11 +409,14 @@ export class SpeechManager {
         const scale = ext ? 0.85 : (targetRoot.scale?.y ? Math.abs(targetRoot.scale.y) : 1) * 0.9;
         let pos = { x: targetRoot.x, y: targetRoot.y };
         try {
+          const legacyRoot = targetRoot as typeof targetRoot & {
+            getGlobalPosition?: () => { x: number; y: number };
+          };
           if (targetRoot.toGlobal) {
             const globalPos = targetRoot.toGlobal({ x: 0, y: 0 });
             pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
-          } else if ((targetRoot as any).getGlobalPosition) {
-            const globalPos = (targetRoot as any).getGlobalPosition();
+          } else if (legacyRoot.getGlobalPosition) {
+            const globalPos = legacyRoot.getGlobalPosition();
             pos = this.speechLayerRef?.toLocal ? this.speechLayerRef.toLocal(globalPos) : globalPos;
           }
         } catch {

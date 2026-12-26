@@ -20,3 +20,9 @@ PROJECT_BRIEF.md
 # Chặn các thư mục tạm/thử nghiệm (nếu có)
 sandbox/
 .agents/
+
+# Local prompt drafts & OS metadata
+docs/promt/
+docs/progress/
+.DS_Store
+Thumbs.db
